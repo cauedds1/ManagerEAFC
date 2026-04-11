@@ -30,4 +30,3 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-API_FOOTBALL_KEY = "[REDACTED]"
