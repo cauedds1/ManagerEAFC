@@ -87,13 +87,7 @@ channel = "stable-25_05"
 R2_ACCOUNT_ID = "d53f52a4cb07d614ca27d711a48bd43c"
 R2_BUCKET_NAME = "eafc-manager"
 R2_PUBLIC_URL = "https://pub-e5a35ce73d624db58d68362ce156cc74.r2.dev"
-R2_ACCESS_KEY_ID = "[REDACTED]"
-R2_SECRET_ACCESS_KEY = "[REDACTED]"
-GEMINI_API_KEY = "[REDACTED]"
-JWT_SECRET = "[REDACTED]"
 MIGRATIONS_PATH = "/home/runner/workspace/lib/db/migrations"
-EXPO_TOKEN = "[REDACTED]"
-NGROK_AUTHTOKEN = "[REDACTED]"
 
 [[ports]]
 localPort = 5000
