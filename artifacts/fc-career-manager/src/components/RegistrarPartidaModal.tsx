@@ -1848,13 +1848,19 @@ export function RegistrarPartidaModal({
     const extras = elencoBench.filter((p) => !known.has(p.id));
     const fullElencoBench = [...ordered, ...extras];
 
-    // Bench = top-9 Relacionados + any ejected players (kept visible even when
-    // outside the top-9 so the user can re-substitute them). Players currently
-    // on the pitch are excluded from the bench panel entirely. Lesionados are
-    // filtered out everywhere.
-    const related = fullElencoBench
+    // Bench = Titulares not on pitch + top-9 Relacionados + any ejected players.
+    // "Não relacionados" (beyond the top-9 bench) never appear here.
+    // Players currently on the pitch are excluded. Injured players are filtered out.
+    const elencoStartersNotOnPitch = playersWithOverrides.filter(
+      (p) => elencoStarterFullIds.has(p.id) && !starterSet.has(p.id) && !injuredIds.has(p.id),
+    );
+    const elencoStartersNotOnPitchIds = new Set(elencoStartersNotOnPitch.map((p) => p.id));
+
+    const relacionados = fullElencoBench
       .slice(0, 9)
-      .filter((p) => !starterSet.has(p.id) && !injuredIds.has(p.id));
+      .filter((p) => !starterSet.has(p.id) && !injuredIds.has(p.id) && !elencoStartersNotOnPitchIds.has(p.id));
+
+    const related = [...elencoStartersNotOnPitch, ...relacionados];
     const relatedSet = new Set(related.map((p) => p.id));
 
     const allPlayersMap = new Map(allPlayers.map((p) => [p.id, p]));
