@@ -2556,7 +2556,7 @@ export function RegistrarPartidaModal({
                                 isSub={false}
                                 allParticipants={allParticipants}
                                 allUnused={allUnusedForSub(id)}
-                                subBenchPlayers={matchSubPlayers.length > 0 ? matchSubPlayers : undefined}
+                                subBenchPlayers={benchPlayers.length > 0 ? benchPlayers : undefined}
                                 assistCount={assistCount}
                                 onUpdate={(patch) => updatePlayerStats(id, patch)}
                                 onRemove={() => removePlayer(id)}
@@ -2836,7 +2836,7 @@ export function RegistrarPartidaModal({
                         isSub={false}
                         allParticipants={allParticipants}
                         allUnused={allUnusedForSub(pitchSelectedId)}
-                        subBenchPlayers={matchSubPlayers.length > 0 ? matchSubPlayers : undefined}
+                        subBenchPlayers={benchPlayers.length > 0 ? benchPlayers : undefined}
                         assistCount={assistCount}
                         onUpdate={(patch) => updatePlayerStats(pitchSelectedId, patch)}
                         onRemove={() => handlePitchRemove(pitchSelectedId)}
