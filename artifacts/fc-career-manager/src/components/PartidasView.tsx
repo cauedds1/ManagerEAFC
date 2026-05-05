@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import type { MatchRecord, MatchResult } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS } from "@/types/match";
+import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
@@ -148,6 +149,7 @@ function MatchCard({
   clubName,
   clubLogoUrl,
   allPlayers,
+  allMatches,
   onClick,
   seasonId,
 }: {
@@ -155,6 +157,7 @@ function MatchCard({
   clubName: string;
   clubLogoUrl?: string | null;
   allPlayers: SquadPlayer[];
+  allMatches: MatchRecord[];
   onClick?: () => void;
   seasonId: string;
 }) {
@@ -163,14 +166,18 @@ function MatchCard({
   const t = PARTIDAS[lang];
 
   const result = getMatchResultFull(match.myScore, match.opponentScore, match.penaltyShootout);
-  const rs = RESULT_STYLE[result];
+  const aggregateInfo = getMatchAggregateInfo(match, allMatches);
+  const aggregateResult = aggregateInfo ? getAggregateResult(aggregateInfo) : null;
+  const effectiveResult = aggregateResult ?? result;
+  const rs = RESULT_STYLE[effectiveResult];
+  const matchRs = RESULT_STYLE[result];
   const motmSquadPlayer = match.motmPlayerId != null ? allPlayers.find((p) => p.id === match.motmPlayerId) : null;
   const motmDisplayName = motmSquadPlayer?.name ?? match.motmPlayerName ?? null;
   const isHome = match.location !== "fora";
   const oppResolvedLogo = resolveOpponentLogo(match.opponent, match.opponentLogoUrl);
 
-  const isRivalWin  = result === "vitoria" && isRival(seasonId, match.opponent);
-  const isRivalLoss = result === "derrota" && isRival(seasonId, match.opponent);
+  const isRivalWin  = effectiveResult === "vitoria" && isRival(seasonId, match.opponent);
+  const isRivalLoss = effectiveResult === "derrota" && isRival(seasonId, match.opponent);
 
   const leftLogo   = isHome ? clubLogoUrl    : oppResolvedLogo;
   const leftName   = isHome ? clubName       : match.opponent;
@@ -230,16 +237,16 @@ function MatchCard({
     ? "rgba(234,88,12,0.26)"
     : isRivalLoss
       ? "rgba(88,0,0,0.40)"
-      : result === "vitoria" ? "rgba(16,185,129,0.22)"
-        : result === "derrota" ? "rgba(239,68,68,0.22)"
+      : effectiveResult === "vitoria" ? "rgba(16,185,129,0.22)"
+        : effectiveResult === "derrota" ? "rgba(239,68,68,0.22)"
         : "rgba(200,210,220,0.10)";
 
   const borderColor = isRivalWin
     ? "rgba(249,115,22,0.60)"
     : isRivalLoss
       ? "rgba(127,29,29,0.65)"
-      : result === "vitoria" ? "rgba(52,211,153,0.35)"
-        : result === "derrota" ? "rgba(248,113,113,0.35)"
+      : effectiveResult === "vitoria" ? "rgba(52,211,153,0.35)"
+        : effectiveResult === "derrota" ? "rgba(248,113,113,0.35)"
         : "rgba(148,163,184,0.20)";
 
   const cardBg = isRivalWin
@@ -254,7 +261,7 @@ function MatchCard({
       ? (isHome ? "#f97316" : "rgba(255,255,255,0.15)")
       : isRivalLoss
         ? (isHome ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.85)")
-        : leftWon ? rs.color : "rgba(255,255,255,0.2)";
+        : leftWon ? matchRs.color : "rgba(255,255,255,0.2)";
 
   const rightScoreColor = isDraw
     ? "rgba(255,255,255,0.85)"
@@ -262,7 +269,7 @@ function MatchCard({
       ? (!isHome ? "#f97316" : "rgba(255,255,255,0.15)")
       : isRivalLoss
         ? (!isHome ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.85)")
-        : rightWon ? rs.color : "rgba(255,255,255,0.2)";
+        : rightWon ? matchRs.color : "rgba(255,255,255,0.2)";
 
   return (
     <div
@@ -307,12 +314,24 @@ function MatchCard({
               💀 {t.classicBadge}
             </span>
           )}
+          {aggregateInfo && (
+            <span
+              className="px-2 py-0.5 rounded-full text-[10px] font-black flex-shrink-0 tabular-nums"
+              style={{
+                background: aggregateResult === "vitoria" ? "rgba(52,211,153,0.15)" : aggregateResult === "derrota" ? "rgba(239,68,68,0.15)" : "rgba(148,163,184,0.12)",
+                color: aggregateResult === "vitoria" ? "#34d399" : aggregateResult === "derrota" ? "#f87171" : "#94a3b8",
+                border: aggregateResult === "vitoria" ? "1px solid rgba(52,211,153,0.35)" : aggregateResult === "derrota" ? "1px solid rgba(239,68,68,0.35)" : "1px solid rgba(148,163,184,0.2)",
+              }}
+            >
+              {t.aggregateBadge} {aggregateInfo.myTotal}–{aggregateInfo.opponentTotal}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {dateStr && <span className="text-white/25 text-xs">{dateStr}</span>}
           <span
             className="px-2 py-0.5 rounded-full text-[10px] font-black tracking-widest"
-            style={{ background: rs.bg, color: rs.color }}
+            style={{ background: matchRs.bg, color: matchRs.color }}
           >
             {getResultPill(lang, result)}
           </span>
@@ -905,6 +924,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
                     clubName={clubName}
                     clubLogoUrl={clubLogoUrl}
                     allPlayers={allPlayers}
+                    allMatches={matches}
                     onClick={() => setSelectedMatch(m)}
                     seasonId={seasonId}
                   />

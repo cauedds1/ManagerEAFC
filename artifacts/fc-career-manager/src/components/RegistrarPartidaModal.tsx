@@ -22,6 +22,7 @@ import {
   applyMatchToPlayerStats,
   getMatches,
 } from "@/lib/matchStorage";
+import { getAutoFillForTournament } from "@/lib/matchAutoFill";
 import { getCustomLineup, getFormation, getBenchOrder } from "@/lib/lineupStorage";
 import { getActiveInjuredIds } from "@/lib/injuryStorage";
 import { getAllPlayerOverrides, applyOverridesToPlayers } from "@/lib/playerStatsStorage";
@@ -52,6 +53,13 @@ interface Props {
   editMatch?: MatchRecord;
 }
 
+interface FirstLegInfo {
+  myScore: number;
+  opponentScore: number;
+  opponent: string;
+  tieId: string;
+}
+
 interface MatchDraft {
   opponent: string;
   opponentLogoUrl: string | null;
@@ -59,6 +67,9 @@ interface MatchDraft {
   location: MatchLocation;
   tournament: string;
   stage: string;
+  legType: 'single' | 'first_leg' | 'second_leg';
+  tieId: string | null;
+  firstLegInfo: FirstLegInfo | null;
   myScore: number;
   opponentScore: number;
   tablePosition: string;
@@ -140,26 +151,26 @@ function todayIso(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-function buildInitialDraft(seasonId: string): Pick<MatchDraft, "date" | "tournament" | "stage"> {
+function buildInitialDraft(seasonId: string): Pick<MatchDraft, "date" | "tournament" | "stage" | "legType" | "tieId" | "firstLegInfo"> {
   const matches = getMatches(seasonId);
-  if (matches.length === 0) return { date: todayIso(), tournament: "", stage: "" };
+  if (matches.length === 0) return { date: todayIso(), tournament: "", stage: "", legType: "single", tieId: null, firstLegInfo: null };
   const last = matches[matches.length - 1];
   const date = last.date ?? todayIso();
   const tournament = last.tournament ?? "";
-  let stage = "";
-  if (tournament) {
-    const sameTournament = matches.filter((m) => m.tournament === tournament);
-    const lastSame = sameTournament[sameTournament.length - 1];
-    if (lastSame?.stage) {
-      const m = lastSame.stage.match(/^(.+?\s)(\d+)(\s*.*)?$/);
-      if (m) {
-        stage = m[1] + (parseInt(m[2], 10) + 1) + (m[3] ?? "");
-      } else {
-        stage = "";
+  if (!tournament) return { date, tournament: "", stage: "", legType: "single", tieId: null, firstLegInfo: null };
+
+  const result = getAutoFillForTournament(matches, tournament);
+  const legType = result.twoLeggedContext.isSecondLeg ? "second_leg" as const : "single" as const;
+  const tieId = result.twoLeggedContext.isSecondLeg ? result.twoLeggedContext.tieId : null;
+  const firstLegInfo: FirstLegInfo | null = result.twoLeggedContext.isSecondLeg
+    ? {
+        myScore: result.twoLeggedContext.firstLeg.myScore,
+        opponentScore: result.twoLeggedContext.firstLeg.opponentScore,
+        opponent: result.twoLeggedContext.firstLeg.opponent,
+        tieId: result.twoLeggedContext.tieId,
       }
-    }
-  }
-  return { date, tournament, stage };
+    : null;
+  return { date, tournament, stage: result.stage, legType, tieId, firstLegInfo };
 }
 
 
@@ -784,7 +795,7 @@ function SearchablePlayerSelect({
     : null;
 
   const filtered = query.trim() === ""
-    ? []
+    ? allUnused
     : allUnused.filter((p) =>
         p.name.toLowerCase().includes(query.toLowerCase()) || p.positionPtBr.toLowerCase().includes(query.toLowerCase())
       );
@@ -939,6 +950,7 @@ function PlayerLineupRow({
   isSub,
   allParticipants,
   allUnused,
+  subBenchPlayers,
   assistCount,
   onUpdate,
   onRemove,
@@ -949,6 +961,7 @@ function PlayerLineupRow({
   isSub: boolean;
   allParticipants: SquadPlayer[];
   allUnused: SquadPlayer[];
+  subBenchPlayers?: SquadPlayer[];
   assistCount: number;
   onUpdate: (patch: Partial<PlayerMatchStats>) => void;
   onRemove: () => void;
@@ -1265,7 +1278,7 @@ function PlayerLineupRow({
                       <div>
                         <span className="text-white/40 text-xs block mb-1">{t.subInLabel}</span>
                         <SearchablePlayerSelect
-                          allUnused={allUnused}
+                          allUnused={subBenchPlayers ?? allUnused}
                           allParticipants={allParticipants}
                           selectedId={stats.substitutedInPlayerId}
                           onChange={(newId) => {
@@ -1369,6 +1382,9 @@ export function RegistrarPartidaModal({
         location: editMatch.location ?? "casa",
         tournament: editMatch.tournament ?? initial.tournament,
         stage: editMatch.stage ?? initial.stage,
+        legType: editMatch.legType ?? 'single',
+        tieId: editMatch.tieId ?? null,
+        firstLegInfo: null,
         myScore: editMatch.myScore,
         opponentScore: editMatch.opponentScore,
         tablePosition: editMatch.tablePositionBefore != null ? String(editMatch.tablePositionBefore) : "",
@@ -1388,7 +1404,12 @@ export function RegistrarPartidaModal({
       };
     }
     const saved = loadSavedDraft(careerId, seasonId);
-    if (saved) return { ...saved };
+    if (saved) return {
+      ...saved,
+      legType: (saved as MatchDraft).legType ?? ('single' as const),
+      tieId: (saved as MatchDraft).tieId ?? null,
+      firstLegInfo: (saved as MatchDraft).firstLegInfo ?? null,
+    };
     return {
       opponent: "",
       opponentLogoUrl: null,
@@ -1396,6 +1417,9 @@ export function RegistrarPartidaModal({
       location: "casa",
       tournament: initial.tournament,
       stage: initial.stage,
+      legType: initial.legType,
+      tieId: initial.tieId,
+      firstLegInfo: initial.firstLegInfo,
       myScore: 0,
       opponentScore: 0,
       tablePosition: "",
@@ -1452,6 +1476,29 @@ export function RegistrarPartidaModal({
   const onChange = useCallback((patch: Partial<MatchDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
   }, []);
+
+  const handleTournamentChange = useCallback((tournament: string) => {
+    const allMatches = getMatches(seasonId);
+    const result = getAutoFillForTournament(allMatches, tournament);
+    const legType = result.twoLeggedContext.isSecondLeg ? "second_leg" as const : "single" as const;
+    const tieId = result.twoLeggedContext.isSecondLeg ? result.twoLeggedContext.tieId : null;
+    const firstLegInfo: FirstLegInfo | null = result.twoLeggedContext.isSecondLeg
+      ? {
+          myScore: result.twoLeggedContext.firstLeg.myScore,
+          opponentScore: result.twoLeggedContext.firstLeg.opponentScore,
+          opponent: result.twoLeggedContext.firstLeg.opponent,
+          tieId: result.twoLeggedContext.tieId,
+        }
+      : null;
+    setDraft((prev) => ({
+      ...prev,
+      tournament,
+      stage: result.stage,
+      legType,
+      tieId,
+      firstLegInfo,
+    }));
+  }, [seasonId]);
 
   const updatePlayerStats = useCallback((playerId: number, patch: Partial<PlayerMatchStats>) => {
     setDraft((prev) => {
@@ -1742,6 +1789,11 @@ export function RegistrarPartidaModal({
     [draft.starterIds, draft.subIds, allPlayers]
   );
 
+  const matchSubPlayers = useMemo(
+    () => draft.subIds.map((id) => allPlayers.find((p) => p.id === id)).filter((p): p is SquadPlayer => p != null),
+    [draft.subIds, allPlayers]
+  );
+
   const usedIds = useMemo(() => new Set([...draft.starterIds, ...draft.subIds]), [draft.starterIds, draft.subIds]);
 
   const benchPlayers = useMemo(() => {
@@ -1878,6 +1930,8 @@ export function RegistrarPartidaModal({
         hasExtraTime: draft.hasExtraTime || undefined,
         penaltyShootout: draft.penaltyShootout ?? undefined,
         formation: finalFormation,
+        legType: draft.legType !== 'single' ? draft.legType : undefined,
+        tieId: draft.tieId ?? undefined,
         playerSnapshot: Object.keys(playerSnapshot).length > 0 ? playerSnapshot : editMatch.playerSnapshot,
       };
       updateMatch(seasonId, updated);
@@ -1914,6 +1968,8 @@ export function RegistrarPartidaModal({
         hasExtraTime: draft.hasExtraTime || undefined,
         penaltyShootout: draft.penaltyShootout ?? undefined,
         formation: finalFormation,
+        legType: draft.legType !== 'single' ? draft.legType : undefined,
+        tieId: draft.tieId ?? undefined,
         createdAt: Date.now(),
         playerSnapshot: Object.keys(playerSnapshot).length > 0 ? playerSnapshot : undefined,
       };
@@ -2262,24 +2318,24 @@ export function RegistrarPartidaModal({
               <input
                 type="text"
                 value={draft.tournament}
-                onChange={(e) => onChange({ tournament: e.target.value })}
+                onChange={(e) => handleTournamentChange(e.target.value)}
                 placeholder={t.tournamentPHEx}
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass"
                 style={{ border: "1px solid rgba(255,255,255,0.08)" }}
               />
               <div className="flex flex-wrap gap-1">
-                {(competitions && competitions.length > 0 ? competitions : TOURNAMENT_CHIPS).map((t) => (
+                {(competitions && competitions.length > 0 ? competitions : TOURNAMENT_CHIPS).map((chip) => (
                   <button
-                    key={t}
+                    key={chip}
                     type="button"
-                    onClick={() => onChange({ tournament: t })}
+                    onClick={() => handleTournamentChange(chip)}
                     className="px-2 py-0.5 rounded-full text-xs transition-colors"
                     style={{
-                      background: draft.tournament === t ? "rgba(var(--club-primary-rgb),0.2)" : "rgba(255,255,255,0.05)",
-                      color: draft.tournament === t ? "var(--club-primary)" : "rgba(255,255,255,0.3)",
+                      background: draft.tournament === chip ? "rgba(var(--club-primary-rgb),0.2)" : "rgba(255,255,255,0.05)",
+                      color: draft.tournament === chip ? "var(--club-primary)" : "rgba(255,255,255,0.3)",
                     }}
                   >
-                    {t}
+                    {chip}
                   </button>
                 ))}
               </div>
@@ -2294,6 +2350,53 @@ export function RegistrarPartidaModal({
                 className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass"
                 style={{ border: "1px solid rgba(255,255,255,0.08)" }}
               />
+              {/* Leg type toggle */}
+              <div className="space-y-1.5 pt-0.5">
+                <label className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.legTypeToggleLabel}</label>
+                <div className="flex gap-1.5 flex-wrap">
+                  {(["single", "first_leg", "second_leg"] as const).map((lt) => {
+                    const label = lt === "single" ? t.legTypeSingle : lt === "first_leg" ? t.legTypeFirstLeg : t.legTypeSecondLeg;
+                    const active = draft.legType === lt;
+                    return (
+                      <button
+                        key={lt}
+                        type="button"
+                        onClick={() => {
+                          if (lt === "second_leg" && !draft.tieId) {
+                            const newTieId = `tie_${Date.now().toString(36)}`;
+                            onChange({ legType: lt, tieId: newTieId });
+                          } else if (lt !== "second_leg") {
+                            onChange({ legType: lt, firstLegInfo: null });
+                          } else {
+                            onChange({ legType: lt });
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-xl text-xs font-semibold transition-all"
+                        style={{
+                          background: active ? "rgba(var(--club-primary-rgb),0.18)" : "rgba(255,255,255,0.05)",
+                          color: active ? "var(--club-primary)" : "rgba(255,255,255,0.3)",
+                          border: active ? "1px solid rgba(var(--club-primary-rgb),0.35)" : "1px solid rgba(255,255,255,0.06)",
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* Second leg aggregate banner */}
+                {draft.legType === "second_leg" && draft.firstLegInfo && (
+                  <div
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs"
+                    style={{ background: "rgba(var(--club-primary-rgb),0.08)", border: "1px solid rgba(var(--club-primary-rgb),0.2)" }}
+                  >
+                    <span style={{ color: "var(--club-primary)" }}>🔗 {t.secondLegAggregateLabel}:</span>
+                    <span className="text-white font-bold tabular-nums">
+                      {draft.firstLegInfo.myScore} – {draft.firstLegInfo.opponentScore}
+                    </span>
+                    <span className="text-white/40">vs {draft.firstLegInfo.opponent}</span>
+                  </div>
+                )}
+              </div>
               <div className="space-y-1.5">
                 <label className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.tablePositionLabel}</label>
                 <input
@@ -2420,6 +2523,7 @@ export function RegistrarPartidaModal({
                                 isSub={false}
                                 allParticipants={allParticipants}
                                 allUnused={allUnusedForSub(id)}
+                                subBenchPlayers={matchSubPlayers.length > 0 ? matchSubPlayers : undefined}
                                 assistCount={assistCount}
                                 onUpdate={(patch) => updatePlayerStats(id, patch)}
                                 onRemove={() => removePlayer(id)}
@@ -2668,6 +2772,7 @@ export function RegistrarPartidaModal({
                         isSub={false}
                         allParticipants={allParticipants}
                         allUnused={allUnusedForSub(pitchSelectedId)}
+                        subBenchPlayers={matchSubPlayers.length > 0 ? matchSubPlayers : undefined}
                         assistCount={assistCount}
                         onUpdate={(patch) => updatePlayerStats(pitchSelectedId, patch)}
                         onRemove={() => handlePitchRemove(pitchSelectedId)}
