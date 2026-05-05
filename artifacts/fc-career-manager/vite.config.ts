@@ -49,11 +49,11 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       "/api": {
-        target: "http://localhost:8080",
+        target: process.env.VITE_API_URL || "https://managereafc-production.up.railway.app",
         changeOrigin: true,
       },
       "/admin": {
-        target: "http://localhost:8080",
+        target: process.env.VITE_API_URL || "https://managereafc-production.up.railway.app",
         changeOrigin: true,
       },
     },
