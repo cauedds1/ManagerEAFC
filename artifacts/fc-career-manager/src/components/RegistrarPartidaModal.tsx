@@ -1358,6 +1358,8 @@ export function RegistrarPartidaModal({
   const [pitchSwapMode, setPitchSwapMode] = useState(false);
   const [pitchEjected, setPitchEjected] = useState<Set<number>>(new Set());
   const [swapChoicePending, setSwapChoicePending] = useState<{ pitchPlayerId: number; benchPlayerId: number } | null>(null);
+  const [swapSubMinuteEntry, setSwapSubMinuteEntry] = useState<number | undefined>(undefined);
+  const [swapSubAskMinute, setSwapSubAskMinute] = useState(false);
   const [sectorMap, setSectorMap] = useState<Record<number, "GOL" | "DEF" | "MID" | "ATA">>({});
 
   const getPlayerSector = useCallback((playerId: number): "GOL" | "DEF" | "MID" | "ATA" => {
@@ -1650,6 +1652,7 @@ export function RegistrarPartidaModal({
     setPitchPendingSlot(null);
     setPitchSwapMode(false);
     setSwapChoicePending(null);
+    setSwapSubAskMinute(false);
   }, [draft.starterIds, allPlayers, pitchFormation]);
 
   const handleEnterLista = useCallback(() => {
@@ -1674,6 +1677,7 @@ export function RegistrarPartidaModal({
     setPitchPendingSlot(null);
     setPitchSwapMode(false);
     setSwapChoicePending(null);
+    setSwapSubAskMinute(false);
   }, [pitchSlots, pitchFormation]);
 
   const handlePitchFormationChange = useCallback((newFormation: FormationKey) => {
@@ -1777,12 +1781,35 @@ export function RegistrarPartidaModal({
   }, [swapChoicePending, pitchSlots, allPlayers]);
 
   const handleSwapSub = useCallback(() => {
+    setSwapSubMinuteEntry(undefined);
+    setSwapSubAskMinute(true);
+  }, []);
+
+  const handleSwapSubConfirm = useCallback(() => {
     if (!swapChoicePending) return;
-    const benchPlayer = allPlayers.find((p) => p.id === swapChoicePending.benchPlayerId);
-    if (!benchPlayer) { setSwapChoicePending(null); return; }
+    const { pitchPlayerId, benchPlayerId } = swapChoicePending;
+    const benchPlayer = allPlayers.find((p) => p.id === benchPlayerId);
+    if (!benchPlayer) { setSwapChoicePending(null); setSwapSubAskMinute(false); return; }
     addPlayer(benchPlayer, true);
+    setDraft((prev) => {
+      const existing = prev.playerStats[pitchPlayerId] ?? mkDefault(false);
+      return {
+        ...prev,
+        playerStats: {
+          ...prev.playerStats,
+          [pitchPlayerId]: {
+            ...existing,
+            substituted: true,
+            substitutedAtMinute: swapSubMinuteEntry,
+            substitutedInPlayerId: benchPlayerId,
+          },
+        },
+      };
+    });
     setSwapChoicePending(null);
-  }, [swapChoicePending, allPlayers, addPlayer]);
+    setSwapSubAskMinute(false);
+    setSwapSubMinuteEntry(undefined);
+  }, [swapChoicePending, allPlayers, addPlayer, swapSubMinuteEntry]);
 
   const allParticipants = useMemo(
     () => [...draft.starterIds, ...draft.subIds].map((id) => allPlayers.find((p) => p.id === id)).filter((p): p is SquadPlayer => p != null),
@@ -1984,7 +2011,7 @@ export function RegistrarPartidaModal({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (swapChoicePending) { setSwapChoicePending(null); return; }
+        if (swapChoicePending) { setSwapChoicePending(null); setSwapSubAskMinute(false); return; }
         if (pitchSwapMode) { setPitchSwapMode(false); return; }
         onClose();
       }
@@ -2621,30 +2648,61 @@ export function RegistrarPartidaModal({
                             <p className="text-white/70 text-xs font-semibold text-center leading-tight">
                               {pitchPlayer?.name.split(" ").pop()} ↔ {benchPlayer?.name.split(" ").pop()}
                             </p>
-                            <p className="text-white/30 text-[10px] text-center -mt-1">{t.swapHowQuestion}</p>
-                            <button
-                              type="button"
-                              onClick={handleSwapRotation}
-                              className="w-full py-2 rounded-xl text-xs font-bold transition-all"
-                              style={{ background: "rgba(var(--club-primary-rgb),0.15)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
-                            >
-                              {t.swapRotation}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={handleSwapSub}
-                              className="w-full py-2 rounded-xl text-xs font-bold transition-all"
-                              style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.1)" }}
-                            >
-                              {t.swapSubstitution}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSwapChoicePending(null)}
-                              className="text-white/25 text-[10px] text-center hover:text-white/50 transition-colors"
-                            >
-                              {t.cancelLabel}
-                            </button>
+                            {!swapSubAskMinute ? (
+                              <>
+                                <p className="text-white/30 text-[10px] text-center -mt-1">{t.swapHowQuestion}</p>
+                                <button
+                                  type="button"
+                                  onClick={handleSwapRotation}
+                                  className="w-full py-2 rounded-xl text-xs font-bold transition-all"
+                                  style={{ background: "rgba(var(--club-primary-rgb),0.15)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
+                                >
+                                  {t.swapRotation}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleSwapSub}
+                                  className="w-full py-2 rounded-xl text-xs font-bold transition-all"
+                                  style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.1)" }}
+                                >
+                                  {t.swapSubstitution}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setSwapChoicePending(null); setSwapSubAskMinute(false); }}
+                                  className="text-white/25 text-[10px] text-center hover:text-white/50 transition-colors"
+                                >
+                                  {t.cancelLabel}
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <p className="text-white/40 text-[10px] text-center -mt-1">{t.swapSubMinuteQuestion}</p>
+                                <NumericInput
+                                  value={swapSubMinuteEntry}
+                                  onChange={(v) => setSwapSubMinuteEntry(v)}
+                                  min={1}
+                                  max={120}
+                                  placeholder={t.minutePH}
+                                  className="w-full text-center text-lg font-bold"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleSwapSubConfirm}
+                                  className="w-full py-2 rounded-xl text-xs font-bold transition-all"
+                                  style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)", border: "1px solid rgba(255,255,255,0.15)" }}
+                                >
+                                  {t.swapSubConfirm}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSwapSubAskMinute(false)}
+                                  className="text-white/25 text-[10px] text-center hover:text-white/50 transition-colors"
+                                >
+                                  {t.cancelLabel}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       );
