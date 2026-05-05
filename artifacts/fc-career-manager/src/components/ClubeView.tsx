@@ -127,6 +127,13 @@ export function ClubeView({
     if (!historicalPlayers) return undefined;
     return new Set(historicalPlayers.filter((p) => !currentPlayerIds.has(p.id)).map((p) => p.id));
   }, [historicalPlayers, currentPlayerIds]);
+  const loanedPlayerIds = useMemo(() => {
+    return new Set(
+      transfers
+        .filter((t) => t.type === "emprestimo" && t.loanDirection === "saida" && !t.loanEnded && !t.windowPending)
+        .map((t) => t.playerId)
+    );
+  }, [transfers]);
   const [sub, setSub] = useState<ClubeSubTab>("elenco");
 
   useEffect(() => {
@@ -354,6 +361,7 @@ export function ClubeView({
                   statsOverride={statsScope === "todas" && hasMultipleSeasons ? allStatsOverride : undefined}
                   matchesOverride={statsScope === "todas" && hasMultipleSeasons ? allSeasonMatches : undefined}
                   formerPlayerIds={statsScope === "todas" && hasMultipleSeasons ? expandedFormerPlayerIds : formerPlayerIds}
+                  loanedPlayerIds={loanedPlayerIds}
                   onPlayerProfile={(p) => setProfilePlayer(p)}
                 />
               </div>

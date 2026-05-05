@@ -134,10 +134,11 @@ interface Props {
   statsOverride?: Record<number, PlayerSeasonStats>;
   matchesOverride?: ReturnType<typeof getMatches>;
   formerPlayerIds?: Set<number>;
+  loanedPlayerIds?: Set<number>;
   onPlayerProfile?: (player: SquadPlayer) => void;
 }
 
-export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, onPlayerProfile }: Props) {
+export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, loanedPlayerIds, onPlayerProfile }: Props) {
   const [lang] = useLang();
   const t = CLUBE[lang];
 
@@ -606,7 +607,8 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
               const posStyle = POS_STYLE[displayPos] ?? { bg: "rgba(148,163,184,0.12)", color: "#94a3b8" };
               const totalGames = stats.matchesAsStarter + stats.matchesAsSubstitute;
               const ga = stats.goals + stats.assists;
-              const isFormer = formerPlayerIds?.has(player.id) ?? false;
+              const isLoaned = loanedPlayerIds?.has(player.id) ?? false;
+              const isFormer = !isLoaned && (formerPlayerIds?.has(player.id) ?? false);
 
               const rowBg = i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.015)";
 
@@ -622,7 +624,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                         {onPlayerProfile ? (
                           <button
                             onClick={() => onPlayerProfile(player)}
-                            className={`font-medium text-xs truncate max-w-[130px] text-left hover:underline transition-opacity ${isFormer ? "text-white/45" : "text-white/80"}`}
+                            className={`font-medium text-xs truncate max-w-[130px] text-left hover:underline transition-opacity ${isFormer ? "text-white/45" : isLoaned ? "text-white/60" : "text-white/80"}`}
                           >
                             {player.name}
                             {criaSet.has(player.id) && (
@@ -630,12 +632,15 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                             )}
                           </button>
                         ) : (
-                          <span className={`font-medium text-xs truncate max-w-[130px] ${isFormer ? "text-white/45" : "text-white/80"}`}>
+                          <span className={`font-medium text-xs truncate max-w-[130px] ${isFormer ? "text-white/45" : isLoaned ? "text-white/60" : "text-white/80"}`}>
                             {player.name}
                             {criaSet.has(player.id) && (
                               <span title={criaTooltips.get(player.id) ?? BASE_I18N[lang].criaBadge} aria-label={BASE_I18N[lang].criaBadge} className="text-[10px] leading-none ml-1" style={{ color: "#86efac" }}>🌱</span>
                             )}
                           </span>
+                        )}
+                        {isLoaned && (
+                          <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(96,165,250,0.75)" }}>{t.loanedBadge}</span>
                         )}
                         {isFormer && (
                           <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(251,146,60,0.6)" }}>{t.leftSquadBadge}</span>

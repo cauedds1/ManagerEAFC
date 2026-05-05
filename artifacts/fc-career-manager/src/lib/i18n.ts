@@ -1516,6 +1516,7 @@ export const CLUBE = {
     legendPenSaved: "Pênaltis defendidos",
     playerHeader: "Jogador",
     leftSquadBadge: "saiu do elenco",
+    loanedBadge: "emprestado",
     // SequenciasView
     streakWins: "Maior Série de Vitórias",
     streakLosses: "Maior Série de Derrotas",
@@ -1860,6 +1861,7 @@ export const CLUBE = {
     legendPenSaved: "Penalties saved",
     playerHeader: "Player",
     leftSquadBadge: "left squad",
+    loanedBadge: "on loan",
     // SequenciasView
     streakWins: "Longest Win Streak",
     streakLosses: "Longest Losing Streak",
