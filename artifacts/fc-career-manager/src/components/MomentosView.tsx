@@ -604,9 +604,9 @@ function AddMomentoModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-4 px-5 pb-5 overflow-y-auto flex-1 min-h-0">
-          {/* Media type toggle */}
-          <div className="flex rounded-xl overflow-hidden border border-white/10 self-start">
+        {/* Media type toggle — fixed outside scroll so always visible */}
+        <div className="flex-shrink-0 px-5 pb-3">
+          <div className="flex rounded-xl overflow-hidden border border-white/10 self-start w-fit">
             <button
               onClick={() => setMediaTab("photo")}
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold transition-all"
@@ -653,7 +653,9 @@ function AddMomentoModal({
               )}
             </button>
           </div>
+        </div>
 
+        <div className="flex flex-col gap-4 px-5 pb-5 overflow-y-auto flex-1 min-h-0">
           {/* Photo section */}
           {mediaTab === "photo" && (
             <div>
