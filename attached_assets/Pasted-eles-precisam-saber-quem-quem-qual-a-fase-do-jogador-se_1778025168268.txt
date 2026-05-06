@@ -1,0 +1,36 @@
+eles precisam saber quem é quem, qual a fase do jogador, se é bom ou não, talvez ter uma memoria de pelo menos 5 posts, por exemplo as vezes o post notica anterior tem ligação com o atual mas os comentarios nao se conectam pq nao tem memoria, nao faça nada ainda, o que mais voce sugere?
+
+4 minutes ago
+
+Show less
+
+Planning fan comment system enhancements
+Deixa eu entender melhor o sistema de notícias e comentários antes de sugerir.
+
+
+3 actions
+Já tenho uma visão clara do sistema. Aqui está o diagnóstico e o que eu sugiro:
+
+O que já existe (e você talvez não saiba):
+
+Os últimos 6 posts (título + trecho) já são enviados à IA ao gerar cada notícia — ou seja, o contexto de posts anteriores existe, mas só no conteúdo da notícia, não nos comentários
+Estatísticas de jogadores na temporada (gols, assistências, OVR) já vão no contexto
+Humor da torcida (score 0–100) já vai também
+O problema real: os comentários são gerados de forma completamente isolada — a IA não recebe os comentários anteriores, só a notícia atual. Então cada post começa do zero.
+
+O que eu sugiro (por ordem de impacto):
+
+1. Personas fixas recorrentes
+Em vez de gerar fãs aleatórios a cada post, manter um elenco de 8–12 torcedores com nome, username, personalidade e "histórico de opiniões". O @ZeDoGol é sempre o pessimista, @TorcedorFiel defende o clube cegamente, etc. Eles reapareceriam em posts diferentes e poderiam referenciar o que disseram antes.
+
+2. Memória de comentários anteriores
+Enviar os comentários mais curtidos dos últimos 3–5 posts no contexto da IA. Assim um fã pode dizer "falei que esse jogador ia explodir" ou "semana passada vocês estavam comemorando...".
+
+3. Perfil narrativo dos jogadores
+Além das estatísticas secas, construir uma "narrativa" por jogador: está em boa fase? Está sob pressão da torcida? É alvo de rumores? Recém voltou de lesão? Isso daria aos comentários muito mais sabor e continuidade.
+
+4. Tendência do humor da torcida
+Hoje só vai o valor atual (ex: 62). Poderia ir também a tendência: "caiu 18 pontos nos últimos 3 jogos" ou "em alta há 5 jogos". Comentários diferentes para quem está otimista vs. quem está vendo o clube afundar.
+
+5. Evento de reação cruzada
+Se o post anterior foi sobre um jogador perdendo um gol fácil, o próximo post (mesmo sendo sobre outro assunto) poderia ter um fã mencionando isso de passagem — como acontece na vida real.

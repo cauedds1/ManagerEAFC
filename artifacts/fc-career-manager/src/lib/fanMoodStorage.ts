@@ -32,6 +32,7 @@ export function getFanMood(seasonId: string): number {
 export async function setFanMood(seasonId: string, score: number): Promise<void> {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   sessionSet(fanMoodKey(seasonId), clamped);
+  recordFanMoodSnapshot(seasonId, clamped);
   await putSeasonData(seasonId, "fan_mood", clamped);
 }
 
@@ -159,4 +160,43 @@ export function hydrateFanMoodCache(seasonId: string, data: Record<string, unkno
   if (typeof data["fan_mood"] === "number") {
     sessionSet(fanMoodKey(seasonId), data["fan_mood"]);
   }
+}
+
+const fanMoodHistoryKey = (seasonId: string) => `fc-fan-mood-history-${seasonId}`;
+
+export interface FanMoodSnapshot {
+  score: number;
+  timestamp: number;
+}
+
+export function recordFanMoodSnapshot(seasonId: string, score: number): void {
+  try {
+    const history = getFanMoodHistory(seasonId);
+    history.push({ score, timestamp: Date.now() });
+    localStorage.setItem(fanMoodHistoryKey(seasonId), JSON.stringify(history.slice(-10)));
+  } catch {}
+}
+
+export function getFanMoodHistory(seasonId: string): FanMoodSnapshot[] {
+  try {
+    const raw = localStorage.getItem(fanMoodHistoryKey(seasonId));
+    if (!raw) return [];
+    return JSON.parse(raw) as FanMoodSnapshot[];
+  } catch {
+    return [];
+  }
+}
+
+export function getFanMoodTrend(seasonId: string): string {
+  const history = getFanMoodHistory(seasonId);
+  if (history.length < 3) return "";
+  const recent = history.slice(-6);
+  const first = recent[0].score;
+  const last = recent[recent.length - 1].score;
+  const delta = last - first;
+  if (delta >= 20) return `em forte alta (+${delta} pontos nas últimas ${recent.length} partidas) — torcida cada vez mais animada`;
+  if (delta >= 10) return `em alta (+${delta} pontos nas últimas ${recent.length} partidas) — clima positivo crescente`;
+  if (delta <= -20) return `em forte queda (${delta} pontos nas últimas ${recent.length} partidas) — torcida cada vez mais insatisfeita`;
+  if (delta <= -10) return `em queda (${delta} pontos nas últimas ${recent.length} partidas) — paciência se esgotando`;
+  return "estável (sem variação significativa nas últimas partidas)";
 }

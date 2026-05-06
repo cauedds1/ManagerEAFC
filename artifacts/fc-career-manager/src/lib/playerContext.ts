@@ -197,15 +197,64 @@ export function buildPlayerPerformanceContext(
 
 export function buildPlayerContextString(items: PlayerContextItem[]): string {
   if (items.length === 0) return "";
-  const lines = items.map((p) => {
-    const ovrStr = p.overall != null
-      ? ` | OVR ${p.overall}${p.ovrRelative ? ` (${p.ovrRelative})` : ""}${p.ovrTrend ? `, ${p.ovrTrend}` : ""}`
-      : "";
+
+  const formatPlayer = (p: PlayerContextItem): string => {
+    const ovrStr =
+      p.overall != null
+        ? ` | OVR ${p.overall}${p.ovrRelative ? ` (${p.ovrRelative})` : ""}${p.ovrTrend ? `, ${p.ovrTrend}` : ""}`
+        : "";
     const incStr = p.incidents.length > 0 ? ` | ${p.incidents.join(", ")}` : "";
+    const poorStr =
+      p.consecutivePoorRatings && p.consecutivePoorRatings >= 2
+        ? ` | ${p.consecutivePoorRatings} jogos seguidos mal`
+        : "";
     const displayName = playerDisplayName(p);
-    return `- ${displayName} (${p.position}): forma ${p.form} (avg ${p.avgRating})${ovrStr} | moral: ${p.fanMoral} | humor: ${p.mood} | ${p.goals}G ${p.assists}A${incStr}`;
-  });
-  return lines.join("\n");
+    return `  - ${displayName} (${p.position}): nota ${p.avgRating} [${p.form}]${ovrStr} | moral: ${p.fanMoral} | ${p.goals}G ${p.assists}A${poorStr}${incStr}`;
+  };
+
+  const MIN_APPS = 3;
+  const usedNames = new Set<string>();
+  const sections: string[] = [];
+
+  const topPerformers = [...items]
+    .filter((p) => p.appearances >= MIN_APPS && p.avgRating >= 7.0)
+    .sort((a, b) => b.avgRating - a.avgRating)
+    .slice(0, 5);
+  if (topPerformers.length > 0) {
+    sections.push("🔥 MELHORES EM FORMA (nota alta recente — torcida elogia):");
+    topPerformers.forEach((p) => { sections.push(formatPlayer(p)); usedNames.add(p.name); });
+  }
+
+  const struggling = [...items]
+    .filter((p) => p.appearances >= MIN_APPS && p.avgRating < 6.0 && !usedNames.has(p.name))
+    .sort((a, b) => a.avgRating - b.avgRating)
+    .slice(0, 4);
+  if (struggling.length > 0) {
+    sections.push("\n⚠️ EM MÁ FASE (nota baixa — torcida cobra):");
+    struggling.forEach((p) => { sections.push(formatPlayer(p)); usedNames.add(p.name); });
+  }
+
+  const stars = [...items]
+    .filter(
+      (p) =>
+        p.overall != null &&
+        !usedNames.has(p.name) &&
+        (p.ovrRelative === "estrela do elenco" || p.ovrRelative === "acima da média do elenco"),
+    )
+    .sort((a, b) => (b.overall ?? 0) - (a.overall ?? 0))
+    .slice(0, 3);
+  if (stars.length > 0) {
+    sections.push("\n⭐ ESTRELAS DO ELENCO (maior potencial — torcida conhece e tem expectativa alta):");
+    stars.forEach((p) => { sections.push(formatPlayer(p)); usedNames.add(p.name); });
+  }
+
+  const others = items.filter((p) => !usedNames.has(p.name)).slice(0, 5);
+  if (others.length > 0) {
+    sections.push("\nDEMAIS DESTAQUES:");
+    others.forEach((p) => sections.push(formatPlayer(p)));
+  }
+
+  return sections.join("\n");
 }
 
 export function buildSquadOvrContext(

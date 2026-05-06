@@ -11,6 +11,8 @@ import { fetchPortals } from "@/lib/customPortalStorage";
 import { getPosts, addPost, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
 import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext } from "@/lib/playerContext";
 import { getAiHeaders } from "@/lib/apiStorage";
+import { getFanPersonas, updatePersonaComment } from "@/lib/fanPersonaStorage";
+import { getFanMoodTrend } from "@/lib/fanMoodStorage";
 
 function rumorStateKey(seasonId: string): string {
   return `fc-rumor-state-${seasonId}`;
@@ -104,6 +106,26 @@ function pickPortalForEvent(
   return portals[Math.floor(Math.random() * portals.length)];
 }
 
+function buildRecentCommentsContext(
+  seasonId: string,
+  maxPosts = 5,
+  maxPerPost = 2,
+): Array<{ postTitle: string; comment: string; username: string }> {
+  const posts = getPosts(seasonId).slice(0, maxPosts);
+  const result: Array<{ postTitle: string; comment: string; username: string }> = [];
+  for (const post of posts) {
+    const top = [...post.comments].sort((a, b) => b.likes - a.likes).slice(0, maxPerPost);
+    for (const c of top) {
+      result.push({
+        postTitle: post.title ?? post.category,
+        comment: c.content.slice(0, 140),
+        username: c.displayName,
+      });
+    }
+  }
+  return result;
+}
+
 export function buildTeamFormContext(allMatches: MatchRecord[], currentMatch?: MatchRecord): string {
   const others = allMatches
     .filter((m) => !currentMatch || m.id !== currentMatch.id)
@@ -177,6 +199,9 @@ export async function runAutoNews(
       }));
 
     const headers = getAiHeaders();
+    const personas = getFanPersonas(careerId);
+    const fanMoodTrend = getFanMoodTrend(seasonId);
+    const recentCommentsData = buildRecentCommentsContext(seasonId);
 
     for (let i = 0; i < top.length; i++) {
       const event = top[i];
@@ -213,6 +238,9 @@ export async function runAutoNews(
                 tone: selectedPortal.tone,
               }
             : undefined,
+          fanMoodTrend: fanMoodTrend || undefined,
+          recentCommentsContext: recentCommentsData.length > 0 ? recentCommentsData : undefined,
+          fanPersonas: personas.length > 0 ? personas.map((p) => ({ username: p.username, displayName: p.displayName, personality: p.personality, trait: p.trait, recentComment: p.recentComment, recentPostTitle: p.recentPostTitle })) : undefined,
           lang: (typeof localStorage !== "undefined" ? localStorage.getItem("fc_lang") : null) ?? "pt",
         };
 
@@ -258,6 +286,12 @@ export async function runAutoNews(
         };
 
         addPost(seasonId, post);
+        for (const comment of post.comments) {
+          const matched = personas.find((p) => p.username === comment.username);
+          if (matched) {
+            updatePersonaComment(careerId, matched.username, comment.content, post.title ?? post.category ?? "notícia");
+          }
+        }
         markEventHandled(seasonId, event.key);
         if (onNewPost) onNewPost(post);
 
@@ -424,6 +458,9 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       : null;
 
     const headers = getAiHeaders();
+    const rumorPersonas = getFanPersonas(careerId);
+    const rumorFanMoodTrend = getFanMoodTrend(seasonId);
+    const rumorRecentCommentsData = buildRecentCommentsContext(seasonId);
 
     const body: Record<string, unknown> = {
       clubName,
@@ -437,6 +474,9 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       squadPositionNeeds: squadPositionNeeds || undefined,
       fanMoodScore: fanMoodScore ?? undefined,
       fanMoodLabel: fanMoodLabel ?? undefined,
+      fanMoodTrend: rumorFanMoodTrend || undefined,
+      recentCommentsContext: rumorRecentCommentsData.length > 0 ? rumorRecentCommentsData : undefined,
+      fanPersonas: rumorPersonas.length > 0 ? rumorPersonas.map((p) => ({ username: p.username, displayName: p.displayName, personality: p.personality, trait: p.trait, recentComment: p.recentComment, recentPostTitle: p.recentPostTitle })) : undefined,
       customPortal: selectedPortal
         ? { id: selectedPortal.id, name: selectedPortal.name, description: selectedPortal.description, tone: selectedPortal.tone }
         : undefined,
@@ -485,6 +525,12 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
     };
 
     addPost(seasonId, post);
+    for (const comment of post.comments) {
+      const matched = rumorPersonas.find((p) => p.username === comment.username);
+      if (matched) {
+        updatePersonaComment(careerId, matched.username, comment.content, post.title ?? "rumor");
+      }
+    }
     setLastRumorMatchCount(seasonId, matchCount);
     if (onNewPost) onNewPost(post);
   } catch (err) {
