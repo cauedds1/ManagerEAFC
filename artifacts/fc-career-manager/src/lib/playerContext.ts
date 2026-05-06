@@ -2,6 +2,8 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import type { FanMoral, Mood, PlayerOverride, PlayerSeasonStats } from "@/types/playerStats";
 import type { MatchRecord } from "@/types/match";
+import type { PlayerHistoricalRecord } from "./playerHistoryStorage";
+import { buildPlayerLegacyLine } from "./playerHistoryStorage";
 
 function avgRatings(ratings: number[]): number {
   if (ratings.length === 0) return 6.5;
@@ -195,7 +197,10 @@ export function buildPlayerPerformanceContext(
   return items.slice(0, 15);
 }
 
-export function buildPlayerContextString(items: PlayerContextItem[]): string {
+export function buildPlayerContextString(
+  items: PlayerContextItem[],
+  playerHistory?: Record<string, PlayerHistoricalRecord>,
+): string {
   if (items.length === 0) return "";
 
   const formatPlayer = (p: PlayerContextItem): string => {
@@ -209,7 +214,15 @@ export function buildPlayerContextString(items: PlayerContextItem[]): string {
         ? ` | ${p.consecutivePoorRatings} jogos seguidos mal`
         : "";
     const displayName = playerDisplayName(p);
-    return `  - ${displayName} (${p.position}): nota ${p.avgRating} [${p.form}]${ovrStr} | moral: ${p.fanMoral} | ${p.goals}G ${p.assists}A${poorStr}${incStr}`;
+    let line = `  - ${displayName} (${p.position}): nota ${p.avgRating} [${p.form}]${ovrStr} | moral: ${p.fanMoral} | ${p.goals}G ${p.assists}A${poorStr}${incStr}`;
+    if (playerHistory) {
+      const record = playerHistory[p.name];
+      if (record && record.seasons.length > 0) {
+        const legacy = buildPlayerLegacyLine(record, p.goals, p.avgRating);
+        if (legacy) line += `\n${legacy}`;
+      }
+    }
+    return line;
   };
 
   const MIN_APPS = 3;

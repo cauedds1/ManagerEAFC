@@ -13,6 +13,8 @@ import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrC
 import { getAiHeaders } from "@/lib/apiStorage";
 import { getFanPersonas, updatePersonaComment } from "@/lib/fanPersonaStorage";
 import { getFanMoodTrend } from "@/lib/fanMoodStorage";
+import { getPlayerHistory, buildClubRecordsContext, recordSeasonEnd } from "@/lib/playerHistoryStorage";
+import type { PlayerEndOfSeasonStats } from "@/lib/playerHistoryStorage";
 
 function rumorStateKey(seasonId: string): string {
   return `fc-rumor-state-${seasonId}`;
@@ -157,6 +159,8 @@ export async function runAutoNews(
     const seasonPlayerStats = getAllPlayerStats(seasonId);
     const customPortals = await fetchPortals(careerId);
     const allOverrides = getAllPlayerOverrides(careerId);
+    const playerHistory = getPlayerHistory(careerId);
+    const clubRecordsCtx = buildClubRecordsContext(careerId);
 
     const allEvents = detectMatchEvents({
       newMatch,
@@ -179,6 +183,7 @@ export async function runAutoNews(
 
     const playerContextStr = buildPlayerContextString(
       buildPlayerPerformanceContext(seasonId, allPlayers, careerId),
+      playerHistory,
     );
 
     const squadOvrContext = buildSquadOvrContext(allPlayers, allOverrides);
@@ -241,6 +246,7 @@ export async function runAutoNews(
           fanMoodTrend: fanMoodTrend || undefined,
           recentCommentsContext: recentCommentsData.length > 0 ? recentCommentsData : undefined,
           fanPersonas: personas.length > 0 ? personas.map((p) => ({ username: p.username, displayName: p.displayName, personality: p.personality, trait: p.trait, recentComment: p.recentComment, recentPostTitle: p.recentPostTitle })) : undefined,
+          clubRecordsContext: clubRecordsCtx || undefined,
           lang: (typeof localStorage !== "undefined" ? localStorage.getItem("fc_lang") : null) ?? "pt",
         };
 
@@ -437,8 +443,11 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
   if (Math.random() >= 0.30) return;
 
   try {
+    const rumorPlayerHistory = getPlayerHistory(careerId);
+    const rumorClubRecordsCtx = buildClubRecordsContext(careerId);
     const playerContextStr = buildPlayerContextString(
       buildPlayerPerformanceContext(seasonId, allPlayers, careerId),
+      rumorPlayerHistory,
     );
 
     const positionCounts: Record<string, number> = {};
@@ -477,6 +486,7 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       fanMoodTrend: rumorFanMoodTrend || undefined,
       recentCommentsContext: rumorRecentCommentsData.length > 0 ? rumorRecentCommentsData : undefined,
       fanPersonas: rumorPersonas.length > 0 ? rumorPersonas.map((p) => ({ username: p.username, displayName: p.displayName, personality: p.personality, trait: p.trait, recentComment: p.recentComment, recentPostTitle: p.recentPostTitle })) : undefined,
+      clubRecordsContext: rumorClubRecordsCtx || undefined,
       customPortal: selectedPortal
         ? { id: selectedPortal.id, name: selectedPortal.name, description: selectedPortal.description, tone: selectedPortal.tone }
         : undefined,
@@ -535,5 +545,38 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
     if (onNewPost) onNewPost(post);
   } catch (err) {
     console.error("[autoNews] Erro em runRumorNews:", err instanceof Error ? err.message : err);
+  }
+}
+
+export function runSeasonEndRecording(
+  careerId: string,
+  seasonId: string,
+  seasonName: string,
+  allPlayers: SquadPlayer[],
+): void {
+  try {
+    const seasonStats = getAllPlayerStats(seasonId);
+    const statsForHistory: Record<string, PlayerEndOfSeasonStats> = {};
+    for (const player of allPlayers) {
+      const stats = seasonStats[player.id];
+      if (!stats) continue;
+      const appearances = (stats.matchesAsStarter ?? 0) + (stats.matchesAsSubstitute ?? 0);
+      const ratings = stats.recentRatings ?? [];
+      const avgRating =
+        ratings.length > 0
+          ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
+          : 6.5;
+      statsForHistory[player.name ?? String(player.id)] = {
+        goals: stats.goals ?? 0,
+        assists: stats.assists ?? 0,
+        appearances,
+        avgRating,
+        position: player.position,
+      };
+    }
+    recordSeasonEnd(careerId, seasonId, seasonName, statsForHistory);
+    console.info(`[autoNews] Histórico da temporada "${seasonName}" registrado.`);
+  } catch (err) {
+    console.error("[autoNews] Erro em runSeasonEndRecording:", err instanceof Error ? err.message : err);
   }
 }

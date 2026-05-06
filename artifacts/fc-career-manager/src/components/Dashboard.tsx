@@ -35,7 +35,7 @@ import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { getLeaguePosition, setLeaguePosition, type LeaguePosition } from "@/lib/leagueStorage";
 import { InitialContextBanner } from "./InitialContextBanner";
-import { runAutoNews, runRumorNews, runPromotionRelegationNews, leagueTierLevel } from "@/lib/autoNewsService";
+import { runAutoNews, runRumorNews, runPromotionRelegationNews, runSeasonEndRecording, leagueTierLevel } from "@/lib/autoNewsService";
 import { getAutoNewsEnabled } from "@/lib/autoNewsPreference";
 import type { NewsPost, NewsSource, NewsCategory } from "@/types/noticias";
 import type { BoardMember, DiretoriaMessage } from "@/types/diretoria";
@@ -1877,6 +1877,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         } else {
           setSeasonObjectives([]);
         }
+
+        const endingSeasonLabel = seasons.find((s) => s.id === activeSeasonId)?.label ?? "Temporada Anterior";
+        runSeasonEndRecording(career.id, activeSeasonId, endingSeasonLabel, allPlayers);
 
         if (oldLeague && newLeague && oldLeague !== newLeague && leagueTierLevel(oldLeague) !== leagueTierLevel(newLeague) && getPlanLimits(userPlan).autoNewsEnabled && getAutoNewsEnabled(career.id)) {
           setTimeout(() => {
