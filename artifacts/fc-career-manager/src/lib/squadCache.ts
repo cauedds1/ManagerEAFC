@@ -3,6 +3,12 @@ const BASE_CACHE_PREFIX = "fc-career-manager-squad-";
 const CACHE_PREFIX = `${BASE_CACHE_PREFIX}${CACHE_VERSION}-`;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+let _allCachedPlayersMemCache: SquadPlayer[] | null = null;
+
+function invalidateAllCachedPlayers(): void {
+  _allCachedPlayersMemCache = null;
+}
+
 export type PositionGroup = "Goalkeeper" | "Defender" | "Midfielder" | "Attacker";
 
 export type PositionPtBr = "GOL" | "DEF" | "MID" | "ATA";
@@ -110,6 +116,7 @@ function readLocalCache(teamId: number, clubName: string, ignoreTtl = false): Sq
 function writeLocalCache(teamId: number, clubName: string, result: SquadResult): void {
   try {
     localStorage.setItem(getCacheKey(teamId, clubName), JSON.stringify(result));
+    invalidateAllCachedPlayers();
   } catch {}
 }
 
@@ -146,6 +153,7 @@ async function readDbSquad(teamId: number): Promise<DbSquadOutcome> {
 
 export function clearSquadCache(teamId: number, clubName = ""): void {
   localStorage.removeItem(getCacheKey(teamId, clubName));
+  invalidateAllCachedPlayers();
 }
 
 export function clearAllSquadCaches(): void {
@@ -155,6 +163,7 @@ export function clearAllSquadCaches(): void {
     if (k && k.startsWith(BASE_CACHE_PREFIX)) keys.push(k);
   }
   for (const k of keys) localStorage.removeItem(k);
+  invalidateAllCachedPlayers();
 }
 
 export async function fetchSquadFromBackend(teamId: number): Promise<SquadResult | null> {
@@ -224,6 +233,7 @@ export function ageSquadInCache(teamId: number, clubName: string): void {
     if (!Array.isArray(data.players)) return;
     data.players = data.players.map((p) => ({ ...p, age: p.age + 1 }));
     localStorage.setItem(key, JSON.stringify(data));
+    invalidateAllCachedPlayers();
   } catch {}
 }
 
@@ -253,14 +263,21 @@ export function consolidateSquadForNewSeason(
       cachedAt: Date.now(),
     };
     localStorage.setItem(key, JSON.stringify(consolidated));
+    invalidateAllCachedPlayers();
   } catch {}
 }
 
 /**
  * Returns all players from every squad cached in localStorage,
  * deduplicated by player ID and sorted by name.
+ *
+ * Result is cached in memory and only re-read from localStorage when
+ * squad data is actually written/changed, preventing expensive repeated
+ * full localStorage scans on every React render cycle.
  */
 export function getAllCachedPlayers(): SquadPlayer[] {
+  if (_allCachedPlayersMemCache !== null) return _allCachedPlayersMemCache;
+
   const seen = new Set<number>();
   const all: SquadPlayer[] = [];
   try {
@@ -280,5 +297,7 @@ export function getAllCachedPlayers(): SquadPlayer[] {
       }
     }
   } catch {}
-  return all.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+  _allCachedPlayersMemCache = all.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  return _allCachedPlayersMemCache;
 }
