@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
+import { VitePWA } from "vite-plugin-pwa";
+
 const port = Number(process.env.PORT ?? 3000);
 const basePath = process.env.BASE_PATH || "/";
 const isReplit = process.env.REPL_ID !== undefined;
@@ -26,6 +28,103 @@ export default defineConfig({
           ),
         ]
       : []),
+    VitePWA({
+      registerType: "autoUpdate",
+      injectRegister: "auto",
+      includeAssets: [
+        "favicon.svg",
+        "apple-touch-icon.png",
+        "logo.png",
+        "pwa-192.png",
+        "pwa-512.png",
+      ],
+      manifest: {
+        name: "FC Career Manager",
+        short_name: "FC Career",
+        description: "Gerencie sua carreira no FC com estatísticas, elenco e notícias.",
+        theme_color: "#0a0814",
+        background_color: "#0a0814",
+        display: "standalone",
+        orientation: "portrait",
+        scope: "/",
+        start_url: "/",
+        icons: [
+          {
+            src: "/pwa-192.png",
+            sizes: "192x192",
+            type: "image/png",
+          },
+          {
+            src: "/pwa-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
+          },
+        ],
+      },
+      workbox: {
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin\//],
+        globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,ico,woff,woff2}"],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "google-fonts-stylesheets",
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "google-fonts-webfonts",
+              expiration: {
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/media\.api-sports\.io\/.*/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "team-logos",
+              expiration: {
+                maxEntries: 1000,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            urlPattern: /\/api\/(noticias\/generate|noticias\/ai-usage|auth\/login|auth\/register|auth\/me|auth\/logout|sync)/,
+            handler: "NetworkOnly",
+          },
+          {
+            urlPattern: /\/api\//,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "api-responses",
+              expiration: {
+                maxEntries: 150,
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
+      },
+      devOptions: {
+        enabled: false,
+      },
+    }),
   ],
   resolve: {
     alias: {
