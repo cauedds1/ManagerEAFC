@@ -192,8 +192,8 @@
   border-width: 1px;
   border-style: solid;
   border-color: var(--surface-border, rgba(255,255,255,0.1));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .glass-hover:hover {

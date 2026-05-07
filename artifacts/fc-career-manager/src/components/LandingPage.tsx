@@ -235,6 +235,8 @@ function ParticleCanvas() {
     if (!ctx) return;
 
     let raf: number;
+    let lastTs = 0;
+    const FRAME_INTERVAL = 1000 / 30;
     const resize = () => {
       canvas.width  = canvas.offsetWidth;
       canvas.height = canvas.offsetHeight;
@@ -242,7 +244,8 @@ function ParticleCanvas() {
     resize();
     window.addEventListener("resize", resize);
 
-    const N = 45;
+    const N = 28;
+    const CONNECT_DIST = 110;
     const particles = Array.from({ length: N }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -252,7 +255,11 @@ function ParticleCanvas() {
       gold: Math.random() > 0.5,
     }));
 
-    const draw = () => {
+    const draw = (ts: number) => {
+      raf = requestAnimationFrame(draw);
+      if (ts - lastTs < FRAME_INTERVAL) return;
+      lastTs = ts;
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const mx = mouseRef.current.x;
       const my = mouseRef.current.y;
@@ -284,8 +291,8 @@ function ParticleCanvas() {
           const dx = particles[i].x - particles[j].x;
           const dy = particles[i].y - particles[j].y;
           const d  = Math.sqrt(dx * dx + dy * dy);
-          if (d < 135) {
-            const alpha = (1 - d / 135) * 0.25;
+          if (d < CONNECT_DIST) {
+            const alpha = (1 - d / CONNECT_DIST) * 0.25;
             ctx.beginPath();
             ctx.moveTo(particles[i].x, particles[i].y);
             ctx.lineTo(particles[j].x, particles[j].y);
@@ -298,7 +305,6 @@ function ParticleCanvas() {
           }
         }
       }
-      raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
 
