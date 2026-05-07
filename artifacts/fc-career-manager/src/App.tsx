@@ -1,13 +1,14 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
-import { CareerSelection } from "@/components/CareerSelection";
-import { CreateCareerWizard } from "@/components/CreateCareerWizard";
-import { Dashboard } from "@/components/Dashboard";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
-import { LandingPage } from "@/components/LandingPage";
-import { AuthPage } from "@/components/AuthPage";
-import { WelcomeScreen } from "@/components/WelcomeScreen";
+
+const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
+const AuthPage = lazy(() => import("@/components/AuthPage").then(m => ({ default: m.AuthPage })));
+const CareerSelection = lazy(() => import("@/components/CareerSelection").then(m => ({ default: m.CareerSelection })));
+const CreateCareerWizard = lazy(() => import("@/components/CreateCareerWizard").then(m => ({ default: m.CreateCareerWizard })));
+const Dashboard = lazy(() => import("@/components/Dashboard").then(m => ({ default: m.Dashboard })));
+const WelcomeScreen = lazy(() => import("@/components/WelcomeScreen").then(m => ({ default: m.WelcomeScreen })));
 import { applyTheme, resetTheme, extractColorsFromImage } from "@/lib/themeManager";
 import { getClubColors } from "@/lib/clubColors";
 import { APIFOOTBALL_TO_FC26_NAME } from "@/lib/footballApiMap";
@@ -992,6 +993,11 @@ export default function App() {
   return (
     <>
       <AnimatedBackground />
+      <Suspense fallback={
+        <div className="h-full flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #8B5CF6)", borderTopColor: "transparent" }} />
+        </div>
+      }>
       {isImpersonating && (
         <ImpersonationBanner userName={impersonatedUserName} onEnd={handleEndImpersonation} />
       )}
@@ -1067,6 +1073,7 @@ export default function App() {
           <span className="text-white font-bold text-sm">Plano ativado com sucesso!</span>
         </div>
       )}
+      </Suspense>
     </>
   );
 }
