@@ -407,6 +407,10 @@ function TransferCard({
 }) {
   const [lang] = useLang();
   const t = TRANSFERENCIAS[lang];
+  const [showPermanentModal, setShowPermanentModal] = useState(false);
+  const [permanentFee, setPermanentFee] = useState("");
+  const [permanentSalary, setPermanentSalary] = useState("");
+  const [permanentYears, setPermanentYears] = useState("3");
 
   const migratedPosKey = migratePositionOverride(transfer.playerPositionPtBr) ?? "MID";
   const pos = POS_STYLE[migratedPosKey] ?? POS_STYLE.MID;
@@ -590,14 +594,132 @@ function TransferCard({
                 onClick={() => onLoanAction(transfer.id, { loanEnded: true })}
               />
             ) : transfer.loanDirection === "entrada" ? (
-              <LoanActionButton
-                label={t.btnEndLoan}
-                color="amber"
-                onClick={() => onLoanAction(transfer.id, { loanEnded: true })}
-              />
+              <>
+                <LoanActionButton
+                  label={t.btnEndLoan}
+                  color="amber"
+                  onClick={() => onLoanAction(transfer.id, { loanEnded: true })}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPermanentModal(true)}
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all hover:opacity-80 active:scale-95 flex-shrink-0"
+                  style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#86efac" }}
+                >
+                  {t.btnMakePermanent}
+                </button>
+              </>
             ) : null
           )}
         </div>
+
+        {showPermanentModal && createPortal(
+          <div className="fixed inset-0 z-[300] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0"
+              style={{ background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)" }}
+              onClick={() => setShowPermanentModal(false)}
+            />
+            <div
+              className="relative w-full max-w-sm rounded-3xl overflow-hidden flex flex-col p-6 gap-5"
+              style={{ background: "var(--app-bg-lighter)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                  style={{ background: "rgba(34,197,94,0.15)" }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="#86efac" strokeWidth={2} className="w-5 h-5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <p className="text-white font-bold text-sm">{t.modalMakePermanentTitle}</p>
+                  <p className="text-white/40 text-xs">{transfer.playerName}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-white/50 text-xs font-semibold">{t.modalMakePermanentFeeLabel}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={permanentFee}
+                    onChange={(e) => setPermanentFee(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl px-3 py-2 text-sm text-white/80 outline-none"
+                    style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-white/50 text-xs font-semibold">{t.modalMakePermanentSalaryLabel}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={permanentSalary}
+                    onChange={(e) => setPermanentSalary(e.target.value)}
+                    placeholder="0"
+                    className="w-full rounded-xl px-3 py-2 text-sm text-white/80 outline-none"
+                    style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-white/50 text-xs font-semibold">{t.modalMakePermanentYearsLabel}</label>
+                  <div className="flex gap-2">
+                    {[1, 2, 3, 4, 5].map((y) => (
+                      <button
+                        key={y}
+                        type="button"
+                        onClick={() => setPermanentYears(String(y))}
+                        className="flex-1 py-1.5 rounded-xl text-xs font-bold transition-all"
+                        style={
+                          permanentYears === String(y)
+                            ? { background: "rgba(34,197,94,0.2)", border: "1px solid rgba(34,197,94,0.4)", color: "#86efac" }
+                            : { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.4)" }
+                        }
+                      >
+                        {y}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowPermanentModal(false)}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all hover:opacity-80"
+                  style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+                >
+                  {lang === "pt" ? "Cancelar" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!onLoanAction) return;
+                    onLoanAction(transfer.id, {
+                      type: "compra",
+                      loanDirection: undefined,
+                      loanEnded: undefined,
+                      loanDuration: undefined,
+                      fee: permanentFee ? parseFloat(permanentFee) : 0,
+                      salary: permanentSalary ? parseFloat(permanentSalary) : 0,
+                      contractYears: permanentYears ? parseInt(permanentYears) : 3,
+                    });
+                    setShowPermanentModal(false);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all hover:opacity-80"
+                  style={{ background: "rgba(34,197,94,0.18)", border: "1px solid rgba(34,197,94,0.3)", color: "#86efac" }}
+                >
+                  {t.modalMakePermanentConfirm}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
         {transfer.tradePlayerName && (
           <div className="flex items-center gap-1.5 mt-1.5">

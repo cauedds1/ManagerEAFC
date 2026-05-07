@@ -4,6 +4,7 @@ import type { FanMoral, Mood, PlayerOverride, PlayerSeasonStats } from "@/types/
 import type { MatchRecord } from "@/types/match";
 import type { PlayerHistoricalRecord } from "./playerHistoryStorage";
 import { buildPlayerLegacyLine } from "./playerHistoryStorage";
+import type { TransferRecord } from "@/types/transfer";
 
 function avgRatings(ratings: number[]): number {
   if (ratings.length === 0) return 6.5;
@@ -304,6 +305,48 @@ function recentAvgRating(stats: PlayerSeasonStats | undefined, last = 5): number
   if (!stats?.recentRatings?.length) return null;
   const slice = stats.recentRatings.slice(-last);
   return Math.round((slice.reduce((a, b) => a + b, 0) / slice.length) * 10) / 10;
+}
+
+export function buildLoanContextString(transfers: TransferRecord[]): string {
+  const activeLoans = transfers.filter((t) => t.type === "emprestimo" && !t.loanEnded && !t.windowPending);
+  const incomingLoans = activeLoans.filter((t) => t.loanDirection === "entrada");
+  const outgoingLoans = activeLoans.filter((t) => t.loanDirection === "saida");
+
+  if (incomingLoans.length === 0 && outgoingLoans.length === 0) return "";
+
+  const lines: string[] = [
+    "SITUAÇÃO DE EMPRÉSTIMOS NO ELENCO (CRÍTICO — leia antes de mencionar qualquer jogador emprestado):",
+  ];
+
+  if (incomingLoans.length > 0) {
+    lines.push("\nEmprestados AO clube (pertencem ao clube de origem — voltarão ao final do empréstimo a menos que o clube exerça a opção de compra):");
+    for (const t of incomingLoans) {
+      const dur = t.loanDuration ? `, duração: ${t.loanDuration}` : "";
+      const club = t.fromClub ? `, origem: ${t.fromClub}` : "";
+      lines.push(`  - ${t.playerName} (${t.playerPositionPtBr})${club}${dur}`);
+    }
+    lines.push(
+      "\n  ⚠️ REGRA NARRATIVA OBRIGATÓRIA para estes jogadores: NUNCA os trate como permanentes do elenco." +
+      " Use linguagem como: \"emprestado pelo [clube de origem]\", \"ao fim do período de empréstimo\"," +
+      " \"caso o clube exerça a opção de compra\", \"retorno ao [clube de origem]\"." +
+      " Se mencionar possível saída, diga \"ao fim do empréstimo\" ou \"caso o clube não ative a opção de compra\" — NUNCA apenas \"saída\" ou \"transfer\".",
+    );
+  }
+
+  if (outgoingLoans.length > 0) {
+    lines.push("\nCedidos POR empréstimo pelo clube (pertencem ao clube mas atuam em outro time temporariamente):");
+    for (const t of outgoingLoans) {
+      const dur = t.loanDuration ? `, duração: ${t.loanDuration}` : "";
+      const club = t.toClub ? `, destino: ${t.toClub}` : "";
+      lines.push(`  - ${t.playerName} (${t.playerPositionPtBr})${club}${dur}`);
+    }
+    lines.push(
+      "\n  ℹ️ Estes jogadores pertencem ao clube mas não estão no dia a dia." +
+      " Ao mencionar possível retorno ou saída definitiva, use linguagem de empréstimo.",
+    );
+  }
+
+  return lines.join("\n");
 }
 
 export function buildStartingXIContext(

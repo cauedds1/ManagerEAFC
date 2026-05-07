@@ -2223,6 +2223,12 @@ export const TRANSFERENCIAS: Record<Lang, Record<string, string>> = {
     // Loan action buttons
     btnRecallLoan: "Chamar de volta",
     btnEndLoan: "Fim do empréstimo",
+    btnMakePermanent: "Exercer opção de permanência",
+    modalMakePermanentTitle: "Tornar contratação permanente",
+    modalMakePermanentFeeLabel: "Valor da contratação (M€)",
+    modalMakePermanentSalaryLabel: "Salário semanal (k€)",
+    modalMakePermanentYearsLabel: "Anos de contrato",
+    modalMakePermanentConfirm: "Confirmar permanência",
     // Financial display
     wagePerWeek: "k/sem",
     freeLabel: "Grátis",
@@ -2389,6 +2395,12 @@ export const TRANSFERENCIAS: Record<Lang, Record<string, string>> = {
     // Loan action buttons
     btnRecallLoan: "Recall",
     btnEndLoan: "End loan",
+    btnMakePermanent: "Make permanent",
+    modalMakePermanentTitle: "Make permanent signing",
+    modalMakePermanentFeeLabel: "Transfer fee (M)",
+    modalMakePermanentSalaryLabel: "Weekly wage (k)",
+    modalMakePermanentYearsLabel: "Contract years",
+    modalMakePermanentConfirm: "Confirm signing",
     // Financial display
     wagePerWeek: "k/wk",
     freeLabel: "Free",

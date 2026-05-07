@@ -9,7 +9,8 @@ import { wasEventHandled, markEventHandled } from "@/lib/autoNewsStorage";
 import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { fetchPortals } from "@/lib/customPortalStorage";
 import { getPosts, addPost, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
-import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext } from "@/lib/playerContext";
+import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext, buildLoanContextString } from "@/lib/playerContext";
+import type { TransferRecord } from "@/types/transfer";
 import { getAiHeaders } from "@/lib/apiStorage";
 import { getFanPersonas, updatePersonaComment } from "@/lib/fanPersonaStorage";
 import { getFanMoodTrend } from "@/lib/fanMoodStorage";
@@ -68,6 +69,7 @@ export interface RumorContext {
   backstory?: string;
   allMatches: MatchRecord[];
   allPlayers: SquadPlayer[];
+  transfers?: TransferRecord[];
   customPortals: CustomPortal[];
   fanMoodScore?: number;
   fanMoodLabel?: string;
@@ -87,6 +89,7 @@ export interface AutoNewsContext {
   backstory?: string;
   allMatches: MatchRecord[];
   allPlayers: SquadPlayer[];
+  transfers?: TransferRecord[];
   leaguePosition: LeaguePosition | null;
   rivals?: string[];
   fanMoodScore?: number;
@@ -154,7 +157,7 @@ export async function runAutoNews(
   ctx: AutoNewsContext,
 ): Promise<void> {
   try {
-    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
+    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
 
     const seasonPlayerStats = getAllPlayerStats(seasonId);
     const customPortals = await fetchPortals(careerId);
@@ -186,6 +189,7 @@ export async function runAutoNews(
       playerHistory,
     );
 
+    const loanContextStr = buildLoanContextString(transfers ?? []);
     const squadOvrContext = buildSquadOvrContext(allPlayers, allOverrides);
     const teamFormContext = buildTeamFormContext(allMatches, newMatch);
     const startingXIContext = buildStartingXIContext(allMatches, newMatch, allPlayers, seasonPlayerStats, allOverrides);
@@ -226,6 +230,7 @@ export async function runAutoNews(
           clubDescription: clubDescription || undefined,
           projeto: projeto || undefined,
           backstory: backstory || undefined,
+          loanContext: loanContextStr || undefined,
           playersContext: playerContextStr || undefined,
           squadOvrContext: squadOvrContext || undefined,
           teamFormContext: teamFormContext || undefined,
@@ -431,7 +436,7 @@ export async function runPromotionRelegationNews(ctx: PromotionRelegationContext
 }
 
 export async function runRumorNews(ctx: RumorContext): Promise<void> {
-  const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubDescription, projeto, backstory, allMatches, allPlayers, customPortals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
+  const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, customPortals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
 
   const matchCount = allMatches.length;
   if (matchCount < 2) return;
@@ -449,6 +454,7 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       buildPlayerPerformanceContext(seasonId, allPlayers, careerId),
       rumorPlayerHistory,
     );
+    const rumorLoanContextStr = buildLoanContextString(transfers ?? []);
 
     const positionCounts: Record<string, number> = {};
     for (const p of allPlayers) {
@@ -479,6 +485,7 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       clubDescription: clubDescription || undefined,
       projeto: projeto || undefined,
       backstory: backstory || undefined,
+      loanContext: rumorLoanContextStr || undefined,
       playersContext: playerContextStr || undefined,
       squadPositionNeeds: squadPositionNeeds || undefined,
       fanMoodScore: fanMoodScore ?? undefined,

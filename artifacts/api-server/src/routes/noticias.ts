@@ -60,6 +60,7 @@ interface GenerateNoticiaBody {
   recentCommentsContext?: Array<{ postTitle: string; comment: string; username: string }>;
   fanPersonas?: Array<{ username: string; displayName: string; personality: string; trait: string; recentComment?: string; recentPostTitle?: string }>;
   clubRecordsContext?: string;
+  loanContext?: string;
 }
 
 function langInstruction(lang?: string): string {
@@ -336,7 +337,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     description, clubName, season, source, category,
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
     clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, fanMoodScore, fanMoodLabel,
-    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext,
+    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext,
     matchPlayerContext, attachedMatchContext, currentCompetitions, backstory, lang,
   } = req.body as GenerateNoticiaBody;
 
@@ -385,6 +386,10 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
 
   const historicalSection = historicalContext?.trim()
     ? `\n\nHISTÓRICO DO CLUBE (use para dar profundidade narrativa quando relevante — ex: comemorações de recorde, comparações com temporadas anteriores, saudosismo de torcedores):\n${historicalContext.trim()}`
+    : "";
+
+  const loanSection = loanContext?.trim()
+    ? `\n\n${loanContext.trim()}`
     : "";
 
   const attachedMatchSection = attachedMatchContext?.trim()
@@ -476,7 +481,7 @@ Use linguagem informal, autêntica, com gírias do futebol. Seja criativo e espe
 O time é ${clubName}${season ? ` (temporada ${season})` : ""}.
 O portal que publica é ${portalName} (${portalHandle}).
 Semente de unicidade: ${uniqueSeed} — use ela para garantir que este post seja diferente de qualquer outro.
-REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${playersSection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
+REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${playersSection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
 
   const commentPersonalitiesRule = isGlobalPortal
     ? `AUDIÊNCIA DOS COMENTÁRIOS — portal global com seguidores de TODO o mundo e de VÁRIOS clubes:
@@ -760,6 +765,7 @@ interface GenerateRumorBody {
   recentCommentsContext?: Array<{ postTitle: string; comment: string; username: string }>;
   fanPersonas?: Array<{ username: string; displayName: string; personality: string; trait: string; recentComment?: string; recentPostTitle?: string }>;
   clubRecordsContext?: string;
+  loanContext?: string;
 }
 
 router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, res) => {
@@ -778,7 +784,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
   const {
     clubName, season, clubLeague, clubDescription, projeto, backstory,
     playersContext, squadPositionNeeds, customPortal, fanMoodScore, fanMoodLabel, currentCompetitions,
-    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, lang,
+    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, lang,
   } = req.body as GenerateRumorBody;
 
   if (!clubName?.trim()) {
@@ -816,6 +822,10 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
     ? `\n\nPOSIÇÕES COM LACUNA NO ELENCO (possíveis alvos de sondagem):\n${squadPositionNeeds.trim()}`
     : "";
 
+  const rumorLoanSection = loanContext?.trim()
+    ? `\n\n${loanContext.trim()}`
+    : "";
+
   const rumorFanMoodSection = (fanMoodScore !== undefined && fanMoodLabel)
     ? buildFanMoodSection(clubName, fanMoodLabel, fanMoodScore)
     : "";
@@ -828,7 +838,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
 Você escreve posts de RUMORES de transferência no estilo das redes sociais — boato, especulação, bastidores.
 Clube: ${clubName}${season ? ` (temporada ${season})` : ""}${leagueSection}${competitionsSection}${descSection}${projectSection}${backstorySection}
 Portal: ${portalName} (${portalHandle})
-Semente de unicidade: ${uniqueSeed}${playersSection}${needsSection}${rumorRecentCommentsSection}${rumorPersonasSection}${rumorClubRecordsSection}${rumorFanMoodTrendSection}${rumorFanMoodSection}${customPortalSection}${langInstruction(lang)}`;
+Semente de unicidade: ${uniqueSeed}${rumorLoanSection}${playersSection}${needsSection}${rumorRecentCommentsSection}${rumorPersonasSection}${rumorClubRecordsSection}${rumorFanMoodTrendSection}${rumorFanMoodSection}${customPortalSection}${langInstruction(lang)}`;
 
   const rumorTypes = [
     `Um clube estrangeiro está monitorando um dos jogadores em destaque do ${shortClub}`,
