@@ -1,4 +1,4 @@
-import { pgTable, integer, text, bigint, boolean, primaryKey, serial } from "drizzle-orm/pg-core";
+import { pgTable, integer, text, bigint, boolean, primaryKey, serial, index } from "drizzle-orm/pg-core";
 
 export const clubsTable = pgTable("clubs", {
   id: integer("id").primaryKey(),
@@ -8,7 +8,9 @@ export const clubsTable = pgTable("clubs", {
   leagueId: integer("league_id").notNull(),
   country: text("country"),
   cachedAt: bigint("cached_at", { mode: "number" }).notNull(),
-});
+}, (table) => [
+  index("idx_clubs_league_id").on(table.leagueId),
+]);
 
 export const squadPlayersTable = pgTable(
   "squad_players",
@@ -24,7 +26,10 @@ export const squadPlayersTable = pgTable(
     source: text("source").notNull(),
     cachedAt: bigint("cached_at", { mode: "number" }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.teamId, table.playerId] })],
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.playerId] }),
+    index("idx_squad_players_player_id").on(table.playerId),
+  ],
 );
 
 export const careersTable = pgTable("careers", {
@@ -50,7 +55,9 @@ export const careersTable = pgTable("careers", {
   userId: integer("user_id"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
-});
+}, (table) => [
+  index("idx_careers_user_id").on(table.userId),
+]);
 
 export const seasonsTable = pgTable("seasons", {
   id: text("id").primaryKey(),
@@ -60,7 +67,9 @@ export const seasonsTable = pgTable("seasons", {
   isActive: boolean("is_active").notNull().default(false),
   finalized: boolean("finalized").default(false),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
-});
+}, (table) => [
+  index("idx_seasons_career_id").on(table.careerId),
+]);
 
 export const seasonDataTable = pgTable(
   "season_data",
@@ -135,7 +144,10 @@ export const postReactionsTable = pgTable(
     reactionType: text("reaction_type").notNull(),
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
   },
-  (table) => [primaryKey({ columns: [table.postId, table.userId, table.reactionType] })],
+  (table) => [
+    primaryKey({ columns: [table.postId, table.userId, table.reactionType] }),
+    index("idx_post_reactions_user_id").on(table.userId),
+  ],
 );
 
 export const postCommentsTable = pgTable("post_comments", {
@@ -226,7 +238,9 @@ export const customPortalsTable = pgTable("custom_portals", {
   tone: text("tone").notNull(),
   photoUrl: text("photo_url"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
-});
+}, (table) => [
+  index("idx_custom_portals_career_id").on(table.careerId),
+]);
 
 export const clubInfoCacheTable = pgTable("club_info_cache", {
   id: serial("id").primaryKey(),
