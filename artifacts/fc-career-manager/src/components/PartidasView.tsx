@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import type { MatchRecord, MatchResult } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS } from "@/types/match";
 import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
+import { toggleMatchFavorite, getAllFavoriteMatchesForCareer } from "@/lib/matchStorage";
 import { RegistrarPartidaModal, hasSavedDraft, discardSavedDraft } from "./RegistrarPartidaModal";
 import { MatchDetailPage } from "./MatchDetailPage";
 import { isRival } from "@/lib/rivalsStorage";
@@ -40,7 +41,7 @@ interface PartidasViewProps {
   isReadOnly?: boolean;
 }
 
-type Filter = "todos" | MatchResult;
+type Filter = "todos" | "favoritos" | MatchResult;
 
 function StatCard({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color?: string }) {
   return (
@@ -144,6 +145,28 @@ function MiniCrest({ logoUrl, name, size = 32, themed = false, flipped = false, 
   return <img src={logoUrl} alt={name} width={size} height={size} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, ...extraStyle }} onError={() => setFailed(true)} />;
 }
 
+function StarButton({ favorited, onToggle, tooltip }: { favorited?: boolean; onToggle: (e: React.MouseEvent) => void; tooltip: string }) {
+  return (
+    <button
+      type="button"
+      title={tooltip}
+      onClick={(e) => { e.stopPropagation(); onToggle(e); }}
+      className="flex-shrink-0 w-7 h-7 flex items-center justify-center rounded-lg transition-all hover:scale-110 active:scale-95"
+      style={{ background: favorited ? "rgba(234,179,8,0.18)" : "rgba(255,255,255,0.05)" }}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="w-4 h-4"
+        fill={favorited ? "#fbbf24" : "none"}
+        stroke={favorited ? "#fbbf24" : "rgba(255,255,255,0.3)"}
+        strokeWidth={1.8}
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+      </svg>
+    </button>
+  );
+}
+
 function MatchCard({
   match,
   clubName,
@@ -152,6 +175,7 @@ function MatchCard({
   allMatches,
   onClick,
   seasonId,
+  onToggleFavorite,
 }: {
   match: MatchRecord;
   clubName: string;
@@ -160,6 +184,7 @@ function MatchCard({
   allMatches: MatchRecord[];
   onClick?: () => void;
   seasonId: string;
+  onToggleFavorite?: (matchId: string, sid: string) => void;
 }) {
   const [goalsOpen, setGoalsOpen] = useState(false);
   const [lang] = useLang();
@@ -327,7 +352,14 @@ function MatchCard({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {onToggleFavorite && (
+            <StarButton
+              favorited={match.favorited}
+              tooltip={match.favorited ? t.tooltipUnfavorite : t.tooltipFavorite}
+              onToggle={() => onToggleFavorite(match.id, seasonId)}
+            />
+          )}
           {dateStr && <span className="text-white/25 text-xs">{dateStr}</span>}
           <span
             className="px-2 py-0.5 rounded-full text-[10px] font-black tracking-widest"
@@ -534,12 +566,14 @@ function CompactMatchCard({
   clubLogoUrl,
   onClick,
   seasonId,
+  onToggleFavorite,
 }: {
   match: MatchRecord;
   clubName: string;
   clubLogoUrl?: string | null;
   onClick?: () => void;
   seasonId: string;
+  onToggleFavorite?: (matchId: string, sid: string) => void;
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
@@ -608,7 +642,7 @@ function CompactMatchCard({
     >
       {/* Header: tournament + date */}
       <div
-        className="flex items-start justify-between gap-2 px-3.5 pt-3 pb-2.5"
+        className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2.5"
         style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
       >
         <span
@@ -617,9 +651,18 @@ function CompactMatchCard({
         >
           {tournamentPrefix}{match.tournament || t.friendly}
         </span>
-        {dateStr && (
-          <span className="text-white/35 text-xs flex-shrink-0 font-medium tabular-nums">{dateStr}</span>
-        )}
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {dateStr && (
+            <span className="text-white/35 text-xs font-medium tabular-nums">{dateStr}</span>
+          )}
+          {onToggleFavorite && (
+            <StarButton
+              favorited={match.favorited}
+              tooltip={match.favorited ? t.tooltipUnfavorite : t.tooltipFavorite}
+              onToggle={() => onToggleFavorite(match.id, seasonId)}
+            />
+          )}
+        </div>
       </div>
 
       {/* Middle: crests + score */}
@@ -731,6 +774,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
   const [hasDraft, setHasDraft] = useState(() => hasSavedDraft(careerId, seasonId));
+  const [favRefresh, setFavRefresh] = useState(0);
   const [viewMode, setViewMode] = useState<"lista" | "grade">(() => {
     try { return (localStorage.getItem(VIEW_MODE_KEY) as "lista" | "grade") ?? "lista"; } catch { return "lista"; }
   });
@@ -748,6 +792,20 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
     discardSavedDraft(careerId, seasonId);
     setHasDraft(false);
   };
+
+  const favoriteMatches = useMemo(
+    () => getAllFavoriteMatchesForCareer(careerId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [careerId, favRefresh],
+  );
+
+  const handleToggleFavorite = useCallback((matchId: string, sid: string) => {
+    const updated = toggleMatchFavorite(sid, matchId);
+    if (updated) {
+      onMatchUpdated?.(updated);
+    }
+    setFavRefresh((n) => n + 1);
+  }, [onMatchUpdated]);
 
   if (selectedMatch) {
     return (
@@ -775,9 +833,13 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
   const goalsFor     = matches.reduce((s, m) => s + m.myScore, 0);
   const goalsAgainst = matches.reduce((s, m) => s + m.opponentScore, 0);
 
-  const filtered = filter === "todos"
-    ? matches
-    : matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === filter);
+  const isFavoritesFilter = filter === "favoritos";
+
+  const filtered = isFavoritesFilter
+    ? favoriteMatches
+    : filter === "todos"
+      ? matches
+      : matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === filter);
 
   const sorted = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
 
@@ -871,25 +933,27 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
         </div>
       )}
 
-      {matches.length > 0 && (
+      {(matches.length > 0 || isFavoritesFilter) && (
         <>
-          <div className="flex gap-2 flex-wrap">
-            <StatCard label={t.statWins}         value={wins}          color={RESULT_STYLE.vitoria.color} />
-            <StatCard label={t.statDraws}        value={draws}         color={RESULT_STYLE.empate.color} />
-            <StatCard label={t.statLosses}       value={losses}        color={RESULT_STYLE.derrota.color} />
-            <StatCard label={t.statGoalsFor}     value={goalsFor} />
-            <StatCard label={t.statGoalsAgainst} value={goalsAgainst} />
-          </div>
+          {!isFavoritesFilter && (
+            <div className="flex gap-2 flex-wrap">
+              <StatCard label={t.statWins}         value={wins}          color={RESULT_STYLE.vitoria.color} />
+              <StatCard label={t.statDraws}        value={draws}         color={RESULT_STYLE.empate.color} />
+              <StatCard label={t.statLosses}       value={losses}        color={RESULT_STYLE.derrota.color} />
+              <StatCard label={t.statGoalsFor}     value={goalsFor} />
+              <StatCard label={t.statGoalsAgainst} value={goalsAgainst} />
+            </div>
+          )}
 
-          <div className="flex gap-2 flex-wrap">
-            {(["todos", "vitoria", "empate", "derrota"] as Filter[]).map((f) => {
+          <div className="flex gap-2 flex-wrap items-center">
+            {(["todos", "vitoria", "empate", "derrota"] as const).map((f) => {
               const active = filter === f;
-              const filterLabel: Record<Filter, string> = {
+              const filterLabel = {
                 todos:   t.filterAll,
                 vitoria: t.filterWins,
                 empate:  t.filterDraws,
                 derrota: t.filterLosses,
-              };
+              }[f];
               return (
                 <button
                   key={f}
@@ -906,29 +970,57 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
                       : "rgba(255,255,255,0.35)",
                   }}
                 >
-                  {filterLabel[f]} {f !== "todos" && `(${matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === f).length})`}
+                  {filterLabel} {f !== "todos" && `(${matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === f).length})`}
                 </button>
               );
             })}
+            <button
+              onClick={() => setFilter(isFavoritesFilter ? "todos" : "favoritos")}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 flex items-center gap-1.5"
+              style={{
+                background: isFavoritesFilter ? "rgba(234,179,8,0.18)" : "rgba(255,255,255,0.06)",
+                color: isFavoritesFilter ? "#fbbf24" : "rgba(255,255,255,0.35)",
+                border: isFavoritesFilter ? "1px solid rgba(234,179,8,0.3)" : "1px solid transparent",
+              }}
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={isFavoritesFilter ? "#fbbf24" : "none"} stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+              </svg>
+              {t.filterFavorites}
+              {favoriteMatches.length > 0 && ` (${favoriteMatches.length})`}
+            </button>
           </div>
 
-          {viewMode === "lista" ? (
+          {isFavoritesFilter && sorted.length === 0 ? (
+            <div className="glass rounded-2xl flex flex-col items-center justify-center py-16 gap-3 text-center">
+              <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: "rgba(234,179,8,0.1)" }}>
+                <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="#fbbf24" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+                </svg>
+              </div>
+              <p className="text-white/40 text-sm max-w-xs">{t.noFavorites}</p>
+            </div>
+          ) : viewMode === "lista" ? (
             <div className="space-y-3">
               {sorted.length === 0 ? (
                 <p className="text-white/25 text-sm text-center py-8">{t.noMatchesFilter}</p>
               ) : (
-                sorted.map((m) => (
-                  <MatchCard
-                    key={m.id}
-                    match={m}
-                    clubName={clubName}
-                    clubLogoUrl={clubLogoUrl}
-                    allPlayers={allPlayers}
-                    allMatches={matches}
-                    onClick={() => setSelectedMatch(m)}
-                    seasonId={seasonId}
-                  />
-                ))
+                sorted.map((m) => {
+                  const mSid = (m as MatchRecord & { _seasonId?: string })._seasonId ?? seasonId;
+                  return (
+                    <MatchCard
+                      key={m.id}
+                      match={m}
+                      clubName={clubName}
+                      clubLogoUrl={clubLogoUrl}
+                      allPlayers={allPlayers}
+                      allMatches={matches}
+                      onClick={() => setSelectedMatch(m)}
+                      seasonId={mSid}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  );
+                })
               )}
             </div>
           ) : (
@@ -936,23 +1028,27 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
               {sorted.length === 0 ? (
                 <p className="col-span-full text-white/25 text-sm text-center py-8">{t.noMatchesFilter}</p>
               ) : (
-                sorted.map((m) => (
-                  <CompactMatchCard
-                    key={m.id}
-                    match={m}
-                    clubName={clubName}
-                    clubLogoUrl={clubLogoUrl}
-                    onClick={() => setSelectedMatch(m)}
-                    seasonId={seasonId}
-                  />
-                ))
+                sorted.map((m) => {
+                  const mSid = (m as MatchRecord & { _seasonId?: string })._seasonId ?? seasonId;
+                  return (
+                    <CompactMatchCard
+                      key={m.id}
+                      match={m}
+                      clubName={clubName}
+                      clubLogoUrl={clubLogoUrl}
+                      onClick={() => setSelectedMatch(m)}
+                      seasonId={mSid}
+                      onToggleFavorite={handleToggleFavorite}
+                    />
+                  );
+                })
               )}
             </div>
           )}
         </>
       )}
 
-      {matches.length === 0 && !isReadOnly && <EmptyState onAdd={() => setModalOpen(true)} />}
+      {matches.length === 0 && !isFavoritesFilter && !isReadOnly && <EmptyState onAdd={() => setModalOpen(true)} />}
 
       {!isReadOnly && modalOpen && (
         <RegistrarPartidaModal

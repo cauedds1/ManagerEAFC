@@ -63,6 +63,31 @@ export function generateGoalId(): string {
 
 const MATCHES_KEY_PREFIX = "fc-career-manager-matches-";
 
+export function toggleMatchFavorite(seasonId: string, matchId: string): MatchRecord | null {
+  const list = getMatches(seasonId);
+  const match = list.find((m) => m.id === matchId);
+  if (!match) return null;
+  const updated: MatchRecord = { ...match, favorited: !match.favorited };
+  updateMatch(seasonId, updated);
+  return updated;
+}
+
+export function getAllFavoriteMatchesForCareer(careerId: string): Array<MatchRecord & { _seasonId: string }> {
+  const all: Array<MatchRecord & { _seasonId: string }> = [];
+  for (const key of sessionKeys()) {
+    if (!key.startsWith(MATCHES_KEY_PREFIX)) continue;
+    const sid = key.slice(MATCHES_KEY_PREFIX.length);
+    const records = sessionGet<MatchRecord[]>(key);
+    if (!Array.isArray(records)) continue;
+    for (const r of records) {
+      if ((!r.careerId || r.careerId === careerId) && r.favorited) {
+        all.push({ ...r, _seasonId: sid });
+      }
+    }
+  }
+  return all.sort((a, b) => b.createdAt - a.createdAt);
+}
+
 export function getAllMatchesForCareer(careerId: string): MatchRecord[] {
   const all: MatchRecord[] = [];
   for (const key of sessionKeys()) {

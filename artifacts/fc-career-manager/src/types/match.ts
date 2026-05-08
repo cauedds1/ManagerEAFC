@@ -148,6 +148,7 @@ export interface MatchRecord {
   playerSnapshot?: Record<number, PlayerSnapshotEntry>;
   legType?: 'single' | 'first_leg' | 'second_leg';
   tieId?: string;
+  favorited?: boolean;
 }
 
 export function getMatchResult(myScore: number, opponentScore: number): MatchResult {
