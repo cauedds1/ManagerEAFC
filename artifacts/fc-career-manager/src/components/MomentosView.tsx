@@ -979,6 +979,7 @@ export function MomentosView({ seasonId, allSeasonIds, isReadOnly, allPlayers, h
   const [scope, setScope] = useState<"atual" | "todas">("atual");
   const [showAdd, setShowAdd] = useState(false);
   const [selectedMomento, setSelectedMomento] = useState<Tagged | null>(null);
+  const [filterPlayerId, setFilterPlayerId] = useState<number | null>(null);
 
   const plan = getUserPlan();
   const planLimits = getPlanLimits(plan);
@@ -989,6 +990,7 @@ export function MomentosView({ seasonId, allSeasonIds, isReadOnly, allPlayers, h
     setCurrentMomentos(getMomentos(seasonId));
     setShowAdd(false);
     setSelectedMomento(null);
+    setFilterPlayerId(null);
   }, [seasonId]);
 
   const refresh = () => setCurrentMomentos(getMomentos(seasonId));
@@ -1008,6 +1010,18 @@ export function MomentosView({ seasonId, allSeasonIds, isReadOnly, allPlayers, h
       : currentMomentos;
     return all.filter((m) => m.mediaType === "video").length;
   }, [allSeasonIds, currentMomentos]);
+
+  const playersWithMomentos = useMemo<SquadPlayer[]>(() => {
+    if (!allPlayers || allPlayers.length === 0) return [];
+    const idSet = new Set<number>();
+    momentos.forEach((m) => (m.playerIds ?? []).forEach((id) => idSet.add(id)));
+    return allPlayers.filter((p) => idSet.has(p.id));
+  }, [momentos, allPlayers]);
+
+  const filteredMomentos = useMemo<Tagged[]>(() => {
+    if (filterPlayerId === null) return momentos;
+    return momentos.filter((m) => (m.playerIds ?? []).includes(filterPlayerId));
+  }, [momentos, filterPlayerId]);
 
   useEffect(() => {
     if (!highlightMomentoId) return undefined;
@@ -1078,6 +1092,42 @@ export function MomentosView({ seasonId, allSeasonIds, isReadOnly, allPlayers, h
         </div>
       </div>
 
+      {playersWithMomentos.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setFilterPlayerId(null)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all"
+            style={
+              filterPlayerId === null
+                ? { background: "rgba(var(--club-primary-rgb),0.2)", border: "1px solid rgba(var(--club-primary-rgb),0.4)", color: "var(--club-primary)" }
+                : { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+            }
+          >
+            {t.filterAllMoments}
+          </button>
+          {playersWithMomentos.map((p) => {
+            const isActive = filterPlayerId === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setFilterPlayerId(isActive ? null : p.id)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all"
+                style={
+                  isActive
+                    ? { background: "rgba(var(--club-primary-rgb),0.2)", border: "1px solid rgba(var(--club-primary-rgb),0.4)", color: "var(--club-primary)" }
+                    : { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.45)" }
+                }
+              >
+                <PlayerInitials name={p.name} size={16} />
+                <span>{p.name.split(" ")[0]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {momentos.length === 0 ? (
         <div className="glass rounded-2xl flex flex-col items-center justify-center py-20 gap-4 text-center">
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.06)" }}>
@@ -1105,9 +1155,26 @@ export function MomentosView({ seasonId, allSeasonIds, isReadOnly, allPlayers, h
             </button>
           )}
         </div>
+      ) : filteredMomentos.length === 0 ? (
+        <div className="glass rounded-2xl flex flex-col items-center justify-center py-16 gap-3 text-center">
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.06)" }}>
+            <svg className="w-6 h-6 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <p className="text-white/40 text-sm">{t.filterByPlayerEmpty}</p>
+          <button
+            type="button"
+            onClick={() => setFilterPlayerId(null)}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg transition-all"
+            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}
+          >
+            {t.filterAllMoments}
+          </button>
+        </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {momentos.map((m) =>
+          {filteredMomentos.map((m) =>
             m.mediaType === "video" ? (
               <VideoCard
                 key={m.id}
