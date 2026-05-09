@@ -90,6 +90,28 @@ export const STATIC_CLUBS: StaticClub[] = [
   { id: 499, name: "Monza",               logo: `${CDN}/499.png`,  league: "Serie A" },
   { id: 508, name: "Lecce",               logo: `${CDN}/508.png`,  league: "Serie A" },
 
+  // --- Italy / Serie B ---
+  { id: 488,   name: "Sassuolo",          logo: `${CDN}/488.png`,   league: "Serie B" },
+  { id: 498,   name: "Sampdoria",         logo: `${CDN}/498.png`,   league: "Serie B" },
+  { id: 508,   name: "Bari",              logo: `${CDN}/508.png`,   league: "Serie B" },
+  { id: 509,   name: "Cesena",            logo: `${CDN}/509.png`,   league: "Serie B" },
+  { id: 510,   name: "Cittadella",        logo: `${CDN}/510.png`,   league: "Serie B" },
+  { id: 512,   name: "Frosinone",         logo: `${CDN}/512.png`,   league: "Serie B" },
+  { id: 514,   name: "Salernitana",       logo: `${CDN}/514.png`,   league: "Serie B" },
+  { id: 515,   name: "Spezia",            logo: `${CDN}/515.png`,   league: "Serie B" },
+  { id: 518,   name: "Brescia",           logo: `${CDN}/518.png`,   league: "Serie B" },
+  { id: 520,   name: "Cremonese",         logo: `${CDN}/520.png`,   league: "Serie B" },
+  { id: 522,   name: "Palermo",           logo: `${CDN}/522.png`,   league: "Serie B" },
+  { id: 801,   name: "Pisa",              logo: `${CDN}/801.png`,   league: "Serie B" },
+  { id: 863,   name: "Juve Stabia",       logo: `${CDN}/863.png`,   league: "Serie B" },
+  { id: 880,   name: "Reggiana",          logo: `${CDN}/880.png`,   league: "Serie B" },
+  { id: 899,   name: "Modena",            logo: `${CDN}/899.png`,   league: "Serie B" },
+  { id: 1578,  name: "Sudtirol",          logo: `${CDN}/1578.png`,  league: "Serie B" },
+  { id: 1581,  name: "Carrarese",         logo: `${CDN}/1581.png`,  league: "Serie B" },
+  { id: 1687,  name: "Catanzaro",         logo: `${CDN}/1687.png`,  league: "Serie B" },
+  { id: 1693,  name: "Mantova",           logo: `${CDN}/1693.png`,  league: "Serie B" },
+  { id: 10137, name: "Cosenza",           logo: `${CDN}/10137.png`, league: "Serie B" },
+
   // --- France / Ligue 1 ---
   { id: 85,  name: "Paris Saint-Germain", logo: `${CDN}/85.png`,   league: "Ligue 1" },
   { id: 80,  name: "Lyon",                logo: `${CDN}/80.png`,   league: "Ligue 1" },
