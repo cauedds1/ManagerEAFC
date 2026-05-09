@@ -12,10 +12,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Colors } from '@/constants/colors';
 
+function currentFootballSeasonLabel(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const startYear = now.getMonth() < 7 ? year - 1 : year;
+  return `${startYear}/${String(startYear + 1).slice(2)}`;
+}
+
 function suggestNextLabel(existingLabels: string[]): string {
   if (!existingLabels.length) {
-    const y = new Date().getFullYear();
-    return `${y}/${String(y + 1).slice(2)}`;
+    return currentFootballSeasonLabel();
   }
   const last = existingLabels[existingLabels.length - 1];
   const m = last.match(/^(\d{4})\/(\d{2})$/);
@@ -28,8 +34,7 @@ function suggestNextLabel(existingLabels: string[]): string {
     const num = parseInt(numMatch[1], 10) + 1;
     return last.replace(/\d+/, String(num));
   }
-  const y = new Date().getFullYear();
-  return `${y}/${String(y + 1).slice(2)}`;
+  return currentFootballSeasonLabel();
 }
 
 const COMPETITION_PRESETS = [

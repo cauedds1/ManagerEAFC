@@ -252,6 +252,7 @@ const DICTIONARY: Record<string, Record<Lang, string>> = {
   'settings.ai.hint':            { pt: 'Notícias geradas por IA, análises e Diretoria', en: 'AI-generated news, analysis and Boardroom' },
   'settings.sound.hint':         { pt: 'Feedback tátil ao registrar partidas e ações', en: 'Haptic feedback when recording matches and actions' },
   'settings.season.new':         { pt: 'Nova temporada',          en: 'New season' },
+  'settings.season.edit':        { pt: 'Editar temporada',         en: 'Edit season' },
   'settings.season.finalize':    { pt: 'Finalizar temporada',     en: 'Finalize season' },
   'settings.season.finalizeAction':{ pt: 'Finalizar',             en: 'Finalize' },
   'settings.season.noActiveTitle': { pt: 'Nenhuma temporada ativa', en: 'No active season' },

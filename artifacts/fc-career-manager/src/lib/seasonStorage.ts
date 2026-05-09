@@ -58,10 +58,16 @@ export async function activateSeason(seasonId: string): Promise<boolean> {
   }
 }
 
+function currentFootballSeasonLabel(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const startYear = now.getMonth() < 7 ? year - 1 : year;
+  return `${startYear}/${String(startYear + 1).slice(2)}`;
+}
+
 export function suggestNextSeasonLabel(existingLabels: string[]): string {
   if (!existingLabels.length) {
-    const year = new Date().getFullYear();
-    return `${year}/${String(year + 1).slice(2)}`;
+    return currentFootballSeasonLabel();
   }
   const last = existingLabels[existingLabels.length - 1];
   const match = last.match(/^(\d{4})\/(\d{2})$/);
@@ -70,8 +76,7 @@ export function suggestNextSeasonLabel(existingLabels: string[]): string {
     const endYearShort = String(startYear + 1).slice(2);
     return `${startYear}/${endYearShort}`;
   }
-  const year = new Date().getFullYear();
-  return `${year}/${String(year + 1).slice(2)}`;
+  return currentFootballSeasonLabel();
 }
 
 export async function updateSeasonLabel(seasonId: string, label: string): Promise<boolean> {

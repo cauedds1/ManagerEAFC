@@ -181,6 +181,9 @@ export default function ConfiguracoesScreen() {
   const [savingPortal, setSavingPortal] = useState(false);
   const [uploadingPortalId, setUploadingPortalId] = useState<string | null>(null);
   const [uploadingFixedSource, setUploadingFixedSource] = useState<PortalSource | null>(null);
+  const [showEditSeason, setShowEditSeason] = useState(false);
+  const [editSeasonLabel, setEditSeasonLabel] = useState('');
+  const [savingSeasonLabel, setSavingSeasonLabel] = useState(false);
 
   const planKey = user?.plan ?? 'free';
   const planLabel = planLabelFor(planKey, tr);
@@ -429,6 +432,40 @@ export default function ConfiguracoesScreen() {
         },
       ]
     );
+  };
+
+  const handleOpenEditSeason = () => {
+    setEditSeasonLabel(activeSeason?.label ?? '');
+    setShowEditSeason(true);
+  };
+
+  const handleSaveSeasonLabel = async () => {
+    if (!activeSeason || !activeCareer) return;
+    const trimmed = editSeasonLabel.trim();
+    if (!trimmed) return;
+    setSavingSeasonLabel(true);
+    try {
+      const token = Platform.OS === 'web'
+        ? localStorage.getItem(TOKEN_KEY)
+        : await SecureStore.getItemAsync(TOKEN_KEY);
+      const res = await fetch(`${getApiUrl()}/api/seasons/${activeSeason.id}/label`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ label: trimmed }),
+      });
+      if (res.ok) {
+        await loadSeasons(activeCareer.id);
+        await qc.invalidateQueries({ queryKey: ['/api/careers', activeCareer.id, 'seasons'] });
+        if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setShowEditSeason(false);
+      } else {
+        Alert.alert(tr('common.error'), tr('common.error'));
+      }
+    } catch {
+      Alert.alert(tr('common.error'), tr('common.error'));
+    } finally {
+      setSavingSeasonLabel(false);
+    }
   };
 
   const handleFixedPortalPhotoChange = async (source: PortalSource) => {
@@ -693,6 +730,12 @@ export default function ConfiguracoesScreen() {
               value={activeSeason?.label ?? activeCareer.season}
             />
             <Row
+              icon="create-outline"
+              iconColor={Colors.primary}
+              label={tr('settings.season.edit')}
+              onPress={handleOpenEditSeason}
+            />
+            <Row
               icon="add-circle-outline"
               iconColor={Colors.success}
               label={tr('settings.season.new')}
@@ -881,6 +924,51 @@ export default function ConfiguracoesScreen() {
           />
         </Section>
       </ScrollView>
+
+      {/* MODAL: Editar temporada */}
+      <Modal
+        visible={showEditSeason}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowEditSeason(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 24 }}>
+          <View style={{ backgroundColor: Colors.card, borderRadius: 16, padding: 24, gap: 16 }}>
+            <Text style={{ color: Colors.foreground, fontSize: 17, fontWeight: '700' }}>
+              {tr('settings.season.edit')}
+            </Text>
+            <TextInput
+              style={[styles.input, { marginTop: 0 }]}
+              value={editSeasonLabel}
+              onChangeText={setEditSeasonLabel}
+              placeholder="ex: 2025/26"
+              placeholderTextColor={Colors.mutedForeground}
+              autoFocus
+              autoCapitalize="none"
+            />
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, alignItems: 'center' }}
+                onPress={() => setShowEditSeason(false)}
+                activeOpacity={0.7}
+              >
+                <Text style={{ color: Colors.mutedForeground, fontWeight: '600' }}>{tr('common.cancel')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: Colors.primary, alignItems: 'center' }}
+                onPress={handleSaveSeasonLabel}
+                disabled={savingSeasonLabel || !editSeasonLabel.trim()}
+                activeOpacity={0.8}
+              >
+                {savingSeasonLabel
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={{ color: '#fff', fontWeight: '700' }}>{tr('common.save')}</Text>
+                }
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* MODAL: Novo portal */}
       <Modal
