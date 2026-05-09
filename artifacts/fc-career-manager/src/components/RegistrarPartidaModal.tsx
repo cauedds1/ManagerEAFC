@@ -1770,6 +1770,9 @@ export function RegistrarPartidaModal({
     const newSlots = [...pitchSlots];
     newSlots[slotIdx] = benchPlayerId;
     setPitchSlots(newSlots);
+    // Mark rotated-out player as ejected so they reliably reappear in the
+    // bench panel regardless of their position in the Elenco config.
+    setPitchEjected((prev) => new Set([...prev, pitchPlayerId]));
     setDraft((prev) => {
       const newStats = { ...prev.playerStats };
       if (!prev.subIds.includes(pitchPlayerId)) delete newStats[pitchPlayerId];
@@ -1823,13 +1826,9 @@ export function RegistrarPartidaModal({
 
   const usedIds = useMemo(() => new Set([...draft.starterIds, ...draft.subIds]), [draft.starterIds, draft.subIds]);
 
-  const benchPlayers = useMemo(() => {
+  const { benchPlayers, notRelatedPlayers } = useMemo(() => {
     const starterSet = new Set(pitchSlots.filter((id): id is number => id != null && id !== 0));
 
-    // Mirror Elenco's "Relacionados" definition: take the saved Elenco bench
-    // (everything that's NOT in the saved starting XI), keep the user's saved
-    // bench order, then take the first 9. These are the players "called up"
-    // for matchday — non-related squad members never appear here.
     const customLineup = getCustomLineup(careerId);
     const elencoStarterFullIds = new Set(
       (customLineup && customLineup.filter((id) => id !== 0).length > 0
@@ -1848,9 +1847,7 @@ export function RegistrarPartidaModal({
     const extras = elencoBench.filter((p) => !known.has(p.id));
     const fullElencoBench = [...ordered, ...extras];
 
-    // Bench = Titulares not on pitch + top-9 Relacionados + any ejected players.
-    // "Não relacionados" (beyond the top-9 bench) never appear here.
-    // Players currently on the pitch are excluded. Injured players are filtered out.
+    // Bench = Elenco starters not on pitch + top-9 Relacionados + any ejected players.
     const elencoStartersNotOnPitch = playersWithOverrides.filter(
       (p) => elencoStarterFullIds.has(p.id) && !starterSet.has(p.id) && !injuredIds.has(p.id),
     );
@@ -1868,7 +1865,15 @@ export function RegistrarPartidaModal({
       .map((id) => allPlayersMap.get(id))
       .filter((p): p is SquadPlayer => p != null && !starterSet.has(p.id) && !injuredIds.has(p.id) && !relatedSet.has(p.id));
 
-    return [...ejectedFirst, ...related];
+    const bench = [...ejectedFirst, ...related];
+    const benchSet = new Set(bench.map((p) => p.id));
+
+    // "Não relacionados": fullElencoBench beyond position 9, not on pitch, not injured, not already in bench
+    const notRelated = fullElencoBench
+      .slice(9)
+      .filter((p) => !starterSet.has(p.id) && !injuredIds.has(p.id) && !benchSet.has(p.id));
+
+    return { benchPlayers: bench, notRelatedPlayers: notRelated };
   }, [careerId, allPlayers, pitchSlots, pitchEjected, playersWithOverrides, pitchFormation, injuredIds]);
 
   const allUnusedForSub = useCallback((excludeId: number) => {
@@ -2556,7 +2561,7 @@ export function RegistrarPartidaModal({
                                 isSub={false}
                                 allParticipants={allParticipants}
                                 allUnused={allUnusedForSub(id)}
-                                subBenchPlayers={benchPlayers.length > 0 ? benchPlayers : undefined}
+                                subBenchPlayers={benchPlayers.length > 0 || notRelatedPlayers.length > 0 ? [...benchPlayers, ...notRelatedPlayers] : undefined}
                                 assistCount={assistCount}
                                 onUpdate={(patch) => updatePlayerStats(id, patch)}
                                 onRemove={() => removePlayer(id)}
@@ -2728,6 +2733,11 @@ export function RegistrarPartidaModal({
                       const priPlayers = slotPos ? available.filter((p) => p.positionPtBr === slotPos) : [];
                       const otherPlayers = slotPos ? available.filter((p) => p.positionPtBr !== slotPos) : available;
                       const usedPlayers = benchPlayers.filter((p) => usedIds.has(p.id));
+                      const availableNR = notRelatedPlayers.filter((p) => !usedIds.has(p.id));
+                      const priNR = slotPos ? availableNR.filter((p) => p.positionPtBr === slotPos) : [];
+                      const otherNR = slotPos ? availableNR.filter((p) => p.positionPtBr !== slotPos) : availableNR;
+                      const usedNR = notRelatedPlayers.filter((p) => usedIds.has(p.id));
+                      const totalAvailable = available.length + availableNR.length;
 
                       const renderBenchBtn = (p: SquadPlayer) => {
                         const isUsed = usedIds.has(p.id);
@@ -2782,10 +2792,10 @@ export function RegistrarPartidaModal({
                           <p className="text-white/25 text-[9px] font-bold tracking-widest uppercase mb-1.5 flex-shrink-0">
                             {slotPos ? (
                               <><span style={{ color: posColor ?? undefined }}>{slotPos}</span>{" · "}{t.benchLabel}</>
-                            ) : t.benchLabel} ({available.length})
+                            ) : t.benchLabel} ({totalAvailable})
                           </p>
                           <div className="overflow-y-auto flex-1 space-y-1 pr-0.5">
-                            {benchPlayers.length === 0 ? (
+                            {benchPlayers.length === 0 && notRelatedPlayers.length === 0 ? (
                               <p className="text-white/15 text-[10px] text-center py-4">{t.noRelated}</p>
                             ) : (
                               <>
@@ -2797,6 +2807,19 @@ export function RegistrarPartidaModal({
                                 )}
                                 {otherPlayers.map(renderBenchBtn)}
                                 {usedPlayers.map(renderBenchBtn)}
+                                {usedNR.map(renderBenchBtn)}
+                                {(availableNR.length > 0 || usedNR.length > 0) && (benchPlayers.length > 0 || usedPlayers.length > 0) && (
+                                  <div className="py-0.5 flex items-center gap-1.5">
+                                    <div className="flex-1 h-px bg-white/[0.04]" />
+                                  </div>
+                                )}
+                                {priNR.map(renderBenchBtn)}
+                                {priNR.length > 0 && otherNR.length > 0 && (
+                                  <div className="py-0.5 flex items-center gap-1.5">
+                                    <div className="flex-1 h-px bg-white/10" />
+                                  </div>
+                                )}
+                                {otherNR.map(renderBenchBtn)}
                               </>
                             )}
                           </div>
@@ -2807,7 +2830,7 @@ export function RegistrarPartidaModal({
                 </div>
 
                 {/* Player picker for pending slot (fallback when no bench players) */}
-                {pitchPendingSlot !== null && benchPlayers.filter((p) => !usedIds.has(p.id)).length === 0 && (
+                {pitchPendingSlot !== null && benchPlayers.filter((p) => !usedIds.has(p.id)).length === 0 && notRelatedPlayers.filter((p) => !usedIds.has(p.id)).length === 0 && (
                   <PlayerPicker
                     allPlayers={pickerPlayers}
                     usedIds={usedIds}
@@ -2836,7 +2859,7 @@ export function RegistrarPartidaModal({
                         isSub={false}
                         allParticipants={allParticipants}
                         allUnused={allUnusedForSub(pitchSelectedId)}
-                        subBenchPlayers={benchPlayers.length > 0 ? benchPlayers : undefined}
+                        subBenchPlayers={benchPlayers.length > 0 || notRelatedPlayers.length > 0 ? [...benchPlayers, ...notRelatedPlayers] : undefined}
                         assistCount={assistCount}
                         onUpdate={(patch) => updatePlayerStats(pitchSelectedId, patch)}
                         onRemove={() => handlePitchRemove(pitchSelectedId)}
