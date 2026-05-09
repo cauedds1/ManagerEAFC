@@ -76,9 +76,17 @@ export function isClubListCached(): boolean {
 }
 
 export function getClubsByLeague(leagueId: number, clubs: ClubEntry[]): ClubEntry[] {
-  return clubs
-    .filter((c) => c.leagueId === leagueId)
-    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const found = clubs.filter((c) => c.leagueId === leagueId);
+  if (found.length > 0) return found.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+
+  const allLeagues = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
+  const league = allLeagues.find((l) => l.id === leagueId);
+  if (!league) return [];
+  const matchNames = new Set([league.name, league.displayName].filter(Boolean) as string[]);
+  const staticFallback = STATIC_CLUBS
+    .filter((sc) => matchNames.has(sc.league))
+    .map((sc) => ({ id: sc.id, name: sc.name, logo: sc.logo, league: sc.league, leagueId, country: "" } as ClubEntry));
+  return staticFallback.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 /**
@@ -102,13 +110,11 @@ export function supplementWithStaticFallback(clubs: ClubEntry[]): ClubEntry[] {
   const presentLeagueIds = new Set(clubs.map((c) => c.leagueId));
   const nameToId = buildLeagueNameToIdMap();
   const extras: ClubEntry[] = [];
-  const seenIds = new Set(clubs.map((c) => c.id));
 
   for (const sc of STATIC_CLUBS) {
     const leagueId = nameToId.get(sc.league);
-    if (!leagueId || presentLeagueIds.has(leagueId) || seenIds.has(sc.id)) continue;
+    if (!leagueId || presentLeagueIds.has(leagueId)) continue;
     extras.push({ id: sc.id, name: sc.name, logo: sc.logo, league: sc.league, leagueId, country: "" });
-    seenIds.add(sc.id);
   }
 
   return extras.length > 0 ? [...clubs, ...extras] : clubs;
