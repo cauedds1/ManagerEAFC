@@ -1,5 +1,6 @@
 import { ClubEntry } from "@/types/club";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES } from "./footballApiMap";
+import { STATIC_CLUBS } from "./staticClubList";
 
 // International league IDs (API-Football):
 //   2 = UEFA Champions League  (82 teams in 2025 — 82 is team count, NOT the ID)
@@ -78,6 +79,39 @@ export function getClubsByLeague(leagueId: number, clubs: ClubEntry[]): ClubEntr
   return clubs
     .filter((c) => c.leagueId === leagueId)
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+}
+
+/**
+ * Builds a league name → ID map from all known leagues.
+ */
+function buildLeagueNameToIdMap(): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const l of [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES]) {
+    map.set(l.name, l.id);
+    if (l.displayName) map.set(l.displayName, l.id);
+  }
+  return map;
+}
+
+/**
+ * Supplements a club list with static fallback entries for any leagues
+ * that have zero clubs in the loaded set. This ensures leagues added
+ * after the DB cache was last populated still appear in the UI.
+ */
+export function supplementWithStaticFallback(clubs: ClubEntry[]): ClubEntry[] {
+  const presentLeagueIds = new Set(clubs.map((c) => c.leagueId));
+  const nameToId = buildLeagueNameToIdMap();
+  const extras: ClubEntry[] = [];
+  const seenIds = new Set(clubs.map((c) => c.id));
+
+  for (const sc of STATIC_CLUBS) {
+    const leagueId = nameToId.get(sc.league);
+    if (!leagueId || presentLeagueIds.has(leagueId) || seenIds.has(sc.id)) continue;
+    extras.push({ id: sc.id, name: sc.name, logo: sc.logo, league: sc.league, leagueId, country: "" });
+    seenIds.add(sc.id);
+  }
+
+  return extras.length > 0 ? [...clubs, ...extras] : clubs;
 }
 
 export function searchClubs(query: string, clubs: ClubEntry[]): ClubEntry[] {

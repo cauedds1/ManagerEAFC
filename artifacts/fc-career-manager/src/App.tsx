@@ -19,6 +19,7 @@ import {
   getDbClubs,
   CACHE_KEY,
   clearClubCache,
+  supplementWithStaticFallback,
   ApiRateLimitError,
 } from "@/lib/clubListCache";
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
@@ -354,22 +355,25 @@ export default function App() {
       getDbClubs()
         .then((dbClubs) => {
           if (dbClubs && dbClubs.length > 0) {
-            setAllClubs(dbClubs);
-            try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs: dbClubs, cachedAt: Date.now() })); } catch {}
-            afterFetch(dbClubs);
+            const clubs = supplementWithStaticFallback(dbClubs);
+            setAllClubs(clubs);
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs, cachedAt: Date.now() })); } catch {}
+            afterFetch(clubs);
             return;
           }
           return fetchBackendClubList()
             .then((clubs) => {
-              setAllClubs(clubs);
-              afterFetch(clubs);
+              const supplemented = supplementWithStaticFallback(clubs);
+              setAllClubs(supplemented);
+              afterFetch(supplemented);
             })
             .catch((err: unknown) => {
               if (err instanceof ApiRateLimitError) { setView("fetch-error"); return; }
               const cached = getCachedClubList();
               if (cached && cached.length > 0) {
-                setAllClubs(cached);
-                afterFetch(cached);
+                const supplemented = supplementWithStaticFallback(cached);
+                setAllClubs(supplemented);
+                afterFetch(supplemented);
               } else {
                 setView("fetch-error");
               }
@@ -377,7 +381,7 @@ export default function App() {
         })
         .catch(() => {
           fetchBackendClubList()
-            .then((clubs) => { setAllClubs(clubs); afterFetch(clubs); })
+            .then((clubs) => { const s = supplementWithStaticFallback(clubs); setAllClubs(s); afterFetch(s); })
             .catch(() => { setView("fetch-error"); });
         });
     },
@@ -393,7 +397,7 @@ export default function App() {
     const hasCareers = loadedCareers.length > 0;
     const localCached = getCachedClubList();
     if (localCached && localCached.length > 0) {
-      setAllClubs(localCached);
+      setAllClubs(supplementWithStaticFallback(localCached));
       resolveViewAfterClubs(hasCareers);
       return;
     }
@@ -436,7 +440,7 @@ export default function App() {
     if (isFirstTime) setShowWelcome(true);
     const localCached = getCachedClubList();
     if (localCached && localCached.length > 0) {
-      setAllClubs(localCached);
+      setAllClubs(supplementWithStaticFallback(localCached));
       resolveViewAfterClubs(hasCareers);
       return;
     }
@@ -671,7 +675,7 @@ export default function App() {
           setCareers(fetchedCareers);
           const localCached = getCachedClubList();
           if (localCached && localCached.length > 0) {
-            setAllClubs(localCached);
+            setAllClubs(supplementWithStaticFallback(localCached));
             resolveViewAfterClubs(fetchedCareers.length > 0);
             return;
           }
@@ -763,7 +767,7 @@ export default function App() {
 
       const localCached = getCachedClubList();
       if (localCached && localCached.length > 0) {
-        setAllClubs(localCached);
+        setAllClubs(supplementWithStaticFallback(localCached));
         resolveViewAfterClubs(hasCareers);
         return;
       }
@@ -771,9 +775,10 @@ export default function App() {
       getDbClubs()
         .then((dbClubs) => {
           if (dbClubs && dbClubs.length > 0) {
-            setAllClubs(dbClubs);
+            const clubs = supplementWithStaticFallback(dbClubs);
+            setAllClubs(clubs);
             try {
-              localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs: dbClubs, cachedAt: Date.now() }));
+              localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs, cachedAt: Date.now() }));
             } catch {}
             resolveViewAfterClubs(hasCareers);
             return;
