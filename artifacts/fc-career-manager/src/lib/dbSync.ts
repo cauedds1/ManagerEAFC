@@ -42,6 +42,36 @@ function getLocal<T>(key: string): T | null {
   } catch { return null; }
 }
 
+function getLocalTs(key: string): number {
+  try { return parseInt(localStorage.getItem(key + "__ts") ?? "0", 10); } catch { return 0; }
+}
+
+const FRESHNESS_WINDOW_MS = 30_000;
+
+function resolveField<T>(
+  seasonId: string,
+  lsKey: string,
+  dbValue: T | undefined,
+  onResolved: (value: T) => void,
+  dbKey: string,
+): void {
+  const localData = getLocal<T>(lsKey);
+  const localTs = getLocalTs(lsKey);
+  const localIsFresh = localData !== null && Date.now() - localTs < FRESHNESS_WINDOW_MS;
+
+  if (localIsFresh) {
+    onResolved(localData!);
+    if (dbValue === undefined) {
+      void putSeasonData(seasonId, dbKey, localData);
+    }
+  } else if (dbValue !== undefined) {
+    onResolved(dbValue);
+    try { localStorage.setItem(lsKey, JSON.stringify(dbValue)); } catch {}
+  } else if (localData !== null) {
+    onResolved(localData);
+  }
+}
+
 export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   const data = await loadSeasonData(seasonId);
 
@@ -50,7 +80,14 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
     return;
   }
 
-  if (data.matches !== undefined) sessionSet(matchesKey(seasonId), data.matches);
+  resolveField(
+    seasonId,
+    matchesKey(seasonId),
+    data.matches as unknown[] | undefined,
+    (v) => sessionSet(matchesKey(seasonId), v),
+    "matches",
+  );
+
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);
     try { localStorage.setItem(statsKey(seasonId), JSON.stringify(data.player_stats)); } catch {}
@@ -58,7 +95,15 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   if (data.transfers !== undefined) sessionSet(transfersKey(seasonId), data.transfers);
   if (data.league_position !== undefined) sessionSet(leagueKey(seasonId), data.league_position);
   if (data.finances !== undefined) sessionSet(financeKey(seasonId), data.finances);
-  if (data.news !== undefined) sessionSet(newsKey(seasonId), data.news);
+
+  resolveField(
+    seasonId,
+    newsKey(seasonId),
+    data.news as unknown[] | undefined,
+    (v) => sessionSet(newsKey(seasonId), v),
+    "news",
+  );
+
   if (data.news_en !== undefined) sessionSet(newsKey(seasonId) + "_en", data.news_en);
   if (data.injuries !== undefined) sessionSet(injuryKey(seasonId), data.injuries);
   if (data.rivals !== undefined || data.rivalsLocked !== undefined) hydrateRivalsCache(seasonId, data);

@@ -12,6 +12,9 @@ function lsGet<T>(key: string): T | null {
 function lsSet(key: string, value: unknown): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
 }
+function lsSetTs(key: string): void {
+  try { localStorage.setItem(key + "__ts", String(Date.now())); } catch {}
+}
 
 function matchesKey(seasonId: string): string {
   return `fc-career-manager-matches-${seasonId}`;
@@ -29,6 +32,7 @@ export function addMatch(seasonId: string, match: MatchRecord): void {
   const list = [...getMatches(seasonId), match];
   sessionSet(matchesKey(seasonId), list);
   lsSet(matchesKey(seasonId), list);
+  lsSetTs(matchesKey(seasonId));
   void putSeasonData(seasonId, "matches", list);
   if (match.careerId) {
     recordMatchInAgg(match.careerId, match.myScore, match.opponentScore);
@@ -38,6 +42,7 @@ export function addMatch(seasonId: string, match: MatchRecord): void {
 export async function saveMatches(seasonId: string, list: MatchRecord[]): Promise<void> {
   sessionSet(matchesKey(seasonId), list);
   lsSet(matchesKey(seasonId), list);
+  lsSetTs(matchesKey(seasonId));
   await putSeasonData(seasonId, "matches", list);
 }
 
@@ -47,6 +52,7 @@ export function updateMatch(seasonId: string, updated: MatchRecord): void {
   const list = existing.map((m) => m.id === updated.id ? updated : m);
   sessionSet(matchesKey(seasonId), list);
   lsSet(matchesKey(seasonId), list);
+  lsSetTs(matchesKey(seasonId));
   void putSeasonData(seasonId, "matches", list);
   if (updated.careerId && old) {
     adjustCareerAgg(updated.careerId, old.myScore, old.opponentScore, updated.myScore, updated.opponentScore);

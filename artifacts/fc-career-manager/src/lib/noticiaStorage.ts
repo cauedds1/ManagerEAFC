@@ -8,8 +8,18 @@ function postsKey(seasonId: string): string {
   return `fc-career-noticias-${seasonId}`;
 }
 
+function lsGet<T>(key: string): T | null {
+  try { const r = localStorage.getItem(key); return r ? (JSON.parse(r) as T) : null; } catch { return null; }
+}
+function lsSet(key: string, value: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+}
+function lsSetTs(key: string): void {
+  try { localStorage.setItem(key + "__ts", String(Date.now())); } catch {}
+}
+
 export function getPosts(seasonId: string): NewsPost[] {
-  return sessionGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  return sessionGet<NewsPost[]>(postsKey(seasonId)) ?? lsGet<NewsPost[]>(postsKey(seasonId)) ?? [];
 }
 
 export function getPostsEn(seasonId: string): NewsPost[] {
@@ -18,6 +28,8 @@ export function getPostsEn(seasonId: string): NewsPost[] {
 
 export function savePosts(seasonId: string, posts: NewsPost[]): void {
   sessionSet(postsKey(seasonId), posts);
+  lsSet(postsKey(seasonId), posts);
+  lsSetTs(postsKey(seasonId));
   void putSeasonData(seasonId, "news", posts);
 }
 
@@ -42,6 +54,7 @@ export function generateCommentId(): string {
 
 export function clearPosts(seasonId: string): void {
   sessionDel(postsKey(seasonId));
+  try { localStorage.removeItem(postsKey(seasonId)); localStorage.removeItem(postsKey(seasonId) + "__ts"); } catch {}
 }
 
 export function updatePost(seasonId: string, postId: string, updates: Partial<NewsPost>): void {
