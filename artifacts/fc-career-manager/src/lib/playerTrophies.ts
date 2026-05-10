@@ -115,12 +115,16 @@ export function computePlayerTrophies(
   }
 
   const hasAnyPurchase = allPlayerTransfers.some((t) => t.type === "compra");
+  const hasAnySale = allPlayerTransfers.some((t) => t.type === "venda");
 
   // Fallback eligibility: used when no match data is found for the competition.
-  // Player is eligible if they have no purchase transfers (original member) OR
-  // if their most recent transfer is a "compra" (still at the club).
+  // Original members with no sale record → still at the club → eligible.
+  // Purchased players → eligible only if most recent transfer is a "compra" (not sold).
   const fallbackEligible = (() => {
-    if (!hasAnyPurchase) return true;
+    if (!hasAnyPurchase) {
+      // Original squad member — only eligible if they were never sold
+      return !hasAnySale;
+    }
     const sorted = [...allPlayerTransfers].sort((a, b) => b.date.localeCompare(a.date));
     return sorted.length > 0 && sorted[0].type === "compra";
   })();
@@ -160,7 +164,11 @@ export function computePlayerTrophies(
     let eligible = false;
 
     if (!hasAnyPurchase) {
-      eligible = true;
+      // Original squad member — ineligible if they were sold before the title date
+      const soldBeforeTitle = allPlayerTransfers.some(
+        (t) => t.type === "venda" && t.date <= titleDate,
+      );
+      eligible = !soldBeforeTitle;
     } else {
       const comprasBeforeTitle = allPlayerTransfers
         .filter((t) => t.type === "compra" && t.date <= titleDate)
