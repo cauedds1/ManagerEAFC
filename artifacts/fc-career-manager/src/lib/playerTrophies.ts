@@ -1,6 +1,7 @@
 import { getTrophies } from "@/lib/trophyStorage";
 import { getMatches } from "@/lib/matchStorage";
 import { getTransfers } from "@/lib/transferStorage";
+import type { MatchRecord } from "@/types/match";
 
 export interface PlayerTrophyEntry {
   trophyId: string;
@@ -16,6 +17,47 @@ function normComp(name: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim();
+}
+
+const MIN_MINUTES_FOR_TITLE = 30;
+
+/**
+ * Calculates the total minutes a player participated in across a list of matches.
+ * Mirrors the logic in applyMatchToPlayerStats.
+ */
+function getPlayerMinutesInMatches(playerId: number, matches: MatchRecord[]): number {
+  let total = 0;
+  for (const match of matches) {
+    const pStats = match.playerStats?.[playerId];
+    if (!pStats) continue;
+
+    const isStarter = (match.starterIds ?? []).filter((id) => id !== 0).includes(playerId);
+    const isSub = (match.subIds ?? []).includes(playerId);
+
+    if (!isStarter && !isSub) continue;
+
+    let minutes: number;
+    if (isStarter) {
+      minutes = 90;
+      if (pStats.substituted && pStats.substitutedAtMinute != null) {
+        minutes = Math.min(90, Math.max(0, pStats.substitutedAtMinute));
+      } else if (pStats.injured && pStats.injuryMinute != null) {
+        minutes = Math.min(90, Math.max(0, pStats.injuryMinute));
+      }
+    } else {
+      minutes = 0;
+      for (const starterId of (match.starterIds ?? []).filter((id) => id !== 0)) {
+        const sStats = match.playerStats?.[starterId];
+        if (sStats?.substitutedInPlayerId === playerId && sStats.substitutedAtMinute != null) {
+          minutes = Math.min(90, Math.max(0, 90 - sStats.substitutedAtMinute));
+          break;
+        }
+      }
+    }
+
+    total += Math.max(0, minutes);
+  }
+  return total;
 }
 
 function competitionsMatch(trophyComp: string, matchTournament: string): boolean {
@@ -109,6 +151,11 @@ export function computePlayerTrophies(
     }
 
     const titleDate = compMatches[0].date;
+
+    // Check if the player accumulated at least MIN_MINUTES_FOR_TITLE minutes
+    // in this specific competition during this specific season.
+    const minutesInComp = getPlayerMinutesInMatches(playerId, compMatches);
+    if (minutesInComp < MIN_MINUTES_FOR_TITLE) continue;
 
     let eligible = false;
 
