@@ -1832,6 +1832,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         source: prev?.source ?? "api-football",
         cachedAt: Date.now(),
       }));
+      // Cancel any in-flight getSquad fetch that may have started before the season
+      // transition. The next fetch triggered by the new refetchKey will immediately
+      // return the consolidated localStorage cache (no network call needed), so there
+      // is no visible loading state.
+      setRefetchKey((k) => k + 1);
 
       const oldLeague = seasons.find((s) => s.id === activeSeasonId)?.competitions?.[0] ?? career.clubLeague ?? "";
       const newLeague = competitions[0] ?? "";

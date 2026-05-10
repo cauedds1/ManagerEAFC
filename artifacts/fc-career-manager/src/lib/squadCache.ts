@@ -197,28 +197,38 @@ export async function fetchSquadFromBackend(teamId: number): Promise<SquadResult
 export async function getSquad(teamId: number, clubName: string): Promise<SquadResult> {
   const localCached = readLocalCache(teamId, clubName);
 
+  // Career squads consolidated at season transition are always authoritative.
+  // Skip the network call entirely — no real-world API data should overwrite them.
+  if (localCached?.consolidated) return localCached;
+
   const dbOutcome = await readDbSquad(teamId);
 
+  // Re-read the local cache after the async DB call. A season transition may have
+  // run consolidateSquadForNewSeason() while the network request was in-flight,
+  // writing consolidated=true to localStorage. We must honour that change rather
+  // than returning stale DB data that would overwrite the user's career squad.
+  const freshLocal = readLocalCache(teamId, clubName);
+  if (freshLocal?.consolidated) return freshLocal;
+
   if (dbOutcome.status === "unavailable") {
-    return localCached ?? readLocalCache(teamId, clubName, true) ?? { players: [], source: "api-football", cachedAt: Date.now() };
+    return freshLocal ?? localCached ?? readLocalCache(teamId, clubName, true) ?? { players: [], source: "api-football", cachedAt: Date.now() };
   }
 
   if (dbOutcome.status === "empty") {
+    if (freshLocal) return freshLocal;
     if (localCached) return localCached;
     return { players: [], source: "api-football", cachedAt: Date.now() };
   }
 
   const dbData = dbOutcome.data;
+  const effectiveLocal = freshLocal ?? localCached;
 
-  if (localCached) {
-    // A consolidated squad (saved at season transition) represents the user's career
-    // squad and must never be overwritten by the real-world API-Football data from the DB.
-    if (localCached.consolidated) return localCached;
-    if (dbData.cachedAt > localCached.cachedAt) {
+  if (effectiveLocal) {
+    if (dbData.cachedAt > effectiveLocal.cachedAt) {
       writeLocalCache(teamId, clubName, dbData);
       return dbData;
     }
-    return localCached;
+    return effectiveLocal;
   }
 
   writeLocalCache(teamId, clubName, dbData);
