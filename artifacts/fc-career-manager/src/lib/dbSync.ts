@@ -33,6 +33,7 @@ function exitSeasonKey(cid: string) { return `fc-career-manager-exit-season-${ci
 function basePlayersKey(cid: string) { return `fc-career-manager-base-players-${cid}`; }
 function criaRecordsKey(cid: string) { return `fc-career-manager-cria-records-${cid}`; }
 function baseLastAdvanceKey(cid: string) { return `fc-career-manager-base-last-advance-${cid}`; }
+function consolidatedSquadCareerKey(cid: string) { return `fc-career-manager-consolidated-squad-${cid}`; }
 
 function getLocal<T>(key: string): T | null {
   try {
@@ -192,6 +193,13 @@ export async function syncCareerFromDb(careerId: string): Promise<void> {
   if (data.hiddenPlayerIds !== undefined) {
     sessionSet(hiddenKey(careerId), data.hiddenPlayerIds);
     try { localStorage.setItem(hiddenKey(careerId), JSON.stringify(data.hiddenPlayerIds)); } catch {}
+  }
+  if (data.consolidatedSquad !== undefined && data.consolidatedSquad !== null) {
+    const careerKey = consolidatedSquadCareerKey(careerId);
+    try {
+      sessionStorage.setItem(careerKey, JSON.stringify(data.consolidatedSquad));
+      localStorage.setItem(careerKey, JSON.stringify(data.consolidatedSquad));
+    } catch {}
   }
   if (data.exitSeasonMap !== undefined) {
     sessionSet(exitSeasonKey(careerId), data.exitSeasonMap);

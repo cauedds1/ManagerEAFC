@@ -1,7 +1,13 @@
+import { putCareerData } from "@/lib/apiStorage";
+
 const CACHE_VERSION = "v3";
 const BASE_CACHE_PREFIX = "fc-career-manager-squad-";
 const CACHE_PREFIX = `${BASE_CACHE_PREFIX}${CACHE_VERSION}-`;
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function consolidatedSquadCareerKey(careerId: string): string {
+  return `fc-career-manager-consolidated-squad-${careerId}`;
+}
 
 let _allCachedPlayersMemCache: SquadPlayer[] | null = null;
 
@@ -260,11 +266,16 @@ export function ageSquadInCache(teamId: number, clubName: string): void {
  * This must be called BEFORE clearing the transfers list on a new season,
  * passing the already-computed `allPlayers` list from the Dashboard.
  * Sold / loaned-out players will have already been excluded from that list.
+ *
+ * When `careerId` is provided the consolidated squad is also persisted to
+ * PostgreSQL via the career data system, making it survive browser-data
+ * clears and cross-device sessions.
  */
 export function consolidateSquadForNewSeason(
   teamId: number,
   clubName: string,
   effectivePlayers: SquadPlayer[],
+  careerId?: string,
 ): void {
   try {
     const key = getCacheKey(teamId, clubName);
@@ -281,6 +292,43 @@ export function consolidateSquadForNewSeason(
     };
     localStorage.setItem(key, JSON.stringify(consolidated));
     invalidateAllCachedPlayers();
+
+    // Also persist to career-specific PostgreSQL storage so the squad survives
+    // browser-data clears and cross-device / Railway deployments.
+    if (careerId) {
+      const careerKey = consolidatedSquadCareerKey(careerId);
+      try {
+        sessionStorage.setItem(careerKey, JSON.stringify(consolidated));
+        localStorage.setItem(careerKey, JSON.stringify(consolidated));
+      } catch {}
+      void putCareerData(careerId, "consolidatedSquad", consolidated);
+    }
+  } catch {}
+}
+
+/**
+ * Applies the consolidated squad stored under the career key to the team-based
+ * localStorage cache. Called after DB sync on career load so that a squad
+ * consolidated in a previous session (or on another device) is restored before
+ * the first `getSquad` call can run.
+ */
+export function applyConsolidatedSquadToCache(
+  careerId: string,
+  teamId: number,
+  clubName: string,
+): void {
+  try {
+    const careerKey = consolidatedSquadCareerKey(careerId);
+    const raw =
+      sessionStorage.getItem(careerKey) ?? localStorage.getItem(careerKey);
+    if (!raw) return;
+    const data = JSON.parse(raw) as SquadResult;
+    if (!data.consolidated || !Array.isArray(data.players) || data.players.length === 0) return;
+    // Only write to the team cache if it is not already consolidated — never
+    // downgrade a more-recent consolidated squad with an older one.
+    const existing = readLocalCache(teamId, clubName);
+    if (existing?.consolidated && existing.cachedAt >= data.cachedAt) return;
+    writeLocalCache(teamId, clubName, data);
   } catch {}
 }
 

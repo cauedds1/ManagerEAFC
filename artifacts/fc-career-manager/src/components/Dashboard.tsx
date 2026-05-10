@@ -10,6 +10,7 @@ import {
   clearSquadCache,
   ageSquadInCache,
   consolidateSquadForNewSeason,
+  applyConsolidatedSquadToCache,
   getAllCachedPlayers,
   type SquadResult,
   type SquadPlayer,
@@ -368,6 +369,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       }
 
       await syncCareerFromDb(career.id);
+      applyConsolidatedSquadToCache(career.id, teamId, career.clubName);
 
       // Load all seasons first so we know which is truly active
       const loaded = await getSeasons(career.id);
@@ -1104,7 +1106,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   }, [career.id]);
 
   const handleImportSquad = useCallback((players: SquadPlayer[]) => {
-    consolidateSquadForNewSeason(teamId, career.clubName, players);
+    consolidateSquadForNewSeason(teamId, career.clubName, players, career.id);
     setSquad({
       players,
       source: squad?.source ?? "api-football",
@@ -1825,7 +1827,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       // Consolidate the effective squad (sold players removed, bought players added)
       // into the cache BEFORE clearing transfers, so the next season inherits the
       // exact same squad that ended the previous one.
-      consolidateSquadForNewSeason(teamId, career.clubName, allPlayers);
+      consolidateSquadForNewSeason(teamId, career.clubName, allPlayers, career.id);
       ageSquadInCache(teamId, career.clubName);
       setSquad((prev) => ({
         players: allPlayers.map((p) => ({ ...p, age: p.age + 1 })),
