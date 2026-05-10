@@ -372,7 +372,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       applyConsolidatedSquadToCache(career.id, teamId, career.clubName);
 
       // Load all seasons first so we know which is truly active
-      const loaded = await getSeasons(career.id);
+      const loaded = (await getSeasons(career.id)).sort((a, b) => b.label.localeCompare(a.label));
       setSeasons(loaded);
 
       // Determine the correct active season (not necessarily the first/initial one)
@@ -429,7 +429,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   }, [career.id]);
 
   const loadSeasons = useCallback(async () => {
-    const loaded = await getSeasons(career.id);
+    const loaded = (await getSeasons(career.id)).sort((a, b) => b.label.localeCompare(a.label));
     setSeasons(loaded);
     if (loaded.length > 0) {
       const active = loaded.find((s) => s.isActive) ?? loaded[loaded.length - 1];

@@ -177,7 +177,7 @@ export function SeasonSelectModal({
               {t.empty}
             </div>
           )}
-          {[...seasons].reverse().map((season) => {
+          {[...seasons].sort((a, b) => b.label.localeCompare(a.label)).map((season) => {
             const isActive = season.id === activeSeasonId;
             const isEditing = editingId === season.id;
             const isFinalized = !!season.finalized;

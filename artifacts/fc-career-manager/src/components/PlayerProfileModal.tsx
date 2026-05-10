@@ -318,7 +318,9 @@ export function PlayerProfileModal({
         };
       }));
       if (cancelled) return;
-      const playedRows = rows.filter(r => r.matches > 0);
+      const playedRows = rows
+        .filter(r => r.matches > 0)
+        .sort((a, b) => b.label.localeCompare(a.label));
       const allSeasonsList = seasons.map(s => ({ id: s.id, label: s.label }));
       setCareerData(playedRows);
       setAllSeasons(playedRows.map(r => ({ id: r.seasonId, label: r.label })));
