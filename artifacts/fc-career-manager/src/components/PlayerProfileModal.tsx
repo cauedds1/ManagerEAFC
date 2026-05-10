@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
 import type { PlayerOverride } from "@/types/playerStats";
-import { setPlayerOverride, addMarketValueEntry, getPlayerStats, setPlayerStats } from "@/lib/playerStatsStorage";
+import { setPlayerOverride, addMarketValueEntry, getPlayerStats, setPlayerStats, aggregatePlayerStats, defaultStats } from "@/lib/playerStatsStorage";
 import { getMatches } from "@/lib/matchStorage";
 import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
@@ -370,11 +370,26 @@ export function PlayerProfileModal({
     return () => { cancelled = true; };
   }, [selectedSeasonId, tab]);
 
-  const playerMatches = useMemo<MatchItem[]>(() =>
-    seasonMatches
-      .filter(m => m.starterIds.includes(player.id) || m.subIds.includes(player.id))
-      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
-  , [seasonMatches, player.id]);
+  const allSeasonsPlayerMatches = useMemo<MatchItem[]>(() => {
+    if (!careerLoaded || allSeasons.length === 0) return [];
+    const all: MatchItem[] = [];
+    for (const s of allSeasons) {
+      for (const m of getMatches(s.id)) {
+        const starters = (m.starterIds ?? []).filter((id) => id !== 0);
+        if (starters.includes(player.id) || (m.subIds ?? []).includes(player.id)) {
+          all.push(m);
+        }
+      }
+    }
+    return all.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  }, [careerLoaded, allSeasons, player.id]);
+
+  const playerMatches = useMemo<MatchItem[]>(() => {
+    if (selectedSeasonId === "") return allSeasonsPlayerMatches;
+    return seasonMatches
+      .filter(m => (m.starterIds ?? []).filter(id => id !== 0).includes(player.id) || (m.subIds ?? []).includes(player.id))
+      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  }, [selectedSeasonId, seasonMatches, player.id, allSeasonsPlayerMatches]);
 
   const monthlyData = useMemo(() => {
     const byMonth: Record<string, { sum: number; count: number }> = {};
@@ -393,15 +408,21 @@ export function PlayerProfileModal({
       .map(([month, { sum, count }]) => ({ label: month.slice(5), avg: sum / count }));
   }, [playerMatches, player.id]);
 
-  const seasonStatsData = useMemo(() =>
-    getPlayerStats(selectedSeasonId, player.id)
+  const seasonStatsData = useMemo(() => {
+    if (selectedSeasonId === "") {
+      if (!careerLoaded || allSeasons.length === 0) return defaultStats(player.id);
+      const agg = aggregatePlayerStats(allSeasons.map(s => s.id));
+      return agg[player.id] ?? defaultStats(player.id);
+    }
+    return getPlayerStats(selectedSeasonId, player.id);
   // syncVersion ensures a re-read after syncSeasonFromDb populates session storage.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [selectedSeasonId, player.id, syncVersion]);
+  }, [selectedSeasonId, player.id, syncVersion, careerLoaded, allSeasons]);
 
-  const motmInSeason = useMemo(() =>
-    seasonMatches.filter(m => m.motmPlayerId === player.id).length
-  , [seasonMatches, player.id]);
+  const motmInSeason = useMemo(() => {
+    if (selectedSeasonId === "") return careerData.reduce((sum, r) => sum + r.motm, 0);
+    return seasonMatches.filter(m => m.motmPlayerId === player.id).length;
+  }, [selectedSeasonId, seasonMatches, player.id, careerData]);
 
   const matchAggregates = useMemo(() => {
     let goals = 0, penGoals = 0, hatTricks = 0;
@@ -833,11 +854,11 @@ export function PlayerProfileModal({
                   <p className="text-white/30 text-xs text-center py-4">{t.loading}</p>
                 )}
 
-                {!isSyncing && !selectedSeasonId && (
-                  <p className="text-white/25 text-xs text-center py-8">{t.noData}</p>
+                {!isSyncing && !selectedSeasonId && !careerLoaded && (
+                  <p className="text-white/30 text-xs text-center py-4">{t.loading}</p>
                 )}
 
-                {!isSyncing && selectedSeasonId && (
+                {!isSyncing && (!selectedSeasonId ? careerLoaded : true) && (
                   <>
                     {(() => {
                       const avgRating = (() => {
