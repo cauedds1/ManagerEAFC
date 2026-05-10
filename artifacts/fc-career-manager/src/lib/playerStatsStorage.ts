@@ -195,9 +195,15 @@ export function setPlayerOverride(
     ovrHistory = [...ovrHistory, { ovr: existing.overall, date: existing.ovrUpdatedAt ?? now }];
   }
 
+  // Strip undefined values from patch so they don't accidentally clear existing fields
+  // (e.g. overall: undefined would wipe a manually-set OVR via object spread).
+  const cleanPatch = Object.fromEntries(
+    Object.entries(patch as Record<string, unknown>).filter(([, v]) => v !== undefined),
+  );
+
   all[playerId] = {
     ...existing,
-    ...patch,
+    ...cleanPatch,
     playerId,
     ovrUpdatedAt: ovrIsChanging ? now : existing.ovrUpdatedAt,
     ovrHistory: ovrHistory.length > 0 ? ovrHistory : existing.ovrHistory,

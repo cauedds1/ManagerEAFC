@@ -1296,7 +1296,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           const isIncoming = t.type === "compra" ||
             (t.type === "emprestimo" && t.loanDirection === "entrada") ||
             !t.type;
-          if (isIncoming) {
+          // Only sync OVR from transfer data if the player has no existing manual override.
+          // This prevents transfer edits from overwriting a user-set OVR.
+          if (isIncoming && !getAllPlayerOverrides(career.id)[t.playerId]?.overall) {
             setPlayerOverride(career.id, t.playerId, { overall: changes.playerOverall });
           }
         }
