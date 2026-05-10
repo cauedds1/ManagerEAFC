@@ -11,6 +11,7 @@ import { syncSeasonFromDb } from "@/lib/dbSync";
 import { ElencoView } from "./ElencoView";
 import { BaseView } from "./BaseView";
 import { BASE as BASE_I18N } from "@/lib/i18n";
+import { countPlayerTrophies } from "@/lib/playerTrophies";
 import { PlayerStatsTable } from "./PlayerStatsTable";
 import { PlayerProfileModal } from "./PlayerProfileModal";
 import { LesoesView } from "./LesoesView";
@@ -238,6 +239,20 @@ export function ClubeView({
     return allSeasonMatches;
   }, [seqScope, hasMultipleSeasons, allSeasonMatches]);
 
+  const seasonsList = useMemo(() => seasons.map((s) => ({ id: s.id, label: s.label })), [seasons]);
+
+  const trophyCounts = useMemo<Record<number, number>>(() => {
+    const players = statsScope === "todas" && hasMultipleSeasons ? expandedStatsPlayers : statsPlayers;
+    const counts: Record<number, number> = {};
+    for (const p of players) {
+      const n = countPlayerTrophies(p.id, careerId, seasonsList);
+      if (n > 0) counts[p.id] = n;
+    }
+    return counts;
+  // pastSeasonsLoaded triggers recompute once historical match/transfer data is in session storage
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [careerId, seasonsList, statsPlayers, expandedStatsPlayers, statsScope, hasMultipleSeasons, pastSeasonsLoaded]);
+
   return (
     <div className="w-full">
       <div
@@ -363,6 +378,7 @@ export function ClubeView({
                   formerPlayerIds={statsScope === "todas" && hasMultipleSeasons ? expandedFormerPlayerIds : formerPlayerIds}
                   loanedPlayerIds={loanedPlayerIds}
                   onPlayerProfile={(p) => setProfilePlayer(p)}
+                  trophyCounts={trophyCounts}
                 />
               </div>
             )}

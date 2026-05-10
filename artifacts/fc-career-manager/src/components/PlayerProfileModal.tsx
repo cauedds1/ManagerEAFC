@@ -7,6 +7,7 @@ import { setPlayerOverride, addMarketValueEntry, getPlayerStats, setPlayerStats 
 import { getMatches } from "@/lib/matchStorage";
 import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
+import { computePlayerTrophies, type PlayerTrophyEntry } from "@/lib/playerTrophies";
 import { useLang } from "@/hooks/useLang";
 import { isCria, getCriaRecord } from "@/lib/criaStorage";
 import { PLAYER_PROFILE, POSITION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n";
@@ -257,6 +258,7 @@ export function PlayerProfileModal({
     motm: number;
   }>>([]);
   const [careerLoaded, setCareerLoaded] = useState(false);
+  const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophyEntry[]>([]);
 
   const displayName  = override?.nameOverride ?? player.name;
   const isCriaPlayer = useMemo(() => isCria(careerId, player.id), [careerId, player.id]);
@@ -272,6 +274,7 @@ export function PlayerProfileModal({
     setCareerLoaded(false);
     setCareerData([]);
     setAllSeasons([]);
+    setPlayerTrophies([]);
   }, [careerId, player.id]);
 
   // Eagerly load career-wide season stats on mount so the season dropdown can
@@ -316,8 +319,10 @@ export function PlayerProfileModal({
       }));
       if (cancelled) return;
       const playedRows = rows.filter(r => r.matches > 0);
+      const allSeasonsList = seasons.map(s => ({ id: s.id, label: s.label }));
       setCareerData(playedRows);
       setAllSeasons(playedRows.map(r => ({ id: r.seasonId, label: r.label })));
+      setPlayerTrophies(computePlayerTrophies(player.id, careerId, allSeasonsList));
       setCareerLoaded(true);
       // If the initially-selected season is one the player never played for
       // this club, fall back to the most recent played season so the user
@@ -577,6 +582,15 @@ export function PlayerProfileModal({
                   )}
                   {override?.shirtNumber != null && (
                     <span className="text-xs text-white/30 font-mono">#{override.shirtNumber}</span>
+                  )}
+                  {playerTrophies.length > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-lg"
+                      style={{ background: "rgba(251,191,36,0.15)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.25)" }}
+                      title={`${playerTrophies.length} título${playerTrophies.length > 1 ? "s" : ""} pelo clube`}
+                    >
+                      🏆 {playerTrophies.length}x
+                    </span>
                   )}
                 </div>
               </div>
@@ -1118,6 +1132,45 @@ export function PlayerProfileModal({
                         })()}
                       </tbody>
                     </table>
+                  </div>
+                )}
+
+                {/* ── Títulos ── */}
+                {careerLoaded && (
+                  <div className="mt-6">
+                    <p className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-3">Títulos</p>
+                    {playerTrophies.length === 0 ? (
+                      <p className="text-white/25 text-xs text-center py-4">O jogador ainda não possui título pelo clube</p>
+                    ) : (
+                      (() => {
+                        const bySeason: Record<string, PlayerTrophyEntry[]> = {};
+                        for (const trophy of playerTrophies) {
+                          if (!bySeason[trophy.seasonLabel]) bySeason[trophy.seasonLabel] = [];
+                          bySeason[trophy.seasonLabel].push(trophy);
+                        }
+                        return (
+                          <div className="space-y-3">
+                            {Object.entries(bySeason).map(([seasonLabel, entries]) => (
+                              <div key={seasonLabel}>
+                                <p className="text-[10px] font-bold text-white/30 uppercase tracking-wider mb-1.5">{seasonLabel}</p>
+                                <div className="space-y-1">
+                                  {entries.map((entry) => (
+                                    <div
+                                      key={entry.trophyId}
+                                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl"
+                                      style={{ background: "rgba(251,191,36,0.07)", border: "1px solid rgba(251,191,36,0.15)" }}
+                                    >
+                                      <span className="text-base leading-none">🏆</span>
+                                      <span className="text-white/80 text-xs font-semibold">{entry.competitionName}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })()
+                    )}
                   </div>
                 )}
               </>

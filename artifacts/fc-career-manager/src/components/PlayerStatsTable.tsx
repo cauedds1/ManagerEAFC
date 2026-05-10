@@ -136,9 +136,10 @@ interface Props {
   formerPlayerIds?: Set<number>;
   loanedPlayerIds?: Set<number>;
   onPlayerProfile?: (player: SquadPlayer) => void;
+  trophyCounts?: Record<number, number>;
 }
 
-export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, loanedPlayerIds, onPlayerProfile }: Props) {
+export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, loanedPlayerIds, onPlayerProfile, trophyCounts }: Props) {
   const [lang] = useLang();
   const t = CLUBE[lang];
 
@@ -637,6 +638,15 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                             {criaSet.has(player.id) && (
                               <span title={criaTooltips.get(player.id) ?? BASE_I18N[lang].criaBadge} aria-label={BASE_I18N[lang].criaBadge} className="text-[10px] leading-none ml-1" style={{ color: "#86efac" }}>🌱</span>
                             )}
+                          </span>
+                        )}
+                        {(trophyCounts?.[player.id] ?? 0) > 0 && (
+                          <span
+                            className="inline-flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-md w-fit"
+                            style={{ background: "rgba(251,191,36,0.15)", color: "#fbbf24" }}
+                            title={`${trophyCounts![player.id]} título${trophyCounts![player.id] > 1 ? "s" : ""} pelo clube`}
+                          >
+                            🏆 {trophyCounts![player.id]}x
                           </span>
                         )}
                         {isLoaned && (
