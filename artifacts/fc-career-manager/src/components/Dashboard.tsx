@@ -74,7 +74,7 @@ import { getClubPresident, buildFallbackPresident } from "@/lib/clubPresidents";
 import { FC_MOMENTO_SAVED_EVENT } from "@/lib/momentoStorage";
 import { CUSTOM_PORTALS_EVENT } from "@/lib/customPortalStorage";
 import { getFinanceiroSettings, computeFinancialSnapshot } from "@/lib/financeiroStorage";
-import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers } from "@/lib/customPlayersStorage";
+import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers, getHiddenPlayerIds } from "@/lib/customPlayersStorage";
 import { buildPlayerPerformanceContext, buildSquadOvrContext } from "@/lib/playerContext";
 import { getAiHeaders } from "@/lib/apiStorage";
 import { getUserPlan, getPlanLimits } from "@/lib/userPlan";
@@ -1069,13 +1069,18 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     () => getCustomPlayers(career.id)
   );
 
+  const [hiddenPlayerIds, setHiddenPlayerIds] = useState<number[]>(
+    () => getHiddenPlayerIds(career.id)
+  );
+
   const handleCustomPlayersChange = useCallback((players: SquadPlayer[]) => {
     setCustomPlayers(players);
   }, []);
 
   const allPlayers = useMemo(() => {
+    const hiddenSet = new Set(hiddenPlayerIds);
     const activeCustomPlayers = customPlayers.filter(
-      (p) => !removedIds.has(p.id) && !removedNames.has(p.name.toLowerCase().trim()),
+      (p) => !removedIds.has(p.id) && !removedNames.has(p.name.toLowerCase().trim()) && !hiddenSet.has(p.id),
     );
     const customNames = new Set(activeCustomPlayers.map((p) => p.name.toLowerCase().trim()));
     const base = [
@@ -1083,17 +1088,19 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         (p) =>
           !removedIds.has(p.id) &&
           !removedNames.has(p.name.toLowerCase().trim()) &&
-          !customNames.has(p.name.toLowerCase().trim()),
+          !customNames.has(p.name.toLowerCase().trim()) &&
+          !hiddenSet.has(p.id),
       ),
-      ...newTransferredPlayers.filter((p) => !customNames.has(p.name.toLowerCase().trim())),
+      ...newTransferredPlayers.filter((p) => !customNames.has(p.name.toLowerCase().trim()) && !hiddenSet.has(p.id)),
     ];
     const baseIds = new Set(base.map((p) => p.id));
     const extra = activeCustomPlayers.filter((p) => !baseIds.has(p.id));
     return [...base, ...extra];
-  }, [squadPlayers, removedIds, removedNames, newTransferredPlayers, customPlayers]);
+  }, [squadPlayers, removedIds, removedNames, newTransferredPlayers, customPlayers, hiddenPlayerIds]);
 
   const handlePlayerRemoved = useCallback(() => {
     setFormerPlayers(getFormerPlayers(career.id));
+    setHiddenPlayerIds(getHiddenPlayerIds(career.id));
   }, [career.id]);
 
   const handleImportSquad = useCallback((players: SquadPlayer[]) => {

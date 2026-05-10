@@ -31,6 +31,7 @@ export interface SquadResult {
   players: SquadPlayer[];
   source: SquadSource;
   cachedAt: number;
+  consolidated?: boolean;
 }
 
 const POSITION_PT_BR: Record<PositionGroup, PositionPtBr> = {
@@ -105,7 +106,9 @@ function readLocalCache(teamId: number, clubName: string, ignoreTtl = false): Sq
     const raw = localStorage.getItem(getCacheKey(teamId, clubName));
     if (!raw) return null;
     const data = JSON.parse(raw) as SquadResult;
-    if (!ignoreTtl && Date.now() - data.cachedAt >= CACHE_TTL_MS) return null;
+    // Consolidated squads (saved at season transition) are never expired by TTL —
+    // they represent the user's career squad, not the real-world club squad.
+    if (!ignoreTtl && !data.consolidated && Date.now() - data.cachedAt >= CACHE_TTL_MS) return null;
     data.players = reNormalizePlayers(data.players);
     return data;
   } catch {
@@ -208,6 +211,9 @@ export async function getSquad(teamId: number, clubName: string): Promise<SquadR
   const dbData = dbOutcome.data;
 
   if (localCached) {
+    // A consolidated squad (saved at season transition) represents the user's career
+    // squad and must never be overwritten by the real-world API-Football data from the DB.
+    if (localCached.consolidated) return localCached;
     if (dbData.cachedAt > localCached.cachedAt) {
       writeLocalCache(teamId, clubName, dbData);
       return dbData;
@@ -261,6 +267,7 @@ export function consolidateSquadForNewSeason(
       players: sortSquad(reNormalizePlayers(effectivePlayers)),
       source,
       cachedAt: Date.now(),
+      consolidated: true,
     };
     localStorage.setItem(key, JSON.stringify(consolidated));
     invalidateAllCachedPlayers();
