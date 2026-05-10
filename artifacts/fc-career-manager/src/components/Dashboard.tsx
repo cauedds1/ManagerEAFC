@@ -55,7 +55,7 @@ import { DefineObjectivesModal } from "./DefineObjectivesModal";
 import { FinalizeSeasonModal } from "./FinalizeSeasonModal";
 import { SeasonSummaryView } from "./SeasonSummaryView";
 import { getSeasons, createSeason, activateSeason, generateSeasonId, updateSeasonLabel } from "@/lib/seasonStorage";
-import { ensureCareerAndSeason1, deleteCareer } from "@/lib/careerStorage";
+import { ensureCareerAndSeason1, deleteCareer, updateCareerLeague } from "@/lib/careerStorage";
 import { hydrateInitialContext } from "@/lib/initialContextHydration";
 import { syncSeasonFromDb, syncCareerFromDb } from "@/lib/dbSync";
 import {
@@ -1874,6 +1874,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       const oldLeague = seasons.find((s) => s.id === activeSeasonId)?.competitions?.[0] ?? career.clubLeague ?? "";
       const newLeague = competitions[0] ?? "";
 
+      // Keep the career's own league/competitions in sync with whatever the user
+      // chose in the wizard.  This prevents stale championship data from bleeding
+      // into the next season's wizard pre-fill or into AI news prompts.
+      if (competitions.length > 0) {
+        updateCareerLeague(career.id, competitions[0], competitions);
+      }
+
       const newSeason = await createSeason(career.id, label, competitions, true, newId);
       if (newSeason) {
         await activateSeason(newSeason.id);
@@ -2012,7 +2019,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       {showNewSeasonWizard && (
         <NewSeasonWizard
           existingSeasons={seasons}
-          currentCompetitions={activeSeason?.competitions ?? career.competitions}
+          currentCompetitions={activeSeason?.competitions}
           clubLeague={career.clubLeague}
           onConfirm={handleNewSeasonConfirm}
           onCancel={() => setShowNewSeasonWizard(false)}

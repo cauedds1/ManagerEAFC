@@ -140,6 +140,22 @@ export function updateCareerSeason(id: string, season: string): void {
   }
 }
 
+export function updateCareerLeague(id: string, clubLeague: string, competitions: string[]): void {
+  const careers = listCareers();
+  const idx = careers.findIndex((c) => c.id === id);
+  if (idx >= 0) {
+    careers[idx] = { ...careers[idx], clubLeague, competitions, updatedAt: Date.now() };
+    try {
+      localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
+    } catch {}
+    fetch(`/api/careers/${id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ clubLeague, competitions }),
+    }).catch(() => {});
+  }
+}
+
 export function getActiveCareer(id?: string): Career | null {
   const careers = listCareers();
   if (!careers.length) return null;
