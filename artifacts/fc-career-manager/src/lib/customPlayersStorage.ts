@@ -54,6 +54,13 @@ export function addHiddenPlayerId(careerId: string, id: number): void {
   void putCareerData(careerId, "hiddenPlayerIds", next);
 }
 
+export function removeHiddenPlayerId(careerId: string, id: number): void {
+  const next = getHiddenPlayerIds(careerId).filter((x) => x !== id);
+  sessionSet(hiddenKey(careerId), next);
+  lsSet(hiddenKey(careerId), next);
+  void putCareerData(careerId, "hiddenPlayerIds", next);
+}
+
 function key(careerId: string): string {
   return `fc-career-manager-custom-players-${careerId}`;
 }

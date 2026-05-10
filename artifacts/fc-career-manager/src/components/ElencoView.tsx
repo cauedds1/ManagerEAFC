@@ -19,7 +19,10 @@ import {
   removeCustomPlayer,
   getHiddenPlayerIds,
   addHiddenPlayerId,
+  removeHiddenPlayerId,
   addFormerPlayer,
+  saveFormerPlayers,
+  getFormerPlayers,
   generateCustomPlayerId,
 } from "@/lib/customPlayersStorage";
 import { FootballPitch, pickBestEleven } from "./FootballPitch";
@@ -615,6 +618,14 @@ export function ElencoView({
     onPlayerRemoved?.();
   };
 
+  const handleRestorePlayer = (player: SquadPlayer) => {
+    removeHiddenPlayerId(careerId, player.id);
+    setHiddenPlayerIds((prev) => prev.filter((id) => id !== player.id));
+    const updated = getFormerPlayers(careerId).filter((p) => p.id !== player.id);
+    saveFormerPlayers(careerId, updated);
+    onPlayerRemoved?.();
+  };
+
   const setAddField = <K extends keyof AddPlayerForm>(field: K, value: AddPlayerForm[K]) =>
     setAddForm((f) => ({ ...f, [field]: value }));
 
@@ -1119,18 +1130,29 @@ export function ElencoView({
                     };
                     const badge = badgeColors[reason] ?? { bg: "rgba(255,255,255,0.08)", text: "rgba(255,255,255,0.4)", icon: "–" };
                     const reasonLabel = reason === "Vendido" ? t.reasonSold : reason === "Emprestado" ? t.reasonLoaned : t.reasonRemoved;
+                    const isRemoved = reason === "Removido do elenco";
                     return (
-                      <div key={`exit-fin-${player.id}`} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 cursor-pointer" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", opacity: 0.72 }} onClick={() => setDetailPlayer(player)}>
-                        {player.photo ? (
-                          <img src={player.photo} alt={player.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" style={{ filter: "grayscale(40%)" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white/20 text-sm font-bold" style={{ background: "rgba(255,255,255,0.06)" }}>{player.name.charAt(0)}</div>
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white/60 text-sm font-semibold truncate leading-tight">{player.name}</p>
-                          <p className="text-white/30 text-xs truncate">{player.positionPtBr ?? player.position}{player.age ? ` · ${player.age} ${t.ageYears}` : ""}</p>
+                      <div key={`exit-fin-${player.id}`} className="flex items-center gap-3 rounded-2xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", opacity: 0.72 }}>
+                        <div className="flex-1 flex items-center gap-3 cursor-pointer min-w-0" onClick={() => setDetailPlayer(player)}>
+                          {player.photo ? (
+                            <img src={player.photo} alt={player.name} className="w-9 h-9 rounded-full object-cover flex-shrink-0" style={{ filter: "grayscale(40%)" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white/20 text-sm font-bold" style={{ background: "rgba(255,255,255,0.06)" }}>{player.name.charAt(0)}</div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-white/60 text-sm font-semibold truncate leading-tight">{player.name}</p>
+                            <p className="text-white/30 text-xs truncate">{player.positionPtBr ?? player.position}{player.age ? ` · ${player.age} ${t.ageYears}` : ""}</p>
+                          </div>
+                          <span className="text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 whitespace-nowrap" style={{ background: badge.bg, color: badge.text }}>{badge.icon} {reasonLabel}</span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 whitespace-nowrap" style={{ background: badge.bg, color: badge.text }}>{badge.icon} {reasonLabel}</span>
+                        {isRemoved && !isDemo && (
+                          <button
+                            className="flex-shrink-0 text-[10px] font-bold px-2 py-1 rounded-full border transition-colors"
+                            style={{ borderColor: "rgba(99,202,183,0.35)", color: "#63cab7", background: "rgba(99,202,183,0.08)" }}
+                            title={t.restoreToSquad}
+                            onClick={(e) => { e.stopPropagation(); handleRestorePlayer(player); }}
+                          >↩ {t.restoreToSquad}</button>
+                        )}
                       </div>
                     );
                   })}
@@ -1421,46 +1443,56 @@ export function ElencoView({
                   };
                   const badge = badgeColors[reason] ?? { bg: "rgba(255,255,255,0.08)", text: "rgba(255,255,255,0.4)", icon: "–" };
                   const reasonLabel = reason === "Vendido" ? t.reasonSold : reason === "Emprestado" ? t.reasonLoaned : t.reasonRemoved;
+                  const isRemoved = reason === "Removido do elenco";
                   return (
                     <div
                       key={`exit-${player.id}`}
-                      className="flex items-center gap-3 rounded-2xl px-3 py-2.5 cursor-pointer"
+                      className="flex items-center gap-2 rounded-2xl px-3 py-2.5"
                       style={{
                         background: "rgba(255,255,255,0.03)",
                         border: "1px solid rgba(255,255,255,0.06)",
                         opacity: 0.72,
                       }}
-                      onClick={() => setDetailPlayer(player)}
                     >
-                      {player.photo ? (
-                        <img
-                          src={player.photo}
-                          alt={player.name}
-                          className="w-9 h-9 rounded-full object-cover flex-shrink-0"
-                          style={{ filter: "grayscale(40%)" }}
-                          onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-                        />
-                      ) : (
-                        <div
-                          className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white/20 text-sm font-bold"
-                          style={{ background: "rgba(255,255,255,0.06)" }}
-                        >
-                          {player.name.charAt(0)}
+                      <div className="flex-1 flex items-center gap-3 cursor-pointer min-w-0" onClick={() => setDetailPlayer(player)}>
+                        {player.photo ? (
+                          <img
+                            src={player.photo}
+                            alt={player.name}
+                            className="w-9 h-9 rounded-full object-cover flex-shrink-0"
+                            style={{ filter: "grayscale(40%)" }}
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                          />
+                        ) : (
+                          <div
+                            className="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center text-white/20 text-sm font-bold"
+                            style={{ background: "rgba(255,255,255,0.06)" }}
+                          >
+                            {player.name.charAt(0)}
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-white/60 text-sm font-semibold truncate leading-tight">{player.name}</p>
+                          <p className="text-white/30 text-xs truncate">
+                            {player.positionPtBr ?? player.position}
+                            {player.age ? ` · ${player.age} ${t.ageYears}` : ""}
+                          </p>
                         </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-white/60 text-sm font-semibold truncate leading-tight">{player.name}</p>
-                        <p className="text-white/30 text-xs truncate">
-                          {player.positionPtBr ?? player.position}
-                          {player.age ? ` · ${player.age} ${t.ageYears}` : ""}
-                        </p>
+                        <span
+                          className="text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 whitespace-nowrap"
+                          style={{ background: badge.bg, color: badge.text }}
+                        >
+                          {badge.icon} {reasonLabel}
+                        </span>
                       </div>
-                      <span
-                        className="text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 whitespace-nowrap"
-                        style={{ background: badge.bg, color: badge.text }}
-                      >
-                        {badge.icon} {reasonLabel}
-                      </span>
+                      {isRemoved && !isDemo && (
+                        <button
+                          className="flex-shrink-0 text-[10px] font-bold px-2 py-1 rounded-full border transition-colors"
+                          style={{ borderColor: "rgba(99,202,183,0.35)", color: "#63cab7", background: "rgba(99,202,183,0.08)" }}
+                          title={t.restoreToSquad}
+                          onClick={(e) => { e.stopPropagation(); handleRestorePlayer(player); }}
+                        >↩ {t.restoreToSquad}</button>
+                      )}
                     </div>
                   );
                 })}
