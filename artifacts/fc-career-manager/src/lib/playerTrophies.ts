@@ -21,7 +21,17 @@ function normComp(name: string): string {
 function competitionsMatch(trophyComp: string, matchTournament: string): boolean {
   const a = normComp(trophyComp);
   const b = normComp(matchTournament);
-  return a === b || a.includes(b) || b.includes(a);
+  if (a === b || a.includes(b) || b.includes(a)) return true;
+
+  // Word-level match: if both strings share a short token (2-3 chars) that is likely
+  // an abbreviation/acronym (e.g. "fa" in "copa fa" ↔ "fa cup", "ca", "cf", etc.).
+  // Excludes common prepositions/articles to avoid false positives.
+  const stopwords = new Set(["do", "da", "de", "dos", "das", "the", "of", "la", "le", "el", "os", "as"]);
+  const wordsA = new Set(a.split(/\s+/).filter((w) => w.length >= 2 && w.length <= 3 && !stopwords.has(w)));
+  for (const w of b.split(/\s+/)) {
+    if (w.length >= 2 && w.length <= 3 && !stopwords.has(w) && wordsA.has(w)) return true;
+  }
+  return false;
 }
 
 /**
@@ -33,6 +43,11 @@ function competitionsMatch(trophyComp: string, matchTournament: string): boolean
  * - If the player has no "compra" (purchase) transfer at all → original squad member → eligible.
  * - Otherwise: find the most recent "compra" with date ≤ titleDate; if that compra
  *   is not followed by a "venda" (sale) before the titleDate → eligible.
+ *
+ * Fallback (no match data found for the competition): eligibility is determined by
+ * whether the player's most recent transfer in the career is a "compra" (still at club),
+ * or if they have no transfers at all (original member). This ensures trophies without
+ * match records still appear.
  */
 export function computePlayerTrophies(
   playerId: number,
@@ -59,6 +74,15 @@ export function computePlayerTrophies(
 
   const hasAnyPurchase = allPlayerTransfers.some((t) => t.type === "compra");
 
+  // Fallback eligibility: used when no match data is found for the competition.
+  // Player is eligible if they have no purchase transfers (original member) OR
+  // if their most recent transfer is a "compra" (still at the club).
+  const fallbackEligible = (() => {
+    if (!hasAnyPurchase) return true;
+    const sorted = [...allPlayerTransfers].sort((a, b) => b.date.localeCompare(a.date));
+    return sorted.length > 0 && sorted[0].type === "compra";
+  })();
+
   const result: PlayerTrophyEntry[] = [];
 
   for (const trophy of trophies) {
@@ -70,7 +94,19 @@ export function computePlayerTrophies(
       .filter((m) => m.tournament && competitionsMatch(trophy.competitionName, m.tournament) && m.date)
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 
-    if (compMatches.length === 0) continue;
+    // No match data for this competition — use fallback eligibility instead of skipping
+    if (compMatches.length === 0) {
+      if (fallbackEligible) {
+        result.push({
+          trophyId: trophy.id,
+          competitionName: trophy.competitionName,
+          seasonLabel: trophy.seasonLabel,
+          seasonId: season.id,
+          matchDate: "",
+        });
+      }
+      continue;
+    }
 
     const titleDate = compMatches[0].date;
 
