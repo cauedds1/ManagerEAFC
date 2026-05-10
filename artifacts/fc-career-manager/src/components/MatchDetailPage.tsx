@@ -466,6 +466,7 @@ export function MatchDetailPage({
   clubName,
   clubLogoUrl,
   allPlayers,
+  squadPlayers,
   onBack,
   careerId,
   seasonId,
@@ -479,6 +480,7 @@ export function MatchDetailPage({
   clubName: string;
   clubLogoUrl?: string | null;
   allPlayers: SquadPlayer[];
+  squadPlayers?: SquadPlayer[];
   onBack: () => void;
   careerId?: string;
   seasonId?: string;
@@ -868,7 +870,7 @@ export function MatchDetailPage({
           season={season}
           clubName={clubName}
           clubLogoUrl={clubLogoUrl}
-          allPlayers={allPlayers}
+          allPlayers={squadPlayers ?? allPlayers}
           competitions={competitions}
           editMatch={match}
           onMatchAdded={() => {}}

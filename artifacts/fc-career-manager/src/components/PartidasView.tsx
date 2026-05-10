@@ -35,6 +35,7 @@ interface PartidasViewProps {
   clubLogoUrl?: string | null;
   matches: MatchRecord[];
   allPlayers: SquadPlayer[];
+  squadPlayers?: SquadPlayer[];
   onMatchAdded: (match: MatchRecord) => void;
   onMatchUpdated?: (match: MatchRecord) => void;
   competitions?: string[];
@@ -767,7 +768,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 const VIEW_MODE_KEY = "fc-partidas-view-mode";
 
-export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly }: PartidasViewProps) {
+export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly }: PartidasViewProps) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
@@ -815,6 +816,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
         clubName={clubName}
         clubLogoUrl={clubLogoUrl}
         allPlayers={allPlayers}
+        squadPlayers={squadPlayers}
         onBack={() => setSelectedMatch(null)}
         onSelectMatch={(m) => setSelectedMatch(m)}
         careerId={careerId}
@@ -1057,7 +1059,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
           season={season}
           clubName={clubName}
           clubLogoUrl={clubLogoUrl}
-          allPlayers={allPlayers}
+          allPlayers={squadPlayers ?? allPlayers}
           onMatchAdded={onMatchAdded}
           onClose={handleModalClose}
           competitions={competitions}

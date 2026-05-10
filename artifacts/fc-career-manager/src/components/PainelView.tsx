@@ -62,6 +62,7 @@ interface PainelViewProps {
   clubName: string;
   clubLogoUrl?: string | null;
   allPlayers: SquadPlayer[];
+  squadPlayers?: SquadPlayer[];
   squadSize?: number;
   season: string;
   matches: MatchRecord[];
@@ -669,6 +670,7 @@ export function PainelView({
   clubName,
   clubLogoUrl,
   allPlayers,
+  squadPlayers,
   squadSize,
   season,
   matches,
@@ -734,6 +736,7 @@ export function PainelView({
         clubName={clubName}
         clubLogoUrl={clubLogoUrl}
         allPlayers={allPlayers}
+        squadPlayers={squadPlayers}
         onBack={() => setSelectedMatch(null)}
         onSelectMatch={(m) => setSelectedMatch(m)}
         careerId={careerId}

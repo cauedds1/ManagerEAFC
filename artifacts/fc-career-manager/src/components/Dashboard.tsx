@@ -2381,6 +2381,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   clubName={career.clubName}
                   clubLogoUrl={logoUrl}
                   allPlayers={allTimeCareerPlayers}
+                  squadPlayers={elencoPlayers}
                   squadSize={allPlayers.length}
                   season={displayLabel}
                   matches={matches}
@@ -2401,6 +2402,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 clubLogoUrl={logoUrl}
                 matches={matches}
                 allPlayers={allTimeCareerPlayers}
+                squadPlayers={elencoPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
                 competitions={activeSeason?.competitions ?? career.competitions}
