@@ -271,12 +271,12 @@ export function ageSquadInCache(teamId: number, clubName: string): void {
  * PostgreSQL via the career data system, making it survive browser-data
  * clears and cross-device sessions.
  */
-export function consolidateSquadForNewSeason(
+export async function consolidateSquadForNewSeason(
   teamId: number,
   clubName: string,
   effectivePlayers: SquadPlayer[],
   careerId?: string,
-): void {
+): Promise<void> {
   try {
     const key = getCacheKey(teamId, clubName);
     const raw = localStorage.getItem(key);
@@ -295,13 +295,16 @@ export function consolidateSquadForNewSeason(
 
     // Also persist to career-specific PostgreSQL storage so the squad survives
     // browser-data clears and cross-device / Railway deployments.
+    // Awaited (not fire-and-forget) so that a network failure is surfaced rather
+    // than silently dropped — which would cause bought/custom players to disappear
+    // on the next page load when the squad falls back to the API-Football data.
     if (careerId) {
       const careerKey = consolidatedSquadCareerKey(careerId);
       try {
         sessionStorage.setItem(careerKey, JSON.stringify(consolidated));
         localStorage.setItem(careerKey, JSON.stringify(consolidated));
       } catch {}
-      void putCareerData(careerId, "consolidatedSquad", consolidated);
+      await putCareerData(careerId, "consolidatedSquad", consolidated);
     }
   } catch {}
 }

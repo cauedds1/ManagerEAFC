@@ -75,7 +75,7 @@ import { getClubPresident, buildFallbackPresident } from "@/lib/clubPresidents";
 import { FC_MOMENTO_SAVED_EVENT } from "@/lib/momentoStorage";
 import { CUSTOM_PORTALS_EVENT } from "@/lib/customPortalStorage";
 import { getFinanceiroSettings, computeFinancialSnapshot } from "@/lib/financeiroStorage";
-import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers, getHiddenPlayerIds } from "@/lib/customPlayersStorage";
+import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers, saveCustomPlayers, getHiddenPlayerIds } from "@/lib/customPlayersStorage";
 import { buildPlayerPerformanceContext, buildSquadOvrContext } from "@/lib/playerContext";
 import { getAiHeaders } from "@/lib/apiStorage";
 import { getUserPlan, getPlanLimits } from "@/lib/userPlan";
@@ -1106,7 +1106,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   }, [career.id]);
 
   const handleImportSquad = useCallback((players: SquadPlayer[]) => {
-    consolidateSquadForNewSeason(teamId, career.clubName, players, career.id);
+    void consolidateSquadForNewSeason(teamId, career.clubName, players, career.id);
     setSquad({
       players,
       source: squad?.source ?? "api-football",
@@ -1827,7 +1827,38 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       // Consolidate the effective squad (sold players removed, bought players added)
       // into the cache BEFORE clearing transfers, so the next season inherits the
       // exact same squad that ended the previous one.
-      consolidateSquadForNewSeason(teamId, career.clubName, allPlayers, career.id);
+      // Awaited so the DB write is guaranteed to complete — a fire-and-forget write
+      // could fail silently, causing bought/custom players to vanish on next reload.
+      await consolidateSquadForNewSeason(teamId, career.clubName, allPlayers, career.id);
+
+      // Safety net: persist any bought players (type="compra") that are not already
+      // in customPlayers to the customPlayers list. This ensures they survive a squad
+      // reload even if the consolidatedSquad DB write fails, because customPlayers is
+      // a separate independently-synced key.
+      const boughtPlayers = effectiveTransfers
+        .filter((t) => t.type === "compra")
+        .map((t) => {
+          const pos = migratePositionOverride(t.playerPositionPtBr) ?? "MID";
+          return {
+            id: t.playerId,
+            name: overrides[t.playerId]?.nameOverride ?? t.playerName,
+            age: t.playerAge,
+            position: PT_BR_TO_POSITION[pos] ?? "Midfielder",
+            positionPtBr: pos,
+            photo: overrides[t.playerId]?.photoOverride || t.playerPhoto || "",
+            number: overrides[t.playerId]?.shirtNumber ?? t.shirtNumber,
+          } as SquadPlayer;
+        });
+      if (boughtPlayers.length > 0) {
+        const existingCustom = getCustomPlayers(career.id);
+        const existingCustomIds = new Set(existingCustom.map((p) => p.id));
+        const newCustomEntries = boughtPlayers.filter((p) => !existingCustomIds.has(p.id));
+        if (newCustomEntries.length > 0) {
+          saveCustomPlayers(career.id, [...existingCustom, ...newCustomEntries]);
+          setCustomPlayers(getCustomPlayers(career.id));
+        }
+      }
+
       ageSquadInCache(teamId, career.clubName);
       setSquad((prev) => ({
         players: allPlayers.map((p) => ({ ...p, age: p.age + 1 })),
@@ -1916,7 +1947,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     } finally {
       setCreatingNewSeason(false);
     }
-  }, [activeSeasonId, allPlayers, career.id, career.clubName, career.clubLeague, career.clubDescription, career.projeto, seasons, teamId, loadSeasons, onSeasonChange, handleNewPost]);
+  }, [activeSeasonId, allPlayers, career.id, career.clubName, career.clubLeague, career.clubDescription, career.projeto, seasons, teamId, loadSeasons, onSeasonChange, handleNewPost, effectiveTransfers, overrides]);
 
   const activeSeason = seasons.find((s) => s.id === activeSeasonId);
   const displayLabel = activeSeason?.label ?? activeSeasonLabel;
