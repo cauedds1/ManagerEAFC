@@ -115,19 +115,30 @@ export function computePlayerTrophies(
   }
 
   const hasAnyPurchase = allPlayerTransfers.some((t) => t.type === "compra");
-  const hasAnySale = allPlayerTransfers.some((t) => t.type === "venda");
 
-  // Fallback eligibility: used when no match data is found for the competition.
-  // Original members with no sale record → still at the club → eligible.
-  // Purchased players → eligible only if most recent transfer is a "compra" (not sold).
-  const fallbackEligible = (() => {
+  /**
+   * Checks transfer eligibility for a given reference date (the title-winning date).
+   * - Original members (no purchase transfer): eligible unless sold on/before titleDate.
+   * - Purchased players: eligible if most recent purchase is on/before titleDate and not
+   *   followed by a sale on/before titleDate.
+   */
+  function isTransferEligible(titleDate: string): boolean {
     if (!hasAnyPurchase) {
-      // Original squad member — only eligible if they were never sold
-      return !hasAnySale;
+      return !allPlayerTransfers.some((t) => t.type === "venda" && t.date <= titleDate);
     }
-    const sorted = [...allPlayerTransfers].sort((a, b) => b.date.localeCompare(a.date));
-    return sorted.length > 0 && sorted[0].type === "compra";
-  })();
+    const comprasBeforeTitle = allPlayerTransfers
+      .filter((t) => t.type === "compra" && t.date <= titleDate)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    if (comprasBeforeTitle.length === 0) return false;
+    const mostRecentCompra = comprasBeforeTitle[0];
+    const soldAfterJoin = allPlayerTransfers.some(
+      (t) =>
+        t.type === "venda" &&
+        t.date > mostRecentCompra.date &&
+        t.date <= titleDate,
+    );
+    return !soldAfterJoin;
+  }
 
   const result: PlayerTrophyEntry[] = [];
 
@@ -140,9 +151,24 @@ export function computePlayerTrophies(
       .filter((m) => m.tournament && competitionsMatch(trophy.competitionName, m.tournament) && m.date)
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 
-    // No match data for this competition — use fallback eligibility instead of skipping
+    // No match data for this competition — use a date proxy from any match in the
+    // season so we can still apply the correct sold-before-title check.
     if (compMatches.length === 0) {
-      if (fallbackEligible) {
+      const anySeasonMatch = matches
+        .filter((m) => m.date)
+        .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))[0];
+
+      const eligible = anySeasonMatch
+        ? isTransferEligible(anySeasonMatch.date!)
+        : // Absolute fallback (no match data at all): eligible only if still at club
+          !hasAnyPurchase
+          ? !allPlayerTransfers.some((t) => t.type === "venda")
+          : (() => {
+              const sorted = [...allPlayerTransfers].sort((a, b) => b.date.localeCompare(a.date));
+              return sorted.length > 0 && sorted[0].type === "compra";
+            })();
+
+      if (eligible) {
         result.push({
           trophyId: trophy.id,
           competitionName: trophy.competitionName,
@@ -161,42 +187,15 @@ export function computePlayerTrophies(
     const minutesInComp = getPlayerMinutesInMatches(playerId, compMatches);
     if (minutesInComp < MIN_MINUTES_FOR_TITLE) continue;
 
-    let eligible = false;
+    if (!isTransferEligible(titleDate)) continue;
 
-    if (!hasAnyPurchase) {
-      // Original squad member — ineligible if they were sold before the title date
-      const soldBeforeTitle = allPlayerTransfers.some(
-        (t) => t.type === "venda" && t.date <= titleDate,
-      );
-      eligible = !soldBeforeTitle;
-    } else {
-      const comprasBeforeTitle = allPlayerTransfers
-        .filter((t) => t.type === "compra" && t.date <= titleDate)
-        .sort((a, b) => b.date.localeCompare(a.date));
-
-      if (comprasBeforeTitle.length === 0) {
-        eligible = false;
-      } else {
-        const mostRecentCompra = comprasBeforeTitle[0];
-        const soldAfterJoin = allPlayerTransfers.some(
-          (t) =>
-            t.type === "venda" &&
-            t.date > mostRecentCompra.date &&
-            t.date <= titleDate,
-        );
-        eligible = !soldAfterJoin;
-      }
-    }
-
-    if (eligible) {
-      result.push({
-        trophyId: trophy.id,
-        competitionName: trophy.competitionName,
-        seasonLabel: trophy.seasonLabel,
-        seasonId: season.id,
-        matchDate: titleDate,
-      });
-    }
+    result.push({
+      trophyId: trophy.id,
+      competitionName: trophy.competitionName,
+      seasonLabel: trophy.seasonLabel,
+      seasonId: season.id,
+      matchDate: titleDate,
+    });
   }
 
   return result;
