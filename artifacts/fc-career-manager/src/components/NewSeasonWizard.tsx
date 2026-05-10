@@ -44,6 +44,7 @@ interface DraftObjective {
 interface NewSeasonWizardProps {
   existingSeasons: Season[];
   currentCompetitions?: string[];
+  clubLeague?: string;
   onConfirm: (label: string, competitions: string[], objectives: SeasonObjective[]) => void;
   onCancel: () => void;
   isLoading?: boolean;
@@ -56,6 +57,7 @@ function emptyDraft(): DraftObjective {
 export function NewSeasonWizard({
   existingSeasons,
   currentCompetitions,
+  clubLeague,
   onConfirm,
   onCancel,
   isLoading,
@@ -66,7 +68,12 @@ export function NewSeasonWizard({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const suggestedLabel = suggestNextSeasonLabel(existingSeasons.map((s) => s.label));
   const [label, setLabel] = useState(suggestedLabel);
-  const [selected, setSelected] = useState<string[]>(currentCompetitions ?? []);
+  const [primaryLeague, setPrimaryLeague] = useState<string>(
+    currentCompetitions?.[0] ?? clubLeague ?? "",
+  );
+  const [selected, setSelected] = useState<string[]>(
+    (currentCompetitions ?? []).slice(1),
+  );
   const [custom, setCustom] = useState("");
   const [drafts, setDrafts] = useState<DraftObjective[]>([emptyDraft()]);
 
@@ -110,7 +117,12 @@ export function NewSeasonWizard({
             status: "pending",
             failSeverity: d.failSeverity,
           }));
-    onConfirm(label.trim(), selected, objectives);
+    const trimmedPrimary = primaryLeague.trim();
+    const otherComps = selected.filter((c) => c !== trimmedPrimary);
+    const allCompetitions = trimmedPrimary
+      ? [trimmedPrimary, ...otherComps]
+      : otherComps;
+    onConfirm(label.trim(), allCompetitions, objectives);
   };
 
   const TOTAL_STEPS = 3;
@@ -229,8 +241,25 @@ export function NewSeasonWizard({
               {t.step2Desc} <span className="text-white/70 font-semibold">{label}</span>.
             </p>
 
-            <div className="flex flex-wrap gap-2 mb-4 max-h-52 overflow-y-auto pr-1">
-              {COMPETITIONS.map((comp) => {
+            <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider mb-1.5">
+              {t.primaryLeagueLabel}
+            </label>
+            <input
+              value={primaryLeague}
+              onChange={(e) => setPrimaryLeague(e.target.value)}
+              placeholder={t.primaryLeaguePlaceholder}
+              className="w-full px-3 py-2.5 rounded-xl text-white text-sm font-semibold focus:outline-none mb-4"
+              style={{
+                background: "rgba(var(--club-primary-rgb),0.08)",
+                border: "1px solid rgba(var(--club-primary-rgb),0.25)",
+              }}
+            />
+
+            <label className="block text-white/50 text-xs font-semibold uppercase tracking-wider mb-2">
+              {t.additionalCompsLabel}
+            </label>
+            <div className="flex flex-wrap gap-2 mb-4 max-h-40 overflow-y-auto pr-1">
+              {COMPETITIONS.filter((comp) => comp !== primaryLeague.trim()).map((comp) => {
                 const active = selected.includes(comp);
                 return (
                   <button
@@ -249,7 +278,7 @@ export function NewSeasonWizard({
               })}
             </div>
 
-            <div className="flex gap-2 mb-5">
+            <div className="flex gap-2 mb-4">
               <input
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}

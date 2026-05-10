@@ -74,9 +74,18 @@ function isEnglish(lang?: string): boolean {
 
 function leagueTierLabel(league: string): string {
   const l = league.toLowerCase();
-  if (l.includes("série b") || l.includes("serie b") || l.includes("segunda")) return "segunda divisão";
-  if (l.includes("série c") || l.includes("serie c") || l.includes("terceira")) return "terceira divisão";
-  if (l.includes("série d") || l.includes("serie d") || l.includes("quarta")) return "quarta divisão";
+  if (
+    l.includes("série b") || l.includes("serie b") || l.includes("segunda") ||
+    (l.includes("championship") && !l.includes("champions"))
+  ) return "segunda divisão";
+  if (
+    l.includes("série c") || l.includes("serie c") || l.includes("terceira") ||
+    l.includes("league one")
+  ) return "terceira divisão";
+  if (
+    l.includes("série d") || l.includes("serie d") || l.includes("quarta") ||
+    l.includes("league two")
+  ) return "quarta divisão";
   return "primeira divisão";
 }
 
@@ -91,7 +100,8 @@ function buildClubPrestigeSection(
 ): string {
   if (!clubLeague && !clubTitles?.length && !projeto && !clubDescription && !currentCompetitions?.length && !backstory) return "";
 
-  const league = clubLeague ?? "";
+  const mainLeagueFromCompetitions = currentCompetitions && currentCompetitions.length > 0 ? currentCompetitions[0] : null;
+  const league = mainLeagueFromCompetitions ?? clubLeague ?? "";
   const tier = league ? leagueTierLabel(league) : "";
 
   const totalTitles = (clubTitles ?? []).reduce((s, t) => s + t.count, 0);

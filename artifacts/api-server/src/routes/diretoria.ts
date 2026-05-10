@@ -94,9 +94,18 @@ interface ChatHistoryItem {
 
 function clubTierFromLeague(league: string): string {
   const l = league.toLowerCase();
-  if (l.includes("série b") || l.includes("serie b") || l.includes("2ª") || l.includes("segunda")) return "segunda divisão";
-  if (l.includes("série c") || l.includes("serie c") || l.includes("3ª") || l.includes("terceira")) return "terceira divisão";
-  if (l.includes("série d") || l.includes("serie d") || l.includes("4ª") || l.includes("quarta")) return "quarta divisão";
+  if (
+    l.includes("série b") || l.includes("serie b") || l.includes("2ª") || l.includes("segunda") ||
+    (l.includes("championship") && !l.includes("champions"))
+  ) return "segunda divisão";
+  if (
+    l.includes("série c") || l.includes("serie c") || l.includes("3ª") || l.includes("terceira") ||
+    l.includes("league one")
+  ) return "terceira divisão";
+  if (
+    l.includes("série d") || l.includes("serie d") || l.includes("4ª") || l.includes("quarta") ||
+    l.includes("league two")
+  ) return "quarta divisão";
   return "primeira divisão";
 }
 
@@ -113,7 +122,10 @@ function moodLabel(mood: string): string {
 }
 
 function buildClubContext(ctx: ClubContext): string {
-  const tier = clubTierFromLeague(ctx.clubLeague);
+  const mainLeague = (ctx.currentCompetitions && ctx.currentCompetitions.length > 0)
+    ? ctx.currentCompetitions[0]
+    : ctx.clubLeague;
+  const tier = clubTierFromLeague(mainLeague);
   const matches = ctx.recentMatches.slice(0, 8);
   const narrativeBlock = ctx.ongoingNarrative?.trim()
     ? `\n━━━ CONTEXTO INICIAL DA CARREIRA (importado pelo técnico) ━━━\n${ctx.ongoingNarrative.trim()}\n${ctx.ongoingMissions?.length ? `MISSÕES INICIAIS: ${ctx.ongoingMissions.join(" | ")}\n` : ""}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`
@@ -174,9 +186,11 @@ function buildClubContext(ctx: ClubContext): string {
     ? `\nHISTÓRICO DA CARREIRA (contexto narrativo — use para enriquecer o tom e a personalidade das respostas, referências a conquistas passadas, momentos difíceis ou promessas feitas): "${ctx.backstory.trim().slice(0, 400)}"`
     : "";
 
-  const competitionsLine = `\nCOMPETIÇÕES DA TEMPORADA: ${ctx.currentCompetitions && ctx.currentCompetitions.length > 0 ? ctx.currentCompetitions.join(", ") : ctx.clubLeague}`;
+  const competitionsLine = ctx.currentCompetitions && ctx.currentCompetitions.length > 0
+    ? `\nCOMPETIÇÕES DA TEMPORADA: ${ctx.currentCompetitions.join(", ")}`
+    : "";
 
-  return `CLUBE: ${ctx.clubName} | LIGA: ${ctx.clubLeague} (${tier}) | TEMP: ${ctx.season}${competitionsLine}
+  return `CLUBE: ${ctx.clubName} | LIGA: ${mainLeague} (${tier}) | TEMP: ${ctx.season}${competitionsLine}
 TÉCNICO: ${ctx.coachName} | ELENCO: ${ctx.squadSize} jogadores | CONTRATAÇÕES: ${ctx.transfersCount}
 TABELA: ${leagueStr}${streakAlert}${finStr}${projetoLine}${backstoryLine}${narrativeBlock}
 ÚLTIMAS PARTIDAS:

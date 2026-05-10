@@ -1968,6 +1968,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         <NewSeasonWizard
           existingSeasons={seasons}
           currentCompetitions={activeSeason?.competitions ?? career.competitions}
+          clubLeague={career.clubLeague}
           onConfirm={handleNewSeasonConfirm}
           onCancel={() => setShowNewSeasonWizard(false)}
           isLoading={creatingNewSeason}
