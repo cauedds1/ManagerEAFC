@@ -16,6 +16,8 @@ import { MatchDetailPage } from "./MatchDetailPage";
 import { useLang } from "@/hooks/useLang";
 import { PAINEL } from "@/lib/i18n";
 import { SectionHelp } from "./SectionHelp";
+import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
+import { SeasonObjectivesCard } from "./SeasonObjectivesCard";
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
@@ -71,6 +73,7 @@ interface PainelViewProps {
   isReadOnly?: boolean;
   onNavigateToSettings?: () => void;
   leaguePosition?: LeaguePosition | null;
+  seasonObjectives?: SeasonObjective[];
 }
 
 function FeedbackCard({ onNavigateToSettings }: { onNavigateToSettings?: () => void }) {
@@ -679,6 +682,7 @@ export function PainelView({
   isReadOnly,
   onNavigateToSettings,
   leaguePosition: externalLeaguePosition,
+  seasonObjectives,
 }: PainelViewProps) {
   const careerId = careerIdProp ?? seasonId;
   const [lang] = useLang();
@@ -776,6 +780,10 @@ export function PainelView({
           </div>
         ))}
       </div>
+
+      {seasonObjectives && seasonObjectives.length > 0 && (
+        <SeasonObjectivesCard objectives={seasonObjectives} seasonLabel={season} />
+      )}
 
       <LastMatches
         seasonId={seasonId}

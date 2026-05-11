@@ -50,7 +50,6 @@ import { DiretoriaView } from "./DiretoriaView";
 import { MomentosView } from "./MomentosView";
 import { SeasonSelectModal } from "./SeasonSelectModal";
 import { NewSeasonWizard } from "./NewSeasonWizard";
-import { SeasonObjectivesCard } from "./SeasonObjectivesCard";
 import { DefineObjectivesModal } from "./DefineObjectivesModal";
 import { FinalizeSeasonModal } from "./FinalizeSeasonModal";
 import { SeasonSummaryView } from "./SeasonSummaryView";
@@ -2424,11 +2423,6 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             {activeTab === "painel" && (
               <>
                 <InitialContextBanner career={career} />
-                {seasonObjectives.length > 0 && (
-                  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-                    <SeasonObjectivesCard objectives={seasonObjectives} seasonLabel={displayLabel} />
-                  </div>
-                )}
                 <PainelView
                   careerId={career.id}
                   seasonId={activeSeasonId}
@@ -2444,6 +2438,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   isReadOnly={isReadOnly}
                   onNavigateToSettings={!isDemo ? () => setActiveTab("configuracoes") : undefined}
                   leaguePosition={leaguePositionState}
+                  seasonObjectives={seasonObjectives}
                 />
               </>
             )}

@@ -1420,6 +1420,17 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                   >
                     🇺🇸 EN
                   </button>
+                  <button
+                    onClick={() => setLang("de")}
+                    className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
+                    style={{
+                      background: lang === "de" ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
+                      color: lang === "de" ? "#fff" : "rgba(255,255,255,0.45)",
+                      border: lang === "de" ? "none" : "1px solid rgba(255,255,255,0.08)",
+                    }}
+                  >
+                    🇩🇪 DE
+                  </button>
                 </div>
               </SectionCard>
 
