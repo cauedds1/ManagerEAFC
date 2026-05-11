@@ -1,0 +1,536 @@
+import { useState, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
+import type { PlayerMatchStats } from "@/types/match";
+import {
+  SCAN_TABS,
+  getTabsForPosition,
+  parseOcrText,
+  parseResumoOcr,
+  type TabConfig,
+  type FieldDef,
+} from "@/lib/statScannerConfig";
+
+interface Props {
+  isGK: boolean;
+  playerName: string;
+  currentStats: PlayerMatchStats;
+  onConfirm: (patch: Partial<PlayerMatchStats>) => void;
+  onClose: () => void;
+  onNextPlayer?: () => void;
+}
+
+type ScanPhase = "guide" | "camera" | "processing" | "review";
+
+interface ScannedField {
+  field: FieldDef;
+  value: number;
+  uncertain: boolean;
+}
+
+interface TabResult {
+  tab: TabConfig;
+  fields: ScannedField[];
+  raw?: string;
+}
+
+async function loadTesseract() {
+  const mod = await import("tesseract.js");
+  return mod;
+}
+
+function preprocessCanvas(videoEl: HTMLVideoElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  const W = videoEl.videoWidth;
+  const H = videoEl.videoHeight;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(videoEl, 0, 0, W, H);
+
+  const imageData = ctx.getImageData(0, 0, W, H);
+  const data = imageData.data;
+
+  for (let i = 0; i < data.length; i += 4) {
+    // Grayscale
+    const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    // High contrast: push light pixels up, dark down
+    const contrast = Math.min(255, Math.max(0, (lum - 128) * 2.2 + 128));
+    // Invert for dark-text-on-white (EA FC has light text on dark)
+    const inv = 255 - contrast;
+    data[i] = inv;
+    data[i + 1] = inv;
+    data[i + 2] = inv;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+function NumInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <input
+      type="number"
+      value={value}
+      onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+      className="w-20 text-right bg-transparent text-white text-sm font-semibold focus:outline-none border-b"
+      style={{ borderColor: "rgba(255,255,255,0.15)" }}
+    />
+  );
+}
+
+export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose, onNextPlayer }: Props) {
+  const tabs = getTabsForPosition(isGK);
+  const [tabIdx, setTabIdx] = useState(0);
+  const [phase, setPhase] = useState<ScanPhase>("guide");
+  const [results, setResults] = useState<TabResult[]>([]);
+  const [processing, setProcessing] = useState(false);
+  const [brightness, setBrightnessShown] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [editableResults, setEditableResults] = useState<TabResult[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const currentTab = tabs[tabIdx];
+  const isLastTab = tabIdx === tabs.length - 1;
+  const totalTabs = tabs.length;
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => stopCamera();
+  }, [stopCamera]);
+
+  const startCamera = useCallback(async () => {
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+    } catch {
+      setCameraError("Não foi possível acessar a câmera. Verifique as permissões do navegador.");
+    }
+  }, []);
+
+  const handleStartScan = useCallback(async () => {
+    setPhase("camera");
+    setBrightnessShown(true);
+    await startCamera();
+  }, [startCamera]);
+
+  const handleCapture = useCallback(async () => {
+    if (!videoRef.current || processing) return;
+    setProcessing(true);
+    setPhase("processing");
+    stopCamera();
+
+    try {
+      const canvas = preprocessCanvas(videoRef.current);
+      const Tesseract = await loadTesseract();
+      const { data } = await Tesseract.recognize(canvas, "por+eng+spa", {
+        logger: () => {},
+      });
+
+      const rawText = data.text ?? "";
+      const parsed = parseOcrText(rawText, currentTab);
+
+      // Detect uncertain fields: values that seem implausible
+      const fields: ScannedField[] = currentTab.fields
+        .map((f) => {
+          const val = (parsed as Record<string, unknown>)[f.key];
+          if (val === undefined || val === null) return null;
+          const num = typeof val === "number" ? val : parseFloat(String(val));
+          if (isNaN(num)) return null;
+          const uncertain = f.isPct ? num > 100 : num > 200;
+          return { field: f, value: num, uncertain } as ScannedField;
+        })
+        .filter(Boolean) as ScannedField[];
+
+      const tabResult: TabResult = { tab: currentTab, fields, raw: rawText };
+
+      // Try to extract "Nota total" from any tab to auto-fill rating
+      const resumo = parseResumoOcr(rawText);
+      if (resumo.rating && !fields.some((f) => f.field.key === "rating")) {
+        const ratingField: ScannedField = {
+          field: { key: "rating", label: "Nota total (auto)" },
+          value: resumo.rating,
+          uncertain: false,
+        };
+        tabResult.fields = [ratingField, ...fields];
+      }
+
+      setResults((prev) => {
+        const next = [...prev];
+        const existingIdx = next.findIndex((r) => r.tab.id === currentTab.id);
+        if (existingIdx >= 0) next[existingIdx] = tabResult;
+        else next.push(tabResult);
+        return next;
+      });
+
+      if (isLastTab) {
+        setEditableResults((prev) => {
+          const combined = [...prev];
+          const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
+          if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
+          return combined;
+        });
+        setPhase("review");
+      } else {
+        setEditableResults((prev) => {
+          const combined = [...prev];
+          const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
+          if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
+          return combined;
+        });
+        setTabIdx((i) => i + 1);
+        setPhase("guide");
+      }
+    } catch {
+      setCameraError("Erro ao processar imagem. Tente novamente.");
+      setPhase("camera");
+      await startCamera();
+    } finally {
+      setProcessing(false);
+    }
+  }, [currentTab, isLastTab, processing, startCamera, stopCamera]);
+
+  const handleSkipTab = useCallback(() => {
+    stopCamera();
+    if (isLastTab) {
+      setPhase("review");
+    } else {
+      setTabIdx((i) => i + 1);
+      setPhase("guide");
+    }
+  }, [isLastTab, stopCamera]);
+
+  const handleRetake = useCallback(() => {
+    setPhase("guide");
+    setTabIdx(0);
+    setResults([]);
+    setEditableResults([]);
+  }, []);
+
+  const buildPatch = useCallback((): Partial<PlayerMatchStats> => {
+    const patch: Partial<PlayerMatchStats> = {};
+    for (const result of editableResults) {
+      for (const sf of result.fields) {
+        const key = sf.field.key as keyof PlayerMatchStats;
+        const existing = currentStats[key];
+        if (existing === undefined || existing === null || existing === 0) {
+          (patch as Record<string, unknown>)[key] = sf.value;
+        }
+      }
+    }
+    return patch;
+  }, [editableResults, currentStats]);
+
+  const handleConfirm = useCallback(() => {
+    const patch = buildPatch();
+    onConfirm(patch);
+    setConfirmed(true);
+  }, [buildPatch, onConfirm]);
+
+  const handleReplaceAll = useCallback(() => {
+    const patch: Partial<PlayerMatchStats> = {};
+    for (const result of editableResults) {
+      for (const sf of result.fields) {
+        (patch as Record<string, unknown>)[sf.field.key] = sf.value;
+      }
+    }
+    onConfirm(patch);
+    setConfirmed(true);
+  }, [editableResults, onConfirm]);
+
+  const updateFieldValue = useCallback((tabId: string, fieldKey: string, value: number) => {
+    setEditableResults((prev) =>
+      prev.map((r) =>
+        r.tab.id === tabId
+          ? {
+              ...r,
+              fields: r.fields.map((sf) =>
+                sf.field.key === fieldKey ? { ...sf, value, uncertain: false } : sf,
+              ),
+            }
+          : r,
+      ),
+    );
+  }, []);
+
+  const totalScanned = editableResults.reduce((acc, r) => acc + r.fields.length, 0);
+
+  if (confirmed) {
+    return createPortal(
+      <div className="fixed inset-0 z-[200] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.85)" }}>
+        <div
+          className="rounded-2xl p-8 text-center flex flex-col items-center gap-4 max-w-xs w-full mx-4"
+          style={{ background: "#1a1030", border: "1px solid rgba(255,255,255,0.1)" }}
+        >
+          <span className="text-5xl">✅</span>
+          <p className="text-white font-bold text-lg">{totalScanned} campos preenchidos</p>
+          <p className="text-white/50 text-sm">Stats de <span className="text-white/80 font-semibold">{playerName}</span> salvos.</p>
+          <div className="flex flex-col gap-2 w-full mt-2">
+            {onNextPlayer && (
+              <button
+                onClick={() => { onClose(); onNextPlayer(); }}
+                className="w-full py-3 rounded-xl font-semibold text-sm"
+                style={{ background: "rgba(var(--club-primary-rgb),0.2)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
+              >
+                Próximo jogador →
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="w-full py-3 rounded-xl font-semibold text-sm"
+              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)" }}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div className="flex items-center gap-3">
+          <span className="text-lg">📷</span>
+          <div>
+            <p className="text-white font-bold text-sm">{playerName}</p>
+            <p className="text-white/40 text-xs">Scanner Beta</p>
+          </div>
+        </div>
+        <button onClick={onClose} className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white transition-colors text-xl leading-none">×</button>
+      </div>
+
+      {/* Progress tabs */}
+      {phase !== "review" && (
+        <div className="flex items-center gap-1.5 px-4 py-3 flex-shrink-0 overflow-x-auto">
+          {tabs.map((tab, i) => {
+            const done = results.some((r) => r.tab.id === tab.id);
+            const current = i === tabIdx;
+            return (
+              <div
+                key={tab.id}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-all"
+                style={{
+                  background: done ? "rgba(34,197,94,0.12)" : current ? "rgba(var(--club-primary-rgb),0.18)" : "rgba(255,255,255,0.05)",
+                  color: done ? "#4ade80" : current ? "var(--club-primary)" : "rgba(255,255,255,0.3)",
+                  border: `1px solid ${done ? "rgba(34,197,94,0.2)" : current ? "rgba(var(--club-primary-rgb),0.3)" : "rgba(255,255,255,0.07)"}`,
+                }}
+              >
+                <span>{done ? "✓" : tab.icon}</span>
+                <span>{tab.label}</span>
+                <span className="text-[10px] opacity-50">{i + 1}/{totalTabs}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Phase: Guide */}
+      {phase === "guide" && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 text-center">
+          <div
+            className="w-20 h-20 rounded-2xl flex items-center justify-center text-4xl"
+            style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "2px solid rgba(var(--club-primary-rgb),0.2)" }}
+          >
+            {currentTab.icon}
+          </div>
+          <div>
+            <p className="text-white font-bold text-xl mb-2">Aba: {currentTab.label}</p>
+            <p className="text-white/50 text-sm leading-relaxed">
+              Abra a aba <span className="text-white/80 font-semibold">"{currentTab.label}"</span> no jogo,
+              posicione a câmera sobre a tela e pressione Capturar.
+            </p>
+          </div>
+          {brightness && (
+            <div
+              className="rounded-xl px-4 py-3 text-sm text-left"
+              style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.15)" }}
+            >
+              <p className="text-yellow-300/70 font-semibold mb-1">💡 Dica</p>
+              <p className="text-yellow-200/50 text-xs">Aumente o brilho da TV/monitor para melhorar o reconhecimento dos números.</p>
+            </div>
+          )}
+          <div className="flex flex-col gap-2 w-full max-w-xs">
+            <button
+              onClick={handleStartScan}
+              className="w-full py-3.5 rounded-xl font-bold text-base transition-all"
+              style={{ background: "var(--club-primary)", color: "#fff" }}
+            >
+              📷 Iniciar câmera
+            </button>
+            <button
+              onClick={handleSkipTab}
+              className="w-full py-3 rounded-xl font-semibold text-sm"
+              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+            >
+              Pular esta aba →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Phase: Camera */}
+      {phase === "camera" && (
+        <div className="flex-1 flex flex-col">
+          <div className="relative flex-1 bg-black overflow-hidden">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover"
+            />
+            {/* Viewfinder overlay */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div
+                className="w-5/6 h-2/3 rounded-2xl"
+                style={{ border: "2px solid rgba(var(--club-primary-rgb),0.7)", boxShadow: "0 0 0 9999px rgba(0,0,0,0.4)" }}
+              />
+            </div>
+            {cameraError && (
+              <div className="absolute inset-0 flex items-center justify-center p-6">
+                <div
+                  className="rounded-xl p-4 text-center"
+                  style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
+                >
+                  <p className="text-red-400 text-sm font-semibold">{cameraError}</p>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-3 px-4 py-4 flex-shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+            <button
+              onClick={handleSkipTab}
+              className="flex-1 py-3 rounded-xl font-semibold text-sm"
+              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+            >
+              Pular
+            </button>
+            <button
+              onClick={handleCapture}
+              disabled={!!cameraError}
+              className="flex-[2] py-3.5 rounded-xl font-bold text-base transition-all disabled:opacity-40"
+              style={{ background: "var(--club-primary)", color: "#fff" }}
+            >
+              📸 Capturar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Phase: Processing */}
+      {phase === "processing" && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 text-center">
+          <div className="w-16 h-16 rounded-full border-4 border-white/10 border-t-white/60 animate-spin" />
+          <div>
+            <p className="text-white font-bold text-lg">Analisando imagem…</p>
+            <p className="text-white/40 text-sm mt-1">Reconhecendo números com OCR</p>
+          </div>
+        </div>
+      )}
+
+      {/* Phase: Review */}
+      {phase === "review" && (
+        <div className="flex-1 overflow-y-auto">
+          <div className="px-4 pt-4 pb-2">
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-white font-bold text-base">Revisão dos dados</p>
+              <span
+                className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                style={{ background: "rgba(34,197,94,0.12)", color: "#4ade80" }}
+              >
+                {totalScanned} campos
+              </span>
+            </div>
+            <p className="text-white/40 text-xs mb-4">Verifique e ajuste os valores antes de confirmar.</p>
+
+            {editableResults.length === 0 && (
+              <div className="text-center py-12">
+                <p className="text-white/30 text-sm">Nenhum dado foi lido.</p>
+                <button onClick={handleRetake} className="mt-4 text-sm" style={{ color: "var(--club-primary)" }}>
+                  Tentar novamente
+                </button>
+              </div>
+            )}
+
+            {editableResults.map((result) => (
+              <div key={result.tab.id} className="mb-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-base">{result.tab.icon}</span>
+                  <span className="text-white/70 text-xs font-bold uppercase tracking-wider">{result.tab.label}</span>
+                </div>
+                <div
+                  className="rounded-xl overflow-hidden"
+                  style={{ border: "1px solid rgba(255,255,255,0.07)" }}
+                >
+                  {result.fields.map((sf) => (
+                    <div
+                      key={sf.field.key}
+                      className="flex items-center justify-between px-3 py-2.5"
+                      style={{
+                        borderBottom: "1px solid rgba(255,255,255,0.05)",
+                        background: sf.uncertain ? "rgba(251,191,36,0.06)" : "transparent",
+                      }}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {sf.uncertain && <span className="text-yellow-400 text-xs flex-shrink-0">⚠️</span>}
+                        <span className="text-white/55 text-xs truncate">{sf.field.label}</span>
+                      </div>
+                      <NumInput
+                        value={sf.value}
+                        onChange={(v) => updateFieldValue(result.tab.id, sf.field.key, v)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            <div className="mt-2 mb-6 space-y-2">
+              <button
+                onClick={handleConfirm}
+                className="w-full py-3.5 rounded-xl font-bold text-base"
+                style={{ background: "var(--club-primary)", color: "#fff" }}
+              >
+                ✅ Confirmar (mesclar)
+              </button>
+              <button
+                onClick={handleReplaceAll}
+                className="w-full py-3 rounded-xl font-semibold text-sm"
+                style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+              >
+                Substituir tudo
+              </button>
+              <button
+                onClick={handleRetake}
+                className="w-full py-3 rounded-xl font-semibold text-sm"
+                style={{ background: "rgba(239,68,68,0.08)", color: "rgba(239,68,68,0.6)" }}
+              >
+                🔄 Escanear novamente
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>,
+    document.body,
+  );
+}

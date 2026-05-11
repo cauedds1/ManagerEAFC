@@ -176,6 +176,20 @@ export function applyMatchToPlayerStats(
       totalMissedPenalties: (current.totalMissedPenalties ?? 0) + (pStats.missedPenalty ? 1 : 0),
       recentRatings: newRatings,
       motmCount: (current.motmCount ?? 0) + (isMotm ? 1 : 0),
+      // Registro Completo accumulators
+      totalShots:          (current.totalShots ?? 0) + (pStats.shots ?? 0),
+      totalShotsOnTarget:  (current.totalShotsOnTarget ?? 0) + (pStats.accurateSaves ?? 0),
+      totalPasses:         (current.totalPasses ?? 0) + (pStats.passes ?? 0),
+      totalKeyPasses:      (current.totalKeyPasses ?? 0) + (pStats.keyPasses ?? 0),
+      totalDribbles:       (current.totalDribbles ?? 0) + (pStats.dribbles ?? 0),
+      totalDribblesSuccess:(current.totalDribblesSuccess ?? 0) + (pStats.dribblesCompleted ?? 0),
+      totalRecoveries:     (current.totalRecoveries ?? 0) + (pStats.ballRecoveries ?? 0),
+      totalLosses:         (current.totalLosses ?? 0) + (pStats.ballLosses ?? 0),
+      totalSaves:          (current.totalSaves ?? 0) + (pStats.saves ?? 0),
+      totalGoalsConceded:  (current.totalGoalsConceded ?? 0) + (pStats.goalsConceded ?? 0),
+      totalInterceptions:  (current.totalInterceptions ?? 0) + (pStats.interceptions ?? 0),
+      totalSlidingTackles: (current.totalSlidingTackles ?? 0) + (pStats.slidingTackles ?? 0),
+      totalCrosses:        (current.totalCrosses ?? 0) + (pStats.crossAttempts ?? 0),
     };
 
     setPlayerStats(seasonId, playerId, updated, false);

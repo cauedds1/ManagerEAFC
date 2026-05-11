@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "color-thief-browser": "^2.0.2",
-    "react-easy-crop": "^5.5.7"
+    "react-easy-crop": "^5.5.7",
+    "tesseract.js": "^7.0.0"
   }
 }

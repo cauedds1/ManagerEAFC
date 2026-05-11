@@ -38,6 +38,19 @@ export function defaultStats(playerId: number): PlayerSeasonStats {
     recentRatings: [],
     mood: "neutro",
     fanMoral: "neutro",
+    totalShots: 0,
+    totalShotsOnTarget: 0,
+    totalPasses: 0,
+    totalKeyPasses: 0,
+    totalDribbles: 0,
+    totalDribblesSuccess: 0,
+    totalRecoveries: 0,
+    totalLosses: 0,
+    totalSaves: 0,
+    totalGoalsConceded: 0,
+    totalInterceptions: 0,
+    totalSlidingTackles: 0,
+    totalCrosses: 0,
   };
 }
 
@@ -94,6 +107,19 @@ export function aggregatePlayerStats(seasonIds: string[]): Record<number, Player
           totalOwnGoals:         ex.totalOwnGoals + s.totalOwnGoals,
           totalMissedPenalties:  ex.totalMissedPenalties + s.totalMissedPenalties,
           recentRatings:         [...(ex.recentRatings ?? []), ...(s.recentRatings ?? [])],
+          totalShots:            (ex.totalShots ?? 0) + (s.totalShots ?? 0),
+          totalShotsOnTarget:    (ex.totalShotsOnTarget ?? 0) + (s.totalShotsOnTarget ?? 0),
+          totalPasses:           (ex.totalPasses ?? 0) + (s.totalPasses ?? 0),
+          totalKeyPasses:        (ex.totalKeyPasses ?? 0) + (s.totalKeyPasses ?? 0),
+          totalDribbles:         (ex.totalDribbles ?? 0) + (s.totalDribbles ?? 0),
+          totalDribblesSuccess:  (ex.totalDribblesSuccess ?? 0) + (s.totalDribblesSuccess ?? 0),
+          totalRecoveries:       (ex.totalRecoveries ?? 0) + (s.totalRecoveries ?? 0),
+          totalLosses:           (ex.totalLosses ?? 0) + (s.totalLosses ?? 0),
+          totalSaves:            (ex.totalSaves ?? 0) + (s.totalSaves ?? 0),
+          totalGoalsConceded:    (ex.totalGoalsConceded ?? 0) + (s.totalGoalsConceded ?? 0),
+          totalInterceptions:    (ex.totalInterceptions ?? 0) + (s.totalInterceptions ?? 0),
+          totalSlidingTackles:   (ex.totalSlidingTackles ?? 0) + (s.totalSlidingTackles ?? 0),
+          totalCrosses:          (ex.totalCrosses ?? 0) + (s.totalCrosses ?? 0),
         };
       }
     }

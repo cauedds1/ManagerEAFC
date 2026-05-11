@@ -65,6 +65,20 @@ export interface PlayerSeasonStats {
   mood: Mood;
   fanMoral: FanMoral;
   motmCount?: number;
+  // ── Accumulated totals from Registro Completo ──────────────────────────
+  totalShots?: number;
+  totalShotsOnTarget?: number;
+  totalPasses?: number;
+  totalKeyPasses?: number;
+  totalDribbles?: number;
+  totalDribblesSuccess?: number;
+  totalRecoveries?: number;
+  totalLosses?: number;
+  totalSaves?: number;
+  totalGoalsConceded?: number;
+  totalInterceptions?: number;
+  totalSlidingTackles?: number;
+  totalCrosses?: number;
 }
 
 export interface OvrHistoryEntry {

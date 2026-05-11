@@ -91,6 +91,84 @@ export interface PlayerMatchStats {
   ballLosses?: number;
   saves?: number;
   penaltiesSaved?: number;
+
+  // ── Posse de Bola ─────────────────────────────────────────────────────────
+  possession?: number;
+  dribbles?: number;
+  dribblesShort?: number;
+  dribblesShortPct?: number;
+  distanceDribbled?: number;
+  tacklesLost?: number;
+  cornersWon?: number;
+  foulsSuffered?: number;
+  penaltiesSuffered?: number;
+  dribbleAssists?: number;
+  conductionNormalPct?: number;
+  conductionProtectedPct?: number;
+  conductionLateralPct?: number;
+  conductionAgilePct?: number;
+  lineBreaks?: number;
+
+  // ── Finalizações ──────────────────────────────────────────────────────────
+  goalsNoPenalty?: number;
+  xGNoPenalty?: number;
+  shotsCut?: number;
+  shotsErradas?: number;
+  shotsBlocked?: number;
+  freeKickGoals?: number;
+  penaltyGoalsScored?: number;
+  penaltyShootoutGoals?: number;
+  shotAssists?: number;
+  shotTypeNormal?: number;
+  shotTypeColocada?: number;
+  shotTypeHeader?: number;
+
+  // ── Passes ────────────────────────────────────────────────────────────────
+  expectedAssists?: number;
+  preAssists?: number;
+  passesWithDribbles?: number;
+  shortPasses?: number;
+  interceptedPasses?: number;
+  forwardPasses?: number;
+  crossAttempts?: number;
+  successfulCrosses?: number;
+  blockedCrosses?: number;
+  crossAccuracyPct?: number;
+  passesUnderPressure?: number;
+  accuratePassesUnderPressure?: number;
+
+  // ── Defesa ────────────────────────────────────────────────────────────────
+  standingTackles?: number;
+  standingTacklesWon?: number;
+  standingTackleWonPct?: number;
+  slidingTackles?: number;
+  successfulSlidingTackles?: number;
+  interceptions?: number;
+  clearances?: number;
+  defensiveBlocks?: number;
+  forcedOffsides?: number;
+  attackDuels?: number;
+  attackDuelsWon?: number;
+  attackDuelWonPct?: number;
+  defenseDuels?: number;
+  defenseDuelsWon?: number;
+  defenseDuelWonPct?: number;
+
+  // ── GL (Goleiro) ──────────────────────────────────────────────────────────
+  shotsFaced?: number;
+  accurateSaves?: number;
+  goalsConceded?: number;
+  saveRatePct?: number;
+  punchSaves?: number;
+  rushSaves?: number;
+  penaltyGoalsConceded?: number;
+  penaltyShootoutSaves?: number;
+  penaltyShootoutGoalsConceded?: number;
+  punchClearances?: number;
+  crossesCaught?: number;
+  savedTypeNormal?: number;
+  savedTypeColocada?: number;
+  savedTypeHeader?: number;
 }
 
 export interface MatchStats {

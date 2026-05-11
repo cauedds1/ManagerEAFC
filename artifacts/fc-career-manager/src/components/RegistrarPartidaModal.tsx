@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { SquadPlayer } from "@/lib/squadCache";
+import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
 import type {
   MatchRecord,
   PlayerMatchStats,
@@ -972,6 +973,7 @@ function PlayerLineupRow({
   const t = PARTIDAS[lang];
   const [expanded, setExpanded] = useState(false);
   const [showStatsHelp, setShowStatsHelp] = useState(false);
+  const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
   const isGK = player.positionPtBr === "GOL";
   const rc = getRatingColor(stats.rating);
 
@@ -1165,6 +1167,23 @@ function PlayerLineupRow({
             </div>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setShowRegistroCompleto(true)}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all"
+            style={{
+              background: "rgba(var(--club-primary-rgb),0.07)",
+              border: "1px solid rgba(var(--club-primary-rgb),0.15)",
+              color: "var(--club-primary)",
+            }}
+          >
+            <span className="flex items-center gap-2 text-xs font-semibold">
+              <span>📋</span>
+              <span>Registro Completo</span>
+            </span>
+            <span className="text-[10px] opacity-50">Estatísticas detalhadas →</span>
+          </button>
+
           <div>
             <span className="text-white/50 text-xs font-medium uppercase tracking-wider block mb-2">{t.eventsSection}</span>
             <div className="space-y-2">
@@ -1295,6 +1314,16 @@ function PlayerLineupRow({
             </div>
           </div>
         </div>
+      )}
+
+      {showRegistroCompleto && (
+        <RegistroCompletoDrawer
+          playerName={player.name}
+          isGK={isGK}
+          stats={stats}
+          onUpdate={onUpdate}
+          onClose={() => setShowRegistroCompleto(false)}
+        />
       )}
     </div>
   );
