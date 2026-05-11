@@ -25,8 +25,9 @@ function makeDraft(type: ObjectiveType = "league_position", competition = ""): D
 
 export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConfirm, onSkip }: DefineObjectivesModalProps) {
   const [lang] = useLang();
-  const t = NEW_SEASON_WIZARD[lang === "en" ? "en" : "pt"];
+  const t = NEW_SEASON_WIZARD[lang];
   const isEn = lang === "en";
+  const isDe = lang === "de";
 
   const initialDrafts: DraftObjective[] = currentCompetitions && currentCompetitions.length > 0
     ? currentCompetitions.slice(0, 3).map((comp) => makeDraft("cup_round", comp))
@@ -72,11 +73,13 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xl">🎯</span>
             <h2 className="text-white font-black text-lg">
-              {isEn ? "Define Season Objectives" : "Definir Objetivos da Temporada"}
+              {isDe ? "Saisonziele definieren" : isEn ? "Define Season Objectives" : "Definir Objetivos da Temporada"}
             </h2>
           </div>
           <p className="text-white/40 text-sm mb-4">
-            {isEn
+            {isDe
+              ? `Setze bis zu 3 Ziele für ${seasonLabel}. Der Vorstand wird deinen Fortschritt verfolgen.`
+              : isEn
               ? `Set up to 3 objectives for ${seasonLabel}. The board will monitor your progress.`
               : `Defina até 3 objetivos para ${seasonLabel}. A diretoria vai acompanhar seu progresso.`}
           </p>
@@ -90,7 +93,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-white/50 text-xs font-semibold uppercase tracking-wider">
-                    {isEn ? `Objective ${idx + 1}` : `Objetivo ${idx + 1}`}
+                    {isDe ? `Ziel ${idx + 1}` : isEn ? `Objective ${idx + 1}` : `Objetivo ${idx + 1}`}
                   </span>
                   {drafts.length > 1 && (
                     <button
@@ -194,7 +197,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
             className="flex-1 py-3 rounded-xl font-bold text-sm text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
             style={{ background: "var(--club-gradient)" }}
           >
-            {isEn ? "Save Objectives" : "Salvar Objetivos"}
+            {isDe ? "Ziele speichern" : isEn ? "Save Objectives" : "Salvar Objetivos"}
           </button>
         </div>
       </div>

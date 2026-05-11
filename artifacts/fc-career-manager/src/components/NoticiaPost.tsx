@@ -50,7 +50,7 @@ function formatTimeAgo(ts: number, lang: Lang = "pt"): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}min`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
-  const locale = lang === "en" ? "en-US" : "pt-BR";
+  const locale = lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR";
   return new Date(ts).toLocaleDateString(locale, { day: "2-digit", month: "2-digit" });
 }
 
@@ -496,24 +496,26 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
                         careerId: post.careerId,
                         originalNewsPostId: post.id,
                         content: post as unknown as Record<string, unknown>,
-                        lang: lang === "en" ? "en" : "pt",
+                        lang: lang === "pt" ? "pt" : "en",
                       });
                       setCommunityPostId(r.id);
-                      window.alert(lang === "en" ? "Published to Community ✓" : "Publicado na Comunidade ✓");
+                      window.alert(lang === "de" ? "In der Community veröffentlicht ✓" : lang === "en" ? "Published to Community ✓" : "Publicado na Comunidade ✓");
                     }
                   } catch (e) {
                     const err = e as Error & { code?: string };
-                    if (err.code === "QUOTA") window.alert(lang === "en" ? "Daily community quota reached" : "Cota diária da Comunidade atingida");
-                    else if (err.code === "NO_USERNAME") window.alert(lang === "en" ? "Set your @username in Community first" : "Defina seu @username na Comunidade primeiro");
-                    else if (err.code === "PLAN_LIMIT") window.alert(lang === "en" ? "Free plan cannot publish to Community. Upgrade to Pro." : "Plano Free não publica na Comunidade. Faça upgrade para Pro.");
-                    else if (err.code === "NOT_PUBLIC") window.alert(lang === "en" ? "Make this career public in Community settings first" : "Torne esta carreira pública na Comunidade primeiro");
+                    if (err.code === "QUOTA") window.alert(lang === "de" ? "Tägliches Community-Kontingent erreicht" : lang === "en" ? "Daily community quota reached" : "Cota diária da Comunidade atingida");
+                    else if (err.code === "NO_USERNAME") window.alert(lang === "de" ? "Setze zuerst deinen @Benutzernamen in der Community" : lang === "en" ? "Set your @username in Community first" : "Defina seu @username na Comunidade primeiro");
+                    else if (err.code === "PLAN_LIMIT") window.alert(lang === "de" ? "Free-Plan kann nicht in der Community veröffentlichen. Upgrade auf Pro." : lang === "en" ? "Free plan cannot publish to Community. Upgrade to Pro." : "Plano Free não publica na Comunidade. Faça upgrade para Pro.");
+                    else if (err.code === "NOT_PUBLIC") window.alert(lang === "de" ? "Mache diese Karriere zuerst in den Community-Einstellungen öffentlich" : lang === "en" ? "Make this career public in Community settings first" : "Torne esta carreira pública na Comunidade primeiro");
                     else window.alert(err.message);
                   } finally { setCommunityBusy(false); }
                 }}
                 className="w-full text-left text-sm px-4 py-2.5 transition-colors duration-100 hover:bg-white/[0.06]"
                 style={{ color: "var(--club-primary)", borderTop: "1px solid rgba(255,255,255,0.06)" }}
               >
-                {communityBusy ? "…" : communityPostId ? (lang === "en" ? "Unpublish from Community" : "Despublicar da Comunidade") : (lang === "en" ? "Publish to Community" : "Publicar na Comunidade")}
+                {communityBusy ? "…" : communityPostId
+                  ? (lang === "de" ? "Aus Community entfernen" : lang === "en" ? "Unpublish from Community" : "Despublicar da Comunidade")
+                  : (lang === "de" ? "In Community veröffentlichen" : lang === "en" ? "Publish to Community" : "Publicar na Comunidade")}
               </button>
               {onDelete && (
                 <button

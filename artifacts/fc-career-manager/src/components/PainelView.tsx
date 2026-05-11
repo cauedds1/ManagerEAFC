@@ -488,7 +488,7 @@ function LastMatches({
           const isRivalLoss = result === "derrota" && isRival(seasonId, m.opponent);
           const oppLogoUrl = resolveOpponentLogo(m.opponent, m.opponentLogoUrl);
           const dateStr = m.date
-            ? new Date(m.date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })
+            ? new Date(m.date + "T12:00:00").toLocaleDateString(lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR", { day: "2-digit", month: "2-digit" })
             : null;
           const shortOpp = m.opponent.length > 14 ? m.opponent.split(" ").slice(0, 2).join(" ") : m.opponent;
           const shortClub = clubName.length > 14 ? clubName.split(" ").slice(0, 2).join(" ") : clubName;

@@ -344,9 +344,9 @@ export function buildFallbackPresident(
 
 export function getPresidentDescription(
   data: ClubPresidentData,
-  lang: "pt" | "en",
+  lang: "pt" | "en" | "de",
 ): string {
-  if (lang === "en") {
+  if (lang === "en" || lang === "de") {
     return data.descriptionEn ?? PERSONALITY_DESCRIPTIONS_EN[data.personality] ?? PERSONALITY_DESCRIPTIONS_EN.diplomatico;
   }
   return data.description;

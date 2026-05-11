@@ -138,7 +138,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   }, []);
 
   const getPrice = (tier: string) => {
-    const targetCurrency = lang === "en" ? "usd" : "brl";
+    const targetCurrency = lang === "pt" ? "brl" : "usd";
     const match =
       plans.find((p) => p.planTier === tier && p.currency === targetCurrency) ??
       plans.find((p) => p.planTier === tier);

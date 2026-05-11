@@ -518,7 +518,7 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
   const planLimits = getPlanLimits(effectivePlan);
   const [lang] = useLang();
   const t = DIRETORIA[lang];
-  const dateLocale = lang === "en" ? "en-US" : "pt-BR";
+  const dateLocale = lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR";
 
   const [members, setMembers] = useState<BoardMember[]>([]);
   const [conversations, setConversations] = useState<Record<string, DiretoriaMessage[]>>({});
@@ -1164,10 +1164,12 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
           </svg>
         </div>
         <h2 className="text-white font-black text-2xl mb-3">
-          {lang === "en" ? "Board Locked" : "Diretoria Bloqueada"}
+          {lang === "de" ? "Vorstand gesperrt" : lang === "en" ? "Board Locked" : "Diretoria Bloqueada"}
         </h2>
         <p className="text-white/40 text-sm max-w-sm leading-relaxed">
-          {lang === "en"
+          {lang === "de"
+            ? "Schließe alle Startmissionen ab, um den Vorstand freizuschalten. Danach wartet der Vereinspräsident hier auf dich."
+            : lang === "en"
             ? "Complete all the starter missions to unlock the Board. Once done, your club president will be waiting here to talk."
             : "Complete todas as missões iniciais para desbloquear a Diretoria. Quando terminar, o presidente do clube estará aqui para conversar."}
         </p>

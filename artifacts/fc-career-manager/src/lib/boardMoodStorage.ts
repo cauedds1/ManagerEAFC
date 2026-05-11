@@ -42,12 +42,13 @@ export interface BoardMoodLabelInfo {
 }
 
 export function getBoardMoodLabel(score: number, lang: string = "pt"): BoardMoodLabelInfo {
+  const isDe = lang === "de";
   const isEn = lang === "en";
-  if (score >= 80) return { label: isEn ? "Satisfied" : "Satisfeita", emoji: "💼", color: "#16a34a" };
-  if (score >= 60) return { label: isEn ? "Stable" : "Estável", emoji: "👔", color: "#22c55e" };
-  if (score >= 40) return { label: isEn ? "Watching" : "Observando", emoji: "📊", color: "#eab308" };
-  if (score >= 20) return { label: isEn ? "Concerned" : "Preocupada", emoji: "😟", color: "#f97316" };
-  return { label: isEn ? "In Crisis" : "Em Crise", emoji: "🚨", color: "#ef4444" };
+  if (score >= 80) return { label: isDe ? "Zufrieden" : isEn ? "Satisfied" : "Satisfeita", emoji: "💼", color: "#16a34a" };
+  if (score >= 60) return { label: isDe ? "Stabil" : isEn ? "Stable" : "Estável", emoji: "👔", color: "#22c55e" };
+  if (score >= 40) return { label: isDe ? "Beobachtend" : isEn ? "Watching" : "Observando", emoji: "📊", color: "#eab308" };
+  if (score >= 20) return { label: isDe ? "Besorgt" : isEn ? "Concerned" : "Preocupada", emoji: "😟", color: "#f97316" };
+  return { label: isDe ? "In der Krise" : isEn ? "In Crisis" : "Em Crise", emoji: "🚨", color: "#ef4444" };
 }
 
 export function getBoardMood(seasonId: string): number {

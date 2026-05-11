@@ -266,7 +266,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     noticias: t.tabNoticias,
     diretoria: t.tabDiretoria,
     momentos: t.tabMomentos,
-    comunidade: lang === "en" ? "Community" : "Comunidade",
+    comunidade: lang === "de" ? "Community" : lang === "en" ? "Community" : "Comunidade",
   };
   const userPlan = getUserPlan();
   const teamId = career.clubId > 0 ? career.clubId : 0;
@@ -326,7 +326,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   );
 
   const tickerPosts = useMemo(() => {
-    if (lang === "en") {
+    if (lang === "en" || lang === "de") {
       const enPosts = getNoticiaPostsEn(activeSeasonId);
       if (enPosts.length > 0) return enPosts;
     }
@@ -2328,7 +2328,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     border: "1px solid rgba(var(--club-primary-rgb),0.3)",
                     color: "var(--club-primary)",
                   }}
-                  title={lang === "en" ? "Missions" : "Missões"}
+                  title={lang === "de" ? "Missionen" : lang === "en" ? "Missions" : "Missões"}
                 >
                   ?
                 </button>
@@ -2737,7 +2737,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             return (
               <button
                 onClick={() => setShowMobileMore((v) => !v)}
-                aria-label={lang === "en" ? "More navigation options" : "Mais opções de navegação"}
+                aria-label={lang === "de" ? "Weitere Navigationsoptionen" : lang === "en" ? "More navigation options" : "Mais opções de navegação"}
                 aria-expanded={showMobileMore}
                 className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 relative"
                 style={{ color: moreActive ? "var(--club-primary)" : "rgba(255,255,255,0.4)" }}
@@ -2761,7 +2761,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-none">{lang === "en" ? "More" : "Mais"}</span>
+                <span className="text-[10px] font-medium leading-none">{lang === "de" ? "Mehr" : lang === "en" ? "More" : "Mais"}</span>
               </button>
             );
           })()}
@@ -2790,7 +2790,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 { id: "transferencias" as CareerTab, label: tabLabels["transferencias"] ?? "transferências", badge: transfers.length },
                 { id: "noticias" as CareerTab, label: tabLabels["noticias"] ?? "notícias", badge: noticiasUnread },
                 { id: "momentos" as CareerTab, label: tabLabels["momentos"] ?? "momentos", badge: 0 },
-                ...(!isDemo ? [{ id: "configuracoes" as CareerTab, label: lang === "en" ? "Settings" : "Configurações", badge: 0 }] : []),
+                ...(!isDemo ? [{ id: "configuracoes" as CareerTab, label: lang === "de" ? "Einstellungen" : lang === "en" ? "Settings" : "Configurações", badge: 0 }] : []),
               ] as { id: CareerTab; label: string; badge: number }[]
             ).map(({ id, label, badge }) => {
               const active = activeTab === id;

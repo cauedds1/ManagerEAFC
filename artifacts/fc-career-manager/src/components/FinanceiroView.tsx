@@ -116,7 +116,7 @@ interface FinanceiroViewProps {
 export function FinanceiroView({ careerId, seasonId, transfers, season, isReadOnly }: FinanceiroViewProps) {
   const [lang] = useLang();
   const t = CLUBE[lang];
-  const locale = lang === "pt" ? "pt-BR" : "en-US";
+  const locale = lang === "pt" ? "pt-BR" : lang === "de" ? "de-DE" : "en-US";
   const fmt = (n: number, unit: "k" | "M" | "auto" = "auto") => formatMoney(n, unit, locale);
 
   const [settings, setSettings] = useState<FinanceiroSettings>(() => getFinanceiroSettings(seasonId));

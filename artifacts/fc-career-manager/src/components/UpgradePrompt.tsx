@@ -73,7 +73,7 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
     try {
       await startStripeCheckout(requiredPlan);
     } catch (e) {
-      setError(e instanceof Error ? e.message : (lang === "en" ? "Unexpected error. Try again." : "Erro inesperado. Tente novamente."));
+      setError(e instanceof Error ? e.message : (lang === "de" ? "Unerwarteter Fehler. Bitte erneut versuchen." : lang === "en" ? "Unexpected error. Try again." : "Erro inesperado. Tente novamente."));
       setLoading(false);
     }
   };
@@ -96,11 +96,11 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            {lang === "en" ? "Please wait..." : "Aguarde..."}
+            {lang === "de" ? "Bitte warten..." : lang === "en" ? "Please wait..." : "Aguarde..."}
           </>
         ) : (
           <>
-            {lang === "en" ? `Upgrade to ${requiredLabel}` : `Fazer upgrade para ${requiredLabel}`}
+            {lang === "de" ? `Upgrade auf ${requiredLabel}` : lang === "en" ? `Upgrade to ${requiredLabel}` : `Fazer upgrade para ${requiredLabel}`}
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
             </svg>
@@ -127,7 +127,7 @@ export function UpgradePrompt({ currentPlan, requiredPlan, featureName, descript
     try {
       await startStripeCheckout(requiredPlan);
     } catch (e) {
-      setCompactError(e instanceof Error ? e.message : (lang === "en" ? "Error. Try again." : "Erro. Tente novamente."));
+      setCompactError(e instanceof Error ? e.message : (lang === "de" ? "Fehler. Bitte erneut versuchen." : lang === "en" ? "Error. Try again." : "Erro. Tente novamente."));
       setCompactLoading(false);
     }
   };
@@ -153,7 +153,9 @@ export function UpgradePrompt({ currentPlan, requiredPlan, featureName, descript
           <div className="flex-1 min-w-0">
             <p className="text-white/80 text-sm font-semibold leading-tight">{featureName}</p>
             <p className="text-white/35 text-xs mt-0.5">
-              {lang === "en"
+              {lang === "de"
+                ? <>Verfügbar im <span style={{ color: accentColor }} className="font-bold">{requiredLabel}</span>-Plan</>
+                : lang === "en"
                 ? <>Available on the <span style={{ color: accentColor }} className="font-bold">{requiredLabel}</span> plan</>
                 : <>Disponível no plano <span style={{ color: accentColor }} className="font-bold">{requiredLabel}</span></>}
             </p>
@@ -192,11 +194,13 @@ export function UpgradePrompt({ currentPlan, requiredPlan, featureName, descript
           className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-3"
           style={{ background: `rgba(${accentRgb},0.12)`, color: accentColor, border: `1px solid rgba(${accentRgb},0.25)` }}
         >
-          {lang === "en" ? `${requiredLabel} plan` : `Plano ${requiredLabel}`}
+          {lang === "de" ? `${requiredLabel}-Plan` : lang === "en" ? `${requiredLabel} plan` : `Plano ${requiredLabel}`}
         </div>
         <h3 className="text-white font-black text-xl mb-2">{featureName}</h3>
         <p className="text-white/35 text-sm leading-relaxed max-w-xs">
-          {description ?? (lang === "en"
+          {description ?? (lang === "de"
+            ? `Diese Funktion ist ab dem ${requiredLabel}-Plan verfügbar.`
+            : lang === "en"
             ? `This feature is available from the ${requiredLabel} plan.`
             : `Esta funcionalidade está disponível a partir do plano ${requiredLabel}.`)}
         </p>
@@ -209,7 +213,7 @@ export function UpgradePrompt({ currentPlan, requiredPlan, featureName, descript
         style={{ background: `rgba(${accentRgb},0.06)`, border: `1px solid rgba(${accentRgb},0.15)` }}
       >
         <p className="text-white/40 text-xs font-semibold uppercase tracking-wider mb-2">
-          {lang === "en" ? "Your current plan" : "Seu plano atual"}
+          {lang === "de" ? "Dein aktueller Plan" : lang === "en" ? "Your current plan" : "Seu plano atual"}
         </p>
         <p className="text-white font-bold text-sm">{getPlanLabel(currentPlan)}</p>
       </div>

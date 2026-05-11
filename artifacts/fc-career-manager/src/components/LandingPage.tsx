@@ -215,7 +215,7 @@ function SplitFlapDigit({ digit }: { digit: string }) {
 }
 
 function SplitFlap({ value, lang }: { value: number; lang: Lang }) {
-  const str = value.toLocaleString(lang === "en" ? "en-US" : "pt-BR");
+  const str = value.toLocaleString(lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR");
   return (
     <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
       {str.split("").map((ch, i) => <SplitFlapDigit key={i} digit={ch} />)}
@@ -1262,7 +1262,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
 
   /* ── Generate news ─── */
   const generateNews = () => {
-    const c = userClub.trim() || (lang === "en" ? "your club" : "seu clube");
+    const c = userClub.trim() || (lang === "de" ? "deinen Verein" : lang === "en" ? "your club" : "seu clube");
     const s = userResult.trim() || "2–1";
     const headlineTemplates = getHeadlineTemplates(lang);
     const bodyTemplates = getBodyTemplates(lang);

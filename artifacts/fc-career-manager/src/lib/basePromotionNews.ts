@@ -82,7 +82,7 @@ const LEGENDS: Legend[] = [
 function pickLegend(pos: Position, nationality: string, lang: Lang): string {
   const exact = LEGENDS.filter((l) => l.nationality === nationality && l.positions.includes(pos));
   const pool = exact.length > 0 ? exact : LEGENDS.filter((l) => l.positions.includes(pos));
-  if (pool.length === 0) return lang === "en" ? "a football legend" : "uma lenda do futebol";
+  if (pool.length === 0) return lang === "de" ? "eine Fußballlegende" : lang === "en" ? "a football legend" : "uma lenda do futebol";
   return pool[Math.floor(Math.random() * pool.length)].name;
 }
 
@@ -100,6 +100,9 @@ const POS_NAME_PT: Record<Position, string> = {
 const POS_NAME_EN: Record<Position, string> = {
   GOL: "goalkeeper", DEF: "defender", MID: "midfielder", ATA: "forward",
 };
+const POS_NAME_DE: Record<Position, string> = {
+  GOL: "Torwart", DEF: "Verteidiger", MID: "Mittelfeldspieler", ATA: "Stürmer",
+};
 
 interface NewsCopy { title: string; content: string }
 
@@ -112,7 +115,40 @@ function buildPromotionCopy(
   const fullName = `${player.firstName} ${player.lastName}`.trim();
   const posPt = POS_NAME_PT[player.position];
   const posEn = POS_NAME_EN[player.position];
+  const posDe = POS_NAME_DE[player.position];
   const legend = pickLegend(player.position, player.nationality, lang);
+
+  if (lang === "de") {
+    if (tier === "elite") {
+      return {
+        title: `Akademie-Juwel ${fullName} befördert — könnte der neue ${legend} sein`,
+        content:
+          `🌱 AKADEMIE-BEFÖRDERUNG\n\n` +
+          `${clubName} hat ${fullName} (${player.age}) aus der Jugendakademie ` +
+          `in die erste Mannschaft befördert. Der ${posDe} aus ${player.nationality} kommt mit einem OVR von ${player.overall} ` +
+          `und wird vereinsintern bereits mit ${legend} verglichen.\n\n` +
+          `Scouts aus ganz Europa werden jeden seiner Einsätze verfolgen. ` +
+          `Ein neuer ${legend}? Die Zeit wird es zeigen — das Talent ist real. 🌟`,
+      };
+    }
+    if (tier === "promissor") {
+      return {
+        title: `Vielversprechendes Talent ${fullName} in den Kader von ${clubName} befördert`,
+        content:
+          `🌱 AKADEMIE-BEFÖRDERUNG\n\n` +
+          `${clubName} hat ${fullName} (${player.age}) aus der Jugendakademie befördert. ` +
+          `Der ${posDe} aus ${player.nationality} (OVR ${player.overall}) wird intern hoch eingeschätzt ` +
+          `und stößt mit echten Chancen auf Durchbruch zum Profikader.`,
+      };
+    }
+    return {
+      title: `${fullName} aus der Akademie befördert`,
+      content:
+        `🌱 AKADEMIE-BEFÖRDERUNG\n\n` +
+        `${clubName} hat ${fullName} (${player.age}, ${posDe}) aus der Jugendakademie befördert. ` +
+        `Ein bescheidenes Profil zur Kaderverstärkung — die Akademie gibt dem Jungen eine Chance.`,
+    };
+  }
 
   if (lang === "en") {
     if (tier === "elite") {
@@ -191,7 +227,7 @@ export function emitPromotionNews(
     careerId,
     source: "fanpage",
     sourceHandle: "@academiaclub",
-    sourceName: lang === "en" ? "Academy Watch" : "Olho na Base",
+    sourceName: lang === "de" ? "Akademie News" : lang === "en" ? "Academy Watch" : "Olho na Base",
     title,
     content,
     likes: tier === "elite" ? 5240 : tier === "promissor" ? 1830 : 420,
@@ -201,8 +237,10 @@ export function emitPromotionNews(
       {
         id: generateCommentId(),
         username: "@cria_da_base",
-        displayName: lang === "en" ? "Academy Fan" : "Torcedor da Base",
-        content: lang === "en"
+        displayName: lang === "de" ? "Akademie-Fan" : lang === "en" ? "Academy Fan" : "Torcedor da Base",
+        content: lang === "de"
+          ? `Akademie-Produkte sind die Seele des Vereins ❤️`
+          : lang === "en"
           ? `Academy products are the soul of the club ❤️`
           : `Cria do clube é a alma da torcida ❤️`,
         likes: 124,
@@ -224,11 +262,16 @@ export function emitReturningCriaNews(
   clubName: string,
   lang: Lang,
 ): void {
-  const venue = clubName.trim() || (lang === "en" ? "the club" : "o clube");
-  const title = lang === "en"
+  const venue = clubName.trim() || (lang === "de" ? "der Verein" : lang === "en" ? "the club" : "o clube");
+  const title = lang === "de"
+    ? `${playerName} ist zurück bei ${venue}!`
+    : lang === "en"
     ? `${playerName} is back at ${venue}!`
     : `${playerName} está de volta ao ${venue}!`;
-  const content = lang === "en"
+  const content = lang === "de"
+    ? `🌱 HEIMKEHR ZUR AKADEMIE\n\n${venue} hat Eigengewächs ${playerName} zurückverpflichtet. ` +
+      `Das Akademie-Abzeichen bleibt für immer — die Fans heißen ihn mit offenen Armen willkommen. ❤️`
+    : lang === "en"
     ? `🌱 ACADEMY HOMECOMING\n\n${venue} have re-signed academy product ${playerName}. ` +
       `The Cria do Clube badge stays for life — fans welcome him back with open arms. ❤️`
     : `🌱 CRIA DE VOLTA EM CASA\n\n${venue} recontratou ${playerName}, formado na própria base. ` +
@@ -239,7 +282,7 @@ export function emitReturningCriaNews(
     careerId,
     source: "fanpage",
     sourceHandle: "@academiaclub",
-    sourceName: lang === "en" ? "Academy Watch" : "Olho na Base",
+    sourceName: lang === "de" ? "Akademie News" : lang === "en" ? "Academy Watch" : "Olho na Base",
     title,
     content,
     likes: 8210,
@@ -262,10 +305,16 @@ export function emitAcademyDeparturesNews(
 ): void {
   if (departed.length === 0) return;
   const names = departed.map((p) => `${p.firstName} ${p.lastName}`.trim()).join(", ");
-  const title = lang === "en"
+  const title = lang === "de"
+    ? `Abschied von der Akademie — ${departed.length} Talent${departed.length > 1 ? "e" : ""} ausgeschieden`
+    : lang === "en"
     ? `Academy farewell — ${departed.length} youngster${departed.length > 1 ? "s" : ""} aged out`
     : `Despedida da base — ${departed.length} cria${departed.length > 1 ? "s" : ""} se despede${departed.length > 1 ? "m" : ""}`;
-  const content = lang === "en"
+  const content = lang === "de"
+    ? `🌱 SOMMERNOTIZ\n\nDie Akademie verabschiedet sich von: ${names}. ` +
+      `Sie wurden 20 Jahre alt, ohne befördert zu werden, und verlassen den Nachwuchsbereich. ` +
+      `Alles Gute, Jungs — wir behalten euch im Auge.`
+    : lang === "en"
     ? `🌱 SUMMER NOTE\n\nThe academy says goodbye to: ${names}. ` +
       `They turned 20 without being promoted and leave the youth setup. ` +
       `Best of luck, kids — keep an eye on them out there.`
@@ -277,7 +326,7 @@ export function emitAcademyDeparturesNews(
     careerId,
     source: "fanpage",
     sourceHandle: "@academiaclub",
-    sourceName: lang === "en" ? "Academy Watch" : "Olho na Base",
+    sourceName: lang === "de" ? "Akademie News" : lang === "en" ? "Academy Watch" : "Olho na Base",
     title,
     content,
     likes: 180,

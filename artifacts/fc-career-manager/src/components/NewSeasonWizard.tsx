@@ -339,7 +339,7 @@ export function NewSeasonWizard({
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-white/50 text-xs font-semibold uppercase tracking-wider">
-                      {lang === "pt" ? `Objetivo ${idx + 1}` : `Objective ${idx + 1}`}
+                      {lang === "de" ? `Ziel ${idx + 1}` : lang === "pt" ? `Objetivo ${idx + 1}` : `Objective ${idx + 1}`}
                     </span>
                     {drafts.length > 1 && (
                       <button

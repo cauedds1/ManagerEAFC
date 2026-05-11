@@ -1306,7 +1306,7 @@ function buildPtPosts(career: Career): NewsPost[] {
 }
 
 export function seedPosts(career: Career, lang: Lang = "pt"): NewsPost[] {
-  const posts = lang === "en" ? buildEnPosts(career) : buildPtPosts(career);
+  const posts = lang === "pt" ? buildPtPosts(career) : buildEnPosts(career);
   const isLarge = isMediumOrLargeClub(career);
   const filtered = isLarge
     ? posts
