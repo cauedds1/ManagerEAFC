@@ -24,7 +24,7 @@ import {
 } from "@/lib/clubListCache";
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
 import { sessionClear } from "@/lib/sessionStore";
-import { PLAN_PROMOTION } from "@/lib/i18n";
+import { PLAN_PROMOTION, type Lang } from "@/lib/i18n";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -71,11 +71,13 @@ function ImpersonationBanner({ userName, onEnd }: { userName: string; onEnd: () 
   );
 }
 
-function DemoBanner({ lang, onSignup }: { lang: "pt" | "en"; onSignup: () => void }) {
+function DemoBanner({ lang, onSignup }: { lang: Lang; onSignup: () => void }) {
   const label = lang === "en"
     ? "Interactive Demo — Watford FC · Championship"
+    : lang === "de"
+    ? "Interaktive Demo — Watford FC · Championship"
     : "Demo Interativa — Watford FC · Championship";
-  const signupBtn = lang === "en" ? "Create free account" : "Criar conta grátis";
+  const signupBtn = lang === "en" ? "Create free account" : lang === "de" ? "Kostenloses Konto erstellen" : "Criar conta grátis";
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"
@@ -219,7 +221,7 @@ function FetchErrorScreen({ onRetry }: { onRetry: () => void }) {
 const PROMO_CONFETTI_COLORS = ["#34d399","#6ee7b7","#a78bfa","#818cf8","#fbbf24","#fb923c","#f472b6","#60a5fa","#c084fc"];
 const PROMO_CONFETTI_COUNT = 30;
 
-function PlanPromotionModal({ plan, lang, onClose }: { plan: "pro" | "ultra"; lang: "pt" | "en"; onClose: () => void }) {
+function PlanPromotionModal({ plan, lang, onClose }: { plan: "pro" | "ultra"; lang: Lang; onClose: () => void }) {
   const t = PLAN_PROMOTION[lang];
   const body = plan === "ultra" ? t.bodyUltra : t.bodyPro;
   const planLabel = plan === "ultra" ? "Ultra" : "Pro";
@@ -326,14 +328,14 @@ export default function App() {
   const [isDemo, setIsDemo] = useState(false);
   const [demoInitialTab, setDemoInitialTab] = useState<string | null>(null);
   const [planPromotion, setPlanPromotion] = useState<{ plan: "pro" | "ultra" } | null>(null);
-  const [lang, setLangState] = useState<"pt" | "en">(() => {
+  const [lang, setLangState] = useState<Lang>(() => {
     try {
       const s = localStorage.getItem("fc_lang");
-      if (s === "pt" || s === "en") return s;
+      if (s === "pt" || s === "en" || s === "de") return s;
       return navigator.language?.startsWith("pt") ? "pt" : "en";
     } catch { return "pt"; }
   });
-  const setLang = useCallback((l: "pt" | "en") => {
+  const setLang = useCallback((l: Lang) => {
     setLangState(l);
     try { localStorage.setItem("fc_lang", l); } catch {}
     window.dispatchEvent(new StorageEvent("storage", { key: "fc_lang", newValue: l }));

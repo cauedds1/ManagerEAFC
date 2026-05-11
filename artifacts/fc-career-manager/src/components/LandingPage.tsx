@@ -10,13 +10,13 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
   useEffect(() => { getPreviewPosts().then(setPosts).catch(() => {}); }, []);
   if (posts.length === 0) return null;
   const tickerText = posts.slice(0, 8).map((p) => `${p.coachName ?? "—"} (@${p.username ?? "anon"}) · ${p.clubName}`).join("   ●   ");
-  const sub = lang === "en" ? "What coaches around the world are saying" : "O que treinadores do mundo estão dizendo";
-  const title = lang === "en" ? "Live Community" : "Comunidade ao Vivo";
+  const sub = lang === "en" ? "What coaches around the world are saying" : lang === "de" ? "Was Trainer weltweit teilen" : "O que treinadores do mundo estão dizendo";
+  const title = lang === "en" ? "Live Community" : lang === "de" ? "Live Community" : "Comunidade ao Vivo";
   return (
     <section style={{ padding: "70px 0", background: "linear-gradient(180deg,#06060c,#0a0813)", borderTop: "1px solid rgba(124,92,252,0.15)", borderBottom: "1px solid rgba(124,92,252,0.15)" }}>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 40px" }}>
         <div style={{ textAlign: "center", marginBottom: 40 }}>
-          <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 12 }}>● {lang === "en" ? "LIVE" : "AO VIVO"}</p>
+          <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 12 }}>● {lang === "en" || lang === "de" ? "LIVE" : "AO VIVO"}</p>
           <h2 className="font-bebas" style={{ fontSize: "clamp(2rem,4vw,3.2rem)", color: "#f0f0ff", lineHeight: 1, marginBottom: 8 }}>{title}</h2>
           <p style={{ color: "#88889a", fontSize: 14 }}>{sub}</p>
         </div>
@@ -777,9 +777,9 @@ function DiretoriaMockup({ t }: { t: Record<string, string> }) {
 }
 
 /* ─── Interactive Demo Section ───────────────────────────── */
-const DEMO_TABS: { tab: string; label: { pt: string; en: string }; icon: string }[] = [
-  { tab: "noticias",  label: { pt: "Notícias IA", en: "AI News" }, icon: "📰" },
-  { tab: "diretoria", label: { pt: "Diretoria",   en: "Board"   }, icon: "🤝" },
+const DEMO_TABS: { tab: string; label: { pt: string; en: string; de: string }; icon: string }[] = [
+  { tab: "noticias",  label: { pt: "Notícias IA", en: "AI News", de: "KI-News"   }, icon: "📰" },
+  { tab: "diretoria", label: { pt: "Diretoria",   en: "Board",   de: "Vorstand"  }, icon: "🤝" },
 ];
 
 const DEMO_COPY = {
@@ -804,6 +804,17 @@ const DEMO_COPY = {
     signupCta:  "Ready to start your own career?",
     signupBtn:  "Create free account",
     maximize:   "Full screen",
+  },
+  de: {
+    eyebrow:    "INTERAKTIVE DEMO",
+    title:      "Ohne Registrierung ausprobieren",
+    sub:        "Echte Watford-FC-Karriere in der Championship — erkunde jeden Bereich und sieh die App in Aktion.",
+    loadLabel:  "Demo laden",
+    loading:    "Demo wird gestartet…",
+    notice:     "Nur-Lese-Modus · Echte Daten des Gründers",
+    signupCta:  "Bereit, deine eigene Karriere zu starten?",
+    signupBtn:  "Kostenloses Konto erstellen",
+    maximize:   "Vollbild",
   },
 };
 

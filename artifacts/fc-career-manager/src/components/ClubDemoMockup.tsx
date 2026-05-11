@@ -4,7 +4,7 @@
    gets its own unique (but fictional) stats and match history.
 ──────────────────────────────────────────────────────────────────────────── */
 
-type Lang = "pt" | "en";
+type Lang = "pt" | "en" | "de";
 
 interface Props {
   clubName:   string;
@@ -56,6 +56,26 @@ const T = {
     win:           "WIN",
     loss:          "LOSS",
     draw:          "DRAW",
+  },
+  de: {
+    tabs:          ["Übersicht","Spiele","Verein","Transfers","Nachrichten","Vorstand","Momente"],
+    newsTab:       "Nachrichten",
+    mood:          "Stark",
+    season:        "Saison:",
+    swap:          "↔ Wechseln",
+    statMatches:   "Spiele",
+    statSeason:    "Saison",
+    statSquad:     "Kader",
+    statTransfers: "Transfers",
+    statMatchesSub:"erfasst",
+    statSeasonSub: "läuft",
+    statSquadSub:  "Spieler",
+    statTransSub:  "Bewegungen",
+    lastMatches:   "Letzte Spiele",
+    round:         "Rd",
+    win:           "SIEG",
+    loss:          "NIEDERLAGE",
+    draw:          "UNENTSCHIEDEN",
   },
 };
 

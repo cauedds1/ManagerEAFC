@@ -125,8 +125,8 @@ router.get("/auth/me", requireAuth, async (req: AuthRequest, res) => {
 
 router.patch("/auth/lang", requireAuth, async (req: AuthRequest, res) => {
   const { lang } = req.body as { lang?: string };
-  if (lang !== "pt" && lang !== "en") {
-    return res.status(400).json({ error: "lang deve ser 'pt' ou 'en'" });
+  if (lang !== "pt" && lang !== "en" && lang !== "de") {
+    return res.status(400).json({ error: "lang deve ser 'pt', 'en' ou 'de'" });
   }
   try {
     await db.update(usersTable).set({ lang }).where(eq(usersTable.id, req.user!.id));

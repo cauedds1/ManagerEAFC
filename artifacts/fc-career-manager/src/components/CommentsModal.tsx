@@ -6,7 +6,7 @@ import type { NewsComment } from "@/types/noticias";
 
 interface Props {
   post: CommunityPost;
-  lang: "pt" | "en";
+  lang: "pt" | "en" | "de";
   viewerUserId?: number;
   onClose: () => void;
 }
@@ -14,6 +14,7 @@ interface Props {
 const T = {
   pt: { title: "Comentários", placeholder: "Comentar como...", send: "Enviar", pin: "Fixar", unpin: "Desafixar", delete: "Excluir", report: "Denunciar", reasonPrompt: "Motivo:", confirmDelete: "Excluir comentário?", empty: "Seja o primeiro a comentar.", community: "Comunidade" },
   en: { title: "Comments", placeholder: "Comment as...", send: "Send", pin: "Pin", unpin: "Unpin", delete: "Delete", report: "Report", reasonPrompt: "Reason:", confirmDelete: "Delete comment?", empty: "Be the first to comment.", community: "Community" },
+  de: { title: "Kommentare", placeholder: "Kommentieren als...", send: "Senden", pin: "Anheften", unpin: "Lösen", delete: "Löschen", report: "Melden", reasonPrompt: "Grund:", confirmDelete: "Kommentar löschen?", empty: "Sei der Erste, der kommentiert.", community: "Community" },
 };
 
 export function CommentsModal({ post, lang, viewerUserId, onClose }: Props) {

@@ -391,12 +391,14 @@ function NewCareerCard({ onClick, index, label }: { onClick: () => void; index: 
   );
 }
 
-function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en"; onAccess: () => void }) {
+function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de"; onAccess: () => void }) {
   const [posts, setPosts] = useState<CommunityPost[] | null>(null);
   useEffect(() => { getPreviewPosts().then((p) => setPosts(p ?? [])).catch(() => setPosts([])); }, []);
 
   const t = lang === "en"
     ? { title: "Community", live: "LIVE", sub: "What other coaches are sharing right now", access: "Open Community", empty: "Be the first to share something with the community.", noUserYet: "No public posts yet — be the first." }
+    : lang === "de"
+    ? { title: "Community", live: "LIVE", sub: "Was andere Trainer gerade teilen", access: "Community öffnen", empty: "Sei der Erste, der etwas mit der Community teilt.", noUserYet: "Noch keine öffentlichen Beiträge — sei der Erste." }
     : { title: "Comunidade", live: "AO VIVO", sub: "O que outros treinadores estão compartilhando agora", access: "Acessar Comunidade", empty: "Seja o primeiro a compartilhar algo com a comunidade.", noUserYet: "Ainda não há publicações — seja o primeiro." };
 
   return (

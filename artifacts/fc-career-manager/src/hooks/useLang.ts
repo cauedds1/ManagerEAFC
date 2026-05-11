@@ -9,7 +9,8 @@ const LANG_KEY = "fc_lang";
 function readLang(): Lang {
   try {
     const s = localStorage.getItem(LANG_KEY);
-    if (s === "pt" || s === "en") return s;
+    if (s === "pt" || s === "en" || s === "de") return s;
+    if (navigator.language?.startsWith("de")) return "de";
     return navigator.language?.startsWith("pt") ? "pt" : "en";
   } catch {
     return "pt";
@@ -36,7 +37,7 @@ async function syncLangToServer(lang: Lang): Promise<void> {
 }
 
 export function applyLangFromServer(lang: string | null | undefined): void {
-  if (lang !== "pt" && lang !== "en") return;
+  if (lang !== "pt" && lang !== "en" && lang !== "de") return;
   try {
     localStorage.setItem(LANG_KEY, lang);
   } catch {}
@@ -59,7 +60,7 @@ export function useLang(): [Lang, (l: Lang) => void] {
     const handler = (e: StorageEvent) => {
       if (e.key === LANG_KEY) {
         const v = e.newValue;
-        if (v === "pt" || v === "en") setLangState(v);
+        if (v === "pt" || v === "en" || v === "de") setLangState(v);
       }
     };
     window.addEventListener("storage", handler);

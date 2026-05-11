@@ -27,6 +27,7 @@ const TOTAL_MS = SCENES.reduce((a, s) => a + s.ms, 0);
 const STRINGS = {
   pt: { skip: "Pular", prev: "Voltar", next: "Avançar", season: "TEMPORADA", pos: "COLOCADO", pts: "PTS", board: "DIRETORIA", fans: "TORCIDA", room: "VESTIÁRIO", forecast: "PREVISÃO", soundOn: "🔊", soundOff: "🔇" },
   en: { skip: "Skip",  prev: "Back",   next: "Next",    season: "SEASON",    pos: "PLACE",    pts: "PTS", board: "BOARD",     fans: "FANS",    room: "DRESSING ROOM", forecast: "FORECAST", soundOn: "🔊", soundOff: "🔇" },
+  de: { skip: "Überspringen", prev: "Zurück", next: "Weiter", season: "SAISON", pos: "PLATZ", pts: "PTS", board: "VORSTAND", fans: "FANS", room: "KABINE", forecast: "PROGNOSE", soundOn: "🔊", soundOff: "🔇" },
 };
 
 function normalize(s: string) {

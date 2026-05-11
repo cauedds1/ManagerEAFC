@@ -5,10 +5,10 @@ import { isCria, findCriaByName, relinkCriaToNewPlayerId } from "@/lib/criaStora
 import { emitReturningCriaNews } from "@/lib/basePromotionNews";
 import { getActiveCareer } from "@/lib/careerStorage";
 
-function readLang(): "pt" | "en" {
+function readLang(): "pt" | "en" | "de" {
   try {
     const s = localStorage.getItem("fc_lang");
-    if (s === "pt" || s === "en") return s;
+    if (s === "pt" || s === "en" || s === "de") return s;
   } catch {}
   return "pt";
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "@/hooks/useLang";
+import type { Lang } from "@/lib/i18n";
 import { getEffectiveToken } from "@/lib/authToken";
 import { getPlanLabel, type Plan } from "@/lib/userPlan";
 
@@ -18,7 +19,7 @@ interface Props {
   onClose: () => void;
 }
 
-const PLAN_FEATURES: Record<"pt" | "en", Record<Plan, string[]>> = {
+const PLAN_FEATURES: Record<Lang, Record<Plan, string[]>> = {
   pt: {
     free: [
       "3 gerações de IA por dia",
@@ -67,6 +68,31 @@ const PLAN_FEATURES: Record<"pt" | "en", Record<Plan, string[]>> = {
       "3 custom news portals",
       "Automatic news",
       "60 video moments (500 MB)",
+    ],
+  },
+  de: {
+    free: [
+      "3 KI-Generierungen pro Tag",
+      "Gemini Flash Modell",
+      "1 Karriere gleichzeitig",
+      "Kein Vorstand",
+      "Keine eigenen Portale",
+    ],
+    pro: [
+      "20 KI-Generierungen pro Tag",
+      "Gemini Flash Modell",
+      "Bis zu 5 Karrieren",
+      "Vorstand (bis zu 2 Mitglieder)",
+      "25 Moment-Videos (200 MB)",
+    ],
+    ultra: [
+      "Unbegrenzte KI-Generierungen",
+      "GPT-4.1 Modell",
+      "Unbegrenzte Karrieren",
+      "Unbegrenzter Vorstand",
+      "3 eigene Nachrichtenportale",
+      "Automatische Nachrichten",
+      "60 Moment-Videos (500 MB)",
     ],
   },
 };

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { checkUsername, setMyUsername } from "@/lib/community";
 
 interface Props {
-  lang: "pt" | "en";
+  lang: "pt" | "en" | "de";
   onSet: (username: string) => void;
   onClose?: () => void;
   initialValue?: string;
@@ -32,6 +32,18 @@ const T = {
     save: "Confirm @",
     saving: "Saving…",
     skip: "Later",
+  },
+  de: {
+    title: "Wähle deinen @Benutzernamen",
+    subtitle: "So wirst du in der Community angezeigt. Permanent nach Bestätigung.",
+    placeholder: "z.B.: trainer_karl",
+    rule: "3-20 Zeichen · Buchstaben, Zahlen und _",
+    available: "Verfügbar",
+    taken: "Bereits vergeben",
+    invalid: "Ungültige Zeichen",
+    save: "@ bestätigen",
+    saving: "Speichern…",
+    skip: "Später",
   },
 };
 

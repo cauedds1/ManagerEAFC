@@ -15,7 +15,7 @@ type SubTab = "feed" | "descobrir" | "atividade" | "topweek";
 
 interface Props {
   career: Career;
-  lang: "pt" | "en";
+  lang: "pt" | "en" | "de";
   viewerUserId?: number;
 }
 
@@ -52,6 +52,20 @@ const T = {
     reactedTo: "reacted", commentedOn: "commented on", repostedYour: "reposted your post",
     careerPublic: "Career public on Community",
     careerPublicHint: "When on, your published news appears in the feed and your profile in Discover.",
+  },
+  de: {
+    title: "Community",
+    feed: "Feed", descobrir: "Entdecken", atividade: "Aktivität", topweek: "Top der Woche",
+    filterAll: "Alle", filterMyClub: "Mein Verein", filterMyLeague: "Meine Liga",
+    langPt: "PT", langEn: "EN",
+    searchPlaceholder: "Suche @, Verein, Liga, Trainer…",
+    noPosts: "Noch nichts hier. Komm später wieder.",
+    noActivity: "Keine aktuelle Aktivität.",
+    quotaUsed: "Heutiges Kontingent",
+    loadMore: "Mehr laden",
+    reactedTo: "reagierte", commentedOn: "kommentierte", repostedYour: "hat deinen Beitrag geteilt",
+    careerPublic: "Karriere öffentlich in der Community",
+    careerPublicHint: "Wenn aktiviert, erscheinen deine veröffentlichten Nachrichten im Feed und dein Profil in Entdecken.",
   },
 };
 
@@ -315,7 +329,7 @@ export function ComunidadeView({ career, lang, viewerUserId }: Props) {
   );
 }
 
-function relativeTime(ms: number, lang: "pt" | "en"): string {
+function relativeTime(ms: number, lang: "pt" | "en" | "de"): string {
   const diff = Date.now() - ms;
   const m = Math.floor(diff / 60_000);
   if (m < 1) return lang === "pt" ? "agora" : "now";

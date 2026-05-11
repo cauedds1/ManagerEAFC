@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { NewsComment } from "@/types/noticias";
 import { getCommentAvatarUrl } from "@/lib/commentAvatar";
 
-type Lang = "pt" | "en";
+type Lang = "pt" | "en" | "de";
 
 const T = {
   pt: { fans: "Comentários da torcida", viewAll: "Ver todos os {n} comentários", viewReply: "— ver {n} resposta", viewReplies: "— ver {n} respostas", hideReplies: "— ocultar respostas" },
   en: { fans: "Fan comments", viewAll: "View all {n} comments", viewReply: "— view {n} reply", viewReplies: "— view {n} replies", hideReplies: "— hide replies" },
+  de: { fans: "Fan-Kommentare", viewAll: "Alle {n} Kommentare anzeigen", viewReply: "— {n} Antwort anzeigen", viewReplies: "— {n} Antworten anzeigen", hideReplies: "— Antworten ausblenden" },
 };
 
 function formatCount(n: number): string {
@@ -17,7 +18,7 @@ function formatCount(n: number): string {
 
 function timeAgo(ms: number, lang: Lang): string {
   const diff = Date.now() - ms;
-  if (diff < 60_000) return lang === "pt" ? "agora" : "now";
+  if (diff < 60_000) return lang === "pt" ? "agora" : lang === "de" ? "jetzt" : "now";
   const m = Math.floor(diff / 60_000); if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60); if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;

@@ -7,7 +7,7 @@ import type { NewsComment } from "@/types/noticias";
 
 interface Props {
   post: CommunityPost;
-  lang: "pt" | "en";
+  lang: "pt" | "en" | "de";
   viewerUserId?: number;
   compact?: boolean;
   onOpenComments?: (post: CommunityPost) => void;
@@ -19,9 +19,10 @@ interface Props {
 const T = {
   pt: { repost: "Repostar", reposted: "Repostado", comments: "Comentar", report: "Denunciar", block: "Bloquear", delete: "Excluir", confirmDelete: "Excluir publicação?", reasonPrompt: "Motivo da denúncia:", verified: "Verificado", reportSuccess: "Denúncia enviada", live: "ao vivo", justNow: "agora", min: "min", h: "h", d: "d" },
   en: { repost: "Repost", reposted: "Reposted", comments: "Comment", report: "Report", block: "Block", delete: "Delete", confirmDelete: "Delete post?", reasonPrompt: "Reason for report:", verified: "Verified", reportSuccess: "Report submitted", live: "live", justNow: "now", min: "min", h: "h", d: "d" },
+  de: { repost: "Reposten", reposted: "Repostet", comments: "Kommentieren", report: "Melden", block: "Blockieren", delete: "Löschen", confirmDelete: "Beitrag löschen?", reasonPrompt: "Grund der Meldung:", verified: "Verifiziert", reportSuccess: "Meldung gesendet", live: "live", justNow: "jetzt", min: "min", h: "h", d: "d" },
 };
 
-function timeAgo(ms: number, lang: "pt" | "en"): string {
+function timeAgo(ms: number, lang: "pt" | "en" | "de"): string {
   const t = T[lang];
   const diff = Date.now() - ms;
   if (diff < 60_000) return t.justNow;

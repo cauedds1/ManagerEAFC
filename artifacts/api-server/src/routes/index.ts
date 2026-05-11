@@ -19,6 +19,7 @@ import leaguesRouter from "./leagues";
 import communityRouter from "./community";
 import communityAdminRouter from "./communityAdmin";
 
+
 const router: IRouter = Router();
 
 router.use(authRouter);
@@ -40,5 +41,6 @@ router.use(portalsRouter);
 router.use(leaguesRouter);
 router.use(communityRouter);
 router.use(communityAdminRouter);
+
 
 export default router;

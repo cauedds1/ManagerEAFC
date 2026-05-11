@@ -7,7 +7,7 @@ import { CommentsModal } from "./CommentsModal";
 interface Props {
   username: string;
   careerId: string;
-  lang: "pt" | "en";
+  lang: "pt" | "en" | "de";
   viewerUserId?: number;
   onBack: () => void;
 }
@@ -15,6 +15,7 @@ interface Props {
 const T = {
   pt: { back: "Voltar", live: "ao vivo", posts: "publicações", likes: "curtidas", since: "publicado desde", block: "Bloquear", report: "Denunciar", sharedHistory: "Você também já comandou", verified: "Verificado", noPosts: "Sem publicações.", reasonPrompt: "Motivo:" },
   en: { back: "Back", live: "live", posts: "posts", likes: "likes", since: "published since", block: "Block", report: "Report", sharedHistory: "You also managed", verified: "Verified", noPosts: "No posts.", reasonPrompt: "Reason:" },
+  de: { back: "Zurück", live: "live", posts: "Beiträge", likes: "Likes", since: "veröffentlicht seit", block: "Blockieren", report: "Melden", sharedHistory: "Du hast auch geleitet", verified: "Verifiziert", noPosts: "Keine Beiträge.", reasonPrompt: "Grund:" },
 };
 
 export function PublicProfileView({ username, careerId, lang, viewerUserId, onBack }: Props) {
