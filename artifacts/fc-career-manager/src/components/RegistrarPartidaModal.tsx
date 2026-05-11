@@ -86,6 +86,7 @@ interface MatchDraft {
   observations: string;
   hasExtraTime: boolean;
   penaltyShootout: PenaltyShootout | null;
+  formation?: FormationKey;
 }
 
 function draftKey(careerId: string, seasonId: string) {
@@ -1331,9 +1332,13 @@ export function RegistrarPartidaModal({
   // Default to "campinho" (tactic board) so users land directly on the visual
   // lineup screen with the saved XI auto-filled (issue #2).
   const [lineupMode, setLineupMode] = useState<"lista" | "campinho">("campinho");
-  const [pitchFormation, setPitchFormation] = useState<FormationKey>(
-    editFormation ?? getFormation(careerId) ?? DEFAULT_FORMATION,
-  );
+  const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
+    if (editFormation) return editFormation;
+    const saved = loadSavedDraft(careerId, seasonId);
+    const savedFormation = saved?.formation;
+    if (savedFormation && isFormationKey(savedFormation)) return savedFormation;
+    return getFormation(careerId) ?? DEFAULT_FORMATION;
+  });
   const [pitchSlots, setPitchSlots] = useState<(number | null)[]>(() => {
     if (editFormation && editMatch && editMatch.starterIds.length > 0) {
       const ids = editMatch.starterIds;
@@ -1343,6 +1348,22 @@ export function RegistrarPartidaModal({
       const formation = editFormation;
       const overridden = applyOverridesToPlayers(allPlayers, overrides);
       const starters = ids
+        .map((id) => overridden.find((p) => p.id === id))
+        .filter(Boolean) as SquadPlayer[];
+      const ordered = pickBestEleven(starters, formation);
+      const slots: (number | null)[] = Array(11).fill(null);
+      ordered.forEach((id, i) => { slots[i] = id; });
+      return slots;
+    }
+    // Restore pitch from saved draft when user resumes editing
+    const saved = loadSavedDraft(careerId, seasonId);
+    if (saved && saved.starterIds && saved.starterIds.length > 0) {
+      const savedFormation = saved.formation;
+      const formation = (savedFormation && isFormationKey(savedFormation) ? savedFormation : null)
+        ?? getFormation(careerId)
+        ?? DEFAULT_FORMATION;
+      const overridden = applyOverridesToPlayers(allPlayers, overrides);
+      const starters = saved.starterIds
         .map((id) => overridden.find((p) => p.id === id))
         .filter(Boolean) as SquadPlayer[];
       const ordered = pickBestEleven(starters, formation);
@@ -1443,22 +1464,34 @@ export function RegistrarPartidaModal({
 
   useEffect(() => {
     if (isEditMode) return;
-    try { localStorage.setItem(draftKey(careerId, seasonId), JSON.stringify(draft)); } catch { /* noop */ }
-  }, [draft, isEditMode, careerId, seasonId]);
+    try { localStorage.setItem(draftKey(careerId, seasonId), JSON.stringify({ ...draft, formation: pitchFormation })); } catch { /* noop */ }
+  }, [draft, pitchFormation, isEditMode, careerId, seasonId]);
 
   // One-shot sync on mount: when a NEW match was opened with a pre-filled
   // pitch (from the user's saved Elenco lineup), make sure draft.starterIds
   // and draft.playerStats reflect those pre-filled players too — otherwise
   // applyMatchToPlayerStats would skip them and the season stats wouldn't
   // increment for the auto-filled XI.
+  // Also handles restoring sectorMap when the user resumes a saved draft.
   // Refs intentionally omitted from deps: this must run exactly once on mount.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (isEditMode) return;
     const slotIds = pitchSlots.filter((id): id is number => id != null && id !== 0);
-    if (slotIds.length === 0) return;
     const draftHasStarters = draft.starterIds.length > 0;
-    if (draftHasStarters) return; // user resumed a saved draft — don't clobber it
+    if (draftHasStarters && slotIds.length > 0) {
+      // User resumed a saved draft: pitchSlots were restored from draft.starterIds.
+      // Just sync the sectorMap so the "lista" view shows the correct sectors.
+      const newSectorMap: Record<number, "GOL" | "DEF" | "MID" | "ATA"> = {};
+      pitchSlots.forEach((id, slotIndex) => {
+        if (id != null && id !== 0) {
+          newSectorMap[id] = sectorForSlotIndex(slotIndex, pitchFormation);
+        }
+      });
+      setSectorMap(newSectorMap);
+      return;
+    }
+    if (slotIds.length === 0) return;
     setDraft((prev) => {
       const nextStats = { ...prev.playerStats };
       for (const id of slotIds) {
