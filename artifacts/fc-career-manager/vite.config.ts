@@ -104,7 +104,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/api\/(noticias\/generate|noticias\/ai-usage|auth\/login|auth\/register|auth\/me|auth\/logout|sync)/,
+            urlPattern: /\/api\/(noticias\/generate|noticias\/ai-usage|auth\/login|auth\/register|auth\/me|auth\/logout|sync|scan-stats)/,
             handler: "NetworkOnly",
           },
           {

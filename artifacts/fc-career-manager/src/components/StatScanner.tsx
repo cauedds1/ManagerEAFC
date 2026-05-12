@@ -391,7 +391,20 @@ export function StatScanner({
       }
 
       stopCamera();
-      const base64 = out.toDataURL("image/jpeg", 0.9).split(",")[1];
+
+      // Guard: convert canvas to JPEG, catching SecurityError (tainted canvas on iOS).
+      let base64: string;
+      try {
+        const dataUrl = out.toDataURL("image/jpeg", 0.9);
+        base64 = dataUrl.split(",")[1] ?? "";
+      } catch {
+        throw new Error("Não foi possível capturar o frame. Verifique as permissões da câmera e recarregue o app.");
+      }
+
+      // Guard: reject blank/empty frames before hitting the server.
+      if (!base64 || base64.length < 1000) {
+        throw new Error("Frame capturado está vazio ou inválido. Aguarde a câmera estabilizar e tente novamente.");
+      }
       const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
 
       if (tabResult.tabMismatch && tabResult.detectedTab) {
