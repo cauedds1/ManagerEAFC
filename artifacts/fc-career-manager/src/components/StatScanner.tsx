@@ -191,6 +191,8 @@ export function StatScanner({
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement>(null);
+  const rafRef = useRef<number | null>(null);
 
   const currentTab = tabs[tabIdx];
   const totalTabs = tabs.length;
@@ -236,6 +238,41 @@ export function StatScanner({
       if (videoRef.current && videoRef.current.videoWidth > 0) setVideoReady(true);
     }, 200);
     return () => clearInterval(poll);
+  }, [phase]);
+
+  // Continuously paint video frames into a hidden canvas via rAF.
+  // This is the only reliable capture method on iOS Safari, where
+  // canvas.drawImage(video) in a one-shot call returns a black frame
+  // because the GPU-rendered video frame isn't accessible to the CPU
+  // canvas context at that instant. rAF keeps the canvas in sync with
+  // the video decoder output on every browser tick.
+  useEffect(() => {
+    if (phase !== "camera") {
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      return;
+    }
+
+    const drawFrame = () => {
+      const video = videoRef.current;
+      const canvas = captureCanvasRef.current;
+      if (video && canvas && video.videoWidth > 0 && !video.paused && !video.ended) {
+        if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+        if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
+        canvas.getContext("2d")?.drawImage(video, 0, 0);
+      }
+      rafRef.current = requestAnimationFrame(drawFrame);
+    };
+
+    rafRef.current = requestAnimationFrame(drawFrame);
+    return () => {
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [phase]);
 
   // ── Tab navigation ────────────────────────────────────────────────────────
@@ -307,36 +344,54 @@ export function StatScanner({
     }
     setProcessing(true);
     setPhase("processing");
-    try {
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d")!;
 
-      // Use ImageCapture.grabFrame() when available — works on mobile where
-      // hardware-accelerated video can't be read by canvas.drawImage(video).
-      const track = streamRef.current?.getVideoTracks()[0];
-      if (track && typeof ImageCapture !== "undefined") {
-        try {
-          // ImageCapture.grabFrame() typings are incomplete in some TS lib versions
-          const imageCapture = new ImageCapture(track) as ImageCapture & { grabFrame(): Promise<ImageBitmap> };
-          const bitmap = await imageCapture.grabFrame();
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
-          ctx.drawImage(bitmap, 0, 0);
-          bitmap.close();
-        } catch {
-          // ImageCapture failed — fall back to drawImage
-          canvas.width = videoRef.current.videoWidth;
-          canvas.height = videoRef.current.videoHeight;
-          ctx.drawImage(videoRef.current, 0, 0);
+    // Stop the rAF loop first so the canvas holds the last painted frame
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    try {
+      const out = document.createElement("canvas");
+      const ctx = out.getContext("2d")!;
+      let captured = false;
+
+      // Strategy 1 — rAF live canvas (most reliable on iOS Safari).
+      // The rAF loop keeps captureCanvasRef painted every frame while in
+      // camera phase, so we just copy from it synchronously.
+      const live = captureCanvasRef.current;
+      if (live && live.width > 0 && live.height > 0) {
+        out.width = live.width;
+        out.height = live.height;
+        ctx.drawImage(live, 0, 0);
+        captured = true;
+      }
+
+      // Strategy 2 — ImageCapture.grabFrame() (Chrome/Android, newer Safari).
+      if (!captured) {
+        const track = streamRef.current?.getVideoTracks()[0];
+        if (track && typeof ImageCapture !== "undefined") {
+          try {
+            const ic = new ImageCapture(track) as ImageCapture & { grabFrame(): Promise<ImageBitmap> };
+            const bitmap = await ic.grabFrame();
+            out.width = bitmap.width;
+            out.height = bitmap.height;
+            ctx.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            captured = true;
+          } catch { /* fall through */ }
         }
-      } else {
-        canvas.width = videoRef.current.videoWidth;
-        canvas.height = videoRef.current.videoHeight;
+      }
+
+      // Strategy 3 — direct drawImage(video) last resort.
+      if (!captured) {
+        out.width = videoRef.current.videoWidth;
+        out.height = videoRef.current.videoHeight;
         ctx.drawImage(videoRef.current, 0, 0);
       }
 
       stopCamera();
-      const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+      const base64 = out.toDataURL("image/jpeg", 0.9).split(",")[1];
       const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
 
       if (tabResult.tabMismatch && tabResult.detectedTab) {
@@ -466,6 +521,9 @@ export function StatScanner({
       style={{ background: "rgba(0,0,0,0.92)", height: "100dvh" }}
     >
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      {/* Hidden canvas kept in DOM — rAF loop paints every video frame here so
+          capture is always available regardless of browser GPU acceleration */}
+      <canvas ref={captureCanvasRef} style={{ display: "none" }} aria-hidden="true" />
 
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
