@@ -438,7 +438,10 @@ export function StatScanner({
   // ─────────────────────────────────────────────────────────────────────────
 
   return createPortal(
-    <div className="fixed inset-0 z-[350] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
+    <div
+      className="fixed inset-0 z-[350] flex flex-col"
+      style={{ background: "rgba(0,0,0,0.92)", height: "100dvh" }}
+    >
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
 
       {/* Header */}
@@ -524,39 +527,40 @@ export function StatScanner({
             </div>
           )}
 
-          {/* Viewfinder */}
-          <div className="relative flex-1 bg-black overflow-hidden">
+          {/* Viewfinder — buttons float inside so they're never clipped by browser chrome */}
+          <div className="relative flex-1 bg-black overflow-hidden min-h-0">
             <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
 
             {/* Scan frame */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div
-                className="w-5/6 h-2/3 rounded-2xl"
+                className="w-5/6 rounded-2xl"
                 style={{
+                  height: "55%",
                   border: "2px solid rgba(var(--club-primary-rgb),0.7)",
                   boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
                 }}
               />
             </div>
 
-            {/* Status badge */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2">
+            {/* Status badge — top */}
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10">
               <div
-                className="px-3 py-1.5 rounded-full text-xs font-semibold"
+                className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
                 style={{
-                  background: videoReady ? "rgba(var(--club-primary-rgb),0.2)" : "rgba(0,0,0,0.5)",
+                  background: videoReady ? "rgba(var(--club-primary-rgb),0.25)" : "rgba(0,0,0,0.6)",
                   color: videoReady ? "var(--club-primary)" : "rgba(255,255,255,0.4)",
-                  border: `1px solid ${videoReady ? "rgba(var(--club-primary-rgb),0.35)" : "rgba(255,255,255,0.1)"}`,
-                  backdropFilter: "blur(8px)",
+                  border: `1px solid ${videoReady ? "rgba(var(--club-primary-rgb),0.4)" : "rgba(255,255,255,0.1)"}`,
+                  backdropFilter: "blur(12px)",
                 }}
               >
-                {videoReady ? t.cameraReady : t.waiting}
+                {videoReady ? (lang === "de" ? "📷 Bereit" : lang === "en" ? "📷 Ready" : "📷 Pronto") : t.waiting}
               </div>
             </div>
 
-            {/* Camera error */}
+            {/* Camera error overlay */}
             {cameraError && (
-              <div className="absolute inset-0 flex items-center justify-center p-6">
+              <div className="absolute inset-0 flex items-center justify-center p-6 z-10">
                 <div
                   className="rounded-xl p-4 text-center"
                   style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
@@ -576,36 +580,57 @@ export function StatScanner({
                 </div>
               </div>
             )}
-          </div>
 
-          {/* Bottom bar */}
-          <div
-            className="flex flex-col gap-1.5 px-4 py-3 flex-shrink-0"
-            style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}
-          >
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleSkipTab}
-                className="py-2.5 px-3 rounded-xl font-semibold text-xs"
-                style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}
-              >
-                {t.skip}
-              </button>
-              <button
-                onClick={handleUploadClick}
-                className="py-2.5 px-3 rounded-xl font-semibold text-xs"
-                style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}
-              >
-                {t.screenshot}
-              </button>
+            {/* Floating action buttons — inside viewfinder, always visible */}
+            <div
+              className="absolute bottom-0 left-0 right-0 z-10 flex flex-col gap-2 px-4"
+              style={{
+                paddingTop: "32px",
+                paddingBottom: "max(20px, env(safe-area-inset-bottom, 20px))",
+                background: "linear-gradient(to bottom, transparent, rgba(0,0,0,0.85) 40%)",
+              }}
+            >
+              {/* Main AI scan button */}
               <button
                 onClick={handleAiCapture}
                 disabled={!videoReady || processing}
-                className="flex-1 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-40 flex items-center justify-center gap-2"
-                style={{ background: "var(--club-primary)", color: "#fff" }}
+                className="w-full py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                style={{
+                  background: "var(--club-primary)",
+                  color: "#fff",
+                  boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.4)",
+                }}
               >
-                {t.scanBtn}
+                ✨ {t.scanBtn.replace("✨ ", "")}
               </button>
+
+              {/* Secondary: skip + upload */}
+              <div className="flex gap-2">
+                <button
+                  onClick={handleSkipTab}
+                  className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
+                  style={{
+                    background: "rgba(0,0,0,0.5)",
+                    color: "rgba(255,255,255,0.5)",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    backdropFilter: "blur(8px)",
+                  }}
+                >
+                  {t.skip}
+                </button>
+                <button
+                  onClick={handleUploadClick}
+                  className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
+                  style={{
+                    background: "rgba(0,0,0,0.5)",
+                    color: "rgba(255,255,255,0.5)",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    backdropFilter: "blur(8px)",
+                  }}
+                >
+                  {t.screenshot}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -679,8 +704,12 @@ export function StatScanner({
           </div>
 
           <div
-            className="flex-shrink-0 px-4 py-3 space-y-2"
-            style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
+            className="flex-shrink-0 px-4 space-y-2"
+            style={{
+              borderTop: "1px solid rgba(255,255,255,0.06)",
+              paddingTop: "12px",
+              paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))",
+            }}
           >
             <div className="flex gap-2">
               <button
