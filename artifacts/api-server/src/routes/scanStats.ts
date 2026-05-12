@@ -174,31 +174,77 @@ router.post("/scan-stats", async (req, res) => {
       )
       .join("\n");
 
-    const prompt = `You are analyzing a screenshot from EA FC / FIFA player match statistics screen.
+    // Per-tab section header as it appears in the game (PT/EN/ES/IT/DE/FR)
+    const TAB_HEADERS: Record<string, string> = {
+      resumo:       "RESUMO (GERAL) / SUMMARY (GENERAL) / RESUMEN (GENERAL) / RIEPILOGO (GENERALE) / ZUSAMMENFASSUNG (ALLGEMEIN)",
+      posse:        "POSSE (GERAL) / POSSESSION (GENERAL) / POSESIÓN (GENERAL) / POSSESSO (GENERALE) / BALLBESITZ (ALLGEMEIN)",
+      finalizacoes: "FINALIZAÇÃO (GERAL) / SHOOTING (GENERAL) / REMATES (GENERAL) / TIRI (GENERALE) / TORSCHÜSSE (ALLGEMEIN)",
+      passes:       "PASSES (GERAL) / PASSING (GENERAL) / PASES (GENERAL) / PASSAGGI (GENERALE) / PÄSSE (ALLGEMEIN)",
+      defesa:       "DEFESA (GERAL) / DEFENDING (GENERAL) / DEFENSA (GENERAL) / DIFESA (GENERALE) / VERTEIDIGUNG (ALLGEMEIN)",
+      gl:           "DEFESAS (GERAL) / GOALKEEPER (GENERAL) / PORTERO (GENERAL) / PORTIERE (GENERALE) / TORWART (ALLGEMEIN)",
+    };
+    const tabHeaderHint = TAB_HEADERS[tabId] ?? tabLabel;
 
-IMPORTANT: The game UI may be in ANY language (English, Portuguese, Spanish, Italian, French, German, Arabic, Japanese, etc.). Match fields by their SEMANTIC MEANING, not by exact text. For example, "Asistencias", "Assistenze", "Assists", "Torvorlagen", "Assistances" all mean the same stat.
+    const prompt = `You are an OCR system extracting player match statistics from an EA Sports FC / FIFA screenshot.
 
-STEP 1 — Identify which stats tab is currently visible. Use exactly one of these IDs:
-- "resumo" → Summary / Resumen / Riepilogo / Zusammenfassung / Résumé (general overview tab)
-- "posse" → Ball Possession / Posesión / Possesso / Ballbesitz / Possession (dribbles, carries, distance)
-- "finalizacoes" → Shooting / Remates / Tiri / Torschüsse / Tirs (goals, shots on/off target)
-- "passes" → Passing / Pases / Passaggi / Pässe / Passes (assists, key passes, crosses)
-- "defesa" → Defending / Defensa / Difesa / Verteidigung / Défense (tackles, interceptions, clearances)
-- "gl" → Goalkeeper / Portero / Portiere / Torwart / Gardien (saves, goals conceded)
-- "outro" → None of the above / cannot determine
+══ STEP 1 — IDENTIFY THE TAB ══
+Look for the BOLD SECTION HEADER at the top of the stats panel. Match it to one of these IDs:
+- "resumo"       → header contains: ${TAB_HEADERS.resumo}
+- "posse"        → header contains: ${TAB_HEADERS.posse}
+- "finalizacoes" → header contains: ${TAB_HEADERS.finalizacoes}
+- "passes"       → header contains: ${TAB_HEADERS.passes}
+- "defesa"       → header contains: ${TAB_HEADERS.defesa}
+- "gl"           → header contains: ${TAB_HEADERS.gl}
+- "outro"        → cannot determine
 
-STEP 2 — Extract the PLAYER values (the first numeric column). If two columns are shown, use the FIRST one (player value), NOT the second (team average).
-- Use dot as decimal separator (e.g. 8,7 → 8.7 or 8.7)
-- Percentages: extract the raw number (e.g. "75%" → 75)
-- If a field is not visible in this screenshot, omit it completely
+Expected tab for this scan: "${tabLabel}" (ID: "${tabId}")
+Header you should see: ${tabHeaderHint}
 
-Expected tab: "${tabLabel}" (ID: "${tabId}")
+══ STEP 2 — READING RULES (follow precisely) ══
 
-Fields to extract — label is a hint for semantic matching across languages, key is the identifier to use in output:
+RULE 1 — LAYOUT: Each row has a label on the left and a value on the right edge.
+  Some screens show TWO numbers per row: "PLAYER_VALUE  TEAM_AVERAGE"
+  → ALWAYS extract only the FIRST (leftmost) number = the player's own value.
+  → IGNORE the second number (team average).
+
+RULE 2 — ZEROS ARE VALID: Zero (0) is extremely common in football stats.
+  When a row clearly ends in "0", output 0. NEVER replace a zero with another number.
+  NEVER skip a field just because its value is 0.
+
+RULE 3 — DECIMALS: Some fields use comma as decimal separator.
+  "1,2" → 1.2   "0,0" → 0.0   "8,7" → 8.7
+
+RULE 4 — PERCENTAGES: For % fields extract the raw number only.
+  "100 %" → 100   "74 %" → 74   "0 %" → 0
+
+RULE 5 — ROW ORDER: Read each row INDEPENDENTLY, top-to-bottom.
+  Do NOT merge, shift, or borrow values between adjacent rows.
+  Each label gets exactly one value — the value on its own row.
+
+RULE 6 — NO HALLUCINATION: Only extract values you can clearly read in the image.
+  If a value is unclear, partially hidden, or the row is not visible → OMIT that field.
+  Do NOT invent, guess, or infer values.
+
+══ CRITICAL NOTE FOR "posse" TAB — CONDUÇÃO SUB-TYPES ══
+At the bottom of the Posse tab there are 4 carry-type rows in this EXACT screen order:
+  Row 1: "Condução normal (%)"      → key: "conductionNormalPct"     ← first row
+  Row 2: "Condução com proteção (%)"→ key: "conductionProtectedPct"  ← second row
+  Row 3: "Condução lateral (%)"     → key: "conductionLateralPct"    ← third row
+  Row 4: "Condução ágil (%)"        → key: "conductionAgilePct"      ← fourth row
+Read each value from its OWN row. These 4 values together sum to 100 (or all 0 if no possession).
+"Condução com proteção" and "Condução lateral" have DIFFERENT values — do NOT swap them.
+
+══ STEP 3 — EXTRACT FIELDS ══
+Fields to extract for tab "${tabLabel}" — the label column shows the text to find in the image (may be in any language), the key column is the identifier for the JSON output:
+
 ${fieldList}
 
-Respond with ONLY valid JSON, no markdown, no extra text:
-{"detectedTab": "resumo", "fields": [{"key": "fieldKey", "value": 123}]}`;
+══ OUTPUT FORMAT ══
+Respond with ONLY valid JSON. No markdown, no explanation, no extra text:
+{"detectedTab": "${tabId}", "fields": [{"key": "fieldKey", "value": 123}, ...]}
+
+If zero: {"key": "cornersWon", "value": 0}  ← include zeros explicitly
+If not visible: omit the field entirely  ← do not guess`;
 
     const { text, provider } = await callVisionWithFallback(
       image,
