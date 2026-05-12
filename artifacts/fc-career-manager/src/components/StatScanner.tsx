@@ -309,11 +309,34 @@ export function StatScanner({
     setPhase("processing");
     try {
       const canvas = document.createElement("canvas");
-      canvas.width = videoRef.current.videoWidth;
-      canvas.height = videoRef.current.videoHeight;
-      canvas.getContext("2d")!.drawImage(videoRef.current, 0, 0);
-      const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+      const ctx = canvas.getContext("2d")!;
+
+      // Use ImageCapture.grabFrame() when available — works on mobile where
+      // hardware-accelerated video can't be read by canvas.drawImage(video).
+      const track = streamRef.current?.getVideoTracks()[0];
+      if (track && typeof ImageCapture !== "undefined") {
+        try {
+          // ImageCapture.grabFrame() typings are incomplete in some TS lib versions
+          const imageCapture = new ImageCapture(track) as ImageCapture & { grabFrame(): Promise<ImageBitmap> };
+          const bitmap = await imageCapture.grabFrame();
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          ctx.drawImage(bitmap, 0, 0);
+          bitmap.close();
+        } catch {
+          // ImageCapture failed — fall back to drawImage
+          canvas.width = videoRef.current.videoWidth;
+          canvas.height = videoRef.current.videoHeight;
+          ctx.drawImage(videoRef.current, 0, 0);
+        }
+      } else {
+        canvas.width = videoRef.current.videoWidth;
+        canvas.height = videoRef.current.videoHeight;
+        ctx.drawImage(videoRef.current, 0, 0);
+      }
+
       stopCamera();
+      const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
       const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
 
       if (tabResult.tabMismatch && tabResult.detectedTab) {
@@ -580,57 +603,56 @@ export function StatScanner({
                 </div>
               </div>
             )}
+          </div>
 
-            {/* Floating action buttons — inside viewfinder, always visible */}
-            <div
-              className="absolute bottom-0 left-0 right-0 z-10 flex flex-col gap-2 px-4"
+          {/* Action buttons — outside overflow-hidden so they are never clipped on mobile */}
+          <div
+            className="flex-shrink-0 flex flex-col gap-2 px-4"
+            style={{
+              paddingTop: "12px",
+              paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))",
+              background: "rgba(0,0,0,0.92)",
+              borderTop: "1px solid rgba(255,255,255,0.06)",
+            }}
+          >
+            {/* Main AI scan button */}
+            <button
+              onClick={handleAiCapture}
+              disabled={!videoReady || processing}
+              className="w-full py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-40 flex items-center justify-center gap-2"
               style={{
-                paddingTop: "32px",
-                paddingBottom: "max(20px, env(safe-area-inset-bottom, 20px))",
-                background: "linear-gradient(to bottom, transparent, rgba(0,0,0,0.85) 40%)",
+                background: "var(--club-primary)",
+                color: "#fff",
+                boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.4)",
               }}
             >
-              {/* Main AI scan button */}
+              ✨ {t.scanBtn.replace("✨ ", "")}
+            </button>
+
+            {/* Secondary: skip + upload */}
+            <div className="flex gap-2">
               <button
-                onClick={handleAiCapture}
-                disabled={!videoReady || processing}
-                className="w-full py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                onClick={handleSkipTab}
+                className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
                 style={{
-                  background: "var(--club-primary)",
-                  color: "#fff",
-                  boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.4)",
+                  background: "rgba(255,255,255,0.06)",
+                  color: "rgba(255,255,255,0.5)",
+                  border: "1px solid rgba(255,255,255,0.1)",
                 }}
               >
-                ✨ {t.scanBtn.replace("✨ ", "")}
+                {t.skip}
               </button>
-
-              {/* Secondary: skip + upload */}
-              <div className="flex gap-2">
-                <button
-                  onClick={handleSkipTab}
-                  className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
-                  style={{
-                    background: "rgba(0,0,0,0.5)",
-                    color: "rgba(255,255,255,0.5)",
-                    border: "1px solid rgba(255,255,255,0.12)",
-                    backdropFilter: "blur(8px)",
-                  }}
-                >
-                  {t.skip}
-                </button>
-                <button
-                  onClick={handleUploadClick}
-                  className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
-                  style={{
-                    background: "rgba(0,0,0,0.5)",
-                    color: "rgba(255,255,255,0.5)",
-                    border: "1px solid rgba(255,255,255,0.12)",
-                    backdropFilter: "blur(8px)",
-                  }}
-                >
-                  {t.screenshot}
-                </button>
-              </div>
+              <button
+                onClick={handleUploadClick}
+                className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
+                style={{
+                  background: "rgba(255,255,255,0.06)",
+                  color: "rgba(255,255,255,0.5)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                }}
+              >
+                {t.screenshot}
+              </button>
             </div>
           </div>
         </div>
