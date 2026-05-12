@@ -1,4 +1,5 @@
 import { Router } from "express";
+import OpenAI from "openai";
 
 const router = Router();
 
@@ -23,55 +24,143 @@ interface ScannedField {
   value: number;
 }
 
-async function callGeminiVision(
+// ── Helper: classify Gemini errors ───────────────────────────────────────────
+
+function isSoftGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("429") ||
+    msg.includes("quota") ||
+    msg.includes("RESOURCE_EXHAUSTED") ||
+    msg.includes("API_KEY_INVALID") ||
+    msg.includes("key expired") ||
+    msg.includes("INVALID_ARGUMENT") ||
+    msg.includes("403") ||
+    msg.includes("401")
+  );
+}
+
+// ── Vision providers ──────────────────────────────────────────────────────────
+
+async function tryGeminiOwnKey(
+  base64Image: string,
+  mimeType: string,
+  prompt: string,
+): Promise<string> {
+  const { GoogleGenAI } = await import("@google/genai");
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+  const response = await ai.models.generateContent({
+    model: "gemini-2.0-flash",
+    contents: [{
+      role: "user",
+      parts: [
+        { inlineData: { mimeType, data: base64Image } },
+        { text: prompt },
+      ],
+    }],
+    config: { maxOutputTokens: 1024 },
+  });
+  return response.text ?? "";
+}
+
+async function tryGeminiReplit(
+  base64Image: string,
+  mimeType: string,
+  prompt: string,
+): Promise<string> {
+  const { ai } = await import("@workspace/integrations-gemini-ai");
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: [{
+      role: "user",
+      parts: [
+        { inlineData: { mimeType, data: base64Image } },
+        { text: prompt },
+      ],
+    }],
+    config: { maxOutputTokens: 1024 },
+  });
+  return response.text ?? "";
+}
+
+async function tryOpenAIVision(
+  base64Image: string,
+  mimeType: string,
+  prompt: string,
+): Promise<string> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey?.trim().startsWith("sk-")) throw new Error("No valid OPENAI_API_KEY");
+
+  const client = new OpenAI({ apiKey: apiKey.trim() });
+  const completion = await client.chat.completions.create({
+    model: "gpt-4o-mini",
+    max_tokens: 1024,
+    messages: [{
+      role: "user",
+      content: [
+        {
+          type: "image_url",
+          image_url: {
+            url: `data:${mimeType};base64,${base64Image}`,
+            detail: "low",
+          },
+        },
+        { type: "text", text: prompt },
+      ],
+    }],
+  });
+  return completion.choices[0]?.message?.content ?? "";
+}
+
+// ── Provider waterfall ────────────────────────────────────────────────────────
+
+async function callVisionWithFallback(
   base64Image: string,
   mimeType: string,
   prompt: string,
 ): Promise<{ text: string; provider: string }> {
+  // 1. Own Gemini key (cheapest, fastest)
   if (process.env.GEMINI_API_KEY) {
     try {
-      const { GoogleGenAI } = await import("@google/genai");
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash",
-        contents: [{
-          role: "user",
-          parts: [
-            { inlineData: { mimeType, data: base64Image } },
-            { text: prompt },
-          ],
-        }],
-        config: { maxOutputTokens: 1024 },
-      });
-      return { text: response.text ?? "", provider: "Gemini (own key)" };
+      const text = await tryGeminiOwnKey(base64Image, mimeType, prompt);
+      return { text, provider: "gemini-own" };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const isQuota = msg.includes("429") || msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED");
-      if (!isQuota) throw err;
-      console.warn("[scanStats] GEMINI_API_KEY quota exhausted, falling back to Replit integration...");
+      if (isSoftGeminiError(err)) {
+        console.warn("[scanStats] Own Gemini key failed (soft error), trying Replit Gemini:", err instanceof Error ? err.message : err);
+      } else {
+        throw err;
+      }
     }
   }
 
+  // 2. Replit Gemini integration
   if (process.env.AI_INTEGRATIONS_GEMINI_BASE_URL && process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
-    const { ai } = await import("@workspace/integrations-gemini-ai");
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [{
-        role: "user",
-        parts: [
-          { inlineData: { mimeType, data: base64Image } },
-          { text: prompt },
-        ],
-      }],
-      config: { maxOutputTokens: 1024 },
-    });
-    return { text: response.text ?? "", provider: "Gemini (Replit)" };
+    try {
+      const text = await tryGeminiReplit(base64Image, mimeType, prompt);
+      return { text, provider: "gemini-replit" };
+    } catch (err) {
+      console.warn("[scanStats] Replit Gemini failed, trying OpenAI fallback:", err instanceof Error ? err.message : err);
+    }
   }
 
-  throw new Error("No Gemini provider available. Configure GEMINI_API_KEY or enable the Replit Gemini integration.");
+  // 3. OpenAI GPT-4o-mini vision (fallback — low detail to keep cost minimal)
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const text = await tryOpenAIVision(base64Image, mimeType, prompt);
+      return { text, provider: "gpt-4o-mini" };
+    } catch (err) {
+      console.warn("[scanStats] OpenAI vision fallback also failed:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  throw new Error(
+    "Nenhum provedor de visão disponível. Configure GEMINI_API_KEY ou OPENAI_API_KEY.",
+  );
 }
 
-router.post("/api/scan-stats", async (req, res) => {
+// ── Route — FIX: /scan-stats (not /api/scan-stats) — router is already mounted at /api ──
+
+router.post("/scan-stats", async (req, res) => {
   try {
     const { image, mimeType, tabId, tabLabel, fields } = req.body as ScanStatsBody;
 
@@ -111,7 +200,7 @@ ${fieldList}
 Respond with ONLY valid JSON, no markdown, no extra text:
 {"detectedTab": "resumo", "fields": [{"key": "fieldKey", "value": 123}]}`;
 
-    const { text, provider } = await callGeminiVision(
+    const { text, provider } = await callVisionWithFallback(
       image,
       mimeType || "image/jpeg",
       prompt,
