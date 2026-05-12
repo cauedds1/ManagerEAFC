@@ -333,6 +333,34 @@ export function parseOcrText(
   return result;
 }
 
+/**
+ * Counts how many field labels from the tab config are recognizable in the raw OCR text.
+ * Used as a quality gate for auto-scan: random text (paper, walls, etc.) won't contain
+ * EA FC stat labels, so this filters out false positives.
+ */
+export function countLabelMatches(rawText: string, tab: TabConfig): number {
+  const haystack = rawText
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[()%:_\-\/]/g, " ")
+    .replace(/\s+/g, " ");
+
+  return tab.fields.filter((f) => {
+    const needle = f.label
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[()%:_\-\/]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const words = needle.split(" ").filter((w) => w.length > 2);
+    if (words.length === 0) return false;
+    const matched = words.filter((w) => haystack.includes(w)).length;
+    return matched / words.length >= 0.75;
+  }).length;
+}
+
 export interface ResumoOcrResult {
   rating?: number;
   distance?: number;

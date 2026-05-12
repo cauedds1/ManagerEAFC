@@ -332,6 +332,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
           isGK={isGK}
           playerName={playerName}
           currentStats={stats}
+          onPartialSave={(patch) => onUpdate(patch)}
           onConfirm={(patch) => {
             onUpdate(patch);
             setShowScanner(false);

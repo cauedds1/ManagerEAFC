@@ -84,17 +84,28 @@ router.post("/api/scan-stats", async (req, res) => {
       )
       .join("\n");
 
-    const prompt = `Esta é uma captura da tela de estatísticas do EA FC, aba "${tabLabel}".
+    const prompt = `Esta é uma captura da tela de estatísticas do EA FC.
 
-Extraia os valores do JOGADOR (a primeira coluna numérica, NÃO a média do time na segunda coluna) para cada campo listado abaixo.
+PASSO 1 — Identifique qual aba está visível na tela. Use exatamente um destes IDs:
+- "resumo" → aba Resumo (estatísticas gerais da partida)
+- "posse" → aba Posse de Bola (dribles, condução, etc.)
+- "finalizacoes" → aba Finalizações (gols, chutes, etc.)
+- "passes" → aba Passes (assistências, cruzamentos, etc.)
+- "defesa" → aba Defesa (divididas, interceptações, etc.)
+- "gl" → aba Goleiro (defesas, gols sofridos, etc.)
+- "outro" → se não for nenhuma das abas acima
+
+PASSO 2 — Extraia os valores do JOGADOR (a primeira coluna numérica, NÃO a média do time na segunda coluna) para cada campo abaixo.
 Se um campo não estiver visível na tela, omita-o completamente.
-Use ponto como separador decimal na resposta (ex: 8,7 → 8.7).
+Use ponto como separador decimal (ex: 8,7 → 8.7).
+
+Aba esperada: "${tabLabel}" (ID: "${tabId}")
 
 Campos para extrair:
 ${fieldList}
 
 Responda SOMENTE com JSON válido, sem markdown, sem explicações:
-{"fields": [{"key": "nomeChave", "value": 123}]}`;
+{"detectedTab": "resumo", "fields": [{"key": "nomeChave", "value": 123}]}`;
 
     const { text, provider } = await callGeminiVision(
       image,
@@ -105,7 +116,10 @@ Responda SOMENTE com JSON válido, sem markdown, sem explicações:
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new Error("A IA não retornou JSON válido");
 
-    const parsed = JSON.parse(jsonMatch[0]) as { fields: ScannedField[] };
+    const parsed = JSON.parse(jsonMatch[0]) as { detectedTab?: string; fields: ScannedField[] };
+
+    const detectedTab = parsed.detectedTab ?? "outro";
+    const tabMismatch = detectedTab !== "outro" && detectedTab !== tabId;
 
     const validFields = (parsed.fields || [])
       .filter((f) => typeof f.key === "string" && typeof f.value === "number" && !isNaN(f.value))
@@ -117,7 +131,7 @@ Responda SOMENTE com JSON válido, sem markdown, sem explicações:
         return { key: f.key, value };
       });
 
-    return res.json({ fields: validFields, provider });
+    return res.json({ fields: validFields, provider, detectedTab, tabMismatch });
   } catch (err) {
     console.error("[scanStats] Erro:", err);
     const msg = err instanceof Error ? err.message : "Erro interno";

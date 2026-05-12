@@ -5,6 +5,7 @@ import {
   getTabsForPosition,
   parseOcrText,
   parseResumoOcr,
+  countLabelMatches,
   type TabConfig,
   type FieldDef,
 } from "@/lib/statScannerConfig";
@@ -14,6 +15,7 @@ interface Props {
   playerName: string;
   currentStats: PlayerMatchStats;
   onConfirm: (patch: Partial<PlayerMatchStats>) => void;
+  onPartialSave?: (patch: Partial<PlayerMatchStats>) => void;
   onClose: () => void;
   onNextPlayer?: () => void;
 }
@@ -32,6 +34,9 @@ interface TabResult {
   tab: TabConfig;
   fields: ScannedField[];
   raw?: string;
+  provider?: string;
+  detectedTab?: string;
+  tabMismatch?: boolean;
 }
 
 async function loadTesseract() {
@@ -137,7 +142,12 @@ async function runAiOcr(base64: string, mimeType: string, tab: TabConfig): Promi
     throw new Error((err as { error?: string }).error ?? `Erro ${response.status}`);
   }
 
-  const data = await response.json() as { fields: { key: string; value: number }[]; provider: string };
+  const data = await response.json() as {
+    fields: { key: string; value: number }[];
+    provider: string;
+    detectedTab?: string;
+    tabMismatch?: boolean;
+  };
 
   const fields: ScannedField[] = (data.fields || [])
     .map((f) => {
@@ -147,7 +157,14 @@ async function runAiOcr(base64: string, mimeType: string, tab: TabConfig): Promi
     })
     .filter(Boolean) as ScannedField[];
 
-  return { tab, fields, raw: "", provider: data.provider };
+  return {
+    tab,
+    fields,
+    raw: "",
+    provider: data.provider,
+    detectedTab: data.detectedTab,
+    tabMismatch: data.tabMismatch,
+  };
 }
 
 async function runOcr(canvas: HTMLCanvasElement, tab: TabConfig): Promise<TabResult> {
@@ -190,7 +207,7 @@ function NumInput({ value, onChange }: { value: number; onChange: (v: number) =>
   );
 }
 
-export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose, onNextPlayer }: Props) {
+export function StatScanner({ isGK, playerName, currentStats, onConfirm, onPartialSave, onClose, onNextPlayer }: Props) {
   const tabs = getTabsForPosition(isGK);
   const [tabIdx, setTabIdx] = useState(0);
   const [phase, setPhase] = useState<ScanPhase>("camera");
@@ -202,6 +219,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   const [confirmed, setConfirmed] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [autoScanStatus, setAutoScanStatus] = useState<AutoScanStatus>("idle");
+  const [tabMismatchWarning, setTabMismatchWarning] = useState<{ expected: string; detected: string } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -308,7 +326,12 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
         const curTab = tabs[tabIdxRef.current];
         const canvas = preprocessForCamera(videoRef.current);
         const tabResult = await runOcr(canvas, curTab);
-        if (tabResult.fields.length >= 2) {
+        // Gate 1: raw OCR text must contain ≥2 real EA FC field labels
+        // This prevents false-positives on paper, walls, or unrelated text
+        const labelCount = countLabelMatches(tabResult.raw ?? "", curTab);
+        if (labelCount < 2) {
+          setAutoScanStatus("idle");
+        } else if (tabResult.fields.length >= 2) {
           setAutoScanStatus("found");
           await new Promise((r) => setTimeout(r, 800));
           applyAutoResultRef.current?.(tabResult);
@@ -338,6 +361,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   }, [phase, videoReady, tabIdx, tabs]);
 
   const applyTabResult = useCallback(async (tabResult: TabResult) => {
+    setTabMismatchWarning(null);
     setResults((prev) => {
       const next = [...prev];
       const idx = next.findIndex((r) => r.tab.id === tabResult.tab.id);
@@ -350,6 +374,14 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
       return combined;
     });
+    // Save this tab's fields immediately so closing scanner mid-way preserves progress
+    if (onPartialSave && tabResult.fields.length > 0) {
+      const patch: Partial<PlayerMatchStats> = {};
+      for (const sf of tabResult.fields) {
+        (patch as Record<string, unknown>)[sf.field.key] = sf.value;
+      }
+      onPartialSave(patch);
+    }
     if (tabIdx === tabs.length - 1) {
       setPhase("review");
     } else {
@@ -357,7 +389,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       setPhase("camera");
       await startCamera();
     }
-  }, [tabIdx, tabs.length, startCamera]);
+  }, [tabIdx, tabs.length, startCamera, onPartialSave]);
 
   // Manual capture with Tesseract (free, offline)
   const handleCapture = useCallback(async () => {
@@ -407,7 +439,21 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       canvas.getContext("2d")!.drawImage(videoRef.current, 0, 0);
       const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
       const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
-      await applyTabResult(tabResult);
+      if (tabResult.tabMismatch && tabResult.detectedTab) {
+        // Wrong tab detected — warn user and go back to camera
+        const tabLabels: Record<string, string> = {
+          resumo: "Resumo", posse: "Posse de Bola", finalizacoes: "Finalizações",
+          passes: "Passes", defesa: "Defesa", gl: "Goleiro",
+        };
+        setTabMismatchWarning({
+          expected: currentTab.label,
+          detected: tabLabels[tabResult.detectedTab] ?? tabResult.detectedTab,
+        });
+        setPhase("camera");
+        await startCamera();
+      } else {
+        await applyTabResult(tabResult);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro ao processar com IA.";
       setCameraError(msg + " Tente novamente.");
@@ -576,13 +622,27 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       {/* Phase: Camera */}
       {phase === "camera" && (
         <div className="flex-1 flex flex-col">
-          {/* Instruction banner */}
-          <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2" style={{ background: "rgba(var(--club-primary-rgb),0.08)" }}>
-            <span className="text-base">{currentTab.icon}</span>
-            <p className="text-xs text-white/70 flex-1">
-              Abra a aba <span className="text-white font-semibold">"{currentTab.label}"</span> no jogo e aponte a câmera para a TV
-            </p>
-          </div>
+          {/* Tab mismatch warning */}
+          {tabMismatchWarning ? (
+            <div className="flex-shrink-0 flex items-start gap-2 px-4 py-2.5" style={{ background: "rgba(239,68,68,0.12)", borderBottom: "1px solid rgba(239,68,68,0.2)" }}>
+              <span className="text-base mt-0.5">⚠️</span>
+              <div className="flex-1">
+                <p className="text-red-400 text-xs font-semibold">Aba errada detectada!</p>
+                <p className="text-white/60 text-xs mt-0.5">
+                  A IA viu <span className="text-white font-semibold">"{tabMismatchWarning.detected}"</span>, mas esperávamos{" "}
+                  <span className="text-white font-semibold">"{tabMismatchWarning.expected}"</span>. Abra a aba certa no jogo e tente de novo.
+                </p>
+              </div>
+              <button onClick={() => setTabMismatchWarning(null)} className="text-white/30 hover:text-white/60 text-lg leading-none mt-0.5">×</button>
+            </div>
+          ) : (
+            <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2" style={{ background: "rgba(var(--club-primary-rgb),0.08)" }}>
+              <span className="text-base">{currentTab.icon}</span>
+              <p className="text-xs text-white/70 flex-1">
+                Abra a aba <span className="text-white font-semibold">"{currentTab.label}"</span> no jogo e aponte a câmera para a TV
+              </p>
+            </div>
+          )}
 
           {/* Viewfinder */}
           <div className="relative flex-1 bg-black overflow-hidden">
