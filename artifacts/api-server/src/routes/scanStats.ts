@@ -15,6 +15,7 @@ interface ScanStatsBody {
   tabId: string;
   tabLabel: string;
   fields: FieldDef[];
+  lang?: string;
 }
 
 interface ScannedField {
@@ -42,12 +43,12 @@ async function callGeminiVision(
         }],
         config: { maxOutputTokens: 1024 },
       });
-      return { text: response.text ?? "", provider: "Gemini (chave própria)" };
+      return { text: response.text ?? "", provider: "Gemini (own key)" };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       const isQuota = msg.includes("429") || msg.includes("quota") || msg.includes("RESOURCE_EXHAUSTED");
       if (!isQuota) throw err;
-      console.warn("[scanStats] GEMINI_API_KEY com cota esgotada, usando integração Replit...");
+      console.warn("[scanStats] GEMINI_API_KEY quota exhausted, falling back to Replit integration...");
     }
   }
 
@@ -67,45 +68,45 @@ async function callGeminiVision(
     return { text: response.text ?? "", provider: "Gemini (Replit)" };
   }
 
-  throw new Error("Nenhum provedor Gemini disponível. Configure GEMINI_API_KEY.");
+  throw new Error("No Gemini provider available. Configure GEMINI_API_KEY or enable the Replit Gemini integration.");
 }
 
 router.post("/api/scan-stats", async (req, res) => {
   try {
-    const { image, mimeType, tabLabel, fields } = req.body as ScanStatsBody;
+    const { image, mimeType, tabId, tabLabel, fields } = req.body as ScanStatsBody;
 
     if (!image || !fields?.length) {
-      return res.status(400).json({ error: "image e fields são obrigatórios" });
+      return res.status(400).json({ error: "image and fields are required" });
     }
 
     const fieldList = fields
       .map((f) =>
-        `- "${f.label}" → chave: "${f.key}"${f.isPct ? " (porcentagem, 0-100)" : ""}${f.isDecimal ? " (decimal)" : " (inteiro)"}`,
+        `- "${f.label}" → key: "${f.key}"${f.isPct ? " (percentage 0-100)" : ""}${f.isDecimal ? " (decimal number)" : " (integer)"}`,
       )
       .join("\n");
 
-    const prompt = `Esta é uma captura da tela de estatísticas do EA FC.
+    const prompt = `You are analyzing a screenshot from EA FC (FIFA) player statistics screen.
 
-PASSO 1 — Identifique qual aba está visível na tela. Use exatamente um destes IDs:
-- "resumo" → aba Resumo (estatísticas gerais da partida)
-- "posse" → aba Posse de Bola (dribles, condução, etc.)
-- "finalizacoes" → aba Finalizações (gols, chutes, etc.)
-- "passes" → aba Passes (assistências, cruzamentos, etc.)
-- "defesa" → aba Defesa (divididas, interceptações, etc.)
-- "gl" → aba Goleiro (defesas, gols sofridos, etc.)
-- "outro" → se não for nenhuma das abas acima
+STEP 1 — Identify which stats tab is currently visible. Use exactly one of these IDs:
+- "resumo" → Summary tab (general match stats overview)
+- "posse" → Ball Possession tab (dribbles, carries, etc.)
+- "finalizacoes" → Shooting tab (goals, shots, etc.)
+- "passes" → Passing tab (assists, crosses, etc.)
+- "defesa" → Defending tab (tackles, interceptions, etc.)
+- "gl" → Goalkeeper tab (saves, goals conceded, etc.)
+- "outro" → None of the above
 
-PASSO 2 — Extraia os valores do JOGADOR (a primeira coluna numérica, NÃO a média do time na segunda coluna) para cada campo abaixo.
-Se um campo não estiver visível na tela, omita-o completamente.
-Use ponto como separador decimal (ex: 8,7 → 8.7).
+STEP 2 — Extract the PLAYER values (the first numeric column — do NOT use the team average shown in a second column) for each field listed below.
+If a field is not visible in the screenshot, omit it completely.
+Use a dot as decimal separator (e.g. 8,7 → 8.7).
 
-Aba esperada: "${tabLabel}" (ID: "${tabId}")
+Expected tab: "${tabLabel}" (ID: "${tabId}")
 
-Campos para extrair:
+Fields to extract:
 ${fieldList}
 
-Responda SOMENTE com JSON válido, sem markdown, sem explicações:
-{"detectedTab": "resumo", "fields": [{"key": "nomeChave", "value": 123}]}`;
+Respond with ONLY valid JSON, no markdown, no explanation:
+{"detectedTab": "resumo", "fields": [{"key": "fieldKey", "value": 123}]}`;
 
     const { text, provider } = await callGeminiVision(
       image,
@@ -114,7 +115,7 @@ Responda SOMENTE com JSON válido, sem markdown, sem explicações:
     );
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("A IA não retornou JSON válido");
+    if (!jsonMatch) throw new Error("AI did not return valid JSON");
 
     const parsed = JSON.parse(jsonMatch[0]) as { detectedTab?: string; fields: ScannedField[] };
 
@@ -133,8 +134,8 @@ Responda SOMENTE com JSON válido, sem markdown, sem explicações:
 
     return res.json({ fields: validFields, provider, detectedTab, tabMismatch });
   } catch (err) {
-    console.error("[scanStats] Erro:", err);
-    const msg = err instanceof Error ? err.message : "Erro interno";
+    console.error("[scanStats] Error:", err);
+    const msg = err instanceof Error ? err.message : "Internal error";
     return res.status(500).json({ error: msg });
   }
 });

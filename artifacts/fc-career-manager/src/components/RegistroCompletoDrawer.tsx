@@ -2,6 +2,9 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerMatchStats } from "@/types/match";
 import { StatScanner } from "./StatScanner";
+import { useLang } from "@/hooks/useLang";
+import type { Lang } from "@/hooks/useLang";
+import type { ScanTab } from "@/lib/statScannerConfig";
 
 interface Props {
   playerName: string;
@@ -13,6 +16,353 @@ interface Props {
 }
 
 type DrawerTab = "resumo" | "posse" | "finalizacoes" | "passes" | "defesa" | "gl";
+
+// ─── i18n ─────────────────────────────────────────────────────────────────────
+
+const DRAWER_UI: Record<Lang, {
+  title: string;
+  scan: string;
+  confirm: string;
+  nextPlayer: string;
+  // section titles
+  general: string;
+  duelsAndFouls: string;
+  possessionAndDistance: string;
+  dribbleType: string;
+  shotType: string;
+  crosses: string;
+  underPressure: string;
+  standingTacklesSection: string;
+  slidingTacklesSection: string;
+  other: string;
+  duels: string;
+  penalties: string;
+  savedShotType: string;
+}> = {
+  pt: {
+    title: "Registro Completo",
+    scan: "📷 Escanear",
+    confirm: "Confirmar",
+    nextPlayer: "Próximo jogador →",
+    general: "Geral",
+    duelsAndFouls: "Disputas & Faltas",
+    possessionAndDistance: "Posse & Distância",
+    dribbleType: "Tipo de Condução",
+    shotType: "Tipo de Finalização",
+    crosses: "Cruzamentos",
+    underPressure: "Sob Pressão",
+    standingTacklesSection: "Disputas em Pé",
+    slidingTacklesSection: "Carrinhos",
+    other: "Outras",
+    duels: "Duelos",
+    penalties: "Pênaltis",
+    savedShotType: "Tipo de Finalização Defendida",
+  },
+  en: {
+    title: "Full Stats",
+    scan: "📷 Scan",
+    confirm: "Confirm",
+    nextPlayer: "Next player →",
+    general: "General",
+    duelsAndFouls: "Duels & Fouls",
+    possessionAndDistance: "Possession & Distance",
+    dribbleType: "Dribble Type",
+    shotType: "Shot Type",
+    crosses: "Crosses",
+    underPressure: "Under Pressure",
+    standingTacklesSection: "Standing Tackles",
+    slidingTacklesSection: "Sliding Tackles",
+    other: "Other",
+    duels: "Duels",
+    penalties: "Penalties",
+    savedShotType: "Saved Shot Type",
+  },
+  de: {
+    title: "Vollständige Stats",
+    scan: "📷 Scannen",
+    confirm: "Bestätigen",
+    nextPlayer: "Nächster Spieler →",
+    general: "Allgemein",
+    duelsAndFouls: "Zweikämpfe & Fouls",
+    possessionAndDistance: "Ballbesitz & Distanz",
+    dribbleType: "Dribbling-Typ",
+    shotType: "Schusstyp",
+    crosses: "Flanken",
+    underPressure: "Unter Druck",
+    standingTacklesSection: "Stehende Zweikämpfe",
+    slidingTacklesSection: "Grätsche",
+    other: "Sonstiges",
+    duels: "Duelle",
+    penalties: "Elfmeter",
+    savedShotType: "Verteidigter Schusstyp",
+  },
+};
+
+const FIELD_LABELS: Record<Lang, Record<string, string>> = {
+  pt: {
+    // Resumo
+    assists: "Assistências",
+    shots: "Finalizações",
+    shotsOnTargetPct: "Precisão nas finalizações (%)",
+    passes: "Passes",
+    passAccuracy: "Precisão nos passes (%)",
+    dribbles: "Dribles",
+    dribblesShortPct: "Taxa de dribles certos (%)",
+    dividasTotal: "Divididas",
+    dividasTotalWonPct: "Taxa de divididas ganhas (%)",
+    offsides: "Impedimentos",
+    foulsCommitted: "Faltas cometidas",
+    foulsSuffered: "Faltas sofridas",
+    ballLosses: "Perdas de posse de bola",
+    minutesPlayed: "Minutos jogados",
+    distanceDribbled: "Distância percorrida (km)",
+    // Posse
+    possession: "Posse de bola (%)",
+    dribblesShort: "Dribles completos",
+    tacklesLost: "Divididas perdidas",
+    cornersWon: "Escanteios conquistados",
+    penaltiesSuffered: "Pênaltis sofridos",
+    dribbleAssists: "Assistências de dribles",
+    conductionNormalPct: "Condução normal (%)",
+    conductionProtectedPct: "Condução com proteção (%)",
+    conductionLateralPct: "Condução lateral (%)",
+    conductionAgilePct: "Condução agilidade (%)",
+    // Finalizações
+    goalsNoPenalty: "Gols (sem pênalti)",
+    xGNoPenalty: "Gols esperados (sem pênalti)",
+    shotsOnTarget: "Certas",
+    shotsErradas: "Erradas",
+    shotsBlocked: "Bloqueadas",
+    shotsOnTargetPctFin: "Precisão (%)",
+    freeKickGoals: "Gols de falta",
+    penaltyGoalsScored: "Gols de pênalti",
+    shotAssists: "Assistências de finalizações",
+    shotTypeNormal: "Normal",
+    shotTypeColocada: "Colocada",
+    shotTypeHeader: "Cabeçada",
+    // Passes
+    expectedAssists: "Assistências esperadas",
+    preAssists: "Pré-assistências",
+    keyPasses: "Passes importantes",
+    passesWithDribbles: "Superações com passes",
+    shortPasses: "Certos",
+    interceptedPasses: "Interceptados",
+    forwardPasses: "Para impedimento",
+    crossAttempts: "Tentativas de cruzamento",
+    successfulCrosses: "Cruzamentos certos",
+    blockedCrosses: "Cruzamentos bloqueados",
+    crossAccuracyPct: "Precisão de cruzamentos certos (%)",
+    passesUnderPressure: "Total de passes sob pressão",
+    accuratePassesUnderPressure: "Passes certos sob pressão",
+    // Defesa
+    standingTackles: "Divididas em pé",
+    standingTacklesWon: "Divididas em pé vencidas",
+    standingTackleWonPct: "Taxa de divididas em pé vencidas (%)",
+    slidingTackles: "Carrinhos",
+    slidingTackleWonPct: "Taxa de carrinhos certos (%)",
+    interceptions: "Interceptações",
+    defensiveBlocks: "Bloqueios",
+    clearances: "Afastadas",
+    forcedOffsides: "Impedimentos provocados",
+    attackDuels: "Disputas no ataque",
+    attackDuelsWon: "Disputas no ataque vencidas",
+    attackDuelWonPct: "Taxa de disputas no ataque vencidas (%)",
+    defenseDuels: "Disputas na defesa",
+    defenseDuelsWon: "Disputas na defesa vencidas",
+    defenseDuelWonPct: "Taxa de disputas na defesa vencidas (%)",
+    // Goleiro
+    shotsFaced: "Finalizações contra",
+    shotsOnTargetFaced: "Finalizações certas",
+    accurateSaves: "Defesas",
+    goalsConceded: "Gols sofridos",
+    saveRatePct: "Taxa de defesas (%)",
+    punchSaves: "Defesas de soco",
+    rushSaves: "Defesas em saídas do gol",
+    penaltiesSaved: "Pênaltis defendidos",
+    penaltyGoalsConceded: "Gols sofridos de pênalti",
+    penaltyShootoutSaves: "Defesas na disputa de pênaltis",
+    penaltyShootoutGoalsConceded: "Gols sofridos na disputa de pênalti",
+    punchClearances: "Afastar de soco",
+    crossesCaught: "Agarrar cruzamento",
+    savedTypeNormal: "Normal",
+    savedTypeColocada: "Colocada",
+    savedTypeHeader: "Cabeçada",
+  },
+  en: {
+    assists: "Assists",
+    shots: "Shots",
+    shotsOnTargetPct: "Shot Accuracy (%)",
+    passes: "Passes",
+    passAccuracy: "Pass Accuracy (%)",
+    dribbles: "Dribbles",
+    dribblesShortPct: "Dribble Success (%)",
+    dividasTotal: "Tackles",
+    dividasTotalWonPct: "Tackle Win Rate (%)",
+    offsides: "Offsides",
+    foulsCommitted: "Fouls Committed",
+    foulsSuffered: "Fouls Won",
+    ballLosses: "Ball Lost",
+    minutesPlayed: "Minutes Played",
+    distanceDribbled: "Distance Covered (km)",
+    possession: "Ball Possession (%)",
+    dribblesShort: "Completed Dribbles",
+    tacklesLost: "Failed Tackles",
+    cornersWon: "Corners Won",
+    penaltiesSuffered: "Penalties Won",
+    dribbleAssists: "Dribble Assists",
+    conductionNormalPct: "Normal (%)",
+    conductionProtectedPct: "Protected (%)",
+    conductionLateralPct: "Lateral (%)",
+    conductionAgilePct: "Agile (%)",
+    goalsNoPenalty: "Goals (excl. Pen)",
+    xGNoPenalty: "Exp. Goals (excl. Pen)",
+    shotsOnTarget: "On Target",
+    shotsErradas: "Off Target",
+    shotsBlocked: "Blocked",
+    shotsOnTargetPctFin: "Accuracy (%)",
+    freeKickGoals: "Free Kick Goals",
+    penaltyGoalsScored: "Penalty Goals",
+    shotAssists: "Shot Assists",
+    shotTypeNormal: "Normal",
+    shotTypeColocada: "Finesse Shot",
+    shotTypeHeader: "Header",
+    expectedAssists: "Expected Assists",
+    preAssists: "Pre-Assists",
+    keyPasses: "Key Passes",
+    passesWithDribbles: "Passes Beating a Man",
+    shortPasses: "Accurate",
+    interceptedPasses: "Intercepted",
+    forwardPasses: "Into Offside",
+    crossAttempts: "Cross Attempts",
+    successfulCrosses: "Accurate Crosses",
+    blockedCrosses: "Blocked Crosses",
+    crossAccuracyPct: "Cross Accuracy (%)",
+    passesUnderPressure: "Under Pressure Passes",
+    accuratePassesUnderPressure: "Accurate Under Pressure",
+    standingTackles: "Standing Tackles",
+    standingTacklesWon: "Standing Tackles Won",
+    standingTackleWonPct: "Standing Tackle Win Rate (%)",
+    slidingTackles: "Sliding Tackles",
+    slidingTackleWonPct: "Sliding Tackle Win Rate (%)",
+    interceptions: "Interceptions",
+    defensiveBlocks: "Defensive Blocks",
+    clearances: "Clearances",
+    forcedOffsides: "Forced Offsides",
+    attackDuels: "Attacking Duels",
+    attackDuelsWon: "Attacking Duels Won",
+    attackDuelWonPct: "Attacking Duel Win Rate (%)",
+    defenseDuels: "Defensive Duels",
+    defenseDuelsWon: "Defensive Duels Won",
+    defenseDuelWonPct: "Defensive Duel Win Rate (%)",
+    shotsFaced: "Shots Against",
+    shotsOnTargetFaced: "Shots on Target Against",
+    accurateSaves: "Saves",
+    goalsConceded: "Goals Conceded",
+    saveRatePct: "Save Rate (%)",
+    punchSaves: "Punch Saves",
+    rushSaves: "Rush Saves",
+    penaltiesSaved: "Penalties Saved",
+    penaltyGoalsConceded: "Penalty Goals Conceded",
+    penaltyShootoutSaves: "Pen. Shootout Saves",
+    penaltyShootoutGoalsConceded: "Pen. Shootout Goals Conceded",
+    punchClearances: "Punch Clearances",
+    crossesCaught: "Catches",
+    savedTypeNormal: "Normal",
+    savedTypeColocada: "Finesse Shot",
+    savedTypeHeader: "Header",
+  },
+  de: {
+    assists: "Torvorlagen",
+    shots: "Torschüsse",
+    shotsOnTargetPct: "Schussgenauigkeit (%)",
+    passes: "Pässe",
+    passAccuracy: "Passgenauigkeit (%)",
+    dribbles: "Dribblings",
+    dribblesShortPct: "Dribbling-Erfolgsrate (%)",
+    dividasTotal: "Zweikämpfe",
+    dividasTotalWonPct: "Zweikampfquote (%)",
+    offsides: "Abseits",
+    foulsCommitted: "Begangene Fouls",
+    foulsSuffered: "Erzielte Fouls",
+    ballLosses: "Ballverluste",
+    minutesPlayed: "Gespielte Minuten",
+    distanceDribbled: "Gelaufene Strecke (km)",
+    possession: "Ballbesitz (%)",
+    dribblesShort: "Abgeschlossene Dribblings",
+    tacklesLost: "Verlorene Zweikämpfe",
+    cornersWon: "Gewonnene Ecken",
+    penaltiesSuffered: "Gewonnene Elfmeter",
+    dribbleAssists: "Dribbling-Torvorlagen",
+    conductionNormalPct: "Normal (%)",
+    conductionProtectedPct: "Mit Körperschutz (%)",
+    conductionLateralPct: "Lateral (%)",
+    conductionAgilePct: "Wendig (%)",
+    goalsNoPenalty: "Tore (o. Elfm.)",
+    xGNoPenalty: "Erwartete Tore (o. Elfm.)",
+    shotsOnTarget: "Aufs Tor",
+    shotsErradas: "Daneben",
+    shotsBlocked: "Geblockt",
+    shotsOnTargetPctFin: "Genauigkeit (%)",
+    freeKickGoals: "Freistoßtore",
+    penaltyGoalsScored: "Elfmetertore",
+    shotAssists: "Torschuss-Vorlagen",
+    shotTypeNormal: "Normal",
+    shotTypeColocada: "Platzierter Schuss",
+    shotTypeHeader: "Kopfball",
+    expectedAssists: "Erwartete Torvorlagen",
+    preAssists: "Vorvorlagen",
+    keyPasses: "Schlüsselpässe",
+    passesWithDribbles: "Pässe an einem Gegner vorbei",
+    shortPasses: "Genau",
+    interceptedPasses: "Abgefangen",
+    forwardPasses: "Ins Abseits",
+    crossAttempts: "Flankenversuche",
+    successfulCrosses: "Genaue Flanken",
+    blockedCrosses: "Geblockte Flanken",
+    crossAccuracyPct: "Flankengenauigkeit (%)",
+    passesUnderPressure: "Pässe unter Druck",
+    accuratePassesUnderPressure: "Genaue Pässe unter Druck",
+    standingTackles: "Stehende Zweikämpfe",
+    standingTacklesWon: "Gew. stehende Zweikämpfe",
+    standingTackleWonPct: "Erfolgsquote std. ZK (%)",
+    slidingTackles: "Grätsche",
+    slidingTackleWonPct: "Erfolgsquote Grätsche (%)",
+    interceptions: "Abfangaktionen",
+    defensiveBlocks: "Defensivblöcke",
+    clearances: "Klärungsaktionen",
+    forcedOffsides: "Provozierte Abseits",
+    attackDuels: "Angriffsduelle",
+    attackDuelsWon: "Gew. Angriffsduelle",
+    attackDuelWonPct: "Angriffsduell-Quote (%)",
+    defenseDuels: "Abwehrduelle",
+    defenseDuelsWon: "Gew. Abwehrduelle",
+    defenseDuelWonPct: "Abwehrduell-Quote (%)",
+    shotsFaced: "Torschüsse gegen",
+    shotsOnTargetFaced: "Torschüsse aufs Tor gegen",
+    accurateSaves: "Paraden",
+    goalsConceded: "Kassierte Tore",
+    saveRatePct: "Paraden-Quote (%)",
+    punchSaves: "Faustabwehren",
+    rushSaves: "Paraden nach Herauslaufen",
+    penaltiesSaved: "Gehaltene Elfmeter",
+    penaltyGoalsConceded: "Kassierte Elfmetertore",
+    penaltyShootoutSaves: "Elfmeterschießen-Paraden",
+    penaltyShootoutGoalsConceded: "Kassierte ES-Tore",
+    punchClearances: "Faustklärungen",
+    crossesCaught: "Abgefangene Flanken",
+    savedTypeNormal: "Normal",
+    savedTypeColocada: "Platzierter Schuss",
+    savedTypeHeader: "Kopfball",
+  },
+};
+
+const TAB_LABELS: Record<Lang, Record<DrawerTab, string>> = {
+  pt: { resumo: "Resumo", posse: "Posse", finalizacoes: "Finalizações", passes: "Passes", defesa: "Defesa", gl: "Goleiro" },
+  en: { resumo: "Summary", posse: "Possession", finalizacoes: "Shooting", passes: "Passing", defesa: "Defending", gl: "Goalkeeper" },
+  de: { resumo: "Zusammenfassung", posse: "Ballbesitz", finalizacoes: "Torschüsse", passes: "Pässe", defesa: "Verteidigung", gl: "Torwart" },
+};
+
+// ─── Sub-components ────────────────────────────────────────────────────────────
 
 function NumericField({
   label,
@@ -59,169 +409,204 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ResumoTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+// ─── Tab content components ────────────────────────────────────────────────────
+
+function ResumoTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Assistências" value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
-      <NumericField label="Finalizações" value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
-      <NumericField label="Precisão nas finalizações (%)" value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
-      <NumericField label="Passes" value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
-      <NumericField label="Precisão nos passes (%)" value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
-      <NumericField label="Dribles" value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
-      <NumericField label="Taxa de dribles certos (%)" value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
-      <SectionTitle>Disputas & Faltas</SectionTitle>
-      <NumericField label="Divididas" value={stats.dividasTotal} onChange={(v) => onUpdate({ dividasTotal: v })} />
-      <NumericField label="Taxa de divididas ganhas (%)" value={stats.dividasTotalWonPct} onChange={(v) => onUpdate({ dividasTotalWonPct: v })} isPct />
-      <NumericField label="Impedimentos" value={stats.offsides} onChange={(v) => onUpdate({ offsides: v })} />
-      <NumericField label="Faltas cometidas" value={stats.foulsCommitted} onChange={(v) => onUpdate({ foulsCommitted: v })} />
-      <NumericField label="Faltas sofridas" value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
-      <SectionTitle>Posse & Distância</SectionTitle>
-      <NumericField label="Perdas de posse de bola" value={stats.ballLosses} onChange={(v) => onUpdate({ ballLosses: v })} />
-      <NumericField label="Minutos jogados" value={stats.minutesPlayed} onChange={(v) => onUpdate({ minutesPlayed: v })} />
-      <NumericField label="Distância percorrida (km)" value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
+      <SectionTitle>{t.general}</SectionTitle>
+      <NumericField label={L.assists} value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
+      <NumericField label={L.shots} value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
+      <NumericField label={L.shotsOnTargetPct} value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
+      <NumericField label={L.passes} value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
+      <NumericField label={L.passAccuracy} value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
+      <NumericField label={L.dribbles} value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
+      <NumericField label={L.dribblesShortPct} value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
+      <SectionTitle>{t.duelsAndFouls}</SectionTitle>
+      <NumericField label={L.dividasTotal} value={stats.dividasTotal} onChange={(v) => onUpdate({ dividasTotal: v })} />
+      <NumericField label={L.dividasTotalWonPct} value={stats.dividasTotalWonPct} onChange={(v) => onUpdate({ dividasTotalWonPct: v })} isPct />
+      <NumericField label={L.offsides} value={stats.offsides} onChange={(v) => onUpdate({ offsides: v })} />
+      <NumericField label={L.foulsCommitted} value={stats.foulsCommitted} onChange={(v) => onUpdate({ foulsCommitted: v })} />
+      <NumericField label={L.foulsSuffered} value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
+      <SectionTitle>{t.possessionAndDistance}</SectionTitle>
+      <NumericField label={L.ballLosses} value={stats.ballLosses} onChange={(v) => onUpdate({ ballLosses: v })} />
+      <NumericField label={L.minutesPlayed} value={stats.minutesPlayed} onChange={(v) => onUpdate({ minutesPlayed: v })} />
+      <NumericField label={L.distanceDribbled} value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
     </div>
   );
 }
 
-function PosseTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+function PosseTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Posse de bola (%)" value={stats.possession} onChange={(v) => onUpdate({ possession: v })} isPct />
-      <NumericField label="Dribles" value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
-      <NumericField label="Dribles completos" value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} />
-      <NumericField label="Taxa de dribles certos (%)" value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
-      <NumericField label="Distância conduzida (km)" value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
-      <NumericField label="Divididas perdidas" value={stats.tacklesLost} onChange={(v) => onUpdate({ tacklesLost: v })} />
-      <NumericField label="Escanteios conquistados" value={stats.cornersWon} onChange={(v) => onUpdate({ cornersWon: v })} />
-      <NumericField label="Faltas sofridas" value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
-      <NumericField label="Pênaltis sofridos" value={stats.penaltiesSuffered} onChange={(v) => onUpdate({ penaltiesSuffered: v })} />
-      <NumericField label="Assistências de dribles" value={stats.dribbleAssists} onChange={(v) => onUpdate({ dribbleAssists: v })} />
-      <SectionTitle>Tipo de Condução</SectionTitle>
-      <NumericField label="Condução normal (%)" value={stats.conductionNormalPct} onChange={(v) => onUpdate({ conductionNormalPct: v })} isPct />
-      <NumericField label="Condução com proteção (%)" value={stats.conductionProtectedPct} onChange={(v) => onUpdate({ conductionProtectedPct: v })} isPct />
-      <NumericField label="Condução lateral (%)" value={stats.conductionLateralPct} onChange={(v) => onUpdate({ conductionLateralPct: v })} isPct />
-      <NumericField label="Condução agilidade (%)" value={stats.conductionAgilePct} onChange={(v) => onUpdate({ conductionAgilePct: v })} isPct />
+      <SectionTitle>{t.general}</SectionTitle>
+      <NumericField label={L.possession} value={stats.possession} onChange={(v) => onUpdate({ possession: v })} isPct />
+      <NumericField label={L.dribbles} value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
+      <NumericField label={L.dribblesShort} value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} />
+      <NumericField label={L.dribblesShortPct} value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
+      <NumericField label={L.distanceDribbled} value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
+      <NumericField label={L.tacklesLost} value={stats.tacklesLost} onChange={(v) => onUpdate({ tacklesLost: v })} />
+      <NumericField label={L.cornersWon} value={stats.cornersWon} onChange={(v) => onUpdate({ cornersWon: v })} />
+      <NumericField label={L.foulsSuffered} value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
+      <NumericField label={L.penaltiesSuffered} value={stats.penaltiesSuffered} onChange={(v) => onUpdate({ penaltiesSuffered: v })} />
+      <NumericField label={L.dribbleAssists} value={stats.dribbleAssists} onChange={(v) => onUpdate({ dribbleAssists: v })} />
+      <SectionTitle>{t.dribbleType}</SectionTitle>
+      <NumericField label={L.conductionNormalPct} value={stats.conductionNormalPct} onChange={(v) => onUpdate({ conductionNormalPct: v })} isPct />
+      <NumericField label={L.conductionProtectedPct} value={stats.conductionProtectedPct} onChange={(v) => onUpdate({ conductionProtectedPct: v })} isPct />
+      <NumericField label={L.conductionLateralPct} value={stats.conductionLateralPct} onChange={(v) => onUpdate({ conductionLateralPct: v })} isPct />
+      <NumericField label={L.conductionAgilePct} value={stats.conductionAgilePct} onChange={(v) => onUpdate({ conductionAgilePct: v })} isPct />
     </div>
   );
 }
 
-function FinalizacoesTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+function FinalizacoesTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Gols (sem pênalti)" value={stats.goalsNoPenalty} onChange={(v) => onUpdate({ goalsNoPenalty: v })} />
-      <NumericField label="Gols esperados (sem pênalti)" value={stats.xGNoPenalty} onChange={(v) => onUpdate({ xGNoPenalty: v })} isDecimal />
-      <NumericField label="Finalizações" value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
-      <NumericField label="Certas" value={stats.shotsOnTarget} onChange={(v) => onUpdate({ shotsOnTarget: v })} />
-      <NumericField label="Erradas" value={stats.shotsErradas} onChange={(v) => onUpdate({ shotsErradas: v })} />
-      <NumericField label="Bloqueadas" value={stats.shotsBlocked} onChange={(v) => onUpdate({ shotsBlocked: v })} />
-      <NumericField label="Precisão (%)" value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
-      <NumericField label="Gols de falta" value={stats.freeKickGoals} onChange={(v) => onUpdate({ freeKickGoals: v })} />
-      <NumericField label="Gols de pênalti" value={stats.penaltyGoalsScored} onChange={(v) => onUpdate({ penaltyGoalsScored: v })} />
-      <NumericField label="Assistências de finalizações" value={stats.shotAssists} onChange={(v) => onUpdate({ shotAssists: v })} />
-      <SectionTitle>Tipo de Finalização</SectionTitle>
-      <NumericField label="Normal" value={stats.shotTypeNormal} onChange={(v) => onUpdate({ shotTypeNormal: v })} />
-      <NumericField label="Colocada" value={stats.shotTypeColocada} onChange={(v) => onUpdate({ shotTypeColocada: v })} />
-      <NumericField label="Cabeçada" value={stats.shotTypeHeader} onChange={(v) => onUpdate({ shotTypeHeader: v })} />
+      <SectionTitle>{t.general}</SectionTitle>
+      <NumericField label={L.goalsNoPenalty} value={stats.goalsNoPenalty} onChange={(v) => onUpdate({ goalsNoPenalty: v })} />
+      <NumericField label={L.xGNoPenalty} value={stats.xGNoPenalty} onChange={(v) => onUpdate({ xGNoPenalty: v })} isDecimal />
+      <NumericField label={L.shots} value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
+      <NumericField label={L.shotsOnTarget} value={stats.shotsOnTarget} onChange={(v) => onUpdate({ shotsOnTarget: v })} />
+      <NumericField label={L.shotsErradas} value={stats.shotsErradas} onChange={(v) => onUpdate({ shotsErradas: v })} />
+      <NumericField label={L.shotsBlocked} value={stats.shotsBlocked} onChange={(v) => onUpdate({ shotsBlocked: v })} />
+      <NumericField label={L.shotsOnTargetPctFin} value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
+      <NumericField label={L.freeKickGoals} value={stats.freeKickGoals} onChange={(v) => onUpdate({ freeKickGoals: v })} />
+      <NumericField label={L.penaltyGoalsScored} value={stats.penaltyGoalsScored} onChange={(v) => onUpdate({ penaltyGoalsScored: v })} />
+      <NumericField label={L.shotAssists} value={stats.shotAssists} onChange={(v) => onUpdate({ shotAssists: v })} />
+      <SectionTitle>{t.shotType}</SectionTitle>
+      <NumericField label={L.shotTypeNormal} value={stats.shotTypeNormal} onChange={(v) => onUpdate({ shotTypeNormal: v })} />
+      <NumericField label={L.shotTypeColocada} value={stats.shotTypeColocada} onChange={(v) => onUpdate({ shotTypeColocada: v })} />
+      <NumericField label={L.shotTypeHeader} value={stats.shotTypeHeader} onChange={(v) => onUpdate({ shotTypeHeader: v })} />
     </div>
   );
 }
 
-function PassesTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+function PassesTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Assistências" value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
-      <NumericField label="Assistências esperadas" value={stats.expectedAssists} onChange={(v) => onUpdate({ expectedAssists: v })} isDecimal />
-      <NumericField label="Pré-assistências" value={stats.preAssists} onChange={(v) => onUpdate({ preAssists: v })} />
-      <NumericField label="Passes importantes" value={stats.keyPasses} onChange={(v) => onUpdate({ keyPasses: v })} />
-      <NumericField label="Superações com passes" value={stats.passesWithDribbles} onChange={(v) => onUpdate({ passesWithDribbles: v })} />
-      <NumericField label="Passes" value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
-      <NumericField label="Certos" value={stats.shortPasses} onChange={(v) => onUpdate({ shortPasses: v })} />
-      <NumericField label="Interceptados" value={stats.interceptedPasses} onChange={(v) => onUpdate({ interceptedPasses: v })} />
-      <NumericField label="Precisão no passe (%)" value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
-      <NumericField label="Para impedimento" value={stats.forwardPasses} onChange={(v) => onUpdate({ forwardPasses: v })} />
-      <SectionTitle>Cruzamentos</SectionTitle>
-      <NumericField label="Tentativas de cruzamento" value={stats.crossAttempts} onChange={(v) => onUpdate({ crossAttempts: v })} />
-      <NumericField label="Cruzamentos certos" value={stats.successfulCrosses} onChange={(v) => onUpdate({ successfulCrosses: v })} />
-      <NumericField label="Cruzamentos bloqueados" value={stats.blockedCrosses} onChange={(v) => onUpdate({ blockedCrosses: v })} />
-      <NumericField label="Precisão de cruzamentos certos (%)" value={stats.crossAccuracyPct} onChange={(v) => onUpdate({ crossAccuracyPct: v })} isPct />
-      <SectionTitle>Sob Pressão</SectionTitle>
-      <NumericField label="Total de passes sob pressão" value={stats.passesUnderPressure} onChange={(v) => onUpdate({ passesUnderPressure: v })} />
-      <NumericField label="Passes certos sob pressão" value={stats.accuratePassesUnderPressure} onChange={(v) => onUpdate({ accuratePassesUnderPressure: v })} />
+      <SectionTitle>{t.general}</SectionTitle>
+      <NumericField label={L.assists} value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
+      <NumericField label={L.expectedAssists} value={stats.expectedAssists} onChange={(v) => onUpdate({ expectedAssists: v })} isDecimal />
+      <NumericField label={L.preAssists} value={stats.preAssists} onChange={(v) => onUpdate({ preAssists: v })} />
+      <NumericField label={L.keyPasses} value={stats.keyPasses} onChange={(v) => onUpdate({ keyPasses: v })} />
+      <NumericField label={L.passesWithDribbles} value={stats.passesWithDribbles} onChange={(v) => onUpdate({ passesWithDribbles: v })} />
+      <NumericField label={L.passes} value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
+      <NumericField label={L.shortPasses} value={stats.shortPasses} onChange={(v) => onUpdate({ shortPasses: v })} />
+      <NumericField label={L.interceptedPasses} value={stats.interceptedPasses} onChange={(v) => onUpdate({ interceptedPasses: v })} />
+      <NumericField label={L.passAccuracy} value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
+      <NumericField label={L.forwardPasses} value={stats.forwardPasses} onChange={(v) => onUpdate({ forwardPasses: v })} />
+      <SectionTitle>{t.crosses}</SectionTitle>
+      <NumericField label={L.crossAttempts} value={stats.crossAttempts} onChange={(v) => onUpdate({ crossAttempts: v })} />
+      <NumericField label={L.successfulCrosses} value={stats.successfulCrosses} onChange={(v) => onUpdate({ successfulCrosses: v })} />
+      <NumericField label={L.blockedCrosses} value={stats.blockedCrosses} onChange={(v) => onUpdate({ blockedCrosses: v })} />
+      <NumericField label={L.crossAccuracyPct} value={stats.crossAccuracyPct} onChange={(v) => onUpdate({ crossAccuracyPct: v })} isPct />
+      <SectionTitle>{t.underPressure}</SectionTitle>
+      <NumericField label={L.passesUnderPressure} value={stats.passesUnderPressure} onChange={(v) => onUpdate({ passesUnderPressure: v })} />
+      <NumericField label={L.accuratePassesUnderPressure} value={stats.accuratePassesUnderPressure} onChange={(v) => onUpdate({ accuratePassesUnderPressure: v })} />
     </div>
   );
 }
 
-function DefesaTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+function DefesaTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Disputas em Pé</SectionTitle>
-      <NumericField label="Divididas em pé" value={stats.standingTackles} onChange={(v) => onUpdate({ standingTackles: v })} />
-      <NumericField label="Divididas em pé vencidas" value={stats.standingTacklesWon} onChange={(v) => onUpdate({ standingTacklesWon: v })} />
-      <NumericField label="Taxa de divididas em pé vencidas (%)" value={stats.standingTackleWonPct} onChange={(v) => onUpdate({ standingTackleWonPct: v })} isPct />
-      <SectionTitle>Carrinhos</SectionTitle>
-      <NumericField label="Carrinhos" value={stats.slidingTackles} onChange={(v) => onUpdate({ slidingTackles: v })} />
-      <NumericField label="Taxa de carrinhos certos (%)" value={stats.slidingTackleWonPct} onChange={(v) => onUpdate({ slidingTackleWonPct: v })} isPct />
-      <SectionTitle>Outras</SectionTitle>
-      <NumericField label="Interceptações" value={stats.interceptions} onChange={(v) => onUpdate({ interceptions: v })} />
-      <NumericField label="Bloqueios" value={stats.defensiveBlocks} onChange={(v) => onUpdate({ defensiveBlocks: v })} />
-      <NumericField label="Afastadas" value={stats.clearances} onChange={(v) => onUpdate({ clearances: v })} />
-      <NumericField label="Impedimentos provocados" value={stats.forcedOffsides} onChange={(v) => onUpdate({ forcedOffsides: v })} />
-      <SectionTitle>Duelos</SectionTitle>
-      <NumericField label="Disputas no ataque" value={stats.attackDuels} onChange={(v) => onUpdate({ attackDuels: v })} />
-      <NumericField label="Disputas no ataque vencidas" value={stats.attackDuelsWon} onChange={(v) => onUpdate({ attackDuelsWon: v })} />
-      <NumericField label="Taxa de disputas no ataque vencidas (%)" value={stats.attackDuelWonPct} onChange={(v) => onUpdate({ attackDuelWonPct: v })} isPct />
-      <NumericField label="Disputas na defesa" value={stats.defenseDuels} onChange={(v) => onUpdate({ defenseDuels: v })} />
-      <NumericField label="Disputas na defesa vencidas" value={stats.defenseDuelsWon} onChange={(v) => onUpdate({ defenseDuelsWon: v })} />
-      <NumericField label="Taxa de disputas na defesa vencidas (%)" value={stats.defenseDuelWonPct} onChange={(v) => onUpdate({ defenseDuelWonPct: v })} isPct />
+      <SectionTitle>{t.standingTacklesSection}</SectionTitle>
+      <NumericField label={L.standingTackles} value={stats.standingTackles} onChange={(v) => onUpdate({ standingTackles: v })} />
+      <NumericField label={L.standingTacklesWon} value={stats.standingTacklesWon} onChange={(v) => onUpdate({ standingTacklesWon: v })} />
+      <NumericField label={L.standingTackleWonPct} value={stats.standingTackleWonPct} onChange={(v) => onUpdate({ standingTackleWonPct: v })} isPct />
+      <SectionTitle>{t.slidingTacklesSection}</SectionTitle>
+      <NumericField label={L.slidingTackles} value={stats.slidingTackles} onChange={(v) => onUpdate({ slidingTackles: v })} />
+      <NumericField label={L.slidingTackleWonPct} value={stats.slidingTackleWonPct} onChange={(v) => onUpdate({ slidingTackleWonPct: v })} isPct />
+      <SectionTitle>{t.other}</SectionTitle>
+      <NumericField label={L.interceptions} value={stats.interceptions} onChange={(v) => onUpdate({ interceptions: v })} />
+      <NumericField label={L.defensiveBlocks} value={stats.defensiveBlocks} onChange={(v) => onUpdate({ defensiveBlocks: v })} />
+      <NumericField label={L.clearances} value={stats.clearances} onChange={(v) => onUpdate({ clearances: v })} />
+      <NumericField label={L.forcedOffsides} value={stats.forcedOffsides} onChange={(v) => onUpdate({ forcedOffsides: v })} />
+      <SectionTitle>{t.duels}</SectionTitle>
+      <NumericField label={L.attackDuels} value={stats.attackDuels} onChange={(v) => onUpdate({ attackDuels: v })} />
+      <NumericField label={L.attackDuelsWon} value={stats.attackDuelsWon} onChange={(v) => onUpdate({ attackDuelsWon: v })} />
+      <NumericField label={L.attackDuelWonPct} value={stats.attackDuelWonPct} onChange={(v) => onUpdate({ attackDuelWonPct: v })} isPct />
+      <NumericField label={L.defenseDuels} value={stats.defenseDuels} onChange={(v) => onUpdate({ defenseDuels: v })} />
+      <NumericField label={L.defenseDuelsWon} value={stats.defenseDuelsWon} onChange={(v) => onUpdate({ defenseDuelsWon: v })} />
+      <NumericField label={L.defenseDuelWonPct} value={stats.defenseDuelWonPct} onChange={(v) => onUpdate({ defenseDuelWonPct: v })} isPct />
     </div>
   );
 }
 
-function GLTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+function GLTab({
+  stats, onUpdate, lang,
+}: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void; lang: Lang }) {
+  const L = FIELD_LABELS[lang];
+  const t = DRAWER_UI[lang];
   return (
     <div>
-      <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Finalizações contra" value={stats.shotsFaced} onChange={(v) => onUpdate({ shotsFaced: v })} />
-      <NumericField label="Finalizações certas" value={stats.shotsOnTargetFaced} onChange={(v) => onUpdate({ shotsOnTargetFaced: v })} />
-      <NumericField label="Defesas" value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} />
-      <NumericField label="Gols sofridos" value={stats.goalsConceded} onChange={(v) => onUpdate({ goalsConceded: v })} />
-      <NumericField label="Taxa de defesas (%)" value={stats.saveRatePct} onChange={(v) => onUpdate({ saveRatePct: v })} isPct />
-      <NumericField label="Defesas de soco" value={stats.punchSaves} onChange={(v) => onUpdate({ punchSaves: v })} />
-      <NumericField label="Defesas em saídas do gol" value={stats.rushSaves} onChange={(v) => onUpdate({ rushSaves: v })} />
-      <SectionTitle>Pênaltis</SectionTitle>
-      <NumericField label="Pênaltis defendidos" value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} />
-      <NumericField label="Gols sofridos de pênalti" value={stats.penaltyGoalsConceded} onChange={(v) => onUpdate({ penaltyGoalsConceded: v })} />
-      <NumericField label="Defesas na disputa de pênaltis" value={stats.penaltyShootoutSaves} onChange={(v) => onUpdate({ penaltyShootoutSaves: v })} />
-      <NumericField label="Gols sofridos na disputa de pênalti" value={stats.penaltyShootoutGoalsConceded} onChange={(v) => onUpdate({ penaltyShootoutGoalsConceded: v })} />
-      <SectionTitle>Outras</SectionTitle>
-      <NumericField label="Afastar de soco" value={stats.punchClearances} onChange={(v) => onUpdate({ punchClearances: v })} />
-      <NumericField label="Agarrar cruzamento" value={stats.crossesCaught} onChange={(v) => onUpdate({ crossesCaught: v })} />
-      <SectionTitle>Tipo de Finalização Defendida</SectionTitle>
-      <NumericField label="Normal" value={stats.savedTypeNormal} onChange={(v) => onUpdate({ savedTypeNormal: v })} />
-      <NumericField label="Colocada" value={stats.savedTypeColocada} onChange={(v) => onUpdate({ savedTypeColocada: v })} />
-      <NumericField label="Cabeçada" value={stats.savedTypeHeader} onChange={(v) => onUpdate({ savedTypeHeader: v })} />
+      <SectionTitle>{t.general}</SectionTitle>
+      <NumericField label={L.shotsFaced} value={stats.shotsFaced} onChange={(v) => onUpdate({ shotsFaced: v })} />
+      <NumericField label={L.shotsOnTargetFaced} value={stats.shotsOnTargetFaced} onChange={(v) => onUpdate({ shotsOnTargetFaced: v })} />
+      <NumericField label={L.accurateSaves} value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} />
+      <NumericField label={L.goalsConceded} value={stats.goalsConceded} onChange={(v) => onUpdate({ goalsConceded: v })} />
+      <NumericField label={L.saveRatePct} value={stats.saveRatePct} onChange={(v) => onUpdate({ saveRatePct: v })} isPct />
+      <NumericField label={L.punchSaves} value={stats.punchSaves} onChange={(v) => onUpdate({ punchSaves: v })} />
+      <NumericField label={L.rushSaves} value={stats.rushSaves} onChange={(v) => onUpdate({ rushSaves: v })} />
+      <SectionTitle>{t.penalties}</SectionTitle>
+      <NumericField label={L.penaltiesSaved} value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} />
+      <NumericField label={L.penaltyGoalsConceded} value={stats.penaltyGoalsConceded} onChange={(v) => onUpdate({ penaltyGoalsConceded: v })} />
+      <NumericField label={L.penaltyShootoutSaves} value={stats.penaltyShootoutSaves} onChange={(v) => onUpdate({ penaltyShootoutSaves: v })} />
+      <NumericField label={L.penaltyShootoutGoalsConceded} value={stats.penaltyShootoutGoalsConceded} onChange={(v) => onUpdate({ penaltyShootoutGoalsConceded: v })} />
+      <SectionTitle>{t.other}</SectionTitle>
+      <NumericField label={L.punchClearances} value={stats.punchClearances} onChange={(v) => onUpdate({ punchClearances: v })} />
+      <NumericField label={L.crossesCaught} value={stats.crossesCaught} onChange={(v) => onUpdate({ crossesCaught: v })} />
+      <SectionTitle>{t.savedShotType}</SectionTitle>
+      <NumericField label={L.savedTypeNormal} value={stats.savedTypeNormal} onChange={(v) => onUpdate({ savedTypeNormal: v })} />
+      <NumericField label={L.savedTypeColocada} value={stats.savedTypeColocada} onChange={(v) => onUpdate({ savedTypeColocada: v })} />
+      <NumericField label={L.savedTypeHeader} value={stats.savedTypeHeader} onChange={(v) => onUpdate({ savedTypeHeader: v })} />
     </div>
   );
 }
 
-const OUTFIELD_TABS: { id: DrawerTab; label: string; icon: string }[] = [
-  { id: "resumo",       label: "Resumo",        icon: "📋" },
-  { id: "posse",        label: "Posse",        icon: "🏃" },
-  { id: "finalizacoes", label: "Finalizações",  icon: "⚽" },
-  { id: "passes",       label: "Passes",        icon: "🎯" },
-  { id: "defesa",       label: "Defesa",        icon: "🛡️" },
-];
+// ─── Tab definitions ───────────────────────────────────────────────────────────
 
-const GK_TABS: { id: DrawerTab; label: string; icon: string }[] = [
-  { id: "gl", label: "Goleiro", icon: "🧤" },
-];
+function getTabDefs(lang: Lang, isGK: boolean) {
+  const tl = TAB_LABELS[lang];
+  const all: { id: DrawerTab; label: string; icon: string }[] = [
+    { id: "resumo", label: tl.resumo, icon: "📋" },
+    { id: "posse", label: tl.posse, icon: "🏃" },
+    { id: "finalizacoes", label: tl.finalizacoes, icon: "⚽" },
+    { id: "passes", label: tl.passes, icon: "🎯" },
+    { id: "defesa", label: tl.defesa, icon: "🛡️" },
+  ];
+  const gk: { id: DrawerTab; label: string; icon: string }[] = [
+    { id: "gl", label: tl.gl, icon: "🧤" },
+  ];
+  return isGK ? gk : all;
+}
+
+// ─── Main component ────────────────────────────────────────────────────────────
 
 export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onClose, onNextPlayer }: Props) {
-  const tabDefs = isGK ? GK_TABS : OUTFIELD_TABS;
+  const [lang] = useLang();
+  const t = DRAWER_UI[lang];
+  const tabDefs = getTabDefs(lang, isGK);
   const [activeTab, setActiveTab] = useState<DrawerTab>(tabDefs[0].id);
   const [showScanner, setShowScanner] = useState(false);
 
@@ -245,7 +630,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
           <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ background: "rgba(255,255,255,0.12)" }} />
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-white font-bold text-sm">Registro Completo</p>
+              <p className="text-white font-bold text-sm">{t.title}</p>
               <p className="text-white/40 text-xs truncate max-w-[180px]">{playerName}</p>
             </div>
             <div className="flex items-center gap-2">
@@ -258,7 +643,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
                   border: "1px solid rgba(var(--club-primary-rgb),0.2)",
                 }}
               >
-                📷 Escanear
+                {t.scan}
               </button>
               <button
                 onClick={onClose}
@@ -296,12 +681,12 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
 
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          {activeTab === "resumo"       && <ResumoTab       stats={stats} onUpdate={onUpdate} />}
-          {activeTab === "posse"        && <PosseTab        stats={stats} onUpdate={onUpdate} />}
-          {activeTab === "finalizacoes" && <FinalizacoesTab stats={stats} onUpdate={onUpdate} />}
-          {activeTab === "passes"       && <PassesTab       stats={stats} onUpdate={onUpdate} />}
-          {activeTab === "defesa"       && <DefesaTab       stats={stats} onUpdate={onUpdate} />}
-          {activeTab === "gl"           && <GLTab           stats={stats} onUpdate={onUpdate} />}
+          {activeTab === "resumo"       && <ResumoTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {activeTab === "posse"        && <PosseTab        stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {activeTab === "finalizacoes" && <FinalizacoesTab stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {activeTab === "passes"       && <PassesTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {activeTab === "defesa"       && <DefesaTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {activeTab === "gl"           && <GLTab           stats={stats} onUpdate={onUpdate} lang={lang} />}
         </div>
 
         {/* Footer */}
@@ -313,7 +698,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
                 className="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all"
                 style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
               >
-                Próximo jogador →
+                {t.nextPlayer}
               </button>
             )}
             <button
@@ -321,7 +706,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
               className="flex-[2] py-2.5 rounded-xl font-bold text-sm"
               style={{ background: "var(--club-primary)", color: "#fff" }}
             >
-              Confirmar
+              {t.confirm}
             </button>
           </div>
         </div>
@@ -332,6 +717,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
           isGK={isGK}
           playerName={playerName}
           currentStats={stats}
+          initialTabId={activeTab as ScanTab}
           onPartialSave={(patch) => onUpdate(patch)}
           onConfirm={(patch) => {
             onUpdate(patch);
