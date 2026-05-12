@@ -208,7 +208,8 @@ export function StatScanner({
   }, []);
 
   const startCamera = useCallback(async () => {
-    setCameraError(null);
+    // NOTE: do NOT clear cameraError here — the error must remain visible
+    // so the user can read it. Clear it only at the start of a new scan attempt.
     setVideoReady(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -216,6 +217,13 @@ export function StatScanner({
         audio: false,
       });
       streamRef.current = stream;
+      // Poll for the video element — it may not be in the DOM yet if
+      // setPhase("camera") was called just before this (React hasn't re-rendered).
+      let waited = 0;
+      while (!videoRef.current && waited < 600) {
+        await new Promise((r) => setTimeout(r, 50));
+        waited += 50;
+      }
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -281,6 +289,7 @@ export function StatScanner({
     async (idx: number) => {
       if (processing) return;
       setTabMismatchWarning(null);
+      setCameraError(null);
       setTabIdx(idx);
       if (phase === "review") {
         setPhase("camera");
@@ -342,6 +351,7 @@ export function StatScanner({
       setCameraError(t.cameraErr);
       return;
     }
+    setCameraError(null); // clear any previous error before new attempt
     setProcessing(true);
     setPhase("processing");
 
@@ -419,6 +429,7 @@ export function StatScanner({
         await applyTabResult(tabResult);
       }
     } catch (err) {
+      console.error("[StatScanner] scan error:", err);
       const msg = err instanceof Error ? err.message : "Error";
       setCameraError(msg);
       setPhase("camera");
@@ -437,6 +448,7 @@ export function StatScanner({
       const file = e.target.files?.[0];
       if (!file) return;
       e.target.value = "";
+      setCameraError(null); // clear any previous error before new attempt
       setProcessing(true);
       setPhase("processing");
       stopCamera();
@@ -462,6 +474,7 @@ export function StatScanner({
           await applyTabResult(tabResult);
         }
       } catch (err) {
+        console.error("[StatScanner] upload scan error:", err);
         const msg = err instanceof Error ? err.message : "Error";
         setCameraError(msg);
         setPhase("camera");
@@ -653,25 +666,42 @@ export function StatScanner({
             </div>
           </div>
 
-          {/* Camera error overlay */}
+          {/* Camera error overlay — high contrast, always visible */}
           {cameraError && (
-            <div className="absolute inset-0 flex items-center justify-center p-6 z-10">
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center p-6 z-10"
+              style={{ background: "rgba(0,0,0,0.88)" }}
+            >
               <div
-                className="rounded-xl p-4 text-center"
-                style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
+                className="w-full max-w-xs rounded-2xl p-5 text-center"
+                style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.4)" }}
               >
-                <p className="text-red-400 text-sm font-semibold mb-3">{cameraError}</p>
-                <button
-                  onClick={handleUploadClick}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold"
-                  style={{
-                    background: "rgba(var(--club-primary-rgb),0.2)",
-                    color: "var(--club-primary)",
-                    border: "1px solid rgba(var(--club-primary-rgb),0.3)",
-                  }}
-                >
-                  {t.uploadBtn}
-                </button>
+                <div className="text-2xl mb-3">⚠️</div>
+                <p className="text-red-400 text-sm font-bold mb-1">Erro no scan</p>
+                <p className="text-white/70 text-xs leading-relaxed mb-4 break-words">{cameraError}</p>
+                <div className="flex flex-col gap-2">
+                  <button
+                    onClick={() => setCameraError(null)}
+                    className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold"
+                    style={{
+                      background: "var(--club-primary)",
+                      color: "#fff",
+                    }}
+                  >
+                    Tentar novamente
+                  </button>
+                  <button
+                    onClick={() => { setCameraError(null); handleUploadClick(); }}
+                    className="w-full px-4 py-2 rounded-xl text-xs font-semibold"
+                    style={{
+                      background: "rgba(255,255,255,0.08)",
+                      color: "rgba(255,255,255,0.6)",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                    }}
+                  >
+                    {t.uploadBtn}
+                  </button>
+                </div>
               </div>
             </div>
           )}
