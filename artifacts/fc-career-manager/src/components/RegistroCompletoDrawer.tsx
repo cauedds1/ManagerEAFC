@@ -202,12 +202,12 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-[150]"
+        className="fixed inset-0 z-[250]"
         style={{ background: "rgba(0,0,0,0.6)" }}
         onClick={onClose}
       />
       <div
-        className="fixed inset-x-0 bottom-0 z-[160] rounded-t-2xl flex flex-col"
+        className="fixed inset-x-0 bottom-0 z-[260] rounded-t-2xl flex flex-col"
         style={{
           background: "#0f0a1e",
           border: "1px solid rgba(255,255,255,0.1)",
@@ -224,7 +224,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => setShowScanner(true)}
+                onClick={(e) => { e.stopPropagation(); setShowScanner(true); }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
                 style={{
                   background: "rgba(var(--club-primary-rgb),0.12)",

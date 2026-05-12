@@ -226,25 +226,251 @@ function PlayerDetailPanel({
     ...(stats?.injured ? [{ label: t.injuryEvent, minute: stats.injuryMinute, color: "#fb923c" }] : []),
   ];
 
-  const extraStats = [
-    stats?.shots != null ? {
-      label: t.extraShots,
-      value: stats.shotsOnTargetPct != null ? `${stats.shots} (${stats.shotsOnTargetPct}${t.shotsOnTargetSuffix})` : stats.shots,
-    } : null,
-    stats?.passes != null ? { label: t.extraPasses, value: stats.passes } : null,
-    stats?.passAccuracy != null ? { label: t.extraAccuracy, value: `${stats.passAccuracy}%` } : null,
-    stats?.keyPasses != null ? { label: t.extraKeyPasses, value: stats.keyPasses } : null,
-    stats?.dribblesCompleted != null ? {
-      label: t.extraDribbles,
-      value: stats.dribblesSuccessRate != null ? `${stats.dribblesCompleted} (${stats.dribblesSuccessRate}%)` : stats.dribblesCompleted,
-    } : null,
-    stats?.saves != null ? { label: t.extraSaves, value: stats.saves } : null,
-    stats?.ballRecoveries != null ? { label: t.extraRecoveries, value: stats.ballRecoveries } : null,
-  ].filter(Boolean).slice(0, 4) as { label: string; value: string | number }[];
+  const STAT_LABELS: Record<"pt" | "en" | "de", Record<string, string>> = {
+    pt: {
+      goalsNoPenalty: "Gols (sem pênalti)", xGNoPenalty: "xG (sem pênalti)", shots: "Finalizações",
+      shotsOnTarget: "No gol", shotsErradas: "Erradas", shotsBlocked: "Bloqueadas",
+      shotsOnTargetPct: "Precisão (%)", freeKickGoals: "Gols de falta",
+      penaltyGoalsScored: "Gols de pênalti", shotAssists: "Assist. de finalização",
+      shotTypeNormal: "Normal", shotTypeColocada: "Colocada", shotTypeHeader: "Cabeçada",
+      assists: "Assistências", expectedAssists: "xA", preAssists: "Pré-assistências",
+      keyPasses: "Passes importantes", passesWithDribbles: "Superações c/ passe",
+      passes: "Passes", shortPasses: "Certos", interceptedPasses: "Interceptados",
+      passAccuracy: "Precisão no passe (%)", forwardPasses: "Para impedimento",
+      crossAttempts: "Tentativas cruzam.", successfulCrosses: "Cruzamentos certos",
+      blockedCrosses: "Cruzamentos bloqueados", crossAccuracyPct: "Precisão cruzam. (%)",
+      passesUnderPressure: "Passes sob pressão", accuratePassesUnderPressure: "Certos sob pressão",
+      possession: "Posse de bola (%)", dribbles: "Dribles",
+      dribblesShort: "Dribles completos", dribblesShortPct: "Taxa dribles (%)",
+      distanceDribbled: "Distância cond. (km)", tacklesLost: "Divididas perdidas",
+      cornersWon: "Escanteios conq.", foulsSuffered: "Faltas sofridas",
+      penaltiesSuffered: "Pênaltis sofridos", dribbleAssists: "Assist. de dribles",
+      conductionNormalPct: "Condução normal (%)", conductionProtectedPct: "Condução c/ prot. (%)",
+      conductionLateralPct: "Condução lateral (%)", conductionAgilePct: "Condução agilidade (%)",
+      dividasTotal: "Divididas totais", dividasTotalWonPct: "Taxa divididas (%)",
+      foulsCommitted: "Faltas cometidas", offsides: "Impedimentos", minutesPlayed: "Minutos jogados",
+      standingTackles: "Divididas em pé", standingTacklesWon: "Divididas em pé venc.",
+      standingTackleWonPct: "Taxa div. em pé (%)", slidingTackles: "Carrinhos",
+      slidingTackleWonPct: "Taxa carrinhos (%)", interceptions: "Interceptações",
+      defensiveBlocks: "Bloqueios", clearances: "Afastadas",
+      forcedOffsides: "Impedimentos prov.", attackDuels: "Disputas no ataque",
+      attackDuelsWon: "Disputas ataque venc.", attackDuelWonPct: "Taxa disp. ataque (%)",
+      defenseDuels: "Disputas na defesa", defenseDuelsWon: "Disputas defesa venc.",
+      defenseDuelWonPct: "Taxa disp. defesa (%)", ballRecoveries: "Recuperações de bola",
+      ballLosses: "Perdas de bola",
+      shotsFaced: "Finalizações contra", shotsOnTargetFaced: "No gol (contra)",
+      accurateSaves: "Defesas", goalsConceded: "Gols sofridos",
+      saveRatePct: "Taxa de defesas (%)", punchSaves: "Defesas de soco",
+      rushSaves: "Defesas em saídas", penaltiesSaved: "Pênaltis defendidos",
+      penaltyGoalsConceded: "Gols de pênalti sof.", penaltyShootoutSaves: "Defesas na disputa",
+      penaltyShootoutGoalsConceded: "Gols sof. na disputa", punchClearances: "Afastar de soco",
+      crossesCaught: "Agarrar cruzamento", savedTypeNormal: "Normal (tipo def.)",
+      savedTypeColocada: "Colocada (tipo def.)", savedTypeHeader: "Cabeçada (tipo def.)",
+    },
+    en: {
+      goalsNoPenalty: "Goals (no pen.)", xGNoPenalty: "xG (no pen.)", shots: "Shots",
+      shotsOnTarget: "On target", shotsErradas: "Off target", shotsBlocked: "Blocked",
+      shotsOnTargetPct: "Accuracy (%)", freeKickGoals: "Free kick goals",
+      penaltyGoalsScored: "Penalty goals", shotAssists: "Shot assists",
+      shotTypeNormal: "Normal", shotTypeColocada: "Finesse", shotTypeHeader: "Header",
+      assists: "Assists", expectedAssists: "xA", preAssists: "Pre-assists",
+      keyPasses: "Key passes", passesWithDribbles: "Dribble passes",
+      passes: "Passes", shortPasses: "Completed", interceptedPasses: "Intercepted",
+      passAccuracy: "Pass accuracy (%)", forwardPasses: "Forward passes",
+      crossAttempts: "Cross attempts", successfulCrosses: "Successful crosses",
+      blockedCrosses: "Blocked crosses", crossAccuracyPct: "Cross accuracy (%)",
+      passesUnderPressure: "Passes u. pressure", accuratePassesUnderPressure: "Accurate u. press.",
+      possession: "Possession (%)", dribbles: "Dribbles",
+      dribblesShort: "Completed dribbles", dribblesShortPct: "Dribble rate (%)",
+      distanceDribbled: "Distance dribbled (km)", tacklesLost: "Duels lost",
+      cornersWon: "Corners won", foulsSuffered: "Fouls suffered",
+      penaltiesSuffered: "Penalties won", dribbleAssists: "Dribble assists",
+      conductionNormalPct: "Normal carry (%)", conductionProtectedPct: "Protected carry (%)",
+      conductionLateralPct: "Lateral carry (%)", conductionAgilePct: "Agile carry (%)",
+      dividasTotal: "Total duels", dividasTotalWonPct: "Duel win rate (%)",
+      foulsCommitted: "Fouls committed", offsides: "Offsides", minutesPlayed: "Minutes played",
+      standingTackles: "Standing tackles", standingTacklesWon: "Standing tackles won",
+      standingTackleWonPct: "Standing tackle rate (%)", slidingTackles: "Sliding tackles",
+      slidingTackleWonPct: "Sliding tackle rate (%)", interceptions: "Interceptions",
+      defensiveBlocks: "Blocks", clearances: "Clearances",
+      forcedOffsides: "Forced offsides", attackDuels: "Attack duels",
+      attackDuelsWon: "Attack duels won", attackDuelWonPct: "Attack duel rate (%)",
+      defenseDuels: "Defense duels", defenseDuelsWon: "Defense duels won",
+      defenseDuelWonPct: "Defense duel rate (%)", ballRecoveries: "Ball recoveries",
+      ballLosses: "Ball losses",
+      shotsFaced: "Shots faced", shotsOnTargetFaced: "On-target shots",
+      accurateSaves: "Saves", goalsConceded: "Goals conceded",
+      saveRatePct: "Save rate (%)", punchSaves: "Punch saves",
+      rushSaves: "Rush saves", penaltiesSaved: "Penalties saved",
+      penaltyGoalsConceded: "Pen. goals conc.", penaltyShootoutSaves: "Shootout saves",
+      penaltyShootoutGoalsConceded: "Shootout goals conc.", punchClearances: "Punch clearances",
+      crossesCaught: "Crosses caught", savedTypeNormal: "Normal (save type)",
+      savedTypeColocada: "Finesse (save type)", savedTypeHeader: "Header (save type)",
+    },
+    de: {
+      goalsNoPenalty: "Tore (o. Elfm.)", xGNoPenalty: "xG (o. Elfm.)", shots: "Schüsse",
+      shotsOnTarget: "Aufs Tor", shotsErradas: "Daneben", shotsBlocked: "Geblockt",
+      shotsOnTargetPct: "Genauigkeit (%)", freeKickGoals: "Freistoßtore",
+      penaltyGoalsScored: "Elfmetertore", shotAssists: "Torschussvorlagen",
+      shotTypeNormal: "Normal", shotTypeColocada: "Flatterball", shotTypeHeader: "Kopfball",
+      assists: "Vorlagen", expectedAssists: "xA", preAssists: "Vorvorlagen",
+      keyPasses: "Schlüsselpässe", passesWithDribbles: "Dribbling-Pässe",
+      passes: "Pässe", shortPasses: "Angekommen", interceptedPasses: "Abgefangen",
+      passAccuracy: "Passgenauigkeit (%)", forwardPasses: "Vorwärtspässe",
+      crossAttempts: "Flankenversuche", successfulCrosses: "Erfolg. Flanken",
+      blockedCrosses: "Geblockte Flanken", crossAccuracyPct: "Flankengenauigkeit (%)",
+      passesUnderPressure: "Pässe u. Druck", accuratePassesUnderPressure: "Genau u. Druck",
+      possession: "Ballbesitz (%)", dribbles: "Dribblings",
+      dribblesShort: "Erfolg. Dribblings", dribblesShortPct: "Dribblingsrate (%)",
+      distanceDribbled: "Dribbelstrecke (km)", tacklesLost: "Zweikämpfe verl.",
+      cornersWon: "Ecken gewonnen", foulsSuffered: "Fouls erlitten",
+      penaltiesSuffered: "Elfmeter erhalten", dribbleAssists: "Dribbling-Vorlagen",
+      conductionNormalPct: "Normal-Führung (%)", conductionProtectedPct: "Geschützte Führung (%)",
+      conductionLateralPct: "Seitliche Führung (%)", conductionAgilePct: "Agile Führung (%)",
+      dividasTotal: "Zweikämpfe gesamt", dividasTotalWonPct: "Zweikampfrate (%)",
+      foulsCommitted: "Fouls begangen", offsides: "Abseits", minutesPlayed: "Spielminuten",
+      standingTackles: "Steh. Zweikämpfe", standingTacklesWon: "Steh. Zweikämpfe gew.",
+      standingTackleWonPct: "Steh. Zweikampfrate (%)", slidingTackles: "Grätschen",
+      slidingTackleWonPct: "Grätschrate (%)", interceptions: "Abfangaktionen",
+      defensiveBlocks: "Blocks", clearances: "Klärungsaktionen",
+      forcedOffsides: "Offside provoziert", attackDuels: "Angriffszweikämpfe",
+      attackDuelsWon: "Angriffszweik. gew.", attackDuelWonPct: "Angriffszweikampfrate (%)",
+      defenseDuels: "Defensivzweikämpfe", defenseDuelsWon: "Defensivzweik. gew.",
+      defenseDuelWonPct: "Defensivzweikampfrate (%)", ballRecoveries: "Balleroberungen",
+      ballLosses: "Ballverluste",
+      shotsFaced: "Schüsse gegen", shotsOnTargetFaced: "Schüsse aufs Tor",
+      accurateSaves: "Paraden", goalsConceded: "Gegentore",
+      saveRatePct: "Paradenquote (%)", punchSaves: "Faust-Paraden",
+      rushSaves: "Herauslaufen", penaltiesSaved: "Elfm. gehalten",
+      penaltyGoalsConceded: "Elfmeter-Gegentore", penaltyShootoutSaves: "Schießen-Paraden",
+      penaltyShootoutGoalsConceded: "Schießen-Gegentore", punchClearances: "Faust-Klärungen",
+      crossesCaught: "Flanken gefangen", savedTypeNormal: "Normal (Paradentyp)",
+      savedTypeColocada: "Flatterball (Paradentyp)", savedTypeHeader: "Kopfball (Paradentyp)",
+    },
+  };
+
+  const sl = STAT_LABELS[(lang as "pt" | "en" | "de") in STAT_LABELS ? (lang as "pt" | "en" | "de") : "pt"] ?? STAT_LABELS.pt;
+
+  type StatEntry = { label: string; value: string };
+  type SectionDef = { title: string; icon: string; color: string; bg: string; items: StatEntry[] };
+
+  function si(key: string, v: number | undefined | null, isDecimal = false): StatEntry | null {
+    if (v == null) return null;
+    return { label: sl[key] ?? key, value: isDecimal ? v.toFixed(2) : String(v) };
+  }
+
+  const advancedSections: SectionDef[] = [
+    {
+      title: lang === "de" ? "Angriff" : lang === "en" ? "Attack" : "Ataque",
+      icon: "⚽", color: "#f87171", bg: "rgba(248,113,113,0.07)",
+      items: [
+        si("goalsNoPenalty", stats?.goalsNoPenalty),
+        si("xGNoPenalty", stats?.xGNoPenalty, true),
+        si("shots", stats?.shots),
+        si("shotsOnTarget", stats?.shotsOnTarget),
+        si("shotsErradas", stats?.shotsErradas),
+        si("shotsBlocked", stats?.shotsBlocked),
+        si("shotsOnTargetPct", stats?.shotsOnTargetPct),
+        si("freeKickGoals", stats?.freeKickGoals),
+        si("penaltyGoalsScored", stats?.penaltyGoalsScored),
+        si("shotAssists", stats?.shotAssists),
+        si("shotTypeNormal", stats?.shotTypeNormal),
+        si("shotTypeColocada", stats?.shotTypeColocada),
+        si("shotTypeHeader", stats?.shotTypeHeader),
+      ].filter(Boolean) as StatEntry[],
+    },
+    {
+      title: lang === "de" ? "Mittelfeld" : lang === "en" ? "Midfield" : "Intermediário",
+      icon: "🎯", color: "#60a5fa", bg: "rgba(96,165,250,0.07)",
+      items: [
+        si("assists", stats?.assists),
+        si("expectedAssists", stats?.expectedAssists, true),
+        si("preAssists", stats?.preAssists),
+        si("keyPasses", stats?.keyPasses),
+        si("passesWithDribbles", stats?.passesWithDribbles),
+        si("passes", stats?.passes),
+        si("shortPasses", stats?.shortPasses),
+        si("interceptedPasses", stats?.interceptedPasses),
+        si("passAccuracy", stats?.passAccuracy),
+        si("forwardPasses", stats?.forwardPasses),
+        si("crossAttempts", stats?.crossAttempts),
+        si("successfulCrosses", stats?.successfulCrosses),
+        si("blockedCrosses", stats?.blockedCrosses),
+        si("crossAccuracyPct", stats?.crossAccuracyPct),
+        si("passesUnderPressure", stats?.passesUnderPressure),
+        si("accuratePassesUnderPressure", stats?.accuratePassesUnderPressure),
+        si("possession", stats?.possession),
+        si("dribbles", stats?.dribbles),
+        si("dribblesShort", stats?.dribblesShort),
+        si("dribblesShortPct", stats?.dribblesShortPct),
+        si("distanceDribbled", stats?.distanceDribbled, true),
+        si("tacklesLost", stats?.tacklesLost),
+        si("cornersWon", stats?.cornersWon),
+        si("foulsSuffered", stats?.foulsSuffered),
+        si("penaltiesSuffered", stats?.penaltiesSuffered),
+        si("dribbleAssists", stats?.dribbleAssists),
+        si("conductionNormalPct", stats?.conductionNormalPct),
+        si("conductionProtectedPct", stats?.conductionProtectedPct),
+        si("conductionLateralPct", stats?.conductionLateralPct),
+        si("conductionAgilePct", stats?.conductionAgilePct),
+        si("dividasTotal", stats?.dividasTotal),
+        si("dividasTotalWonPct", stats?.dividasTotalWonPct),
+        si("foulsCommitted", stats?.foulsCommitted),
+        si("offsides", stats?.offsides),
+        si("minutesPlayed", stats?.minutesPlayed),
+      ].filter(Boolean) as StatEntry[],
+    },
+    {
+      title: lang === "de" ? "Abwehr" : lang === "en" ? "Defense" : "Defesa",
+      icon: "🛡️", color: "#4ade80", bg: "rgba(74,222,128,0.07)",
+      items: [
+        si("standingTackles", stats?.standingTackles),
+        si("standingTacklesWon", stats?.standingTacklesWon),
+        si("standingTackleWonPct", stats?.standingTackleWonPct),
+        si("slidingTackles", stats?.slidingTackles),
+        si("slidingTackleWonPct", stats?.slidingTackleWonPct),
+        si("interceptions", stats?.interceptions),
+        si("defensiveBlocks", stats?.defensiveBlocks),
+        si("clearances", stats?.clearances),
+        si("forcedOffsides", stats?.forcedOffsides),
+        si("attackDuels", stats?.attackDuels),
+        si("attackDuelsWon", stats?.attackDuelsWon),
+        si("attackDuelWonPct", stats?.attackDuelWonPct),
+        si("defenseDuels", stats?.defenseDuels),
+        si("defenseDuelsWon", stats?.defenseDuelsWon),
+        si("defenseDuelWonPct", stats?.defenseDuelWonPct),
+        si("ballRecoveries", stats?.ballRecoveries),
+        si("ballLosses", stats?.ballLosses),
+      ].filter(Boolean) as StatEntry[],
+    },
+    {
+      title: lang === "de" ? "Torwart" : lang === "en" ? "Goalkeeper" : "Goleiro",
+      icon: "🧤", color: "#a78bfa", bg: "rgba(167,139,250,0.07)",
+      items: [
+        si("shotsFaced", stats?.shotsFaced),
+        si("shotsOnTargetFaced", stats?.shotsOnTargetFaced),
+        si("accurateSaves", stats?.accurateSaves),
+        si("goalsConceded", stats?.goalsConceded),
+        si("saveRatePct", stats?.saveRatePct),
+        si("punchSaves", stats?.punchSaves),
+        si("rushSaves", stats?.rushSaves),
+        si("penaltiesSaved", stats?.penaltiesSaved),
+        si("penaltyGoalsConceded", stats?.penaltyGoalsConceded),
+        si("penaltyShootoutSaves", stats?.penaltyShootoutSaves),
+        si("penaltyShootoutGoalsConceded", stats?.penaltyShootoutGoalsConceded),
+        si("punchClearances", stats?.punchClearances),
+        si("crossesCaught", stats?.crossesCaught),
+        si("savedTypeNormal", stats?.savedTypeNormal),
+        si("savedTypeColocada", stats?.savedTypeColocada),
+        si("savedTypeHeader", stats?.savedTypeHeader),
+      ].filter(Boolean) as StatEntry[],
+    },
+  ].filter((s) => s.items.length > 0);
+
+  const hasAdvanced = advancedSections.length > 0;
 
   const pos = POS_BADGE[player.positionPtBr] ?? POS_BADGE.MID;
   const hasGoals = stats?.goals && stats.goals.length > 0;
-  const hasExtras = extraStats.length > 0;
 
   return createPortal(
     <div
@@ -346,17 +572,39 @@ function PlayerDetailPanel({
           ))}
         </div>
 
-        {/* ── Extra stats (passes, saves, etc.) ── */}
-        {hasExtras && (
-          <div className="px-5 pb-3 grid grid-cols-2 gap-1.5">
-            {extraStats.map((item, i) => (
+        {/* ── Advanced Stats — Ataque / Intermediário / Defesa / Goleiro ── */}
+        {hasAdvanced && (
+          <div className="px-5 pb-4 flex flex-col gap-3">
+            <p className="text-white/25 text-[10px] font-bold tracking-widest uppercase pt-1">
+              {lang === "de" ? "Erweiterte Statistiken" : lang === "en" ? "Advanced Stats" : "Estatísticas Avançadas"}
+            </p>
+            {advancedSections.map((section) => (
               <div
-                key={i}
-                className="flex items-center justify-between px-3 py-2 rounded-xl"
-                style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                key={section.title}
+                className="rounded-xl overflow-hidden"
+                style={{ border: `1px solid ${section.color}28` }}
               >
-                <span className="text-white/40 text-xs">{item.label}</span>
-                <span className="text-white font-bold text-sm tabular-nums">{item.value}</span>
+                <div
+                  className="flex items-center gap-2 px-3 py-2"
+                  style={{ background: section.bg, borderBottom: `1px solid ${section.color}22` }}
+                >
+                  <span className="text-sm">{section.icon}</span>
+                  <span className="text-xs font-bold tracking-wide" style={{ color: section.color }}>
+                    {section.title}
+                  </span>
+                </div>
+                <div>
+                  {section.items.map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between px-3 py-1.5"
+                      style={{ borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.04)" }}
+                    >
+                      <span className="text-white/40 text-xs">{item.label}</span>
+                      <span className="text-white font-bold text-sm tabular-nums">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -587,9 +835,9 @@ export function MatchDetailPage({
     if (isRivalWin) {
       const t = setTimeout(() => setRivalCrestFlipped(true), 300);
       return () => clearTimeout(t);
-    } else {
-      setRivalCrestFlipped(false);
     }
+    setRivalCrestFlipped(false);
+    return undefined;
   }, [isRivalWin]);
 
   const myScore = match.myScore;
@@ -1102,7 +1350,7 @@ export function MatchDetailPage({
             <span className="text-sm">⭐</span>
             <span className="text-xs font-semibold" style={{ color: "#fbbf24" }}>{t.motmBadge}</span>
             <div className="flex items-center gap-2 ml-auto">
-              <PlayerPhoto photo={motmPhoto} name={motmDisplayName} size={28} borderColor="#fbbf24" />
+              <PlayerPhoto photo={motmPhoto ?? ""} name={motmDisplayName} size={28} borderColor="#fbbf24" />
               <span className="text-white/80 text-sm font-bold">{motmDisplayName}</span>
               {motmPlayer && (match.playerStats[motmPlayer.id]?.rating ?? 0) > 0 && (
                 <span className="text-[10px] font-black px-1.5 py-0.5 rounded" style={{ background: "#fbbf24", color: "#000" }}>

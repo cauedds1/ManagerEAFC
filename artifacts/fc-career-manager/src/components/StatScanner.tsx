@@ -272,7 +272,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
 
   if (confirmed) {
     return createPortal(
-      <div className="fixed inset-0 z-[200] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.85)" }}>
+      <div className="fixed inset-0 z-[350] flex items-center justify-center" style={{ background: "rgba(0,0,0,0.85)" }}>
         <div
           className="rounded-2xl p-8 text-center flex flex-col items-center gap-4 max-w-xs w-full mx-4"
           style={{ background: "#1a1030", border: "1px solid rgba(255,255,255,0.1)" }}
@@ -305,7 +305,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
+    <div className="fixed inset-0 z-[350] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
         <div className="flex items-center gap-3">
