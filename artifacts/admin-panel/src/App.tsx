@@ -1426,11 +1426,59 @@ function NotificationsTab() {
     border: "1px solid rgba(255,255,255,0.08)",
   };
 
+  const [forceUpdating, setForceUpdating] = useState(false);
+  const [forceUpdateDone, setForceUpdateDone] = useState(false);
+
+  async function handleForceUpdate() {
+    setForceUpdating(true);
+    setForceUpdateDone(false);
+    try {
+      await apiFetch("/admin-panel/force-update", { method: "POST" });
+      setForceUpdateDone(true);
+      setTimeout(() => setForceUpdateDone(false), 4000);
+    } catch (err) {
+      alert("Erro: " + String((err as Error).message));
+    } finally {
+      setForceUpdating(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
       <div>
         <h2 className="text-white font-bold text-base">Notificações</h2>
         <p className="text-white/40 text-xs mt-0.5">Envie pop-ups para usuários ao entrarem no app.</p>
+      </div>
+
+      {/* Force update banner */}
+      <div
+        className="rounded-2xl p-5 flex flex-col gap-3"
+        style={{ background: "rgba(139,92,246,0.07)", border: "1px solid rgba(139,92,246,0.2)" }}
+      >
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+            style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.25)" }}>
+            ✨
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-bold text-sm">Pop-up de atualização</p>
+            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">
+              Exibe um banner no app de todos os usuários ativos pedindo para recarregar. O pop-up aparece no idioma de cada usuário (PT, EN, DE) em até 60 segundos.
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={handleForceUpdate}
+          disabled={forceUpdating}
+          className="self-start px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-50"
+          style={{
+            background: forceUpdateDone ? "rgba(34,197,94,0.2)" : "rgba(139,92,246,0.25)",
+            color: forceUpdateDone ? "#4ade80" : "#a78bfa",
+            border: `1px solid ${forceUpdateDone ? "rgba(34,197,94,0.35)" : "rgba(139,92,246,0.35)"}`,
+          }}
+        >
+          {forceUpdateDone ? "✓ Pop-up disparado!" : forceUpdating ? "Enviando..." : "Gerar pop-up de atualização"}
+        </button>
       </div>
 
       {/* Create form */}

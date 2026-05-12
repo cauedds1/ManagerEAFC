@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
@@ -1081,6 +1082,7 @@ export default function App() {
         </div>
       )}
       </Suspense>
+      <PWAUpdatePrompt />
     </>
   );
 }

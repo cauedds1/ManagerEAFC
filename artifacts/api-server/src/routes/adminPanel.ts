@@ -7,6 +7,21 @@ import type { Request, Response } from "express";
 
 const router = Router();
 
+// ── In-memory forced update signal ────────────────────────────────────────────
+let forceUpdateTimestamp = 0;
+
+// GET /api/update-ping — public, no auth — polled by the PWA every 60 s
+router.get("/update-ping", (_req: Request, res: Response) => {
+  return res.json({ timestamp: forceUpdateTimestamp });
+});
+
+// POST /api/admin-panel/force-update — admin only
+router.post("/admin-panel/force-update", (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  forceUpdateTimestamp = Date.now();
+  return res.json({ ok: true, timestamp: forceUpdateTimestamp });
+});
+
 const ADMIN_SECRET = () => process.env.ADMIN_SECRET ?? "";
 const ADMIN_JWT_SECRET = () => {
   const secret = process.env.ADMIN_SECRET;
