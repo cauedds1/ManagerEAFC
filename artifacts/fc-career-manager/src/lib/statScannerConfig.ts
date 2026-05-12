@@ -189,36 +189,102 @@ export function normalizeOcrNumber(raw: string): number | null {
   return n;
 }
 
+/**
+ * Normalize a string for OCR comparison:
+ * lowercase → strip accents → remove punctuation → collapse whitespace.
+ */
+function normStr(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")   // strip diacritics
+    .replace(/[()%:_\-\/]/g, " ")      // strip punctuation
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Extract the first number from a line (player value, ignoring team average). */
+function firstNum(line: string): number | null {
+  const m = line.match(/\b(\d[\d,.]*)/);
+  return m ? normalizeOcrNumber(m[1]) : null;
+}
+
+/**
+ * Label-based OCR parser.
+ *
+ * Instead of relying on field position (fragile when EA FC shows rating/weight
+ * lines at the top of each tab), this function matches each FieldDef by
+ * searching for its label text in the OCR output.
+ *
+ * Algorithm:
+ *  1. Normalize every OCR line and every field label (remove accents/punctuation).
+ *  2. Sort fields longest-label-first so specific labels (e.g. "Gols sofridos de
+ *     pênalti") claim their lines before shorter ones (e.g. "Gols sofridos").
+ *  3. For each field try to find an unclaimed line that contains the label as a
+ *     substring; fall back to ≥ 75 % word-level match for OCR typos.
+ *  4. Mark matched lines as "claimed" so they can't be reused.
+ *  5. Extract the first number on the matched line (= player value; EA FC also
+ *     shows team averages as a second number on the same line — we ignore it).
+ */
 export function parseOcrText(
   rawText: string,
   tab: TabConfig,
 ): Partial<PlayerMatchStats> {
   const result: Partial<PlayerMatchStats> = {};
 
-  // Extract all lines that contain at least one number
-  const lines = rawText
+  // Build list of OCR lines (keep all, even without numbers, for context)
+  const ocrLines = rawText
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => /\d/.test(l));
+    .filter((l) => l.length > 0)
+    .map((l) => ({ original: l, norm: normStr(l), claimed: false }));
 
-  tab.fields.forEach((field, idx) => {
-    const line = lines[idx];
-    if (!line) return;
+  // Sort fields: longest label first → most specific matched first
+  const sortedFields = [...tab.fields].sort((a, b) => b.label.length - a.label.length);
 
-    // Extract numbers from the line
-    const nums = line.match(/[\d][0-9,.]*/g) ?? [];
-    if (nums.length === 0) return;
+  for (const field of sortedFields) {
+    const needle = normStr(field.label);
+    const needleWords = needle.split(" ").filter((w) => w.length > 2);
 
-    // Take first number (player value)
-    const rawVal = nums[0] ?? "";
-    const val = normalizeOcrNumber(rawVal);
-    if (val === null) return;
+    let bestIdx = -1;
+    let bestScore = -Infinity;
 
-    // Enforce percentage bounds
+    for (let i = 0; i < ocrLines.length; i++) {
+      const line = ocrLines[i];
+      if (line.claimed) continue;
+      if (!/\d/.test(line.original)) continue; // must contain a number to be useful
+
+      const hay = line.norm;
+      let score: number;
+
+      if (hay.includes(needle)) {
+        // Exact substring match — prefer the shorter (more specific) line
+        score = needle.length * 10 - hay.length;
+      } else if (needleWords.length > 0) {
+        // Fallback: word-level similarity (handles OCR character substitutions)
+        const matched = needleWords.filter((w) => hay.includes(w)).length;
+        const ratio = matched / needleWords.length;
+        if (ratio < 0.75) continue; // not enough words matched
+        score = matched - 1; // weaker than substring — won't beat a substring match
+      } else {
+        continue;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx < 0) continue;
+
+    ocrLines[bestIdx].claimed = true;
+    const val = firstNum(ocrLines[bestIdx].original);
+    if (val === null) continue;
+
     const clamped = field.isPct ? Math.min(100, Math.max(0, val)) : val;
-
     (result as Record<string, unknown>)[field.key] = clamped;
-  });
+  }
 
   return result;
 }
