@@ -167,6 +167,15 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
     { sigla: "MOTM",        desc: t.legendMOTM },
   ];
 
+  const [filter, setFilter] = useState<FilterTab>("ataque");
+  const [sortCol, setSortCol] = useState<SortCol>("goals");
+  const [asc, setAsc] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
+  const [competitionFilter, setCompetitionFilter] = useState("");
+  const [statMode, setStatMode] = useState<"basicas" | "completas">("basicas");
+
+  const full = statMode === "completas";
+
   const LEGEND_BY_TAB: Record<FilterTab, { sigla: string; desc: string }[]> = {
     ataque: [
       { sigla: "G",      desc: t.legendGoals },
@@ -177,7 +186,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: t.siglaPenMissed, desc: t.legendPenMissed },
       { sigla: t.siglaShots,    desc: t.legendShots },
       { sigla: t.siglaShotAcc,  desc: t.legendShotAcc },
-      { sigla: "xG",     desc: "Gols esperados (xG)" },
+      ...(full ? [{ sigla: "xG", desc: "Gols esperados (xG)" }] : []),
       { sigla: "OVR",    desc: t.legendOVR },
     ],
     intermediario: [
@@ -185,34 +194,30 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: "Passes", desc: t.legendPasses },
       { sigla: "Prec%",  desc: t.legendPassAcc },
       { sigla: "PC",     desc: t.legendKeyPasses },
-      { sigla: "xA",     desc: "Assistências esperadas (xA)" },
+      ...(full ? [{ sigla: "xA", desc: "Assistências esperadas (xA)" }] : []),
       { sigla: "Drib",   desc: t.legendDribbles },
-      { sigla: "Crz",    desc: "Cruzamentos tentados" },
+      ...(full ? [{ sigla: "Crz", desc: "Cruzamentos tentados" }] : []),
       { sigla: "OVR",    desc: t.legendOVR },
     ],
     defesa: [
       { sigla: "Rec",  desc: t.legendRecoveries },
       { sigla: "Per",  desc: t.legendLosses },
-      { sigla: "Int",  desc: "Interceptações" },
-      { sigla: "Tcr",  desc: "Disputas no chão (sliding tackles)" },
+      ...(full ? [
+        { sigla: "Int", desc: "Interceptações" },
+        { sigla: "Tcr", desc: "Disputas no chão (sliding tackles)" },
+      ] : []),
       { sigla: "CA",   desc: t.legendYellow },
       { sigla: "CV",   desc: t.legendRed },
       { sigla: "OVR",  desc: t.legendOVR },
     ],
     goleiro: [
       { sigla: "Def",   desc: t.legendSaves },
-      { sigla: "Def%",  desc: "Taxa de defesas (%)" },
+      ...(full ? [{ sigla: "Def%", desc: "Taxa de defesas (%)" }] : []),
       { sigla: "GS",    desc: t.legendGA2 },
       { sigla: t.siglaPenSaved, desc: t.legendPenSaved },
       { sigla: "OVR",   desc: t.legendOVR },
     ],
   };
-
-  const [filter, setFilter] = useState<FilterTab>("ataque");
-  const [sortCol, setSortCol] = useState<SortCol>("goals");
-  const [asc, setAsc] = useState(false);
-  const [showLegend, setShowLegend] = useState(false);
-  const [competitionFilter, setCompetitionFilter] = useState("");
   const legendRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -530,6 +535,20 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           </select>
         )}
 
+        <button
+          onClick={() => setStatMode((m) => m === "basicas" ? "completas" : "basicas")}
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all duration-200"
+          title={full ? "Mostrar apenas estatísticas básicas" : "Mostrar estatísticas completas (Registro Completo)"}
+          style={{
+            background: full ? "rgba(var(--club-primary-rgb),0.15)" : "rgba(255,255,255,0.05)",
+            color: full ? "var(--club-primary)" : "rgba(255,255,255,0.35)",
+            border: full ? "1px solid rgba(var(--club-primary-rgb),0.25)" : "1px solid rgba(255,255,255,0.07)",
+          }}
+        >
+          <span>{full ? "📊" : "📋"}</span>
+          <span>{full ? "Completas" : "Básicas"}</span>
+        </button>
+
         <div className="relative" ref={legendRef}>
           <button
             onClick={() => setShowLegend((v) => !v)}
@@ -609,7 +628,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label={t.siglaPenMissed} col="penMissed" {...th} title={t.legendPenMissed} accent="#f87171" />
                 <Th label={t.siglaShots}    col="shots"     {...th} title={t.legendShots} />
                 <Th label={t.siglaShotAcc}  col="shotAcc"   {...th} title={t.legendShotAcc}  accent="#fb923c" />
-                <Th label="xG"     col="xg"        {...th} title="Gols esperados (xG)" accent="#a3e635" />
+                {full && <Th label="xG" col="xg" {...th} title="Gols esperados (xG)" accent="#a3e635" />}
                 <Th label="OVR"    col="overall"   {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -620,9 +639,9 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label="Passes" col="passes"    {...th} title={t.legendPasses} />
                 <Th label="Prec%"  col="passAcc"   {...th} title={t.legendPassAcc} />
                 <Th label="PC"     col="keyPasses" {...th} title={t.legendKeyPasses} accent="#a3e635" />
-                <Th label="xA"     col="xa"        {...th} title="Assistências esperadas (xA)" accent="#818cf8" />
+                {full && <Th label="xA" col="xa" {...th} title="Assistências esperadas (xA)" accent="#818cf8" />}
                 <Th label="Drib"   col="dribbles"  {...th} title={t.legendDribbles} accent="#fbbf24" />
-                <Th label="Crz"    col="crosses"   {...th} title="Cruzamentos tentados" />
+                {full && <Th label="Crz" col="crosses" {...th} title="Cruzamentos tentados" />}
                 <Th label="OVR"    col="overall"   {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -631,8 +650,8 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 {ALWAYS_HEADER}
                 <Th label="Rec"  col="recoveries"    {...th} title={t.legendRecoveries} accent="#34d399" />
                 <Th label="Per"  col="losses"         {...th} title={t.legendLosses}     accent="#f87171" />
-                <Th label="Int"  col="interceptions"  {...th} title="Interceptações"      accent="#60a5fa" />
-                <Th label="Tcr"  col="slidingTackles" {...th} title="Disputas no chão"   accent="#a78bfa" />
+                {full && <Th label="Int" col="interceptions"  {...th} title="Interceptações" accent="#60a5fa" />}
+                {full && <Th label="Tcr" col="slidingTackles" {...th} title="Disputas no chão" accent="#a78bfa" />}
                 <Th label="CA"   col="yellow"         {...th} title={t.legendYellow}      accent="#fbbf24" />
                 <Th label="CV"   col="red"            {...th} title={t.legendRed}         accent="#f87171" />
                 <Th label="OVR"  col="overall"        {...th} title={t.legendOVR} />
@@ -641,9 +660,9 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
             {filter === "goleiro" && (
               <tr style={THEAD_BG}>
                 {ALWAYS_HEADER}
-                <Th label="Def"   col="saves"           {...th} title={t.legendSaves}    accent="#34d399" />
-                <Th label="Def%"  col="saveRate"        {...th} title="Taxa de defesas (%)" accent="#a3e635" />
-                <Th label="GS"    col="goalsAgainst"    {...th} title={t.legendGA2}      accent="#f87171" />
+                <Th label="Def"   col="saves"       {...th} title={t.legendSaves} accent="#34d399" />
+                {full && <Th label="Def%" col="saveRate" {...th} title="Taxa de defesas (%)" accent="#a3e635" />}
+                <Th label="GS"    col="goalsAgainst" {...th} title={t.legendGA2} accent="#f87171" />
                 <Th label={t.siglaPenSaved} col="penSaved" {...th} title={t.legendPenSaved} accent="#60a5fa" />
                 <Th label="OVR"   col="overall"         {...th} title={t.legendOVR} />
               </tr>
@@ -756,11 +775,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                           ? <span className="tabular-nums text-xs font-semibold" style={{ color: derived.shotAccuracy >= 50 ? "#34d399" : derived.shotAccuracy >= 35 ? "#fb923c" : "#f87171" }}>{derived.shotAccuracy.toFixed(0)}%</span>
                           : <Dash />}
                       </td>
-                      <td className="px-2 py-2.5 text-center">
-                        {derived.totalXG > 0
-                          ? <span className="tabular-nums text-xs font-semibold" style={{ color: "#a3e635" }}>{derived.totalXG.toFixed(1)}</span>
-                          : <Dash />}
-                      </td>
+                      {full && (
+                        <td className="px-2 py-2.5 text-center">
+                          {derived.totalXG > 0
+                            ? <span className="tabular-nums text-xs font-semibold" style={{ color: "#a3e635" }}>{derived.totalXG.toFixed(1)}</span>
+                            : <Dash />}
+                        </td>
+                      )}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null
                           ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span>
@@ -775,13 +796,15 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPasses} /></td>
                       <td className="px-2 py-2.5 text-center"><PctCell value={derived.passAccuracy} /></td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalKeyPasses} accent="#a3e635" /></td>
-                      <td className="px-2 py-2.5 text-center">
-                        {derived.totalXA > 0
-                          ? <span className="tabular-nums text-xs font-semibold" style={{ color: "#818cf8" }}>{derived.totalXA.toFixed(1)}</span>
-                          : <Dash />}
-                      </td>
+                      {full && (
+                        <td className="px-2 py-2.5 text-center">
+                          {derived.totalXA > 0
+                            ? <span className="tabular-nums text-xs font-semibold" style={{ color: "#818cf8" }}>{derived.totalXA.toFixed(1)}</span>
+                            : <Dash />}
+                        </td>
+                      )}
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalDribblesCompleted} accent="#fbbf24" /></td>
-                      <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalCrosses} /></td>
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalCrosses} /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null
                           ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span>
@@ -794,8 +817,8 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                       {AlwaysCells}
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalBallRecoveries} accent="#34d399" /></td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalBallLosses} accent="#f87171" /></td>
-                      <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalInterceptions} accent="#60a5fa" /></td>
-                      <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSlidingTackles} accent="#a78bfa" /></td>
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalInterceptions} accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSlidingTackles} accent="#a78bfa" /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {stats.yellowCards > 0 ? (
                           <span className="inline-flex items-center gap-1 justify-center" style={{ color: "#fbbf24" }}>
@@ -823,11 +846,11 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                     <>
                       {AlwaysCells}
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSaves} accent="#34d399" /></td>
-                      <td className="px-2 py-2.5 text-center">
-                        {derived.saveRateAvg != null
-                          ? <PctCell value={derived.saveRateAvg} />
-                          : <Dash />}
-                      </td>
+                      {full && (
+                        <td className="px-2 py-2.5 text-center">
+                          {derived.saveRateAvg != null ? <PctCell value={derived.saveRateAvg} /> : <Dash />}
+                        </td>
+                      )}
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalGoalsAgainst} accent="#f87171" /></td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPenaltiesSaved} accent="#60a5fa" /></td>
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
