@@ -500,8 +500,19 @@ export function PWAUpdatePrompt() {
     markSeen(); // ← only here: marks as seen so it won't reappear after update
     setVisible(false);
     setUpdating(true);
-    // Let the animation play through, then trigger the SW reload
-    setTimeout(() => updateServiceWorker(true), 3500);
+
+    // Listen for the new service worker taking control — reload immediately when it does.
+    const doReload = () => window.location.reload();
+    navigator.serviceWorker?.addEventListener("controllerchange", doReload, { once: true });
+
+    // Let the animation play, then tell the SW to skip waiting.
+    // Also schedule a hard reload as fallback in case controllerchange never fires
+    // (e.g. no SW registered in dev, or SW already active).
+    setTimeout(() => {
+      updateServiceWorker(true);
+      // Hard fallback: if controllerchange hasn't fired within 1s after skip, force reload.
+      setTimeout(doReload, 1000);
+    }, 3500);
   };
 
   const handleDismiss = () => {
