@@ -27,6 +27,7 @@ type Lang = "pt" | "en" | "de";
 const PING_KEY = "fc_last_update_ping";
 const POLL_INTERVAL_MS = 60_000;
 const DISMISS_TIMEOUT_MS = 60_000;
+const PING_EXPIRY_MS = 24 * 60 * 60 * 1000; // pop-up expires 24 h after admin triggered it
 
 function getLang(): Lang {
   try {
@@ -64,6 +65,9 @@ export function PWAUpdatePrompt() {
         const data = await res.json() as { timestamp?: number };
         const ts = data.timestamp ?? 0;
         if (ts === 0) return;
+
+        // Ignore if the admin triggered it more than 24 h ago
+        if (Date.now() - ts > PING_EXPIRY_MS) return;
 
         let seen = 0;
         try { seen = Number(localStorage.getItem(PING_KEY) ?? "0"); } catch {}
