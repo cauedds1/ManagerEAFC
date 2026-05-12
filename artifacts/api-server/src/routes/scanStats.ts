@@ -85,27 +85,30 @@ router.post("/api/scan-stats", async (req, res) => {
       )
       .join("\n");
 
-    const prompt = `You are analyzing a screenshot from EA FC (FIFA) player statistics screen.
+    const prompt = `You are analyzing a screenshot from EA FC / FIFA player match statistics screen.
+
+IMPORTANT: The game UI may be in ANY language (English, Portuguese, Spanish, Italian, French, German, Arabic, Japanese, etc.). Match fields by their SEMANTIC MEANING, not by exact text. For example, "Asistencias", "Assistenze", "Assists", "Torvorlagen", "Assistances" all mean the same stat.
 
 STEP 1 — Identify which stats tab is currently visible. Use exactly one of these IDs:
-- "resumo" → Summary tab (general match stats overview)
-- "posse" → Ball Possession tab (dribbles, carries, etc.)
-- "finalizacoes" → Shooting tab (goals, shots, etc.)
-- "passes" → Passing tab (assists, crosses, etc.)
-- "defesa" → Defending tab (tackles, interceptions, etc.)
-- "gl" → Goalkeeper tab (saves, goals conceded, etc.)
-- "outro" → None of the above
+- "resumo" → Summary / Resumen / Riepilogo / Zusammenfassung / Résumé (general overview tab)
+- "posse" → Ball Possession / Posesión / Possesso / Ballbesitz / Possession (dribbles, carries, distance)
+- "finalizacoes" → Shooting / Remates / Tiri / Torschüsse / Tirs (goals, shots on/off target)
+- "passes" → Passing / Pases / Passaggi / Pässe / Passes (assists, key passes, crosses)
+- "defesa" → Defending / Defensa / Difesa / Verteidigung / Défense (tackles, interceptions, clearances)
+- "gl" → Goalkeeper / Portero / Portiere / Torwart / Gardien (saves, goals conceded)
+- "outro" → None of the above / cannot determine
 
-STEP 2 — Extract the PLAYER values (the first numeric column — do NOT use the team average shown in a second column) for each field listed below.
-If a field is not visible in the screenshot, omit it completely.
-Use a dot as decimal separator (e.g. 8,7 → 8.7).
+STEP 2 — Extract the PLAYER values (the first numeric column). If two columns are shown, use the FIRST one (player value), NOT the second (team average).
+- Use dot as decimal separator (e.g. 8,7 → 8.7 or 8.7)
+- Percentages: extract the raw number (e.g. "75%" → 75)
+- If a field is not visible in this screenshot, omit it completely
 
 Expected tab: "${tabLabel}" (ID: "${tabId}")
 
-Fields to extract:
+Fields to extract — label is a hint for semantic matching across languages, key is the identifier to use in output:
 ${fieldList}
 
-Respond with ONLY valid JSON, no markdown, no explanation:
+Respond with ONLY valid JSON, no markdown, no extra text:
 {"detectedTab": "resumo", "fields": [{"key": "fieldKey", "value": 123}]}`;
 
     const { text, provider } = await callGeminiVision(
