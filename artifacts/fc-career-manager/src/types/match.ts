@@ -92,6 +92,14 @@ export interface PlayerMatchStats {
   saves?: number;
   penaltiesSaved?: number;
 
+  // ── Resumo ────────────────────────────────────────────────────────────────
+  assists?: number;
+  foulsCommitted?: number;
+  offsides?: number;
+  minutesPlayed?: number;
+  dividasTotal?: number;
+  dividasTotalWonPct?: number;
+
   // ── Posse de Bola ─────────────────────────────────────────────────────────
   possession?: number;
   dribbles?: number;
@@ -107,12 +115,13 @@ export interface PlayerMatchStats {
   conductionProtectedPct?: number;
   conductionLateralPct?: number;
   conductionAgilePct?: number;
+  /** @deprecated not shown in EA FC stats screen */
   lineBreaks?: number;
 
   // ── Finalizações ──────────────────────────────────────────────────────────
   goalsNoPenalty?: number;
   xGNoPenalty?: number;
-  shotsCut?: number;
+  shotsOnTarget?: number;
   shotsErradas?: number;
   shotsBlocked?: number;
   freeKickGoals?: number;
@@ -122,6 +131,8 @@ export interface PlayerMatchStats {
   shotTypeNormal?: number;
   shotTypeColocada?: number;
   shotTypeHeader?: number;
+  /** @deprecated use shotsOnTarget */
+  shotsCut?: number;
 
   // ── Passes ────────────────────────────────────────────────────────────────
   expectedAssists?: number;
@@ -142,6 +153,8 @@ export interface PlayerMatchStats {
   standingTacklesWon?: number;
   standingTackleWonPct?: number;
   slidingTackles?: number;
+  slidingTackleWonPct?: number;
+  /** @deprecated use slidingTackleWonPct (pct) */
   successfulSlidingTackles?: number;
   interceptions?: number;
   clearances?: number;
@@ -156,6 +169,7 @@ export interface PlayerMatchStats {
 
   // ── GL (Goleiro) ──────────────────────────────────────────────────────────
   shotsFaced?: number;
+  shotsOnTargetFaced?: number;
   accurateSaves?: number;
   goalsConceded?: number;
   saveRatePct?: number;

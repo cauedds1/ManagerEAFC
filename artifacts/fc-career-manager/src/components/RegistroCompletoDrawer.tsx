@@ -63,22 +63,21 @@ function PosseTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: 
   return (
     <div>
       <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Posse de bola" value={stats.possession} onChange={(v) => onUpdate({ possession: v })} isPct />
-      <NumericField label="Conduções" value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
-      <NumericField label="Conduções curtas" value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} />
-      <NumericField label="% Conduções curtas" value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
+      <NumericField label="Posse de bola (%)" value={stats.possession} onChange={(v) => onUpdate({ possession: v })} isPct />
+      <NumericField label="Dribles" value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
+      <NumericField label="Dribles completos" value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} />
+      <NumericField label="Taxa de dribles certos (%)" value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
       <NumericField label="Distância conduzida (km)" value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
-      <NumericField label="Faltas sofridas na condução" value={stats.tacklesLost} onChange={(v) => onUpdate({ tacklesLost: v })} />
+      <NumericField label="Divididas perdidas" value={stats.tacklesLost} onChange={(v) => onUpdate({ tacklesLost: v })} />
       <NumericField label="Escanteios conquistados" value={stats.cornersWon} onChange={(v) => onUpdate({ cornersWon: v })} />
       <NumericField label="Faltas sofridas" value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
       <NumericField label="Pênaltis sofridos" value={stats.penaltiesSuffered} onChange={(v) => onUpdate({ penaltiesSuffered: v })} />
-      <NumericField label="Assistências de condução" value={stats.dribbleAssists} onChange={(v) => onUpdate({ dribbleAssists: v })} />
-      <NumericField label="Linhas quebradas" value={stats.lineBreaks} onChange={(v) => onUpdate({ lineBreaks: v })} />
+      <NumericField label="Assistências de dribles" value={stats.dribbleAssists} onChange={(v) => onUpdate({ dribbleAssists: v })} />
       <SectionTitle>Tipo de Condução</SectionTitle>
-      <NumericField label="% Normal" value={stats.conductionNormalPct} onChange={(v) => onUpdate({ conductionNormalPct: v })} isPct />
-      <NumericField label="% Protegida" value={stats.conductionProtectedPct} onChange={(v) => onUpdate({ conductionProtectedPct: v })} isPct />
-      <NumericField label="% Lateral" value={stats.conductionLateralPct} onChange={(v) => onUpdate({ conductionLateralPct: v })} isPct />
-      <NumericField label="% Ágil" value={stats.conductionAgilePct} onChange={(v) => onUpdate({ conductionAgilePct: v })} isPct />
+      <NumericField label="Condução normal (%)" value={stats.conductionNormalPct} onChange={(v) => onUpdate({ conductionNormalPct: v })} isPct />
+      <NumericField label="Condução com proteção (%)" value={stats.conductionProtectedPct} onChange={(v) => onUpdate({ conductionProtectedPct: v })} isPct />
+      <NumericField label="Condução lateral (%)" value={stats.conductionLateralPct} onChange={(v) => onUpdate({ conductionLateralPct: v })} isPct />
+      <NumericField label="Condução agilidade (%)" value={stats.conductionAgilePct} onChange={(v) => onUpdate({ conductionAgilePct: v })} isPct />
     </div>
   );
 }
@@ -87,16 +86,16 @@ function FinalizacoesTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdat
   return (
     <div>
       <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Finalizações totais" value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
       <NumericField label="Gols (sem pênalti)" value={stats.goalsNoPenalty} onChange={(v) => onUpdate({ goalsNoPenalty: v })} />
-      <NumericField label="xG (sem pênalti)" value={stats.xGNoPenalty} onChange={(v) => onUpdate({ xGNoPenalty: v })} isDecimal />
-      <NumericField label="Cortes" value={stats.shotsCut} onChange={(v) => onUpdate({ shotsCut: v })} />
-      <NumericField label="Finalizações erradas" value={stats.shotsErradas} onChange={(v) => onUpdate({ shotsErradas: v })} />
-      <NumericField label="Finalizações bloqueadas" value={stats.shotsBlocked} onChange={(v) => onUpdate({ shotsBlocked: v })} />
+      <NumericField label="Gols esperados (sem pênalti)" value={stats.xGNoPenalty} onChange={(v) => onUpdate({ xGNoPenalty: v })} isDecimal />
+      <NumericField label="Finalizações" value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
+      <NumericField label="Certas" value={stats.shotsOnTarget} onChange={(v) => onUpdate({ shotsOnTarget: v })} />
+      <NumericField label="Erradas" value={stats.shotsErradas} onChange={(v) => onUpdate({ shotsErradas: v })} />
+      <NumericField label="Bloqueadas" value={stats.shotsBlocked} onChange={(v) => onUpdate({ shotsBlocked: v })} />
+      <NumericField label="Precisão (%)" value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
       <NumericField label="Gols de falta" value={stats.freeKickGoals} onChange={(v) => onUpdate({ freeKickGoals: v })} />
       <NumericField label="Gols de pênalti" value={stats.penaltyGoalsScored} onChange={(v) => onUpdate({ penaltyGoalsScored: v })} />
-      <NumericField label="Gols na disputa de pênaltis" value={stats.penaltyShootoutGoals} onChange={(v) => onUpdate({ penaltyShootoutGoals: v })} />
-      <NumericField label="Assistências de finalização" value={stats.shotAssists} onChange={(v) => onUpdate({ shotAssists: v })} />
+      <NumericField label="Assistências de finalizações" value={stats.shotAssists} onChange={(v) => onUpdate({ shotAssists: v })} />
       <SectionTitle>Tipo de Finalização</SectionTitle>
       <NumericField label="Normal" value={stats.shotTypeNormal} onChange={(v) => onUpdate({ shotTypeNormal: v })} />
       <NumericField label="Colocada" value={stats.shotTypeColocada} onChange={(v) => onUpdate({ shotTypeColocada: v })} />
@@ -109,22 +108,23 @@ function PassesTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p:
   return (
     <div>
       <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Passes" value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
-      <NumericField label="% Precisão de passes" value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
-      <NumericField label="Passes-chave" value={stats.keyPasses} onChange={(v) => onUpdate({ keyPasses: v })} />
-      <NumericField label="xA (assistências esperadas)" value={stats.expectedAssists} onChange={(v) => onUpdate({ expectedAssists: v })} isDecimal />
+      <NumericField label="Assistências" value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
+      <NumericField label="Assistências esperadas" value={stats.expectedAssists} onChange={(v) => onUpdate({ expectedAssists: v })} isDecimal />
       <NumericField label="Pré-assistências" value={stats.preAssists} onChange={(v) => onUpdate({ preAssists: v })} />
-      <NumericField label="Passes com dribles" value={stats.passesWithDribbles} onChange={(v) => onUpdate({ passesWithDribbles: v })} />
-      <NumericField label="Passes curtos" value={stats.shortPasses} onChange={(v) => onUpdate({ shortPasses: v })} />
-      <NumericField label="Passes interceptados" value={stats.interceptedPasses} onChange={(v) => onUpdate({ interceptedPasses: v })} />
-      <NumericField label="Passes em profundidade" value={stats.forwardPasses} onChange={(v) => onUpdate({ forwardPasses: v })} />
+      <NumericField label="Passes importantes" value={stats.keyPasses} onChange={(v) => onUpdate({ keyPasses: v })} />
+      <NumericField label="Superações com passes" value={stats.passesWithDribbles} onChange={(v) => onUpdate({ passesWithDribbles: v })} />
+      <NumericField label="Passes" value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
+      <NumericField label="Certos" value={stats.shortPasses} onChange={(v) => onUpdate({ shortPasses: v })} />
+      <NumericField label="Interceptados" value={stats.interceptedPasses} onChange={(v) => onUpdate({ interceptedPasses: v })} />
+      <NumericField label="Precisão no passe (%)" value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
+      <NumericField label="Para impedimento" value={stats.forwardPasses} onChange={(v) => onUpdate({ forwardPasses: v })} />
       <SectionTitle>Cruzamentos</SectionTitle>
       <NumericField label="Tentativas de cruzamento" value={stats.crossAttempts} onChange={(v) => onUpdate({ crossAttempts: v })} />
       <NumericField label="Cruzamentos certos" value={stats.successfulCrosses} onChange={(v) => onUpdate({ successfulCrosses: v })} />
       <NumericField label="Cruzamentos bloqueados" value={stats.blockedCrosses} onChange={(v) => onUpdate({ blockedCrosses: v })} />
-      <NumericField label="% Precisão de cruzamentos" value={stats.crossAccuracyPct} onChange={(v) => onUpdate({ crossAccuracyPct: v })} isPct />
+      <NumericField label="Precisão de cruzamentos certos (%)" value={stats.crossAccuracyPct} onChange={(v) => onUpdate({ crossAccuracyPct: v })} isPct />
       <SectionTitle>Sob Pressão</SectionTitle>
-      <NumericField label="Passes sob pressão" value={stats.passesUnderPressure} onChange={(v) => onUpdate({ passesUnderPressure: v })} />
+      <NumericField label="Total de passes sob pressão" value={stats.passesUnderPressure} onChange={(v) => onUpdate({ passesUnderPressure: v })} />
       <NumericField label="Passes certos sob pressão" value={stats.accuratePassesUnderPressure} onChange={(v) => onUpdate({ accuratePassesUnderPressure: v })} />
     </div>
   );
@@ -133,27 +133,25 @@ function PassesTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p:
 function DefesaTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
   return (
     <div>
-      <SectionTitle>Bola</SectionTitle>
-      <NumericField label="Recuperações de bola" value={stats.ballRecoveries} onChange={(v) => onUpdate({ ballRecoveries: v })} />
-      <NumericField label="Perdas de bola" value={stats.ballLosses} onChange={(v) => onUpdate({ ballLosses: v })} />
-      <NumericField label="Interceptações" value={stats.interceptions} onChange={(v) => onUpdate({ interceptions: v })} />
-      <NumericField label="Cortes / afastamentos" value={stats.clearances} onChange={(v) => onUpdate({ clearances: v })} />
-      <NumericField label="Bloqueios defensivos" value={stats.defensiveBlocks} onChange={(v) => onUpdate({ defensiveBlocks: v })} />
-      <NumericField label="Impedimentos forçados" value={stats.forcedOffsides} onChange={(v) => onUpdate({ forcedOffsides: v })} />
       <SectionTitle>Disputas em Pé</SectionTitle>
-      <NumericField label="Disputas em pé" value={stats.standingTackles} onChange={(v) => onUpdate({ standingTackles: v })} />
-      <NumericField label="Disputas em pé ganhas" value={stats.standingTacklesWon} onChange={(v) => onUpdate({ standingTacklesWon: v })} />
-      <NumericField label="% Disputas em pé ganhas" value={stats.standingTackleWonPct} onChange={(v) => onUpdate({ standingTackleWonPct: v })} isPct />
-      <SectionTitle>Disputas no Chão</SectionTitle>
-      <NumericField label="Disputas no chão" value={stats.slidingTackles} onChange={(v) => onUpdate({ slidingTackles: v })} />
-      <NumericField label="Disputas no chão ganhas" value={stats.successfulSlidingTackles} onChange={(v) => onUpdate({ successfulSlidingTackles: v })} />
+      <NumericField label="Divididas em pé" value={stats.standingTackles} onChange={(v) => onUpdate({ standingTackles: v })} />
+      <NumericField label="Divididas em pé vencidas" value={stats.standingTacklesWon} onChange={(v) => onUpdate({ standingTacklesWon: v })} />
+      <NumericField label="Taxa de divididas em pé vencidas (%)" value={stats.standingTackleWonPct} onChange={(v) => onUpdate({ standingTackleWonPct: v })} isPct />
+      <SectionTitle>Carrinhos</SectionTitle>
+      <NumericField label="Carrinhos" value={stats.slidingTackles} onChange={(v) => onUpdate({ slidingTackles: v })} />
+      <NumericField label="Taxa de carrinhos certos (%)" value={stats.slidingTackleWonPct} onChange={(v) => onUpdate({ slidingTackleWonPct: v })} isPct />
+      <SectionTitle>Outras</SectionTitle>
+      <NumericField label="Interceptações" value={stats.interceptions} onChange={(v) => onUpdate({ interceptions: v })} />
+      <NumericField label="Bloqueios" value={stats.defensiveBlocks} onChange={(v) => onUpdate({ defensiveBlocks: v })} />
+      <NumericField label="Afastadas" value={stats.clearances} onChange={(v) => onUpdate({ clearances: v })} />
+      <NumericField label="Impedimentos provocados" value={stats.forcedOffsides} onChange={(v) => onUpdate({ forcedOffsides: v })} />
       <SectionTitle>Duelos</SectionTitle>
-      <NumericField label="Disputas ofensivas" value={stats.attackDuels} onChange={(v) => onUpdate({ attackDuels: v })} />
-      <NumericField label="Disputas ofensivas ganhas" value={stats.attackDuelsWon} onChange={(v) => onUpdate({ attackDuelsWon: v })} />
-      <NumericField label="% Disputas ofensivas ganhas" value={stats.attackDuelWonPct} onChange={(v) => onUpdate({ attackDuelWonPct: v })} isPct />
-      <NumericField label="Disputas defensivas" value={stats.defenseDuels} onChange={(v) => onUpdate({ defenseDuels: v })} />
-      <NumericField label="Disputas defensivas ganhas" value={stats.defenseDuelsWon} onChange={(v) => onUpdate({ defenseDuelsWon: v })} />
-      <NumericField label="% Disputas defensivas ganhas" value={stats.defenseDuelWonPct} onChange={(v) => onUpdate({ defenseDuelWonPct: v })} isPct />
+      <NumericField label="Disputas no ataque" value={stats.attackDuels} onChange={(v) => onUpdate({ attackDuels: v })} />
+      <NumericField label="Disputas no ataque vencidas" value={stats.attackDuelsWon} onChange={(v) => onUpdate({ attackDuelsWon: v })} />
+      <NumericField label="Taxa de disputas no ataque vencidas (%)" value={stats.attackDuelWonPct} onChange={(v) => onUpdate({ attackDuelWonPct: v })} isPct />
+      <NumericField label="Disputas na defesa" value={stats.defenseDuels} onChange={(v) => onUpdate({ defenseDuels: v })} />
+      <NumericField label="Disputas na defesa vencidas" value={stats.defenseDuelsWon} onChange={(v) => onUpdate({ defenseDuelsWon: v })} />
+      <NumericField label="Taxa de disputas na defesa vencidas (%)" value={stats.defenseDuelWonPct} onChange={(v) => onUpdate({ defenseDuelWonPct: v })} isPct />
     </div>
   );
 }
@@ -162,20 +160,22 @@ function GLTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Par
   return (
     <div>
       <SectionTitle>Geral</SectionTitle>
-      <NumericField label="Finalizações sofridas" value={stats.shotsFaced} onChange={(v) => onUpdate({ shotsFaced: v })} />
+      <NumericField label="Finalizações contra" value={stats.shotsFaced} onChange={(v) => onUpdate({ shotsFaced: v })} />
+      <NumericField label="Finalizações certas" value={stats.shotsOnTargetFaced} onChange={(v) => onUpdate({ shotsOnTargetFaced: v })} />
       <NumericField label="Defesas" value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} />
       <NumericField label="Gols sofridos" value={stats.goalsConceded} onChange={(v) => onUpdate({ goalsConceded: v })} />
-      <NumericField label="% Defesas" value={stats.saveRatePct} onChange={(v) => onUpdate({ saveRatePct: v })} isPct />
-      <NumericField label="Defesas com soco" value={stats.punchSaves} onChange={(v) => onUpdate({ punchSaves: v })} />
-      <NumericField label="Defesas avançadas" value={stats.rushSaves} onChange={(v) => onUpdate({ rushSaves: v })} />
+      <NumericField label="Taxa de defesas (%)" value={stats.saveRatePct} onChange={(v) => onUpdate({ saveRatePct: v })} isPct />
+      <NumericField label="Defesas de soco" value={stats.punchSaves} onChange={(v) => onUpdate({ punchSaves: v })} />
+      <NumericField label="Defesas em saídas do gol" value={stats.rushSaves} onChange={(v) => onUpdate({ rushSaves: v })} />
       <SectionTitle>Pênaltis</SectionTitle>
-      <NumericField label="Gols de pênalti sofridos" value={stats.penaltyGoalsConceded} onChange={(v) => onUpdate({ penaltyGoalsConceded: v })} />
-      <NumericField label="Defesas na disputa" value={stats.penaltyShootoutSaves} onChange={(v) => onUpdate({ penaltyShootoutSaves: v })} />
-      <NumericField label="Gols na disputa" value={stats.penaltyShootoutGoalsConceded} onChange={(v) => onUpdate({ penaltyShootoutGoalsConceded: v })} />
+      <NumericField label="Pênaltis defendidos" value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} />
+      <NumericField label="Gols sofridos de pênalti" value={stats.penaltyGoalsConceded} onChange={(v) => onUpdate({ penaltyGoalsConceded: v })} />
+      <NumericField label="Defesas na disputa de pênaltis" value={stats.penaltyShootoutSaves} onChange={(v) => onUpdate({ penaltyShootoutSaves: v })} />
+      <NumericField label="Gols sofridos na disputa de pênalti" value={stats.penaltyShootoutGoalsConceded} onChange={(v) => onUpdate({ penaltyShootoutGoalsConceded: v })} />
       <SectionTitle>Outras</SectionTitle>
-      <NumericField label="Socos / afastamentos" value={stats.punchClearances} onChange={(v) => onUpdate({ punchClearances: v })} />
-      <NumericField label="Cruzamentos pegados" value={stats.crossesCaught} onChange={(v) => onUpdate({ crossesCaught: v })} />
-      <SectionTitle>Tipo de Defesa</SectionTitle>
+      <NumericField label="Afastar de soco" value={stats.punchClearances} onChange={(v) => onUpdate({ punchClearances: v })} />
+      <NumericField label="Agarrar cruzamento" value={stats.crossesCaught} onChange={(v) => onUpdate({ crossesCaught: v })} />
+      <SectionTitle>Tipo de Finalização Defendida</SectionTitle>
       <NumericField label="Normal" value={stats.savedTypeNormal} onChange={(v) => onUpdate({ savedTypeNormal: v })} />
       <NumericField label="Colocada" value={stats.savedTypeColocada} onChange={(v) => onUpdate({ savedTypeColocada: v })} />
       <NumericField label="Cabeçada" value={stats.savedTypeHeader} onChange={(v) => onUpdate({ savedTypeHeader: v })} />
