@@ -18,6 +18,7 @@ import lemonRouter from "./lemon";
 import leaguesRouter from "./leagues";
 import communityRouter from "./community";
 import communityAdminRouter from "./communityAdmin";
+import scanStatsRouter from "./scanStats";
 
 
 const router: IRouter = Router();
@@ -41,6 +42,7 @@ router.use(portalsRouter);
 router.use(leaguesRouter);
 router.use(communityRouter);
 router.use(communityAdminRouter);
+router.use(scanStatsRouter);
 
 
 export default router;

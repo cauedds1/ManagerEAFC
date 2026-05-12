@@ -20,6 +20,7 @@ interface Props {
 
 type ScanPhase = "camera" | "processing" | "review";
 type AutoScanStatus = "idle" | "scanning" | "found" | "error";
+type ProcessingMode = "ocr" | "ai";
 
 interface ScannedField {
   field: FieldDef;
@@ -118,6 +119,37 @@ function preprocessForUpload(img: HTMLImageElement): HTMLCanvasElement {
   return canvas;
 }
 
+async function runAiOcr(base64: string, mimeType: string, tab: TabConfig): Promise<TabResult & { provider?: string }> {
+  const response = await fetch("/api/scan-stats", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      image: base64,
+      mimeType,
+      tabId: tab.id,
+      tabLabel: tab.label,
+      fields: tab.fields,
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ error: `Erro ${response.status}` }));
+    throw new Error((err as { error?: string }).error ?? `Erro ${response.status}`);
+  }
+
+  const data = await response.json() as { fields: { key: string; value: number }[]; provider: string };
+
+  const fields: ScannedField[] = (data.fields || [])
+    .map((f) => {
+      const fieldDef = tab.fields.find((fd) => fd.key === f.key);
+      if (!fieldDef) return null;
+      return { field: fieldDef, value: f.value, uncertain: false } as ScannedField;
+    })
+    .filter(Boolean) as ScannedField[];
+
+  return { tab, fields, raw: "", provider: data.provider };
+}
+
 async function runOcr(canvas: HTMLCanvasElement, tab: TabConfig): Promise<TabResult> {
   const Tesseract = await loadTesseract();
   const { data } = await Tesseract.recognize(canvas, "por+eng", { logger: () => {} });
@@ -164,6 +196,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   const [phase, setPhase] = useState<ScanPhase>("camera");
   const [results, setResults] = useState<TabResult[]>([]);
   const [processing, setProcessing] = useState(false);
+  const [processingMode, setProcessingMode] = useState<ProcessingMode>("ocr");
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [editableResults, setEditableResults] = useState<TabResult[]>([]);
   const [confirmed, setConfirmed] = useState(false);
@@ -304,43 +337,46 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     };
   }, [phase, videoReady, tabIdx, tabs]);
 
-  // Manual capture (immediate, no countdown)
+  const applyTabResult = useCallback(async (tabResult: TabResult) => {
+    setResults((prev) => {
+      const next = [...prev];
+      const idx = next.findIndex((r) => r.tab.id === tabResult.tab.id);
+      if (idx >= 0) next[idx] = tabResult; else next.push(tabResult);
+      return next;
+    });
+    setEditableResults((prev) => {
+      const combined = [...prev];
+      const idx = combined.findIndex((r) => r.tab.id === tabResult.tab.id);
+      if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
+      return combined;
+    });
+    if (tabIdx === tabs.length - 1) {
+      setPhase("review");
+    } else {
+      setTabIdx((i) => i + 1);
+      setPhase("camera");
+      await startCamera();
+    }
+  }, [tabIdx, tabs.length, startCamera]);
+
+  // Manual capture with Tesseract (free, offline)
   const handleCapture = useCallback(async () => {
     if (!videoRef.current || processing) return;
     if (videoRef.current.videoWidth === 0) {
       setCameraError("A câmera ainda não está pronta. Aguarde um instante.");
       return;
     }
-    // Cancel pending auto-scan
     if (autoScanTimerRef.current) { clearTimeout(autoScanTimerRef.current); autoScanTimerRef.current = null; }
     isAutoScanningRef.current = false;
 
     setProcessing(true);
+    setProcessingMode("ocr");
     setPhase("processing");
     stopCamera();
     try {
       const canvas = preprocessForCamera(videoRef.current);
       const tabResult = await runOcr(canvas, currentTab);
-      // Use same logic as applyAutoResult but trigger restart for non-last tabs
-      setResults((prev) => {
-        const next = [...prev];
-        const idx = next.findIndex((r) => r.tab.id === currentTab.id);
-        if (idx >= 0) next[idx] = tabResult; else next.push(tabResult);
-        return next;
-      });
-      setEditableResults((prev) => {
-        const combined = [...prev];
-        const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
-        if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
-        return combined;
-      });
-      if (isLastTab) {
-        setPhase("review");
-      } else {
-        setTabIdx((i) => i + 1);
-        setPhase("camera");
-        await startCamera();
-      }
+      await applyTabResult(tabResult);
     } catch {
       setCameraError("Erro ao processar a imagem. Tente novamente.");
       setPhase("camera");
@@ -348,7 +384,39 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     } finally {
       setProcessing(false);
     }
-  }, [currentTab, isLastTab, processing, startCamera, stopCamera]);
+  }, [currentTab, processing, startCamera, stopCamera, applyTabResult]);
+
+  // Manual capture with Gemini AI (more accurate, uses API)
+  const handleAiCapture = useCallback(async () => {
+    if (!videoRef.current || processing) return;
+    if (videoRef.current.videoWidth === 0) {
+      setCameraError("A câmera ainda não está pronta. Aguarde um instante.");
+      return;
+    }
+    if (autoScanTimerRef.current) { clearTimeout(autoScanTimerRef.current); autoScanTimerRef.current = null; }
+    isAutoScanningRef.current = false;
+
+    setProcessing(true);
+    setProcessingMode("ai");
+    setPhase("processing");
+    stopCamera();
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      canvas.getContext("2d")!.drawImage(videoRef.current, 0, 0);
+      const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+      const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
+      await applyTabResult(tabResult);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao processar com IA.";
+      setCameraError(msg + " Tente novamente.");
+      setPhase("camera");
+      await startCamera();
+    } finally {
+      setProcessing(false);
+    }
+  }, [currentTab, processing, startCamera, stopCamera, applyTabResult]);
 
   const handleUploadClick = useCallback(() => fileInputRef.current?.click(), []);
 
@@ -361,39 +429,26 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       setPhase("processing");
       stopCamera();
       try {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        await new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error("Falha ao carregar imagem"));
-          img.src = url;
-        });
-        const canvas = preprocessForUpload(img);
-        URL.revokeObjectURL(url);
-        const tabResult = await runOcr(canvas, currentTab);
-        setResults((prev) => {
-          const next = [...prev];
-          const idx = next.findIndex((r) => r.tab.id === currentTab.id);
-          if (idx >= 0) next[idx] = tabResult; else next.push(tabResult);
-          return next;
-        });
-        setEditableResults((prev) => {
-          const combined = [...prev];
-          const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
-          if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
-          return combined;
-        });
-        if (isLastTab) { setPhase("review"); }
-        else { setTabIdx((i) => i + 1); setPhase("camera"); await startCamera(); }
-      } catch {
-        setCameraError("Erro ao processar a imagem. Tente novamente.");
-        setPhase("camera");
-        await startCamera();
-      } finally {
-        setProcessing(false);
-      }
-    },
-    [currentTab, isLastTab, stopCamera, startCamera],
+        setProcessingMode("ai");
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve((reader.result as string).split(",")[1]);
+        reader.onerror = () => reject(new Error("Falha ao ler arquivo"));
+        reader.readAsDataURL(file);
+      });
+      const mimeType = file.type || "image/jpeg";
+      const tabResult = await runAiOcr(base64, mimeType, currentTab);
+      await applyTabResult(tabResult);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao processar com IA.";
+      setCameraError(msg + " Tente novamente.");
+      setPhase("camera");
+      await startCamera();
+    } finally {
+      setProcessing(false);
+    }
+  },
+  [currentTab, stopCamera, startCamera, applyTabResult],
   );
 
   const handleSkipTab = useCallback(async () => {
@@ -568,20 +623,31 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
           </div>
 
           {/* Bottom bar */}
-          <div className="flex items-center gap-2 px-4 py-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-            <button onClick={handleSkipTab} className="py-2.5 px-3 rounded-xl font-semibold text-xs" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}>
-              Pular
-            </button>
-            <button onClick={handleUploadClick} className="py-2.5 px-3 rounded-xl font-semibold text-xs" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}>
-              🖼️ Print
-            </button>
+          <div className="flex flex-col gap-1.5 px-4 py-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+            <div className="flex items-center gap-2">
+              <button onClick={handleSkipTab} className="py-2.5 px-3 rounded-xl font-semibold text-xs" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}>
+                Pular
+              </button>
+              <button onClick={handleUploadClick} className="py-2.5 px-3 rounded-xl font-semibold text-xs" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)" }}>
+                🖼️ Print
+              </button>
+              <button
+                onClick={handleCapture}
+                disabled={!videoReady || processing}
+                className="flex-1 py-2.5 rounded-xl font-semibold text-xs transition-all disabled:opacity-40"
+                style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.1)" }}
+              >
+                📸 OCR
+              </button>
+            </div>
             <button
-              onClick={handleCapture}
-              disabled={!videoReady}
-              className="flex-1 py-2.5 rounded-xl font-bold text-sm transition-all disabled:opacity-40"
+              onClick={handleAiCapture}
+              disabled={!videoReady || processing}
+              className="w-full py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-40 flex items-center justify-center gap-2"
               style={{ background: "var(--club-primary)", color: "#fff" }}
             >
-              📸 Capturar agora
+              <span>✨</span>
+              <span>Ler com IA (Gemini)</span>
             </button>
           </div>
         </div>
@@ -593,14 +659,24 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
           <div className="relative w-16 h-16">
             <div className="absolute inset-0 rounded-full border-2 border-white/10" />
             <div className="absolute inset-0 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: "var(--club-primary) transparent transparent transparent" }} />
-            <span className="absolute inset-0 flex items-center justify-center text-2xl">🔍</span>
+            <span className="absolute inset-0 flex items-center justify-center text-2xl">
+              {processingMode === "ai" ? "✨" : "🔍"}
+            </span>
           </div>
           <div>
-            <p className="text-white font-bold text-lg mb-1">Lendo estatísticas…</p>
+            <p className="text-white font-bold text-lg mb-1">
+              {processingMode === "ai" ? "Lendo com IA…" : "Lendo estatísticas…"}
+            </p>
             <p className="text-white/40 text-sm">Aba: {currentTab.label}</p>
           </div>
           <div className="rounded-xl px-4 py-3 text-xs text-left w-full max-w-xs" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <p className="text-white/30 leading-relaxed">O OCR pode levar alguns segundos dependendo da qualidade da imagem.</p>
+            {processingMode === "ai" ? (
+              <p className="text-white/30 leading-relaxed">
+                O Gemini está analisando a imagem e extraindo os dados do jogador. Aguarde alguns segundos.
+              </p>
+            ) : (
+              <p className="text-white/30 leading-relaxed">O OCR pode levar alguns segundos dependendo da qualidade da imagem.</p>
+            )}
           </div>
         </div>
       )}
