@@ -95,6 +95,7 @@ export interface AutoNewsContext {
   fanMoodScore?: number;
   fanMoodLabel?: string;
   onNewPost?: (post: NewsPost) => void;
+  onError?: (message: string) => void;
 }
 
 const MAX_POSTS_PER_MATCH = 1;
@@ -157,7 +158,7 @@ export async function runAutoNews(
   ctx: AutoNewsContext,
 ): Promise<void> {
   try {
-    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
+    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost, onError } = ctx;
 
     const seasonPlayerStats = getAllPlayerStats(seasonId);
     const customPortals = await fetchPortals(careerId);
@@ -264,6 +265,13 @@ export async function runAutoNews(
         if (!res.ok) {
           const errBody = await res.text().catch(() => "(sem body)");
           console.error(`[autoNews] Falha HTTP ${res.status} ao gerar notícia para evento "${event.key}":`, errBody);
+          if (res.status === 401) {
+            onError?.("Motor de notícias: sessão expirada. Faça login novamente.");
+          } else if (res.status === 403) {
+            onError?.("Motor de notícias: limite de gerações atingido.");
+          } else {
+            onError?.(`Motor de notícias: falha ao gerar notícia (${res.status}). Tente salvar a próxima partida.`);
+          }
           continue;
         }
 

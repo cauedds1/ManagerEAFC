@@ -307,13 +307,13 @@ export function StatScanner({
     }
     setProcessing(true);
     setPhase("processing");
-    stopCamera();
     try {
       const canvas = document.createElement("canvas");
       canvas.width = videoRef.current.videoWidth;
       canvas.height = videoRef.current.videoHeight;
       canvas.getContext("2d")!.drawImage(videoRef.current, 0, 0);
       const base64 = canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+      stopCamera();
       const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
 
       if (tabResult.tabMismatch && tabResult.detectedTab) {

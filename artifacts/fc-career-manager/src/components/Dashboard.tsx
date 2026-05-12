@@ -1775,6 +1775,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         fanMoodScore: newMoodScore,
         fanMoodLabel: `${moodInfo.emoji} ${moodInfo.label}`,
         onNewPost: handleNewPost,
+        onError: (msg) => addToast({ type: "error", title: "Notícias automáticas", preview: msg }),
       });
     }
 

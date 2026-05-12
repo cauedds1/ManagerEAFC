@@ -3,7 +3,7 @@ import { playNotificationSound } from "@/lib/notificationSound";
 
 export interface ToastItem {
   id: string;
-  type: "diretoria" | "noticias";
+  type: "diretoria" | "noticias" | "error";
   title: string;
   preview: string;
 }
@@ -25,7 +25,7 @@ function SingleToast({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    playNotificationSound(toast.type);
+    if (toast.type !== "error") playNotificationSound(toast.type);
     timerRef.current = setTimeout(() => onDismiss(toast.id), AUTO_DISMISS_MS);
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -33,6 +33,7 @@ function SingleToast({
   }, [toast.id, onDismiss]);
 
   const isDiretoria = toast.type === "diretoria";
+  const isError = toast.type === "error";
 
   return (
     <div
@@ -41,6 +42,8 @@ function SingleToast({
         background: "rgba(18,20,28,0.97)",
         border: isDiretoria
           ? "1px solid rgba(var(--club-primary-rgb),0.35)"
+          : isError
+          ? "1px solid rgba(239,68,68,0.4)"
           : "1px solid rgba(255,255,255,0.1)",
         backdropFilter: "blur(12px)",
         minWidth: "260px",
@@ -53,6 +56,8 @@ function SingleToast({
         style={{
           background: isDiretoria
             ? "rgba(var(--club-primary-rgb),0.18)"
+            : isError
+            ? "rgba(239,68,68,0.12)"
             : "rgba(255,255,255,0.06)",
         }}
       >
@@ -69,6 +74,21 @@ function SingleToast({
               strokeLinecap="round"
               strokeLinejoin="round"
               d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+            />
+          </svg>
+        ) : isError ? (
+          <svg
+            className="w-4 h-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+            style={{ color: "rgb(239,68,68)" }}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
             />
           </svg>
         ) : (
@@ -91,7 +111,13 @@ function SingleToast({
       <div className="flex-1 min-w-0">
         <p
           className="text-xs font-bold truncate"
-          style={{ color: isDiretoria ? "var(--club-primary)" : "rgba(255,255,255,0.7)" }}
+          style={{
+            color: isDiretoria
+              ? "var(--club-primary)"
+              : isError
+              ? "rgb(239,68,68)"
+              : "rgba(255,255,255,0.7)",
+          }}
         >
           {toast.title}
         </p>
