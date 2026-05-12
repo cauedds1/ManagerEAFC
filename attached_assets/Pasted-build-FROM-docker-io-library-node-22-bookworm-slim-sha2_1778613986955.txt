@@ -1,0 +1,139 @@
+build
+FROM docker.io/library/node:22-bookworm-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e
+328ms
+scheduling build on Metal builder "builder-azwfpu"
+unpacking archive
+183.8 MB
+1.9s
+
+internal
+load build definition from Dockerfile
+1ms
+
+internal
+load metadata for docker.io/library/node:22-slim
+473ms
+
+internal
+load metadata for docker.io/library/node:22
+879ms
+
+internal
+load .dockerignore
+0ms
+uploading snapshot
+173.4 MB
+4.3s
+
+internal
+load build context
+0ms
+
+builder
+FROM docker.io/library/node:22@sha256:62e4daa6819762bbd3072af77cc282ab72c631c4aed30dd7980192babaf385b3
+766ms
+
+runtime
+FROM docker.io/library/node:22-slim@sha256:9f6d5975c7dca860947d3915877f85607946403fc55349f39b4bc3688448bb6e
+871ms
+
+builder
+COPY tsconfig.json tsconfig.base.json ./ cached
+0ms
+
+builder
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./ cached
+0ms
+
+builder
+RUN npm install -g pnpm@10.26.1 cached
+0ms
+
+builder
+WORKDIR /app cached
+0ms
+
+builder
+COPY artifacts/api-server/ ./artifacts/api-server/ cached
+0ms
+
+builder
+COPY lib/ ./lib/ cached
+0ms
+
+builder
+COPY artifacts/fc-career-manager/ ./artifacts/fc-career-manager/
+11s
+
+builder
+COPY artifacts/admin-panel/ ./artifacts/admin-panel/
+2s
+
+builder
+RUN pnpm install --frozen-lockfile
+21s
+Done in 8.9s using pnpm v10.26.1
+
+builder
+RUN BASE_PATH=/ pnpm --filter @workspace/fc-career-manager run build
+24s
+> @workspace/fc-career-manager@0.0.0 build /app/artifacts/fc-career-manager
+> vite build --config vite.config.ts
+vite v7.3.1 building client environment for production...
+transforming...
+[plugin vite:esbuild] src/lib/footballApiMap.ts: Duplicate key "Venezia FC" in object literal
+277 |    "Hellas Verona":               "Hellas Verona",
+278 |    "US Lecce":                    "US Lecce",
+279 |    "Venezia FC":                  "Venezia FC",
+    |    ^
+280 |    "Como 1907":                   "Como 1907",
+281 |    "AC Monza":                    "AC Monza",
+[plugin vite:esbuild] src/lib/footballApiMap.ts: Duplicate key "AC Monza" in object literal
+279 |    "Venezia FC":                  "Venezia FC",
+280 |    "Como 1907":                   "Como 1907",
+281 |    "AC Monza":                    "AC Monza",
+    |    ^
+282 |    "US Salernitana 1919":         "US Salernitana",
+283 |    "Parma Calcio 1913":           "Parma Calcio 1913",
+✓ 37 modules transformed.
+PWA v0.21.1
+mode      generateSW
+precache  6 entries (0.00 KiB)
+files generated
+  dist/public/sw.js
+  dist/public/workbox-62be624e.js
+warnings
+  One of the glob patterns doesn't match any files. Please remove or fix the following: {
+  "globDirectory": "/app/artifacts/fc-career-manager/dist/public",
+  "globPattern": "**/*.{js,css,html,svg,png,jpg,jpeg,ico,woff,woff2}",
+  "globIgnores": [
+    "**/node_modules/**/*",
+    "sw.js",
+    "workbox-*.js"
+  ]
+}
+✗ Build failed in 4.98s
+error during build:
+[vite-plugin-pwa:build] [plugin vite-plugin-pwa:build] There was an error during the build:
+  [vite]: Rollup failed to resolve import "workbox-window" from "/@vite-plugin-pwa/virtual:pwa-register/react".
+This is most likely unintended because it can break your application at runtime.
+If you do want to externalize this module explicitly add it to
+`build.rollupOptions.external`
+Additionally, handling the error in the 'buildEnd' hook caused the following error:
+
+  [vite]: Rollup failed to resolve import "workbox-window" from "/@vite-plugin-pwa/virtual:pwa-register/react".
+This is most likely unintended because it can break your application at runtime.
+If you do want to externalize this module explicitly add it to
+`build.rollupOptions.external`
+    at getRollupError (file:///app/node_modules/.pnpm/rollup@4.59.0/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at file:///app/node_modules/.pnpm/rollup@4.59.0/node_modules/rollup/dist/es/shared/node-entry.js:23467:39
+    at async catchUnfinishedHookActions (file:///app/node_modules/.pnpm/rollup@4.59.0/node_modules/rollup/dist/es/shared/node-entry.js:22925:16)
+    at async rollupInternal (file:///app/node_modules/.pnpm/rollup@4.59.0/node_modules/rollup/dist/es/shared/node-entry.js:23450:5)
+    at async buildEnvironment (file:///app/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_lightningcss@1.31.1_terser@5.46.2_tsx@4.21.0_yaml@2.8.2/node_modules/vite/dist/node/chunks/config.js:33541:12)
+    at async Object.build (file:///app/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_lightningcss@1.31.1_terser@5.46.2_tsx@4.21.0_yaml@2.8.2/node_modules/vite/dist/node/chunks/config.js:33900:19)
+    at async Object.buildApp (file:///app/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_lightningcss@1.31.1_terser@5.46.2_tsx@4.21.0_yaml@2.8.2/node_modules/vite/dist/node/chunks/config.js:33897:153)
+    at async CAC.<anonymous> (file:///app/node_modules/.pnpm/vite@7.3.1_@types+node@25.3.5_jiti@2.6.1_lightningcss@1.31.1_terser@5.46.2_tsx@4.21.0_yaml@2.8.2/node_modules/vite/dist/node/cli.js:629:3)
+/app/artifacts/fc-career-manager:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @workspace/fc-career-manager@0.0.0 build: `vite build --config vite.config.ts`
+Exit status 1
+Build Failed: build daemon returned an error < failed to solve: process "/bin/sh -c BASE_PATH=/ pnpm --filter @workspace/fc-career-manager run build" did not complete successfully: exit code: 1 >
