@@ -42,6 +42,7 @@ export function PWAUpdatePrompt() {
   const [lang] = useState<Lang>(getLang);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingTsRef = useRef<number>(0);
 
   const { updateServiceWorker } = useRegisterSW({
     onNeedRefresh() {
@@ -73,7 +74,10 @@ export function PWAUpdatePrompt() {
         try { seen = Number(localStorage.getItem(PING_KEY) ?? "0"); } catch {}
 
         if (ts > seen) {
-          try { localStorage.setItem(PING_KEY, String(ts)); } catch {}
+          // Store the pending timestamp — saved to localStorage only when
+          // the user explicitly dismisses or updates. This ensures the popup
+          // re-appears if the app was in the background and the user missed it.
+          pendingTsRef.current = ts;
           show();
         }
       } catch {}
@@ -81,8 +85,16 @@ export function PWAUpdatePrompt() {
 
     checkPing();
     pollRef.current = setInterval(checkPing, POLL_INTERVAL_MS);
+
+    // Re-check when the user returns to the app (e.g. from background)
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") checkPing();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 
@@ -92,12 +104,20 @@ export function PWAUpdatePrompt() {
 
   const t = LABELS[lang];
 
+  function markSeen() {
+    if (pendingTsRef.current > 0) {
+      try { localStorage.setItem(PING_KEY, String(pendingTsRef.current)); } catch {}
+    }
+  }
+
   const handleUpdate = () => {
+    markSeen();
     setVisible(false);
     updateServiceWorker(true);
   };
 
   const handleDismiss = () => {
+    markSeen();
     setVisible(false);
   };
 

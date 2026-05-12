@@ -590,100 +590,99 @@ export function StatScanner({
 
       {/* Phase: Camera */}
       {(phase === "camera") && (
-        <div className="flex-1 flex flex-col">
-          {/* Tab mismatch warning or instruction */}
-          {tabMismatchWarning ? (
+        <div className="flex-1 relative min-h-0 bg-black overflow-hidden">
+          {/* Full-screen video feed */}
+          <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover" />
+
+          {/* Scan frame */}
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div
-              className="flex-shrink-0 flex items-start gap-2 px-4 py-2.5"
-              style={{ background: "rgba(239,68,68,0.12)", borderBottom: "1px solid rgba(239,68,68,0.2)" }}
-            >
-              <span className="text-base mt-0.5">⚠️</span>
-              <div className="flex-1">
-                <p className="text-red-400 text-xs font-semibold">{t.mismatchTitle}</p>
-                <p className="text-white/60 text-xs mt-0.5">
-                  {t.mismatchDetail(tabMismatchWarning.detected, tabMismatchWarning.expected)}
-                </p>
-              </div>
-              <button
-                onClick={() => setTabMismatchWarning(null)}
-                className="text-white/30 hover:text-white/60 text-lg leading-none mt-0.5"
-              >
-                ×
-              </button>
-            </div>
-          ) : (
-            <div
-              className="flex-shrink-0 flex items-center gap-2 px-4 py-2"
-              style={{ background: "rgba(var(--club-primary-rgb),0.08)" }}
-            >
-              <span className="text-base">{currentTab.icon}</span>
-              <p className="text-xs text-white/70 flex-1">{t.instruction(currentTab.label)}</p>
-            </div>
-          )}
+              className="w-5/6 rounded-2xl"
+              style={{
+                height: "42%",
+                border: "2px solid rgba(var(--club-primary-rgb),0.7)",
+                boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
+              }}
+            />
+          </div>
 
-          {/* Viewfinder — buttons float inside so they're never clipped by browser chrome */}
-          <div className="relative flex-1 bg-black overflow-hidden min-h-0">
-            <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-
-            {/* Scan frame */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          {/* Instruction bar — top overlay */}
+          <div className="absolute top-0 left-0 right-0 z-10">
+            {tabMismatchWarning ? (
               <div
-                className="w-5/6 rounded-2xl"
-                style={{
-                  height: "55%",
-                  border: "2px solid rgba(var(--club-primary-rgb),0.7)",
-                  boxShadow: "0 0 0 9999px rgba(0,0,0,0.45)",
-                }}
-              />
-            </div>
-
-            {/* Status badge — top */}
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10">
-              <div
-                className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
-                style={{
-                  background: videoReady ? "rgba(var(--club-primary-rgb),0.25)" : "rgba(0,0,0,0.6)",
-                  color: videoReady ? "var(--club-primary)" : "rgba(255,255,255,0.4)",
-                  border: `1px solid ${videoReady ? "rgba(var(--club-primary-rgb),0.4)" : "rgba(255,255,255,0.1)"}`,
-                  backdropFilter: "blur(12px)",
-                }}
+                className="flex items-start gap-2 px-4 py-2.5"
+                style={{ background: "rgba(239,68,68,0.88)", backdropFilter: "blur(8px)" }}
               >
-                {videoReady ? (lang === "de" ? "📷 Bereit" : lang === "en" ? "📷 Ready" : "📷 Pronto") : t.waiting}
-              </div>
-            </div>
-
-            {/* Camera error overlay */}
-            {cameraError && (
-              <div className="absolute inset-0 flex items-center justify-center p-6 z-10">
-                <div
-                  className="rounded-xl p-4 text-center"
-                  style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
-                >
-                  <p className="text-red-400 text-sm font-semibold mb-3">{cameraError}</p>
-                  <button
-                    onClick={handleUploadClick}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold"
-                    style={{
-                      background: "rgba(var(--club-primary-rgb),0.2)",
-                      color: "var(--club-primary)",
-                      border: "1px solid rgba(var(--club-primary-rgb),0.3)",
-                    }}
-                  >
-                    {t.uploadBtn}
-                  </button>
+                <span className="text-base mt-0.5">⚠️</span>
+                <div className="flex-1">
+                  <p className="text-white text-xs font-semibold">{t.mismatchTitle}</p>
+                  <p className="text-white/80 text-xs mt-0.5">
+                    {t.mismatchDetail(tabMismatchWarning.detected, tabMismatchWarning.expected)}
+                  </p>
                 </div>
+                <button
+                  onClick={() => setTabMismatchWarning(null)}
+                  className="text-white/60 hover:text-white text-lg leading-none mt-0.5"
+                >
+                  ×
+                </button>
+              </div>
+            ) : (
+              <div
+                className="flex items-center gap-2 px-4 py-2.5"
+                style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)" }}
+              >
+                <span className="text-base">{currentTab.icon}</span>
+                <p className="text-xs text-white/80 flex-1">{t.instruction(currentTab.label)}</p>
               </div>
             )}
           </div>
 
-          {/* Action buttons — outside overflow-hidden so they are never clipped on mobile */}
+          {/* Status badge — center top */}
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10">
+            <div
+              className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
+              style={{
+                background: videoReady ? "rgba(var(--club-primary-rgb),0.25)" : "rgba(0,0,0,0.6)",
+                color: videoReady ? "var(--club-primary)" : "rgba(255,255,255,0.4)",
+                border: `1px solid ${videoReady ? "rgba(var(--club-primary-rgb),0.4)" : "rgba(255,255,255,0.1)"}`,
+                backdropFilter: "blur(12px)",
+              }}
+            >
+              {videoReady ? (lang === "de" ? "📷 Bereit" : lang === "en" ? "📷 Ready" : "📷 Pronto") : t.waiting}
+            </div>
+          </div>
+
+          {/* Camera error overlay */}
+          {cameraError && (
+            <div className="absolute inset-0 flex items-center justify-center p-6 z-10">
+              <div
+                className="rounded-xl p-4 text-center"
+                style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
+              >
+                <p className="text-red-400 text-sm font-semibold mb-3">{cameraError}</p>
+                <button
+                  onClick={handleUploadClick}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold"
+                  style={{
+                    background: "rgba(var(--club-primary-rgb),0.2)",
+                    color: "var(--club-primary)",
+                    border: "1px solid rgba(var(--club-primary-rgb),0.3)",
+                  }}
+                >
+                  {t.uploadBtn}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Action buttons — absolutely pinned to bottom, always visible */}
           <div
-            className="flex-shrink-0 flex flex-col gap-2 px-4"
+            className="absolute bottom-0 left-0 right-0 z-20 flex flex-col gap-2 px-4"
             style={{
-              paddingTop: "12px",
-              paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))",
-              background: "rgba(0,0,0,0.92)",
-              borderTop: "1px solid rgba(255,255,255,0.06)",
+              paddingTop: "16px",
+              paddingBottom: "max(20px, env(safe-area-inset-bottom, 20px))",
+              background: "linear-gradient(to top, rgba(0,0,0,0.97) 60%, rgba(0,0,0,0.0))",
             }}
           >
             {/* Main AI scan button */}
@@ -694,7 +693,7 @@ export function StatScanner({
               style={{
                 background: "var(--club-primary)",
                 color: "#fff",
-                boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.4)",
+                boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.5)",
               }}
             >
               ✨ {t.scanBtn.replace("✨ ", "")}
@@ -704,22 +703,22 @@ export function StatScanner({
             <div className="flex gap-2">
               <button
                 onClick={handleSkipTab}
-                className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
+                className="flex-1 py-3 rounded-xl font-semibold text-xs"
                 style={{
-                  background: "rgba(255,255,255,0.06)",
-                  color: "rgba(255,255,255,0.5)",
-                  border: "1px solid rgba(255,255,255,0.1)",
+                  background: "rgba(255,255,255,0.1)",
+                  color: "rgba(255,255,255,0.7)",
+                  border: "1px solid rgba(255,255,255,0.15)",
                 }}
               >
                 {t.skip}
               </button>
               <button
                 onClick={handleUploadClick}
-                className="flex-1 py-2.5 rounded-xl font-semibold text-xs"
+                className="flex-1 py-3 rounded-xl font-semibold text-xs"
                 style={{
-                  background: "rgba(255,255,255,0.06)",
-                  color: "rgba(255,255,255,0.5)",
-                  border: "1px solid rgba(255,255,255,0.1)",
+                  background: "rgba(255,255,255,0.1)",
+                  color: "rgba(255,255,255,0.7)",
+                  border: "1px solid rgba(255,255,255,0.15)",
                 }}
               >
                 {t.screenshot}
