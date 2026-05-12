@@ -38,24 +38,28 @@ async function loadTesseract() {
   return mod;
 }
 
-function preprocessCanvas(videoEl: HTMLVideoElement): HTMLCanvasElement {
+function preprocessCanvas(source: HTMLVideoElement | HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  const W = videoEl.videoWidth;
-  const H = videoEl.videoHeight;
+  const W = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+  const H = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+
+  if (!W || !H) {
+    canvas.width = 1;
+    canvas.height = 1;
+    return canvas;
+  }
+
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(videoEl, 0, 0, W, H);
+  ctx.drawImage(source, 0, 0, W, H);
 
   const imageData = ctx.getImageData(0, 0, W, H);
   const data = imageData.data;
 
   for (let i = 0; i < data.length; i += 4) {
-    // Grayscale
     const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-    // High contrast: push light pixels up, dark down
     const contrast = Math.min(255, Math.max(0, (lum - 128) * 2.2 + 128));
-    // Invert for dark-text-on-white (EA FC has light text on dark)
     const inv = 255 - contrast;
     data[i] = inv;
     data[i + 1] = inv;
@@ -63,6 +67,44 @@ function preprocessCanvas(videoEl: HTMLVideoElement): HTMLCanvasElement {
   }
   ctx.putImageData(imageData, 0, 0);
   return canvas;
+}
+
+async function runOcrOnCanvas(
+  canvas: HTMLCanvasElement,
+  currentTab: TabConfig,
+): Promise<TabResult> {
+  const Tesseract = await loadTesseract();
+  const { data } = await Tesseract.recognize(canvas, "por+eng+spa", {
+    logger: () => {},
+  });
+
+  const rawText = data.text ?? "";
+  const parsed = parseOcrText(rawText, currentTab);
+
+  const fields: ScannedField[] = currentTab.fields
+    .map((f) => {
+      const val = (parsed as Record<string, unknown>)[f.key];
+      if (val === undefined || val === null) return null;
+      const num = typeof val === "number" ? val : parseFloat(String(val));
+      if (isNaN(num)) return null;
+      const uncertain = f.isPct ? num > 100 : num > 200;
+      return { field: f, value: num, uncertain } as ScannedField;
+    })
+    .filter(Boolean) as ScannedField[];
+
+  const tabResult: TabResult = { tab: currentTab, fields, raw: rawText };
+
+  const resumo = parseResumoOcr(rawText);
+  if (resumo.rating && !fields.some((f) => f.field.key === "rating")) {
+    const ratingField: ScannedField = {
+      field: { key: "rating", label: "Nota total (auto)" },
+      value: resumo.rating,
+      uncertain: false,
+    };
+    tabResult.fields = [ratingField, ...fields];
+  }
+
+  return tabResult;
 }
 
 function NumInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
@@ -90,6 +132,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const currentTab = tabs[tabIdx];
   const isLastTab = tabIdx === tabs.length - 1;
@@ -123,11 +166,72 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     }
   }, []);
 
+  const applyTabResult = useCallback((tabResult: TabResult, tab: TabConfig) => {
+    setResults((prev) => {
+      const next = [...prev];
+      const existingIdx = next.findIndex((r) => r.tab.id === tab.id);
+      if (existingIdx >= 0) next[existingIdx] = tabResult;
+      else next.push(tabResult);
+      return next;
+    });
+
+    setEditableResults((prev) => {
+      const combined = [...prev];
+      const idx = combined.findIndex((r) => r.tab.id === tab.id);
+      if (idx >= 0) combined[idx] = tabResult;
+      else combined.push(tabResult);
+      return combined;
+    });
+
+    if (isLastTab) {
+      setPhase("review");
+    } else {
+      setTabIdx((i) => i + 1);
+      setPhase("guide");
+    }
+  }, [isLastTab]);
+
   const handleStartScan = useCallback(async () => {
     setPhase("camera");
     setBrightnessShown(true);
     await startCamera();
   }, [startCamera]);
+
+  const handleUploadClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    e.target.value = "";
+
+    setProcessing(true);
+    setPhase("processing");
+    stopCamera();
+
+    try {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("Falha ao carregar imagem"));
+        img.src = url;
+      });
+
+      const canvas = preprocessCanvas(img);
+      URL.revokeObjectURL(url);
+
+      const tabResult = await runOcrOnCanvas(canvas, currentTab);
+      applyTabResult(tabResult, currentTab);
+    } catch {
+      setCameraError("Erro ao processar a imagem. Tente novamente.");
+      setPhase("guide");
+    } finally {
+      setProcessing(false);
+    }
+  }, [currentTab, applyTabResult, stopCamera]);
 
   const handleCapture = useCallback(async () => {
     if (!videoRef.current || processing) return;
@@ -137,65 +241,8 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
 
     try {
       const canvas = preprocessCanvas(videoRef.current);
-      const Tesseract = await loadTesseract();
-      const { data } = await Tesseract.recognize(canvas, "por+eng+spa", {
-        logger: () => {},
-      });
-
-      const rawText = data.text ?? "";
-      const parsed = parseOcrText(rawText, currentTab);
-
-      // Detect uncertain fields: values that seem implausible
-      const fields: ScannedField[] = currentTab.fields
-        .map((f) => {
-          const val = (parsed as Record<string, unknown>)[f.key];
-          if (val === undefined || val === null) return null;
-          const num = typeof val === "number" ? val : parseFloat(String(val));
-          if (isNaN(num)) return null;
-          const uncertain = f.isPct ? num > 100 : num > 200;
-          return { field: f, value: num, uncertain } as ScannedField;
-        })
-        .filter(Boolean) as ScannedField[];
-
-      const tabResult: TabResult = { tab: currentTab, fields, raw: rawText };
-
-      // Try to extract "Nota total" from any tab to auto-fill rating
-      const resumo = parseResumoOcr(rawText);
-      if (resumo.rating && !fields.some((f) => f.field.key === "rating")) {
-        const ratingField: ScannedField = {
-          field: { key: "rating", label: "Nota total (auto)" },
-          value: resumo.rating,
-          uncertain: false,
-        };
-        tabResult.fields = [ratingField, ...fields];
-      }
-
-      setResults((prev) => {
-        const next = [...prev];
-        const existingIdx = next.findIndex((r) => r.tab.id === currentTab.id);
-        if (existingIdx >= 0) next[existingIdx] = tabResult;
-        else next.push(tabResult);
-        return next;
-      });
-
-      if (isLastTab) {
-        setEditableResults((prev) => {
-          const combined = [...prev];
-          const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
-          if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
-          return combined;
-        });
-        setPhase("review");
-      } else {
-        setEditableResults((prev) => {
-          const combined = [...prev];
-          const idx = combined.findIndex((r) => r.tab.id === currentTab.id);
-          if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
-          return combined;
-        });
-        setTabIdx((i) => i + 1);
-        setPhase("guide");
-      }
+      const tabResult = await runOcrOnCanvas(canvas, currentTab);
+      applyTabResult(tabResult, currentTab);
     } catch {
       setCameraError("Erro ao processar imagem. Tente novamente.");
       setPhase("camera");
@@ -203,7 +250,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     } finally {
       setProcessing(false);
     }
-  }, [currentTab, isLastTab, processing, startCamera, stopCamera]);
+  }, [currentTab, processing, startCamera, stopCamera, applyTabResult]);
 
   const handleSkipTab = useCallback(() => {
     stopCamera();
@@ -306,6 +353,15 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
 
   return createPortal(
     <div className="fixed inset-0 z-[350] flex flex-col" style={{ background: "rgba(0,0,0,0.92)" }}>
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
         <div className="flex items-center gap-3">
@@ -355,8 +411,8 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
           <div>
             <p className="text-white font-bold text-xl mb-2">Aba: {currentTab.label}</p>
             <p className="text-white/50 text-sm leading-relaxed">
-              Abra a aba <span className="text-white/80 font-semibold">"{currentTab.label}"</span> no jogo,
-              posicione a câmera sobre a tela e pressione Capturar.
+              Abra a aba <span className="text-white/80 font-semibold">"{currentTab.label}"</span> no jogo e
+              tire um print da tela — ou use a câmera ao vivo.
             </p>
           </div>
           {brightness && (
@@ -368,18 +424,35 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
               <p className="text-yellow-200/50 text-xs">Aumente o brilho da TV/monitor para melhorar o reconhecimento dos números.</p>
             </div>
           )}
+          {cameraError && (
+            <div
+              className="rounded-xl px-4 py-3 text-sm text-left w-full"
+              style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.25)" }}
+            >
+              <p className="text-red-400 text-xs">{cameraError}</p>
+            </div>
+          )}
           <div className="flex flex-col gap-2 w-full max-w-xs">
+            {/* Primary: upload image */}
             <button
-              onClick={handleStartScan}
-              className="w-full py-3.5 rounded-xl font-bold text-base transition-all"
+              onClick={handleUploadClick}
+              className="w-full py-3.5 rounded-xl font-bold text-base transition-all flex items-center justify-center gap-2"
               style={{ background: "var(--club-primary)", color: "#fff" }}
             >
-              📷 Iniciar câmera
+              🖼️ Enviar print da tela
+            </button>
+            {/* Secondary: live camera */}
+            <button
+              onClick={handleStartScan}
+              className="w-full py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
+              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              📷 Usar câmera ao vivo
             </button>
             <button
               onClick={handleSkipTab}
               className="w-full py-3 rounded-xl font-semibold text-sm"
-              style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+              style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.3)" }}
             >
               Pular esta aba →
             </button>
@@ -411,18 +484,25 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
                   className="rounded-xl p-4 text-center"
                   style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)" }}
                 >
-                  <p className="text-red-400 text-sm font-semibold">{cameraError}</p>
+                  <p className="text-red-400 text-sm font-semibold mb-3">{cameraError}</p>
+                  <button
+                    onClick={handleUploadClick}
+                    className="px-4 py-2 rounded-lg text-sm font-semibold"
+                    style={{ background: "rgba(var(--club-primary-rgb),0.2)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
+                  >
+                    🖼️ Enviar print em vez disso
+                  </button>
                 </div>
               </div>
             )}
           </div>
           <div className="flex items-center gap-3 px-4 py-4 flex-shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.08)" }}>
             <button
-              onClick={handleSkipTab}
-              className="flex-1 py-3 rounded-xl font-semibold text-sm"
+              onClick={handleUploadClick}
+              className="flex-1 py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-1.5"
               style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
             >
-              Pular
+              🖼️ Print
             </button>
             <button
               onClick={handleCapture}
