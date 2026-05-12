@@ -501,17 +501,20 @@ export function PWAUpdatePrompt() {
     setVisible(false);
     setUpdating(true);
 
-    // Listen for the new service worker taking control — reload immediately when it does.
-    const doReload = () => window.location.reload();
-    navigator.serviceWorker?.addEventListener("controllerchange", doReload, { once: true });
-
-    // Let the animation play, then tell the SW to skip waiting.
-    // Also schedule a hard reload as fallback in case controllerchange never fires
-    // (e.g. no SW registered in dev, or SW already active).
+    // Wait for the full animation (3.5s) BEFORE doing anything SW-related.
+    // Registering controllerchange immediately would cause an early reload with
+    // registerType:"autoUpdate" since the SW may already be in waiting state.
     setTimeout(() => {
+      const doReload = () => window.location.reload();
+
+      // Tell the SW to skip waiting and take control
       updateServiceWorker(true);
-      // Hard fallback: if controllerchange hasn't fired within 1s after skip, force reload.
-      setTimeout(doReload, 1000);
+
+      // Reload as soon as the new SW takes control
+      navigator.serviceWorker?.addEventListener("controllerchange", doReload, { once: true });
+
+      // Hard fallback: force reload after 1.5s regardless (covers: no SW, already active, etc.)
+      setTimeout(doReload, 1500);
     }, 3500);
   };
 
