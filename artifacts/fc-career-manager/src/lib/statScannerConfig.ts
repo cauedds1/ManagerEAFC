@@ -210,21 +210,36 @@ function firstNum(line: string): number | null {
 }
 
 /**
- * Label-based OCR parser.
+ * Returns true for "noise" lines that EA FC shows above the stats data:
+ *  - Tab rating  → "Nota de condução: 5,8"
+ *  - Weight tag  → "Peso: Intenso" (no digits, but guard anyway)
+ *  - Section headers that happen to contain digits (e.g. "POSSE (GERAL)")
+ */
+function isNoiseLine(norm: string): boolean {
+  return (
+    norm.startsWith("nota ") ||
+    norm.startsWith("peso ") ||
+    /^[a-z ]+geral$/.test(norm) // all-caps section header like "POSSE (GERAL)"
+  );
+}
+
+/**
+ * Hybrid OCR parser — label matching + positional fallback.
  *
- * Instead of relying on field position (fragile when EA FC shows rating/weight
- * lines at the top of each tab), this function matches each FieldDef by
- * searching for its label text in the OCR output.
+ * PASS 1 — Label matching (primary):
+ *   For each FieldDef, search every OCR line for the field label text
+ *   (after normalising accents/punctuation). Longer/more-specific labels are
+ *   processed first so "Gols sofridos de pênalti" can't be stolen by "Gols
+ *   sofridos". Each line can only be claimed once.
  *
- * Algorithm:
- *  1. Normalize every OCR line and every field label (remove accents/punctuation).
- *  2. Sort fields longest-label-first so specific labels (e.g. "Gols sofridos de
- *     pênalti") claim their lines before shorter ones (e.g. "Gols sofridos").
- *  3. For each field try to find an unclaimed line that contains the label as a
- *     substring; fall back to ≥ 75 % word-level match for OCR typos.
- *  4. Mark matched lines as "claimed" so they can't be reused.
- *  5. Extract the first number on the matched line (= player value; EA FC also
- *     shows team averages as a second number on the same line — we ignore it).
+ * PASS 2 — Positional fallback (secondary):
+ *   Any field NOT found in pass 1 is re-tried by position. We strip the known
+ *   noise lines at the top of the screen (rating, weight, section headers) from
+ *   the unclaimed data lines, then map each still-unmatched field to the line
+ *   at the same relative index it would occupy in a clean read.
+ *
+ * Both passes read only the FIRST number on a matched line so that the team
+ * average (shown as a second number by EA FC) is always ignored.
  */
 export function parseOcrText(
   rawText: string,
@@ -232,14 +247,15 @@ export function parseOcrText(
 ): Partial<PlayerMatchStats> {
   const result: Partial<PlayerMatchStats> = {};
 
-  // Build list of OCR lines (keep all, even without numbers, for context)
   const ocrLines = rawText
     .split("\n")
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
     .map((l) => ({ original: l, norm: normStr(l), claimed: false }));
 
-  // Sort fields: longest label first → most specific matched first
+  // ── PASS 1: label matching ──────────────────────────────────────────────────
+
+  // Process longest labels first so more-specific fields claim their lines first
   const sortedFields = [...tab.fields].sort((a, b) => b.label.length - a.label.length);
 
   for (const field of sortedFields) {
@@ -252,20 +268,20 @@ export function parseOcrText(
     for (let i = 0; i < ocrLines.length; i++) {
       const line = ocrLines[i];
       if (line.claimed) continue;
-      if (!/\d/.test(line.original)) continue; // must contain a number to be useful
+      if (!/\d/.test(line.original)) continue;
 
       const hay = line.norm;
       let score: number;
 
       if (hay.includes(needle)) {
-        // Exact substring match — prefer the shorter (more specific) line
+        // Exact substring match — shorter line = better (less noise around it)
         score = needle.length * 10 - hay.length;
       } else if (needleWords.length > 0) {
-        // Fallback: word-level similarity (handles OCR character substitutions)
+        // Word-level similarity — tolerates OCR character substitutions
         const matched = needleWords.filter((w) => hay.includes(w)).length;
         const ratio = matched / needleWords.length;
-        if (ratio < 0.75) continue; // not enough words matched
-        score = matched - 1; // weaker than substring — won't beat a substring match
+        if (ratio < 0.75) continue;
+        score = matched - 1; // weaker than substring to never override an exact match
       } else {
         continue;
       }
@@ -284,6 +300,34 @@ export function parseOcrText(
 
     const clamped = field.isPct ? Math.min(100, Math.max(0, val)) : val;
     (result as Record<string, unknown>)[field.key] = clamped;
+  }
+
+  // ── PASS 2: positional fallback ─────────────────────────────────────────────
+  // Fields not resolved by label matching are retried by their original position
+  // in the config order, mapped against the unclaimed data lines after stripping
+  // known noise (rating / weight / section-header lines).
+
+  const unmatchedFields = tab.fields.filter(
+    (f) => (result as Record<string, unknown>)[f.key] === undefined,
+  );
+
+  if (unmatchedFields.length > 0) {
+    const dataLines = ocrLines.filter(
+      (l) => !l.claimed && /\d/.test(l.original) && !isNoiseLine(l.norm),
+    );
+
+    // Map each unmatched field to the data line at the same relative index
+    unmatchedFields.forEach((field, relIdx) => {
+      const line = dataLines[relIdx];
+      if (!line) return;
+
+      const val = firstNum(line.original);
+      if (val === null) return;
+
+      line.claimed = true;
+      const clamped = field.isPct ? Math.min(100, Math.max(0, val)) : val;
+      (result as Record<string, unknown>)[field.key] = clamped;
+    });
   }
 
   return result;
