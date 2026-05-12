@@ -1179,9 +1179,9 @@ function PlayerLineupRow({
           >
             <span className="flex items-center gap-2 text-xs font-semibold">
               <span>📋</span>
-              <span>Registro Completo</span>
+              <span>{t.fullStatsBtn}</span>
             </span>
-            <span className="text-[10px] opacity-50">Estatísticas detalhadas →</span>
+            <span className="text-[10px] opacity-50">{t.fullStatsBtnHint}</span>
           </button>
 
           <div>

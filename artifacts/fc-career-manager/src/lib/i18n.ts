@@ -3772,6 +3772,8 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     ratingGood: "Bom",
     ratingAverage: "Regular",
     ratingBelow: "Abaixo",
+    fullStatsBtn: "Registro Completo",
+    fullStatsBtnHint: "Estatísticas detalhadas →",
   },
   en: {
     // PartidasView
@@ -4007,6 +4009,8 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     ratingGood: "Good",
     ratingAverage: "Average",
     ratingBelow: "Below avg",
+    fullStatsBtn: "Full Stats",
+    fullStatsBtnHint: "Detailed statistics →",
   },
   de: {
     matchesTitle: "Spiele",
@@ -4234,6 +4238,8 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     ratingGood: "Gut",
     ratingAverage: "Durchschnittlich",
     ratingBelow: "Unterdurchschnittlich",
+    fullStatsBtn: "Vollständige Statistiken",
+    fullStatsBtnHint: "Detaillierte Statistiken →",
   },
 } satisfies Record<Lang, Record<string, string>>;
 
