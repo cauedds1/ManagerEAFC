@@ -12,7 +12,7 @@ interface Props {
   onNextPlayer?: () => void;
 }
 
-type DrawerTab = "posse" | "finalizacoes" | "passes" | "defesa" | "gl";
+type DrawerTab = "resumo" | "posse" | "finalizacoes" | "passes" | "defesa" | "gl";
 
 function NumericField({
   label,
@@ -56,6 +56,31 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
     <p className="text-white/30 text-[10px] font-bold uppercase tracking-widest pt-3 pb-1 first:pt-0">
       {children}
     </p>
+  );
+}
+
+function ResumoTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Partial<PlayerMatchStats>) => void }) {
+  return (
+    <div>
+      <SectionTitle>Geral</SectionTitle>
+      <NumericField label="Assistências" value={stats.assists} onChange={(v) => onUpdate({ assists: v })} />
+      <NumericField label="Finalizações" value={stats.shots} onChange={(v) => onUpdate({ shots: v })} />
+      <NumericField label="Precisão nas finalizações (%)" value={stats.shotsOnTargetPct} onChange={(v) => onUpdate({ shotsOnTargetPct: v })} isPct />
+      <NumericField label="Passes" value={stats.passes} onChange={(v) => onUpdate({ passes: v })} />
+      <NumericField label="Precisão nos passes (%)" value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v })} isPct />
+      <NumericField label="Dribles" value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} />
+      <NumericField label="Taxa de dribles certos (%)" value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v })} isPct />
+      <SectionTitle>Disputas & Faltas</SectionTitle>
+      <NumericField label="Divididas" value={stats.dividasTotal} onChange={(v) => onUpdate({ dividasTotal: v })} />
+      <NumericField label="Taxa de divididas ganhas (%)" value={stats.dividasTotalWonPct} onChange={(v) => onUpdate({ dividasTotalWonPct: v })} isPct />
+      <NumericField label="Impedimentos" value={stats.offsides} onChange={(v) => onUpdate({ offsides: v })} />
+      <NumericField label="Faltas cometidas" value={stats.foulsCommitted} onChange={(v) => onUpdate({ foulsCommitted: v })} />
+      <NumericField label="Faltas sofridas" value={stats.foulsSuffered} onChange={(v) => onUpdate({ foulsSuffered: v })} />
+      <SectionTitle>Posse & Distância</SectionTitle>
+      <NumericField label="Perdas de posse de bola" value={stats.ballLosses} onChange={(v) => onUpdate({ ballLosses: v })} />
+      <NumericField label="Minutos jogados" value={stats.minutesPlayed} onChange={(v) => onUpdate({ minutesPlayed: v })} />
+      <NumericField label="Distância percorrida (km)" value={stats.distanceDribbled} onChange={(v) => onUpdate({ distanceDribbled: v })} isDecimal />
+    </div>
   );
 }
 
@@ -184,6 +209,7 @@ function GLTab({ stats, onUpdate }: { stats: PlayerMatchStats; onUpdate: (p: Par
 }
 
 const OUTFIELD_TABS: { id: DrawerTab; label: string; icon: string }[] = [
+  { id: "resumo",       label: "Resumo",        icon: "📋" },
   { id: "posse",        label: "Posse",        icon: "🏃" },
   { id: "finalizacoes", label: "Finalizações",  icon: "⚽" },
   { id: "passes",       label: "Passes",        icon: "🎯" },
@@ -270,6 +296,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
 
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
+          {activeTab === "resumo"       && <ResumoTab       stats={stats} onUpdate={onUpdate} />}
           {activeTab === "posse"        && <PosseTab        stats={stats} onUpdate={onUpdate} />}
           {activeTab === "finalizacoes" && <FinalizacoesTab stats={stats} onUpdate={onUpdate} />}
           {activeTab === "passes"       && <PassesTab       stats={stats} onUpdate={onUpdate} />}

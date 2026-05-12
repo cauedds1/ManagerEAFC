@@ -165,6 +165,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const captureAfterCountdownRef = useRef(false);
 
   const currentTab = tabs[tabIdx];
   const isLastTab = tabIdx === tabs.length - 1;
@@ -179,6 +180,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       clearInterval(countdownRef.current);
       countdownRef.current = null;
     }
+    captureAfterCountdownRef.current = false;
     setVideoReady(false);
     setCountdown(null);
   }, []);
@@ -186,6 +188,19 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
   useEffect(() => {
     return () => stopCamera();
   }, [stopCamera]);
+
+  // Poll every 200ms to detect when video feed has real dimensions.
+  // This is more reliable than onLoadedData/onCanPlay which can fire
+  // before React attaches the handlers on mobile browsers.
+  useEffect(() => {
+    if (phase !== "camera") return;
+    const poll = setInterval(() => {
+      if (videoRef.current && videoRef.current.videoWidth > 0) {
+        setVideoReady(true);
+      }
+    }, 200);
+    return () => clearInterval(poll);
+  }, [phase]);
 
   const startCamera = useCallback(async () => {
     setCameraError(null);
@@ -203,18 +218,11 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        // videoReady is set via onLoadedData below
       }
     } catch {
       setCameraError(
         "Não foi possível acessar a câmera. Verifique as permissões do navegador e tente novamente.",
       );
-    }
-  }, []);
-
-  const handleVideoLoaded = useCallback(() => {
-    if (videoRef.current && videoRef.current.videoWidth > 0) {
-      setVideoReady(true);
     }
   }, []);
 
@@ -249,26 +257,12 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     await startCamera();
   }, [startCamera]);
 
-  const startCountdown = useCallback(() => {
-    setCountdown(3);
-    countdownRef.current = setInterval(() => {
-      setCountdown((c) => {
-        if (c === null || c <= 1) {
-          clearInterval(countdownRef.current!);
-          countdownRef.current = null;
-          return null;
-        }
-        return c - 1;
-      });
-    }, 1000);
-  }, []);
-
   const handleCapture = useCallback(async () => {
     if (!videoRef.current || processing) return;
 
-    // Guard: video must have valid dimensions — if not, the stream isn't ready yet
-    if (!videoReady || videoRef.current.videoWidth === 0) {
-      setCameraError("A câmera ainda não está pronta. Aguarde um instante.");
+    // Check dimensions directly — videoReady is for UI only, not a hard gate
+    if (videoRef.current.videoWidth === 0) {
+      setCameraError("A câmera ainda não está pronta. Aguarde um instante e tente novamente.");
       return;
     }
 
@@ -287,7 +281,33 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
     } finally {
       setProcessing(false);
     }
-  }, [currentTab, processing, videoReady, startCamera, stopCamera, applyTabResult]);
+  }, [currentTab, processing, startCamera, stopCamera, applyTabResult]);
+
+  // Store handleCapture in a ref so countdown interval can always call the latest version
+  const handleCaptureRef = useRef(handleCapture);
+  useEffect(() => {
+    handleCaptureRef.current = handleCapture;
+  }, [handleCapture]);
+
+  const startCountdown = useCallback(() => {
+    captureAfterCountdownRef.current = true;
+    setCountdown(3);
+    countdownRef.current = setInterval(() => {
+      setCountdown((c) => {
+        if (c === null || c <= 1) {
+          clearInterval(countdownRef.current!);
+          countdownRef.current = null;
+          if (captureAfterCountdownRef.current) {
+            captureAfterCountdownRef.current = false;
+            // Use rAF to ensure state updates have flushed before capturing
+            requestAnimationFrame(() => handleCaptureRef.current());
+          }
+          return null;
+        }
+        return c - 1;
+      });
+    }, 1000);
+  }, []);
 
   const handleUploadClick = useCallback(() => {
     fileInputRef.current?.click();
@@ -490,8 +510,6 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
               autoPlay
               playsInline
               muted
-              onLoadedData={handleVideoLoaded}
-              onCanPlay={handleVideoLoaded}
               className="w-full h-full object-cover"
             />
 
@@ -549,7 +567,7 @@ export function StatScanner({ isGK, playerName, currentStats, onConfirm, onClose
             </button>
             {videoReady && countdown === null ? (
               <button
-                onClick={() => { startCountdown(); setTimeout(handleCapture, 3000); }}
+                onClick={startCountdown}
                 className="flex-[2] py-3.5 rounded-xl font-bold text-base transition-all"
                 style={{ background: "var(--club-primary)", color: "#fff" }}
               >
