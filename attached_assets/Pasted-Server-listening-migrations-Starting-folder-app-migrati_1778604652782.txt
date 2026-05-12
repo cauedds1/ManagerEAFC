@@ -1,0 +1,41 @@
+Server listening
+[migrations] Starting — folder: /app/migrations
+[migrations] Found 17 migration(s) in journal
+[migrations] Already applied: 0000_slippery_ender_wiggin, 0001_great_raider, 0002_users_multitenancy, 0003_plan_tiers, 0004_seasons_finalized, 0005_stripe_customer_id, 0006_club_info_cache, 0007_bug_reports, 0008_last_login_at, 0009_notifications, 0010_referrals, 0011_push_tokens, 0012_career_backstory, 0013_career_initial_context, 0014_community, 0015_lemon_squeezy, 0016_user_lang
+[migrations] Skip 0000_slippery_ender_wiggin (already applied)
+[migrations] Skip 0001_great_raider (already applied)
+[migrations] Skip 0002_users_multitenancy (already applied)
+[migrations] Skip 0003_plan_tiers (already applied)
+[migrations] Skip 0004_seasons_finalized (already applied)
+[migrations] Skip 0005_stripe_customer_id (already applied)
+[migrations] Skip 0006_club_info_cache (already applied)
+[migrations] Skip 0007_bug_reports (already applied)
+[migrations] Skip 0008_last_login_at (already applied)
+[migrations] Skip 0009_notifications (already applied)
+[migrations] Skip 0010_referrals (already applied)
+[migrations] Skip 0011_push_tokens (already applied)
+[migrations] Skip 0012_career_backstory (already applied)
+[migrations] Skip 0013_career_initial_context (already applied)
+[migrations] Skip 0014_community (already applied)
+[migrations] Skip 0015_lemon_squeezy (already applied)
+[migrations] Skip 0016_user_lang (already applied)
+[migrations] All migrations complete ✓
+Database migrations applied
+Initializing Stripe schema...
+Stripe schema ready
+{ autoExpandLists: undefined, stripeApiVersion: undefined } StripeSync initialized
+Setting up managed Stripe webhook...
+Stripe webhook configured (DB-managed secret is the source of truth; env STRIPE_WEBHOOK_SECRET is only a fallback)
+STRIPE_WEBHOOK_SECRET is set in env — if it differs from the managed webhook's secret in stripe._managed_webhooks, signature verification will fall back to env. Prefer unsetting it and relying on the managed webhook.
+Stripe data backfill complete
+Starting Container
+ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
+    at Object.xForwardedForHeader (/node_modules/.pnpm/express-rate-limit@8.3.2_express@5.2.1/node_modules/express-rate-limit/dist/index.mjs:342:13)
+    at Object.wrappedValidations.<computed> (/node_modules/.pnpm/express-rate-limit@8.3.2_express@5.2.1/node_modules/express-rate-limit/dist/index.mjs:656:22)
+    at Object.keyGenerator (/node_modules/.pnpm/express-rate-limit@8.3.2_express@5.2.1/node_modules/express-rate-limit/dist/index.mjs:759:20)
+    at <anonymous> (/node_modules/.pnpm/express-rate-limit@8.3.2_express@5.2.1/node_modules/express-rate-limit/dist/index.mjs:823:32)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async <anonymous> (/node_modules/.pnpm/express-rate-limit@8.3.2_express@5.2.1/node_modules/express-rate-limit/dist/index.mjs:801:5) {
+  code: 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR',
+  help: 'https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/'
+}
