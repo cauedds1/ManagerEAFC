@@ -12,6 +12,110 @@ function currentSeason(): number {
   return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
 }
 
+/**
+ * Current season per league (as of 2025/26):
+ * – European Aug-Jun leagues  → 2025 (the 2025/26 season)
+ * – South American Jan-Dec    → 2026 (the 2026 season)
+ * – Nordic/Asian spring       → 2026 (started early 2026)
+ * – Asia Oct-May (ISL, A-League, UAE, Saudi) → 2025
+ */
+const LEAGUE_SEASON_MAP: Record<number, number> = {
+  // England (2025/26)
+  39: 2025, 40: 2025, 41: 2025, 42: 2025,
+  // Germany (2025/26)
+  78: 2025, 79: 2025, 80: 2025,
+  // France (2025/26)
+  61: 2025, 62: 2025,
+  // Italy (2025/26)
+  135: 2025, 136: 2025,
+  // Spain (2025/26)
+  140: 2025, 141: 2025,
+  // Netherlands (2025/26)
+  88: 2025,
+  // Portugal (2025/26)
+  94: 2025,
+  // Belgium (2025/26)
+  144: 2025,
+  // Scotland (2025/26)
+  179: 2025,
+  // Switzerland (2025/26)
+  207: 2025,
+  // Austria (2025/26)
+  218: 2025,
+  // Turkey (2025/26)
+  203: 2025,
+  // Greece (2025/26)
+  197: 2025,
+  // Croatia (2025/26)
+  210: 2025,
+  // Hungary (2025/26)
+  271: 2025,
+  // Ukraine (2025/26)
+  333: 2025,
+  // Czech Republic (2025/26)
+  345: 2025,
+  // Cyprus (2025/26)
+  318: 2025,
+  // Azerbaijan (2025/26)
+  419: 2025,
+  // Romania (2025/26)
+  283: 2025,
+  // Poland (2025/26)
+  106: 2025,
+  // Denmark (2025/26)
+  119: 2025,
+  // Norway (2026, Apr-Oct)
+  103: 2026,
+  // Sweden (2026, Apr-Oct)
+  113: 2026,
+  // Finland (2026, Apr-Oct)
+  244: 2026,
+  // Ireland (2026, Mar-Nov)
+  357: 2026,
+  // Saudi Arabia (2025/26)
+  307: 2025,
+  // UAE (2025/26)
+  301: 2025,
+  // India ISL (2025/26)
+  323: 2025,
+  // Australia A-League (2025/26)
+  188: 2025,
+  // South Korea K League (2026, Mar-Dec)
+  292: 2026,
+  // China Super League (2026, Mar-Dec)
+  169: 2026,
+  // Thailand (2026, Feb-Dec)
+  296: 2026,
+  // Brazil Série A (2026, Apr-Dec)
+  71: 2026,
+  // Argentina (2026, Clausura)
+  128: 2026,
+  // Colombia (2026)
+  239: 2026,
+  // Chile (2026)
+  265: 2026,
+  // Uruguay (2026)
+  268: 2026,
+  // Paraguay (2026)
+  250: 2026,
+  // Bolivia (2026)
+  344: 2026,
+  // Ecuador (2026)
+  242: 2026,
+  // Peru (2026)
+  281: 2026,
+  // Venezuela (2026)
+  299: 2026,
+  // CONMEBOL Libertadores (2025 edition)
+  13: 2025,
+  // UEFA competitions (2025/26)
+  2: 2025, 3: 2025, 848: 2025,
+};
+
+function seasonForLeague(leagueId: number): number {
+  return LEAGUE_SEASON_MAP[leagueId] ?? currentSeason();
+}
+
 const API_FOOTBALL_BASE = "https://v3.football.api-sports.io";
 
 interface LeagueInput {
@@ -112,7 +216,7 @@ router.post("/clubs/fetch", async (req, res) => {
 
     for (const league of leagues) {
       try {
-        const r = await fetch(`${API_FOOTBALL_BASE}/teams?league=${league.id}&season=${currentSeason()}`, {
+        const r = await fetch(`${API_FOOTBALL_BASE}/teams?league=${league.id}&season=${seasonForLeague(league.id)}`, {
           headers: { "x-apisports-key": apiKey },
         });
         if (!r.ok) continue;
