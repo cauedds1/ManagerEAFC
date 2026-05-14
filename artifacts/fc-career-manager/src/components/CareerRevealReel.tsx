@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { InitialContext } from "@/types/career";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { fetchSquadFromBackend } from "@/lib/squadCache";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import type { ClubEntry } from "@/lib/footballApiMap";
 import { useLang } from "@/hooks/useLang";
 
@@ -273,7 +274,7 @@ export function CareerRevealReel({ context, club, onComplete, onSkip }: Props) {
           <div key="cr" className="text-center reveal-zoom">
             {club?.logo ? (
               <img
-                src={club.logo}
+                src={proxyImageUrl(club.logo)}
                 alt={club.name}
                 className="w-48 h-48 sm:w-64 sm:h-64 object-contain mx-auto mb-6 reveal-crest"
                 style={{ filter: "drop-shadow(0 0 60px rgba(var(--club-primary-rgb),0.7))" }}

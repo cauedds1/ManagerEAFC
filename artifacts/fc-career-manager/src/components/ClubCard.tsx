@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ClubEntry } from "@/types/club";
+import { proxyImageUrl } from "@/lib/proxyImage";
 
 interface ClubCardProps {
   entry: ClubEntry;
@@ -49,7 +50,7 @@ export function ClubCard({ entry, onClick, index }: ClubCardProps) {
         {entry.logo && !imgError ? (
           <>
             <img
-              src={entry.logo}
+              src={proxyImageUrl(entry.logo)}
               alt={entry.name}
               className={`w-12 h-12 object-contain transition-opacity duration-300 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
               onLoad={() => setImgLoaded(true)}

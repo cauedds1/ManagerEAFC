@@ -301,12 +301,10 @@ export const APIFOOTBALL_TO_FC26_NAME: Record<string, string> = {
   "Mantova":                     "Mantova 1911",
   "Mantova 1911":                "Mantova 1911",
 
-  // Serie A
+  // Serie A extra aliases
   "Hellas Verona":               "Hellas Verona",
   "US Lecce":                    "US Lecce",
-  "Venezia FC":                  "Venezia FC",
   "Como 1907":                   "Como 1907",
-  "AC Monza":                    "AC Monza",
   "US Salernitana 1919":         "US Salernitana",
   "Parma Calcio 1913":           "Parma Calcio 1913",
 

@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { ClubEntry } from "@/types/club";
 import { getAiHeaders } from "@/lib/apiStorage";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { useLang } from "@/hooks/useLang";
 import { WIZARD } from "@/lib/i18n";
 
@@ -176,7 +177,7 @@ export function CareerSetupStep({
         style={{ border: "1px solid rgba(var(--club-primary-rgb),0.2)" }}
       >
         {club.logo && (
-          <img src={club.logo} alt={club.name} className="w-7 h-7 object-contain flex-shrink-0" />
+          <img src={proxyImageUrl(club.logo)} alt={club.name} className="w-7 h-7 object-contain flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <p className="text-white text-sm font-bold truncate">{club.name}</p>

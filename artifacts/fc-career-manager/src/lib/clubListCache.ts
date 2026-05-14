@@ -1,6 +1,11 @@
 import { ClubEntry } from "@/types/club";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES } from "./footballApiMap";
 import { STATIC_CLUBS } from "./staticClubList";
+import { proxyImageUrl } from "./proxyImage";
+
+function proxyClubs(clubs: ClubEntry[]): ClubEntry[] {
+  return clubs.map((c) => ({ ...c, logo: proxyImageUrl(c.logo) }));
+}
 
 // International league IDs (API-Football):
 //   2 = UEFA Champions League  (82 teams in 2025 — 82 is team count, NOT the ID)
@@ -40,7 +45,7 @@ export async function getDbClubs(): Promise<ClubEntry[] | null> {
     if (res.status === 204 || !res.ok) return null;
     const data = await res.json() as { clubs: ClubEntry[]; cachedAt: number };
     if (!Array.isArray(data.clubs) || data.clubs.length === 0) return null;
-    return data.clubs;
+    return proxyClubs(data.clubs);
   } catch {
     return null;
   }
@@ -63,7 +68,7 @@ export function getCachedClubList(): ClubEntry[] | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as CacheData;
-    return data.clubs;
+    return proxyClubs(data.clubs);
   } catch {
     return null;
   }

@@ -19,6 +19,7 @@ import { useLang } from "@/hooks/useLang";
 import { WIZARD } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
 import { getAuthHeaders } from "@/lib/careerStorage";
+import { proxyImageUrl } from "@/lib/proxyImage";
 
 interface CreateCareerWizardProps {
   allClubs: ClubEntry[];
@@ -708,7 +709,7 @@ export function CreateCareerWizard({
             >
               {autoDetectedClub ? (
                 <div className="flex items-center gap-3">
-                  {autoDetectedClub.logo && <img src={autoDetectedClub.logo} alt="" className="w-10 h-10 object-contain" />}
+                  {autoDetectedClub.logo && <img src={proxyImageUrl(autoDetectedClub.logo)} alt="" className="w-10 h-10 object-contain" />}
                   <div className="flex-1 min-w-0">
                     <p className="text-white font-bold text-sm">{autoDetectedClub.name}</p>
                     <p className="text-white/40 text-xs">{autoDetectedClub.league}</p>

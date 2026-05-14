@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { ClubEntry } from "@/types/club";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES, ALL_LEAGUES, LeagueInfo } from "@/lib/footballApiMap";
 import { getClubsByLeague, searchClubs } from "@/lib/clubListCache";
 import { applyTheme, resetTheme, extractColorsFromImage, getCurrentColors } from "@/lib/themeManager";
@@ -137,7 +138,7 @@ function CompactClubCard({
       prevColors.current = getCurrentColors();
       hoverTimer.current = setTimeout(async () => {
         try {
-          const colors = await extractColorsFromImage(entry.logo);
+          const colors = await extractColorsFromImage(proxyImageUrl(entry.logo));
           if (isMounted.current && !isSelected.current) applyTheme(colors);
         } catch {}
       }, 150);
@@ -178,7 +179,7 @@ function CompactClubCard({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <ClubLogo logo={entry.logo} name={entry.name} size={44} />
+      <ClubLogo logo={proxyImageUrl(entry.logo)} name={entry.name} size={44} />
       <div className="flex-1 min-w-0">
         <p className="text-white font-semibold text-sm leading-tight truncate">{entry.name}</p>
         <p className="text-white/30 text-xs mt-0.5 truncate">{entry.league}</p>

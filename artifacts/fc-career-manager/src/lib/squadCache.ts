@@ -1,4 +1,9 @@
 import { putCareerData } from "@/lib/apiStorage";
+import { proxyImageUrl } from "@/lib/proxyImage";
+
+function proxyPlayers<T extends { photo: string }>(players: T[]): T[] {
+  return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
+}
 
 const CACHE_VERSION = "v3";
 const BASE_CACHE_PREFIX = "fc-career-manager-squad-";
@@ -115,7 +120,7 @@ function readLocalCache(teamId: number, clubName: string, ignoreTtl = false): Sq
     // Consolidated squads (saved at season transition) are never expired by TTL —
     // they represent the user's career squad, not the real-world club squad.
     if (!ignoreTtl && !data.consolidated && Date.now() - data.cachedAt >= CACHE_TTL_MS) return null;
-    data.players = reNormalizePlayers(data.players);
+    data.players = proxyPlayers(reNormalizePlayers(data.players));
     return data;
   } catch {
     return null;
@@ -150,7 +155,7 @@ async function readDbSquad(teamId: number): Promise<DbSquadOutcome> {
     return {
       status: "ok",
       data: {
-        players: reNormalizePlayers(data.players as SquadPlayer[]),
+        players: proxyPlayers(reNormalizePlayers(data.players as SquadPlayer[])),
         source: data.source as SquadSource,
         cachedAt: data.cachedAt,
       },
@@ -191,7 +196,7 @@ export async function fetchSquadFromBackend(teamId: number): Promise<SquadResult
     };
     if (!Array.isArray(data.players) || data.players.length === 0) return null;
     return {
-      players: sortSquad(reNormalizePlayers(data.players as SquadPlayer[])),
+      players: proxyPlayers(sortSquad(reNormalizePlayers(data.players as SquadPlayer[]))),
       source: "api-football",
       cachedAt: data.cachedAt ?? Date.now(),
     };
