@@ -110,6 +110,7 @@ interface DashboardProps {
   onChangeClub: () => void;
   onReloadClubs: () => void;
   onDeleteCareer?: () => void;
+  onSyncData?: () => Promise<void>;
   initialTab?: CareerTab;
   isDemo?: boolean;
 }
@@ -255,7 +256,7 @@ function CoachAvatar({ career }: { career: Career }) {
   );
 }
 
-export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, initialTab, isDemo }: DashboardProps) {
+export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, initialTab, isDemo }: DashboardProps) {
   const [lang] = useLang();
   const isNarrow = useIsNarrow();
   const painelTabLabel = PAINEL[lang].tabLabel;
@@ -275,6 +276,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const logoUrl = useClubLogo(career);
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const hiddenAtRef = useRef<number>(0);
   const logoImgRef = useCallback((el: HTMLImageElement | null) => {
     if (!el) return;
     if (el.complete) {
@@ -335,6 +338,29 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   }, [lang, noticiasPosts, activeSeasonId]);
 
   useEffect(() => { setImgLoaded(false); setImgError(false); }, [logoUrl]);
+
+  // Auto-sync when coming back to foreground after >60s in background
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === "visible") {
+        const away = Date.now() - hiddenAtRef.current;
+        if (hiddenAtRef.current > 0 && away > 60_000 && onSyncData) {
+          hiddenAtRef.current = 0;
+          void onSyncData();
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [onSyncData]);
+
+  const handleSync = useCallback(async () => {
+    if (isSyncing || !onSyncData) return;
+    setIsSyncing(true);
+    try { await onSyncData(); } finally { setIsSyncing(false); }
+  }, [isSyncing, onSyncData]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2821,6 +2847,22 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 </button>
               );
             })}
+            {onSyncData && (
+              <button
+                onClick={() => { void handleSync(); setShowMobileMore(false); }}
+                disabled={isSyncing}
+                className="w-full flex items-center justify-between px-5 py-3.5"
+                style={{ borderTop: "1px solid rgba(255,255,255,0.06)", color: isSyncing ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.6)" }}
+              >
+                <span className="font-medium flex items-center gap-2 text-sm">
+                  {isSyncing
+                    ? <span className="inline-block w-3.5 h-3.5 border border-white/30 border-t-white/60 rounded-full animate-spin" />
+                    : <span>🔄</span>
+                  }
+                  {lang === "de" ? "Daten aktualisieren" : lang === "en" ? "Sync data" : "Sincronizar dados"}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       )}

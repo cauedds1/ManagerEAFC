@@ -110,12 +110,13 @@ export default defineConfig({
           },
           {
             urlPattern: /\/api\//,
-            handler: "StaleWhileRevalidate",
+            handler: "NetworkFirst",
             options: {
               cacheName: "api-responses",
+              networkTimeoutSeconds: 4,
               expiration: {
                 maxEntries: 150,
-                maxAgeSeconds: 60 * 60 * 24,
+                maxAgeSeconds: 60 * 5,
               },
               cacheableResponse: { statuses: [200] },
             },

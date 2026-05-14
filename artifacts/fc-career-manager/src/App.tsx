@@ -924,6 +924,17 @@ export default function App() {
     });
   }, [activeCareer, doFetchClubs]);
 
+  const handleSyncData = useCallback(async () => {
+    try {
+      const fetched = await fetchCareersFromApi();
+      setCareers(fetched);
+      if (activeCareer) {
+        const updated = fetched.find((c) => c.id === activeCareer.id);
+        if (updated) setActiveCareer(updated);
+      }
+    } catch {}
+  }, [activeCareer]);
+
   const handleCareersChange = useCallback((updated: Career[]) => {
     setCareers(updated);
   }, []);
@@ -997,6 +1008,7 @@ export default function App() {
           onChangeClub={isDemo ? () => {} : handleChangeClub}
           onReloadClubs={handleReloadClubs}
           onDeleteCareer={isDemo ? undefined : handleGoToCareers}
+          onSyncData={handleSyncData}
           initialTab={(pendingInitialTab ?? demoInitialTab) as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
           isDemo={isDemo}
         />
