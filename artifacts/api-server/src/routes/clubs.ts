@@ -3,7 +3,6 @@ import { db, clubsTable } from "@workspace/db";
 
 const router = Router();
 
-const CLUBS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Retorna o season correto para ligas europeias (calendário Ago–Jun).
  *  Ex: abril/2026 → 2025; setembro/2026 → 2026 */
@@ -135,7 +134,6 @@ router.get("/clubs", async (_req, res) => {
     if (clubs.length === 0) return res.status(204).end();
 
     const cachedAt = Number(clubs[0].cachedAt);
-    if (Date.now() - cachedAt > CLUBS_TTL_MS) return res.status(204).end();
 
     return res.json({
       clubs: clubs.map((c) => ({

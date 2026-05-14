@@ -10,7 +10,6 @@ import { STATIC_CLUBS } from "./staticClubList";
 // ID 14 (CONMEBOL Sudamericana) is SKIPPED — returns European U19 teams (bad data).
 
 export const CACHE_KEY = "fc-career-manager-clubs-v4";
-const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface CacheData {
   clubs: ClubEntry[];
@@ -64,7 +63,6 @@ export function getCachedClubList(): ClubEntry[] | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as CacheData;
-    if (Date.now() - data.cachedAt >= CACHE_TTL_MS) return null;
     return data.clubs;
   } catch {
     return null;
