@@ -132,6 +132,37 @@ export function clearClubCache(): void {
   deleteDbClubs();
 }
 
+/**
+ * Detects leagues that have 0 clubs in the current list and fetches only those
+ * from the backend (which calls API-Football only for the missing ones).
+ * Returns the merged club list if new clubs were added, or null if nothing changed.
+ */
+export async function fetchMissingLeagues(currentClubs: ClubEntry[]): Promise<ClubEntry[] | null> {
+  try {
+    const presentLeagueIds = new Set(currentClubs.map((c) => c.leagueId));
+    const all = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
+    const missing = all.filter((l) => !presentLeagueIds.has(l.id));
+    if (missing.length === 0) return null;
+
+    const leagues = missing.map((l) => ({ id: l.id, name: l.displayName ?? l.name, country: l.country }));
+    const res = await fetch("/api/clubs/fetch-missing", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ leagues }),
+    });
+    if (!res.ok) return null;
+    const result = await res.json() as { ok: boolean; fetched: number };
+    if (!result.ok || result.fetched === 0) return null;
+
+    // Re-fetch the full list from DB to merge new clubs
+    const dbClubs = await getDbClubs();
+    if (!dbClubs || dbClubs.length === 0) return null;
+    return dbClubs;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchBackendClubList(): Promise<ClubEntry[]> {
   const all = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
   const leagues = all.map((l) => ({ id: l.id, name: l.displayName ?? l.name, country: l.country }));

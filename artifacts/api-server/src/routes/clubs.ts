@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db, clubsTable } from "@workspace/db";
+import { sql, inArray } from "drizzle-orm";
 
 const router = Router();
 
@@ -264,6 +265,108 @@ router.post("/clubs/fetch", async (req, res) => {
     return res.json({ ok: true, count: clubs.length });
   } catch (err) {
     console.error("POST /clubs/fetch error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/**
+ * POST /clubs/fetch-missing
+ * Fetches clubs ONLY for leagues that currently have 0 clubs in the DB.
+ * Does an upsert so existing leagues are untouched.
+ * Body: { leagues: Array<{ id, name, country? }> }
+ */
+router.post("/clubs/fetch-missing", async (req, res) => {
+  try {
+    const apiKey = process.env.API_FOOTBALL_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: "API_FOOTBALL_KEY not configured on server" });
+    }
+
+    const { leagues } = req.body as { leagues?: LeagueInput[] };
+    if (!Array.isArray(leagues) || leagues.length === 0) {
+      return res.status(400).json({ error: "leagues array required" });
+    }
+
+    // Find which leagues already have clubs in DB
+    const leagueIds = leagues.map((l) => l.id);
+    const existing = await db
+      .selectDistinct({ leagueId: clubsTable.leagueId })
+      .from(clubsTable)
+      .where(inArray(clubsTable.leagueId, leagueIds));
+    const presentIds = new Set(existing.map((r) => r.leagueId));
+    const missing = leagues.filter((l) => !presentIds.has(l.id));
+
+    if (missing.length === 0) {
+      return res.json({ ok: true, fetched: 0, skipped: leagues.length });
+    }
+
+    const teamsMap = new Map<number, {
+      id: number; name: string; logo: string; league: string; leagueId: number; country: string;
+    }>();
+
+    for (const league of missing) {
+      try {
+        const r = await fetch(
+          `${API_FOOTBALL_BASE}/teams?league=${league.id}&season=${seasonForLeague(league.id)}`,
+          { headers: { "x-apisports-key": apiKey } },
+        );
+        if (!r.ok) continue;
+        let json: { response?: unknown };
+        try { json = await r.json(); } catch { continue; }
+        if (!Array.isArray(json.response)) continue;
+        for (const item of json.response as ApiTeamItem[]) {
+          if (!teamsMap.has(item.team.id)) {
+            teamsMap.set(item.team.id, {
+              id: item.team.id,
+              name: item.team.name,
+              logo: item.team.logo ?? "",
+              league: league.name,
+              leagueId: league.id,
+              country: item.team.country ?? league.country ?? "",
+            });
+          }
+        }
+        await new Promise((r) => setTimeout(r, 300));
+      } catch {}
+    }
+
+    const clubs = Array.from(teamsMap.values());
+    if (clubs.length === 0) {
+      return res.json({ ok: true, fetched: 0, skipped: leagues.length - missing.length, noData: missing.length });
+    }
+
+    const cachedAt = Date.now();
+    const values = clubs.map((c) => ({
+      id: c.id,
+      name: c.name,
+      logoUrl: c.logo,
+      league: c.league,
+      leagueId: c.leagueId,
+      country: c.country ?? null,
+      cachedAt,
+    }));
+
+    const CHUNK = 200;
+    for (let i = 0; i < values.length; i += CHUNK) {
+      await db
+        .insert(clubsTable)
+        .values(values.slice(i, i + CHUNK))
+        .onConflictDoUpdate({
+          target: clubsTable.id,
+          set: {
+            name: sql`excluded.name`,
+            logoUrl: sql`excluded.logo_url`,
+            league: sql`excluded.league`,
+            leagueId: sql`excluded.league_id`,
+            country: sql`excluded.country`,
+            cachedAt: sql`excluded.cached_at`,
+          },
+        });
+    }
+
+    return res.json({ ok: true, fetched: clubs.length, skipped: leagues.length - missing.length });
+  } catch (err) {
+    console.error("POST /clubs/fetch-missing error:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 });

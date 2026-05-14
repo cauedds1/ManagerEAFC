@@ -16,6 +16,7 @@ import { APIFOOTBALL_TO_FC26_NAME } from "@/lib/footballApiMap";
 import { fetchSquadFromBackend } from "@/lib/squadCache";
 import {
   fetchBackendClubList,
+  fetchMissingLeagues,
   getCachedClubList,
   getDbClubs,
   CACHE_KEY,
@@ -350,6 +351,17 @@ export default function App() {
     setView("career-selection");
   }, []);
 
+  // Fire-and-forget: fetch clubs for any leagues missing from the current list.
+  // Runs in background after clubs are loaded so the user isn't blocked.
+  const scheduleMissingFetch = useCallback((loadedClubs: ClubEntry[]) => {
+    fetchMissingLeagues(loadedClubs).then((merged) => {
+      if (!merged || merged.length === 0) return;
+      const supplemented = supplementWithStaticFallback(merged);
+      setAllClubs(supplemented);
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs: supplemented, cachedAt: Date.now() })); } catch {}
+    }).catch(() => {});
+  }, []);
+
   const doFetchClubs = useCallback(
     (afterFetch: (clubs: ClubEntry[]) => void) => {
       setView("loading-clubs");
@@ -362,6 +374,7 @@ export default function App() {
             setAllClubs(clubs);
             try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs, cachedAt: Date.now() })); } catch {}
             afterFetch(clubs);
+            scheduleMissingFetch(clubs);
             return;
           }
           return fetchBackendClubList()
@@ -400,12 +413,14 @@ export default function App() {
     const hasCareers = loadedCareers.length > 0;
     const localCached = getCachedClubList();
     if (localCached && localCached.length > 0) {
-      setAllClubs(supplementWithStaticFallback(localCached));
+      const supplemented = supplementWithStaticFallback(localCached);
+      setAllClubs(supplemented);
       resolveViewAfterClubs(hasCareers);
+      scheduleMissingFetch(supplemented);
       return;
     }
     doFetchClubs(() => resolveViewAfterClubs(hasCareers));
-  }, [doFetchClubs, resolveViewAfterClubs]);
+  }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch]);
 
   const handleLandingLogin = useCallback(() => {
     setAuthInitialPlan("free");
@@ -443,12 +458,14 @@ export default function App() {
     if (isFirstTime) setShowWelcome(true);
     const localCached = getCachedClubList();
     if (localCached && localCached.length > 0) {
-      setAllClubs(supplementWithStaticFallback(localCached));
+      const supplemented = supplementWithStaticFallback(localCached);
+      setAllClubs(supplemented);
       resolveViewAfterClubs(hasCareers);
+      scheduleMissingFetch(supplemented);
       return;
     }
     doFetchClubs(() => resolveViewAfterClubs(hasCareers));
-  }, [doFetchClubs, resolveViewAfterClubs]);
+  }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch]);
 
   const handleWelcomeDismiss = useCallback(() => {
     if (authUser) localStorage.setItem(WELCOME_KEY(authUser.id), "1");
@@ -784,6 +801,7 @@ export default function App() {
               localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs, cachedAt: Date.now() }));
             } catch {}
             resolveViewAfterClubs(hasCareers);
+            scheduleMissingFetch(clubs);
             return;
           }
           startFetching(hasCareers);
