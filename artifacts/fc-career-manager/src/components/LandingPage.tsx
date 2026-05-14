@@ -28,7 +28,7 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
           {posts.slice(0, 5).map((p) => {
             const accent = p.clubPrimary ?? "#7c5cfc";
-            const clubLogoUrl = p.clubLogo || (p.clubId > 0 ? `https://media.api-sports.io/football/teams/${p.clubId}.png` : "");
+            const clubLogoUrl = p.clubLogo || (p.clubId > 0 ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${p.clubId}.png`)}` : "");
             const avatarUrl = p.coachPhoto || clubLogoUrl;
             const isCoachPhoto = !!p.coachPhoto;
             return (

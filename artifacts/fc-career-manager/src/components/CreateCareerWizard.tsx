@@ -357,7 +357,7 @@ export function CreateCareerWizard({
       if (mappedColors) { applyTheme(mappedColors); setResolvedColors(mappedColors); return; }
     }
 
-    const logoUrl = club.logo || (club.id ? `https://media.api-sports.io/football/teams/${club.id}.png` : null);
+    const logoUrl = club.logo || (club.id ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${club.id}.png`)}` : null);
     if (logoUrl) {
       const extracted = await extractColorsFromImage(logoUrl);
       applyTheme(extracted);

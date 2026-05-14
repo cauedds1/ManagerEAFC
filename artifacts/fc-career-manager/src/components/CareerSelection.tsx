@@ -432,7 +432,7 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de"; o
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {posts.slice(0, 6).map((p) => {
             const accent = p.clubPrimary ?? "#7c5cfc";
-            const clubLogoUrl = p.clubLogo || (p.clubId > 0 ? `https://media.api-sports.io/football/teams/${p.clubId}.png` : "");
+            const clubLogoUrl = p.clubLogo || (p.clubId > 0 ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${p.clubId}.png`)}` : "");
             const avatarUrl = p.coachPhoto || clubLogoUrl;
             const isCoachPhoto = !!p.coachPhoto;
             const totalReactions = Object.values(p.reactions ?? {}).reduce((a, b) => a + b, 0);

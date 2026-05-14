@@ -5,7 +5,7 @@ export interface StaticClub {
   league: string;
 }
 
-const CDN = "https://media.api-sports.io/football/teams";
+const CDN = "/api/proxy/image?url=" + encodeURIComponent("https://media.api-sports.io/football/teams");
 
 export const STATIC_CLUBS: StaticClub[] = [
   // --- España / La Liga ---

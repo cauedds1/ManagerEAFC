@@ -1,3 +1,5 @@
+import { proxyImageUrl } from "./proxyImage";
+
 export interface LeagueInfo {
   id: number;
   name: string;
@@ -15,7 +17,8 @@ const _leagueLogoOverrides = new Map<number, string>();
  * Uses R2 URL when available (populated by prefetchLeagueLogos), falls back to api-sports.io.
  */
 export function getLeagueLogoUrl(leagueId: number): string {
-  return _leagueLogoOverrides.get(leagueId) ?? `https://media.api-sports.io/football/leagues/${leagueId}.png`;
+  const raw = _leagueLogoOverrides.get(leagueId) ?? `https://media.api-sports.io/football/leagues/${leagueId}.png`;
+  return proxyImageUrl(raw);
 }
 
 /**
@@ -33,7 +36,7 @@ export async function prefetchLeagueLogos(apiBase = "/api"): Promise<void> {
     const map = (await res.json()) as Record<string, string>;
     for (const [idStr, url] of Object.entries(map)) {
       const id = Number(idStr);
-      if (id && url) _leagueLogoOverrides.set(id, url);
+      if (id && url) _leagueLogoOverrides.set(id, proxyImageUrl(url));
     }
     for (const league of ALL_LEAGUES) {
       const override = _leagueLogoOverrides.get(league.id);
@@ -45,7 +48,7 @@ export async function prefetchLeagueLogos(apiBase = "/api"): Promise<void> {
 }
 
 function leaguelogo(id: number): string {
-  return `https://media.api-sports.io/football/leagues/${id}.png`;
+  return proxyImageUrl(`https://media.api-sports.io/football/leagues/${id}.png`);
 }
 
 export const DOMESTIC_LEAGUES: LeagueInfo[] = [

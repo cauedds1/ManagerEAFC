@@ -153,7 +153,7 @@ async function resolveTheme(club: {
   const logoUrl =
     club.logo ??
     (club.apiFootballId
-      ? `https://media.api-sports.io/football/teams/${club.apiFootballId}.png`
+      ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${club.apiFootballId}.png`)}`
       : null);
 
   if (logoUrl) {

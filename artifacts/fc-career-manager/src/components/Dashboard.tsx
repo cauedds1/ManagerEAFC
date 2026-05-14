@@ -212,13 +212,13 @@ function saveDiretoriaNotificationAsChatMessage(careerId: string, memberId: stri
 function useClubLogo(career: Career): string | null {
   const [src, setSrc] = useState<string | null>(() => {
     if (career.clubLogo) return career.clubLogo;
-    if (career.clubId > 0) return `https://media.api-sports.io/football/teams/${career.clubId}.png`;
+    if (career.clubId > 0) return `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${career.clubId}.png`)}`;
     return null;
   });
 
   useEffect(() => {
     if (career.clubLogo) { setSrc(career.clubLogo); return; }
-    if (career.clubId > 0) { setSrc(`https://media.api-sports.io/football/teams/${career.clubId}.png`); return; }
+    if (career.clubId > 0) { setSrc(`/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${career.clubId}.png`)}`); return; }
     setSrc(null);
   }, [career.clubName, career.clubLogo, career.clubId]);
 
