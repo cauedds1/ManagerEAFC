@@ -58,7 +58,9 @@ export const DOMESTIC_LEAGUES: LeagueInfo[] = [
   { id: 42,  name: "League Two",          country: "Inglaterra",     flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", type: "domestic", logo: leaguelogo(42) },
   { id: 78,  name: "Bundesliga",          country: "Alemanha",       flag: "🇩🇪", type: "domestic", logo: leaguelogo(78) },
   { id: 79,  name: "2. Bundesliga",       country: "Alemanha",       flag: "🇩🇪", type: "domestic", logo: leaguelogo(79) },
+  { id: 80,  name: "3. Liga",             country: "Alemanha",       flag: "🇩🇪", type: "domestic", logo: leaguelogo(80) },
   { id: 61,  name: "Ligue 1",             country: "França",         flag: "🇫🇷", type: "domestic", logo: leaguelogo(61) },
+  { id: 62,  name: "Ligue 2",             country: "França",         flag: "🇫🇷", type: "domestic", logo: leaguelogo(62) },
   { id: 135, name: "Serie A",             country: "Itália",         flag: "🇮🇹", type: "domestic", logo: leaguelogo(135) },
   { id: 136, name: "Serie B",             country: "Itália",         flag: "🇮🇹", type: "domestic", logo: leaguelogo(136) },
   { id: 140, name: "LaLiga",              country: "Espanha",        flag: "🇪🇸", type: "domestic", logo: leaguelogo(140) },
@@ -82,6 +84,29 @@ export const DOMESTIC_LEAGUES: LeagueInfo[] = [
   { id: 103, name: "Eliteserien",         country: "Noruega",        flag: "🇳🇴", type: "domestic", logo: leaguelogo(103) },
   { id: 119, name: "Superliga",           displayName: "Superliga Dinamarca", country: "Dinamarca", flag: "🇩🇰", type: "domestic", logo: leaguelogo(119) },
   { id: 203, name: "Süper Lig",           country: "Turquia",        flag: "🇹🇷", type: "domestic", logo: leaguelogo(203) },
+  // Restante da Europa
+  { id: 197, name: "Super League",        displayName: "Super League Grécia",   country: "Grécia",         flag: "🇬🇷", type: "domestic", logo: leaguelogo(197) },
+  { id: 271, name: "Nemzeti Bajnokság I", country: "Hungria",        flag: "🇭🇺", type: "domestic", logo: leaguelogo(271) },
+  { id: 419, name: "Premyer Liqa",        country: "Azerbaijão",     flag: "🇦🇿", type: "domestic", logo: leaguelogo(419) },
+  { id: 210, name: "HNL",                 displayName: "Hrvatska Nogometna Liga", country: "Croácia",      flag: "🇭🇷", type: "domestic", logo: leaguelogo(210) },
+  { id: 318, name: "1. Division",         displayName: "Division Chipre",        country: "Chipre",        flag: "🇨🇾", type: "domestic", logo: leaguelogo(318) },
+  { id: 345, name: "První liga",          country: "República Tcheca", flag: "🇨🇿", type: "domestic", logo: leaguelogo(345) },
+  { id: 244, name: "Veikkausliiga",       country: "Finlândia",      flag: "🇫🇮", type: "domestic", logo: leaguelogo(244) },
+  { id: 333, name: "Premier League",      displayName: "Premier League Ucrânia", country: "Ucrânia",       flag: "🇺🇦", type: "domestic", logo: leaguelogo(333) },
+  // Américas
+  { id: 71,  name: "Série A",             displayName: "Série A Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(71) },
+  { id: 265, name: "Primera División",    displayName: "Primera División Chile",  country: "Chile",         flag: "🇨🇱", type: "domestic", logo: leaguelogo(265) },
+  { id: 239, name: "Categoría Primera A", country: "Colômbia",       flag: "🇨🇴", type: "domestic", logo: leaguelogo(239) },
+  { id: 250, name: "División Profesional",displayName: "División Profesional Paraguai", country: "Paraguai", flag: "🇵🇾", type: "domestic", logo: leaguelogo(250) },
+  { id: 268, name: "Primera División",    displayName: "Primera División Uruguai", country: "Uruguai",     flag: "🇺🇾", type: "domestic", logo: leaguelogo(268) },
+  { id: 344, name: "División Profesional",displayName: "División Profesional Bolívia", country: "Bolívia",  flag: "🇧🇴", type: "domestic", logo: leaguelogo(344) },
+  { id: 242, name: "Serie A",             displayName: "Serie A Equador",        country: "Equador",       flag: "🇪🇨", type: "domestic", logo: leaguelogo(242) },
+  { id: 281, name: "Liga 1",              displayName: "Liga 1 Peru",            country: "Peru",          flag: "🇵🇪", type: "domestic", logo: leaguelogo(281) },
+  { id: 299, name: "Primera División",    displayName: "Primera División Venezuela", country: "Venezuela",  flag: "🇻🇪", type: "domestic", logo: leaguelogo(299) },
+  // Ásia e Oceania
+  { id: 301, name: "Pro League",          displayName: "UAE Pro League",         country: "Emirados Árabes", flag: "🇦🇪", type: "domestic", logo: leaguelogo(301) },
+  { id: 323, name: "Super League",        displayName: "Indian Super League",    country: "Índia",         flag: "🇮🇳", type: "domestic", logo: leaguelogo(323) },
+  { id: 296, name: "Thai League 1",       country: "Tailândia",      flag: "🇹🇭", type: "domestic", logo: leaguelogo(296) },
 ];
 
 // International league IDs from API-Football (confirmed in pre-testing, season=2025):
