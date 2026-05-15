@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
 import type { PlayerOverride } from "@/types/playerStats";
-import { setPlayerOverride, addMarketValueEntry, getPlayerStats, setPlayerStats, aggregatePlayerStats, defaultStats } from "@/lib/playerStatsStorage";
+import { setPlayerOverride, getAllPlayerOverrides, addMarketValueEntry, getPlayerStats, setPlayerStats, aggregatePlayerStats, defaultStats } from "@/lib/playerStatsStorage";
 import { getMatches } from "@/lib/matchStorage";
 import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
@@ -55,6 +55,13 @@ function getFlagCode(nat: string): string | null {
   if (FLAG_CDN_SPECIAL[nat]) return FLAG_CDN_SPECIAL[nat];
   const code = NAT_CODE[nat];
   return code ? code.toLowerCase() : null;
+}
+
+function overallColor(ov: number): { bg: string; color: string } {
+  if (ov >= 85) return { bg: "rgba(52,211,153,0.18)", color: "#34d399" };
+  if (ov >= 75) return { bg: "rgba(251,191,36,0.18)", color: "#fbbf24" };
+  if (ov >= 65) return { bg: "rgba(249,115,22,0.15)", color: "#fb923c" };
+  return { bg: "rgba(148,163,184,0.12)", color: "#94a3b8" };
 }
 
 export function FlagImg({ nat, size = 20 }: { nat: string; size?: number }) {
@@ -260,6 +267,11 @@ export function PlayerProfileModal({
   const [careerLoaded, setCareerLoaded] = useState(false);
   const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophyEntry[]>([]);
 
+  type SofifaData = { sofifaId: number; overall: number; potential: number; preferredFoot: string; nationality: string; heightCm: number | null; weightKg: number | null; positions: string; sofifaUrl: string };
+  const [sofifaData, setSofifaData] = useState<SofifaData | null>(null);
+  const [sofifaLoading, setSofifaLoading] = useState(false);
+  const sofifaFetchedRef = useRef(false);
+
   const displayName  = override?.nameOverride ?? player.name;
   const isCriaPlayer = useMemo(() => isCria(careerId, player.id), [careerId, player.id]);
   const criaRecord = useMemo(() => getCriaRecord(careerId, player.id), [careerId, player.id]);
@@ -275,7 +287,51 @@ export function PlayerProfileModal({
     setCareerData([]);
     setAllSeasons([]);
     setPlayerTrophies([]);
+    sofifaFetchedRef.current = false;
+    setSofifaData(null);
+    setSofifaLoading(false);
   }, [careerId, player.id]);
+
+  // Fetch SoFIFA data on first open and auto-populate base OVR/potential
+  useEffect(() => {
+    if (sofifaFetchedRef.current || player.id <= 0) return;
+    sofifaFetchedRef.current = true;
+    const CACHE_KEY = `sofifa_cache_${player.id}`;
+    const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const { data, ts } = JSON.parse(raw) as { data: SofifaData; ts: number };
+        if (Date.now() - ts < CACHE_TTL) {
+          setSofifaData(data);
+          return;
+        }
+      }
+    } catch { /* ignore */ }
+    setSofifaLoading(true);
+    const playerName  = encodeURIComponent(player.name);
+    const clubEncoded = encodeURIComponent(clubName ?? "");
+    fetch(`/api/sofifa/player/${player.id}?name=${playerName}&club=${clubEncoded}`)
+      .then((r) => r.ok ? r.json() as Promise<SofifaData> : null)
+      .then((data) => {
+        if (data) {
+          setSofifaData(data);
+          try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch { /* ignore */ }
+          const cur = getAllPlayerOverrides(careerId)[player.id];
+          const patch: Partial<Omit<PlayerOverride, "playerId">> = {};
+          if (cur?.baseOvr == null)  patch.baseOvr  = data.overall;
+          if (cur?.potential == null) patch.potential = data.potential;
+          if (cur?.overall == null)   patch.overall   = data.overall;
+          if (cur?.sofifaId == null)  patch.sofifaId  = data.sofifaId;
+          if (Object.keys(patch).length > 0) {
+            setPlayerOverride(careerId, player.id, patch);
+            onUpdated?.();
+          }
+        }
+      })
+      .catch(() => { /* silently skip */ })
+      .finally(() => setSofifaLoading(false));
+  }, [player.id, player.name]);
 
   // Eagerly load career-wide season stats on mount so the season dropdown can
   // be filtered to only seasons where this player actually played for the club.
@@ -655,6 +711,65 @@ export function PlayerProfileModal({
             {/* ════ DETALHES ════ */}
             {tab === "details" && (
               <>
+                {/* ── OVR Base / Atual / Potencial ── */}
+                {player.id > 0 && (sofifaLoading || override?.baseOvr != null || override?.potential != null) && (
+                  <div className="rounded-xl overflow-hidden" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                    {sofifaLoading && override?.baseOvr == null ? (
+                      <div className="px-3 py-3 flex items-center gap-2">
+                        <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
+                        <span className="text-white/25 text-xs">
+                          {lang === "pt" ? "Buscando dados..." : lang === "de" ? "Daten werden geladen..." : "Loading data..."}
+                        </span>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-3">
+                          {([
+                            { label: t.ovrBase,      value: override?.baseOvr,   type: "base" as const },
+                            { label: t.ovrAtual,     value: override?.overall,   type: "atual" as const },
+                            { label: t.ovrPotencial, value: override?.potential, type: "pot" as const },
+                          ]).map(({ label, value, type }, i) => {
+                            const delta = type === "atual" && override?.baseOvr != null && value != null ? value - override.baseOvr : null;
+                            const chipStyle = value != null
+                              ? type === "pot" ? { background: "rgba(96,165,250,0.12)", color: "#60a5fa" } : overallColor(value)
+                              : {};
+                            return (
+                              <div key={label} className="flex flex-col items-center gap-1.5 py-3 px-2" style={i < 2 ? { borderRight: "1px solid rgba(255,255,255,0.06)" } : {}}>
+                                {value != null ? (
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-base font-black tabular-nums leading-none px-2 py-0.5 rounded-lg" style={chipStyle}>{value}</span>
+                                    {delta != null && delta !== 0 && (
+                                      <span className="text-[10px] font-bold" style={{ color: delta > 0 ? "#34d399" : "#f87171" }}>
+                                        {delta > 0 ? `+${delta}` : delta}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-white/20 text-base font-black leading-none">—</span>
+                                )}
+                                <span className="text-white/30 text-[10px] font-semibold uppercase tracking-wider text-center">{label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {sofifaData && (
+                          <div className="px-3 py-2 flex items-center gap-3 flex-wrap" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
+                            <span className="text-white/20 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
+                            {sofifaData.preferredFoot && (
+                              <span className="text-[10px] font-semibold text-white/30">
+                                {sofifaData.preferredFoot === "right" ? (lang === "pt" ? "Pé direito" : lang === "de" ? "Rechts" : "Right foot")
+                                  : sofifaData.preferredFoot === "left" ? (lang === "pt" ? "Pé esquerdo" : lang === "de" ? "Links" : "Left foot")
+                                  : (lang === "pt" ? "Ambos os pés" : lang === "de" ? "Beide Füße" : "Both feet")}
+                              </span>
+                            )}
+                            <a href={sofifaData.sofifaUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] font-semibold ml-auto transition-opacity hover:opacity-80" style={{ color: "#4ade80" }}>SoFIFA ↗</a>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {bioItems.map(({ label, value }) => (
                     <div
