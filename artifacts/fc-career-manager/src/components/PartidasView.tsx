@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import type { MatchRecord, MatchResult } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS } from "@/types/match";
 import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
@@ -7,6 +7,7 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { toggleMatchFavorite, getAllFavoriteMatchesForCareer } from "@/lib/matchStorage";
 import { RegistrarPartidaModal, hasSavedDraft, discardSavedDraft } from "./RegistrarPartidaModal";
+import { hasServerDraft, deleteDraftFromServer } from "@/lib/matchDraftSync";
 import { MatchDetailPage } from "./MatchDetailPage";
 import { isRival } from "@/lib/rivalsStorage";
 import { useLang } from "@/hooks/useLang";
@@ -776,6 +777,24 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
   const [hasDraft, setHasDraft] = useState(() => hasSavedDraft(careerId, seasonId));
   const [favRefresh, setFavRefresh] = useState(0);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      const localDraft = hasSavedDraft(careerId, seasonId);
+      if (localDraft) { if (!cancelled) setHasDraft(true); return; }
+      const serverDraft = await hasServerDraft(seasonId);
+      if (!cancelled) setHasDraft(serverDraft);
+    };
+    void check();
+    pollRef.current = setInterval(() => { void check(); }, 5000);
+    return () => {
+      cancelled = true;
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, [careerId, seasonId]);
+
   const [viewMode, setViewMode] = useState<"lista" | "grade">(() => {
     try { return (localStorage.getItem(VIEW_MODE_KEY) as "lista" | "grade") ?? "lista"; } catch { return "lista"; }
   });
@@ -786,11 +805,16 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
 
   const handleModalClose = () => {
     setModalOpen(false);
-    setHasDraft(hasSavedDraft(careerId, seasonId));
+    const localDraft = hasSavedDraft(careerId, seasonId);
+    setHasDraft(localDraft);
+    if (!localDraft) {
+      void hasServerDraft(seasonId).then(setHasDraft);
+    }
   };
 
   const handleDiscardDraft = () => {
     discardSavedDraft(careerId, seasonId);
+    void deleteDraftFromServer(seasonId);
     setHasDraft(false);
   };
 

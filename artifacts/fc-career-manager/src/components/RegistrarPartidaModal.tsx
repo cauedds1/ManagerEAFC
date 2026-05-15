@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { SquadPlayer } from "@/lib/squadCache";
+import { useIsPWA } from "@/hooks/usePWA";
+import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
 import type {
   MatchRecord,
@@ -106,6 +108,7 @@ function loadSavedDraft(careerId: string, seasonId: string): MatchDraft | null {
 
 function clearSavedDraft(careerId: string, seasonId: string) {
   try { localStorage.removeItem(draftKey(careerId, seasonId)); } catch { /* noop */ }
+  void deleteDraftFromServer(seasonId);
 }
 
 export function hasSavedDraft(careerId: string, seasonId: string): boolean {
@@ -298,10 +301,82 @@ function Toggle({
 function RatingBar({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
+  const isPWA = useIsPWA();
   const rc = getRatingColor(value);
   const ratingText = getRatingLabel(lang, value);
   const pct = (value / 10) * 100;
   const stops = ["0", "2", "4", "6", "8", "10"];
+  const [editing, setEditing] = useState(false);
+  const [rawInput, setRawInput] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const barGradient =
+    value < 5 ? "linear-gradient(to right,#b91c1c,#ef4444)"
+    : value < 6 ? "linear-gradient(to right,#ef4444,#f97316)"
+    : value < 7 ? "linear-gradient(to right,#f97316,#eab308)"
+    : value < 8 ? "linear-gradient(to right,#eab308,#84cc16)"
+    : "linear-gradient(to right,#84cc16,#22c55e)";
+
+  const commitEdit = (raw: string) => {
+    setEditing(false);
+    const cleaned = raw.replace(",", ".");
+    const n = parseFloat(cleaned);
+    if (!isNaN(n)) {
+      onChange(Math.max(0, Math.min(10, Math.round(n * 10) / 10)));
+    }
+  };
+
+  if (isPWA) {
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-white/50 text-xs font-medium uppercase tracking-wider">{t.ratingLabel}</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs px-2 py-0.5 rounded-full font-medium" style={{ background: rc.bg, color: rc.color }}>{ratingText}</span>
+            {editing ? (
+              <input
+                ref={inputRef}
+                type="text"
+                inputMode="decimal"
+                value={rawInput}
+                autoFocus
+                onChange={(e) => setRawInput(e.target.value.replace(/[^0-9.,]/g, ""))}
+                onBlur={(e) => commitEdit(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); }
+                  if (e.key === "Escape") { setEditing(false); }
+                }}
+                className="text-2xl font-black tabular-nums text-right focus:outline-none bg-transparent w-16"
+                style={{ color: rc.color, caretColor: rc.color }}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setRawInput(value.toFixed(1)); setEditing(true); }}
+                className="text-2xl font-black tabular-nums px-1 rounded-lg active:scale-95 transition-transform"
+                style={{ color: rc.color, background: `${rc.bg}` }}
+                title="Toque para digitar a nota"
+              >
+                {value.toFixed(1)}
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="relative h-2 rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
+          <div
+            className="absolute inset-y-0 left-0 rounded-full transition-all duration-200"
+            style={{ width: `${pct}%`, background: barGradient }}
+          />
+        </div>
+        <div className="flex justify-between">
+          {stops.map((s) => (
+            <span key={s} className="text-white/20 text-[10px] tabular-nums">{s}</span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
@@ -314,15 +389,7 @@ function RatingBar({ value, onChange }: { value: number; onChange: (v: number) =
       <div className="relative h-4 rounded-full overflow-visible" style={{ background: "rgba(255,255,255,0.07)" }}>
         <div
           className="absolute inset-y-0 left-0 rounded-full transition-all duration-100"
-          style={{
-            width: `${pct}%`,
-            background:
-              value < 5 ? "linear-gradient(to right,#b91c1c,#ef4444)"
-              : value < 6 ? "linear-gradient(to right,#ef4444,#f97316)"
-              : value < 7 ? "linear-gradient(to right,#f97316,#eab308)"
-              : value < 8 ? "linear-gradient(to right,#eab308,#84cc16)"
-              : "linear-gradient(to right,#84cc16,#22c55e)",
-          }}
+          style={{ width: `${pct}%`, background: barGradient }}
         />
         <input
           type="range" min={0} max={100} step={1}
@@ -1493,8 +1560,43 @@ export function RegistrarPartidaModal({
 
   useEffect(() => {
     if (isEditMode) return;
-    try { localStorage.setItem(draftKey(careerId, seasonId), JSON.stringify({ ...draft, formation: pitchFormation })); } catch { /* noop */ }
+    const payload = JSON.stringify({ ...draft, formation: pitchFormation });
+    try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
+    void saveDraftToServer(seasonId, JSON.parse(payload));
   }, [draft, pitchFormation, isEditMode, careerId, seasonId]);
+
+  useEffect(() => {
+    if (isEditMode) return;
+    const hasLocalDraft = !!(loadSavedDraft(careerId, seasonId));
+    if (hasLocalDraft) return;
+    const isEmpty = !draft.opponent.trim() && draft.starterIds.length === 0 && draft.myScore === 0 && draft.opponentScore === 0;
+    if (!isEmpty) return;
+    void loadDraftFromServer(seasonId).then((remote) => {
+      if (!remote || typeof remote !== "object") return;
+      const r = remote as Record<string, unknown>;
+      const hasContent = !!(
+        (typeof r.opponent === "string" && r.opponent.trim()) ||
+        (Array.isArray(r.starterIds) && (r.starterIds as unknown[]).length > 0)
+      );
+      if (!hasContent) return;
+      setDraft((prev) => ({
+        ...prev,
+        opponent: (typeof r.opponent === "string" ? r.opponent : prev.opponent),
+        opponentLogoUrl: (r.opponentLogoUrl as string | null) ?? prev.opponentLogoUrl,
+        date: (typeof r.date === "string" ? r.date : prev.date),
+        location: (r.location as typeof prev.location) ?? prev.location,
+        tournament: (typeof r.tournament === "string" ? r.tournament : prev.tournament),
+        stage: (typeof r.stage === "string" ? r.stage : prev.stage),
+        myScore: (typeof r.myScore === "number" ? r.myScore : prev.myScore),
+        opponentScore: (typeof r.opponentScore === "number" ? r.opponentScore : prev.opponentScore),
+        starterIds: (Array.isArray(r.starterIds) ? r.starterIds as string[] : prev.starterIds),
+        subIds: (Array.isArray(r.subIds) ? r.subIds as string[] : prev.subIds),
+        playerStats: (r.playerStats as typeof prev.playerStats) ?? prev.playerStats,
+        observations: (typeof r.observations === "string" ? r.observations : prev.observations),
+      }));
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // One-shot sync on mount: when a NEW match was opened with a pre-filled
   // pitch (from the user's saved Elenco lineup), make sure draft.starterIds

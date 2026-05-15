@@ -2009,19 +2009,21 @@ export function TransferenciasView({
 
               {!isEmprestimoForm && (
                 <div
-                  className="rounded-2xl overflow-hidden transition-all duration-200"
+                  className="rounded-2xl transition-all duration-200"
                   style={{
                     border: form.tradeEnabled
-                      ? "1.5px solid rgba(251,146,60,0.55)"
-                      : "1.5px solid rgba(251,146,60,0.38)",
+                      ? "1.5px solid rgba(251,146,60,0.65)"
+                      : "1.5px solid rgba(251,146,60,0.45)",
                     background: form.tradeEnabled
                       ? "rgba(251,146,60,0.12)"
-                      : "rgba(251,146,60,0.08)",
+                      : "rgba(251,146,60,0.06)",
+                    overflow: "visible",
                   }}
                 >
                   <button
                     type="button"
-                    className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 transition-all"
+                    className="w-full flex items-center justify-between gap-3 px-3.5 py-3 transition-all rounded-2xl"
+                    style={{ minHeight: 52 }}
                     onClick={() => setForm((f) => ({
                       ...f,
                       tradeEnabled: !f.tradeEnabled,
