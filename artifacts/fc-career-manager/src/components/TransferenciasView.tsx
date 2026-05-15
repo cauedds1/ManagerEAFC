@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { migratePositionOverride, type PositionPtBr, type SquadPlayer } from "@/lib/squadCache";
+import { migratePositionOverride, getAllCachedPlayers, type PositionPtBr, type SquadPlayer } from "@/lib/squadCache";
 import type { TransferRecord } from "@/types/transfer";
 import {
   ROLE_LABELS,
@@ -272,6 +272,95 @@ function PlayerAutocomplete({
           style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.08)" }}
         >
           <p className="text-white/30 text-xs">{t.noPlayerFound}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TradePlayerPicker({
+  mode,
+  squadPlayers,
+  onSelect,
+}: {
+  mode: "squad" | "external";
+  squadPlayers: SquadPlayer[];
+  onSelect: (p: { id: number; name: string; photo: string; age: string; position: PositionPtBr }) => void;
+}) {
+  const [lang] = useLang();
+  const t = TRANSFERENCIAS[lang];
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(true);
+  const squadIds = useMemo(() => new Set(squadPlayers.map((p) => p.id)), [squadPlayers]);
+  const minChars = mode === "squad" ? 1 : 3;
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (q.length < minChars) return [];
+    const source =
+      mode === "squad"
+        ? squadPlayers
+        : getAllCachedPlayers().filter((p) => !squadIds.has(p.id));
+    return source
+      .filter((p) => p.name.toLowerCase().includes(q))
+      .slice(0, 10)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        photo: p.photo ?? "",
+        age: p.age ? String(p.age) : "",
+        position: p.positionPtBr,
+      }));
+  }, [query, mode, squadPlayers, squadIds, minChars]);
+
+  return (
+    <div className="relative">
+      <div className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none z-10">
+        <PlayerFace src="" name={query || "?"} size={28} />
+      </div>
+      <input
+        type="text"
+        value={query}
+        autoFocus
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 180)}
+        placeholder={mode === "squad" ? t.searchMySquadPlaceholder : t.searchPlayerPlaceholder}
+        className="w-full pl-12 pr-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
+      />
+      {mode === "external" && query.length > 0 && query.length < 3 && (
+        <p className="text-white/30 text-[11px] mt-1 px-1">
+          {lang === "pt" ? "Digite pelo menos 3 letras para buscar" : lang === "de" ? "Mind. 3 Buchstaben eingeben" : "Type at least 3 letters to search"}
+        </p>
+      )}
+      {open && results.length > 0 && (
+        <div
+          className="absolute z-50 left-0 right-0 mt-1 rounded-2xl overflow-hidden shadow-2xl"
+          style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(24px)", maxHeight: 220, overflowY: "auto" }}
+        >
+          {results.map((pl) => (
+            <button
+              key={pl.id}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { onSelect(pl); setOpen(false); setQuery(""); }}
+              className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors text-left"
+            >
+              <PlayerFace src={pl.photo} name={pl.name} size={36} />
+              <div className="flex-1 min-w-0">
+                <p className="text-white text-sm font-bold truncate">{pl.name}</p>
+                <p className="text-white/35 text-xs">{pl.position}{pl.age ? ` · ${pl.age} ${t.yearsOld}` : ""}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+      {open && query.length >= minChars && results.length === 0 && (
+        <div
+          className="absolute z-50 left-0 right-0 mt-1 rounded-xl shadow-2xl"
+          style={{ background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.08)" }}
+        >
+          <p className="px-4 py-3 text-white/30 text-sm text-center">{t.noPlayerFound}</p>
         </div>
       )}
     </div>
@@ -2076,7 +2165,7 @@ export function TransferenciasView({
                       {!isVendaForm ? (
                         <>
                           <p className="text-xs text-white/30">{t.tradeSelectHint}</p>
-                          {form.tradePlayerName ? (
+                          {form.tradePlayerId !== null ? (
                             <div
                               className="flex items-center gap-3 p-3 rounded-xl"
                               style={{ background: "rgba(251,146,60,0.1)", border: "1px solid rgba(251,146,60,0.25)" }}
@@ -2103,20 +2192,17 @@ export function TransferenciasView({
                               </button>
                             </div>
                           ) : (
-                            <PlayerAutocomplete
-                              value={form.tradePlayerName}
-                              photo={form.tradePlayerPhoto}
-                              allPlayers={allPlayers}
-                              onChange={(v) => set("tradePlayerName", v)}
+                            <TradePlayerPicker
+                              mode="squad"
+                              squadPlayers={allPlayers}
                               onSelect={(p) => setForm((f) => ({
                                 ...f,
                                 tradePlayerName: p.name,
                                 tradePlayerPhoto: p.photo,
                                 tradePlayerId: p.id,
-                                tradePlayerAge: p.age ? String(p.age) : "",
+                                tradePlayerAge: p.age,
                                 tradePlayerPosition: p.position,
                               }))}
-                              localOnly={true}
                             />
                           )}
                         </>
@@ -2142,21 +2228,46 @@ export function TransferenciasView({
                           </div>
 
                           {form.tradePlayerMode === "search" ? (
-                            <PlayerAutocomplete
-                              value={form.tradePlayerName}
-                              photo={form.tradePlayerPhoto}
-                              allPlayers={allPlayers}
-                              onChange={(v) => set("tradePlayerName", v)}
-                              onSelect={(p) => setForm((f) => ({
-                                ...f,
-                                tradePlayerName: p.name,
-                                tradePlayerPhoto: p.photo,
-                                tradePlayerId: p.id,
-                                tradePlayerAge: p.age ? String(p.age) : "",
-                                tradePlayerPosition: p.position,
-                              }))}
-                              localOnly={false}
-                            />
+                            form.tradePlayerId !== null ? (
+                              <div
+                                className="flex items-center gap-3 p-3 rounded-xl"
+                                style={{ background: "rgba(251,146,60,0.1)", border: "1px solid rgba(251,146,60,0.25)" }}
+                              >
+                                {form.tradePlayerPhoto ? (
+                                  <img src={form.tradePlayerPhoto} alt={form.tradePlayerName} className="w-9 h-9 rounded-lg object-cover" />
+                                ) : (
+                                  <div className="w-9 h-9 rounded-lg flex items-center justify-center text-sm font-bold" style={{ background: "rgba(251,146,60,0.2)", color: "#fb923c" }}>
+                                    {form.tradePlayerName.charAt(0)}
+                                  </div>
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-white text-sm font-bold truncate">{form.tradePlayerName}</p>
+                                  <p className="text-white/40 text-xs">{form.tradePlayerPosition} · {form.tradePlayerAge ? `${form.tradePlayerAge} ${t.yearsOld}` : "—"}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setForm((f) => ({ ...f, tradePlayerName: "", tradePlayerPhoto: "", tradePlayerId: null, tradePlayerAge: "", tradePlayerPosition: "ATA" }))}
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-white/40 hover:text-white/80 hover:bg-white/10 transition-all"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                  </svg>
+                                </button>
+                              </div>
+                            ) : (
+                              <TradePlayerPicker
+                                mode="external"
+                                squadPlayers={allPlayers}
+                                onSelect={(p) => setForm((f) => ({
+                                  ...f,
+                                  tradePlayerName: p.name,
+                                  tradePlayerPhoto: p.photo,
+                                  tradePlayerId: p.id,
+                                  tradePlayerAge: p.age,
+                                  tradePlayerPosition: p.position,
+                                }))}
+                              />
+                            )
                           ) : (
                             <div className="flex flex-col gap-3">
                               <input

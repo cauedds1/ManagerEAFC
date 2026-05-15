@@ -1559,6 +1559,18 @@ export function RegistrarPartidaModal({
   });
 
   useEffect(() => {
+    const prev = document.body.style.overflow;
+    const prevPR = document.body.style.paddingRight;
+    const sw = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    if (sw > 0) document.body.style.paddingRight = `${sw}px`;
+    return () => {
+      document.body.style.overflow = prev;
+      document.body.style.paddingRight = prevPR;
+    };
+  }, []);
+
+  useEffect(() => {
     if (isEditMode) return;
     const payload = JSON.stringify({ ...draft, formation: pitchFormation });
     try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
@@ -2236,7 +2248,7 @@ export function RegistrarPartidaModal({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5" style={{ scrollbarGutter: "stable" }}>
 
           {/* Adversário */}
           <div className="space-y-1.5">
