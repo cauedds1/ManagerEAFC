@@ -10,6 +10,7 @@ import {
   getPlayerStats,
   setPlayerStats,
   setPlayerOverride,
+  getAllPlayerOverrides,
   addSalaryHistoryEntry,
 } from "@/lib/playerStatsStorage";
 import { stepPlayerMood, stepPlayerFanMoral } from "@/lib/playerPerformanceEngine";
@@ -220,6 +221,17 @@ export function PlayerDetailPanel({
           try {
             localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
           } catch { /* ignore */ }
+          // Auto-populate base values the first time SoFIFA data is found for this player in this career
+          const cur = getAllPlayerOverrides(careerId)[player.id];
+          const patch: Partial<Omit<import("@/types/playerStats").PlayerOverride, "playerId">> = {};
+          if (cur?.baseOvr == null)  patch.baseOvr  = data.overall;
+          if (cur?.potential == null) patch.potential = data.potential;
+          if (cur?.overall == null)   patch.overall   = data.overall;
+          if (cur?.sofifaId == null)  patch.sofifaId  = data.sofifaId;
+          if (Object.keys(patch).length > 0) {
+            setPlayerOverride(careerId, player.id, patch);
+            onUpdated();
+          }
         }
       })
       .catch(() => { /* silently skip */ })
@@ -372,52 +384,94 @@ export function PlayerDetailPanel({
 
             {tab === "stats" && (
               <>
-                {/* ── SoFIFA Data ── */}
-                {player.id > 0 && (sofifaLoading || sofifaData) && (
+                {/* ── OVR Base / Atual / Potencial ── */}
+                {player.id > 0 && (sofifaLoading || override?.baseOvr != null || override?.potential != null) && (
                   <div
-                    className="rounded-xl px-3 py-2.5 flex items-center gap-3 flex-wrap"
-                    style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
+                    className="rounded-xl overflow-hidden"
+                    style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
                   >
-                    <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
-                    {sofifaLoading ? (
-                      <span className="text-white/25 text-xs">Buscando dados...</span>
-                    ) : sofifaData ? (
+                    {sofifaLoading && override?.baseOvr == null ? (
+                      <div className="px-3 py-3 flex items-center gap-2">
+                        <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
+                        <span className="text-white/25 text-xs">
+                          {lang === "pt" ? "Buscando dados..." : lang === "de" ? "Daten werden geladen..." : "Loading data..."}
+                        </span>
+                      </div>
+                    ) : (
                       <>
-                        <span
-                          className="text-xs font-black px-2 py-0.5 rounded-lg"
-                          style={overallColor(sofifaData.overall)}
-                        >
-                          {sofifaData.overall} OVR
-                        </span>
-                        <span
-                          className="text-xs font-bold px-2 py-0.5 rounded-lg"
-                          style={{ background: "rgba(96,165,250,0.12)", color: "#60a5fa" }}
-                        >
-                          {sofifaData.potential} POT
-                        </span>
-                        {sofifaData.preferredFoot && (
-                          <span
-                            className="text-xs font-semibold px-2 py-0.5 rounded-lg"
-                            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)" }}
+                        <div className="grid grid-cols-3">
+                          {([
+                            { label: t.ovrBase,      value: override?.baseOvr,  type: "base" as const },
+                            { label: t.ovrAtual,     value: override?.overall,  type: "atual" as const },
+                            { label: t.ovrPotencial, value: override?.potential, type: "pot" as const },
+                          ]).map(({ label, value, type }, i) => {
+                            const delta = type === "atual" && override?.baseOvr != null && value != null
+                              ? value - override.baseOvr
+                              : null;
+                            const chipStyle = value != null
+                              ? type === "pot"
+                                ? { background: "rgba(96,165,250,0.12)", color: "#60a5fa" }
+                                : overallColor(value)
+                              : {};
+                            return (
+                              <div
+                                key={label}
+                                className="flex flex-col items-center gap-1.5 py-3 px-2"
+                                style={i < 2 ? { borderRight: "1px solid rgba(255,255,255,0.06)" } : {}}
+                              >
+                                {value != null ? (
+                                  <div className="flex items-center gap-1">
+                                    <span
+                                      className="text-base font-black tabular-nums leading-none px-2 py-0.5 rounded-lg"
+                                      style={chipStyle}
+                                    >
+                                      {value}
+                                    </span>
+                                    {delta != null && delta !== 0 && (
+                                      <span
+                                        className="text-[10px] font-bold"
+                                        style={{ color: delta > 0 ? "#34d399" : "#f87171" }}
+                                      >
+                                        {delta > 0 ? `+${delta}` : delta}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-white/20 text-base font-black leading-none">—</span>
+                                )}
+                                <span className="text-white/30 text-[10px] font-semibold uppercase tracking-wider text-center">{label}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {sofifaData && (
+                          <div
+                            className="px-3 py-2 flex items-center gap-3 flex-wrap"
+                            style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}
                           >
-                            {sofifaData.preferredFoot === "right"
-                              ? (lang === "pt" ? "Direito" : lang === "de" ? "Rechts" : "Right")
-                              : sofifaData.preferredFoot === "left"
-                              ? (lang === "pt" ? "Esquerdo" : lang === "de" ? "Links" : "Left")
-                              : (lang === "pt" ? "Ambos" : lang === "de" ? "Beide" : "Both")}
-                          </span>
+                            <span className="text-white/20 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
+                            {sofifaData.preferredFoot && (
+                              <span className="text-[10px] font-semibold text-white/30">
+                                {sofifaData.preferredFoot === "right"
+                                  ? (lang === "pt" ? "Pé direito" : lang === "de" ? "Rechts" : "Right foot")
+                                  : sofifaData.preferredFoot === "left"
+                                  ? (lang === "pt" ? "Pé esquerdo" : lang === "de" ? "Links" : "Left foot")
+                                  : (lang === "pt" ? "Ambos os pés" : lang === "de" ? "Beide Füße" : "Both feet")}
+                              </span>
+                            )}
+                            <a
+                              href={sofifaData.sofifaUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] font-semibold ml-auto transition-opacity hover:opacity-80"
+                              style={{ color: "#4ade80" }}
+                            >
+                              SoFIFA ↗
+                            </a>
+                          </div>
                         )}
-                        <a
-                          href={sofifaData.sofifaUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded-lg transition-opacity hover:opacity-80 ml-auto shrink-0"
-                          style={{ background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)" }}
-                        >
-                          Ver no SoFIFA ↗
-                        </a>
                       </>
-                    ) : null}
+                    )}
                   </div>
                 )}
 

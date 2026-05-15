@@ -110,6 +110,7 @@ export interface PlayerOverride {
   marketValue?: number;
   marketValueHistory?: MarketValueEntry[];
   salaryHistory?: MarketValueEntry[];
+  baseOvr?: number;
   potential?: number;
   sofifaId?: number;
 }
