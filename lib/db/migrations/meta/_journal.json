@@ -120,6 +120,13 @@
       "when": 1777926000000,
       "tag": "0016_user_lang",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1778822000000,
+      "tag": "0017_sofifa_players",
+      "breakpoints": true
     }
   ]
 }
