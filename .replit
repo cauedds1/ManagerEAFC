@@ -75,6 +75,7 @@ R2_PUBLIC_URL = "https://pub-e5a35ce73d624db58d68362ce156cc74.r2.dev"
 MIGRATIONS_PATH = "/home/runner/workspace/lib/db/migrations"
 PORT = "8000"
 NODE_ENV = "development"
+ADMIN_DIST = "/home/runner/workspace/artifacts/admin-panel/dist/public"
 
 [[ports]]
 localPort = 5000
