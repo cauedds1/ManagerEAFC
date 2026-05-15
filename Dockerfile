@@ -17,7 +17,12 @@ RUN BASE_PATH=/ pnpm --filter @workspace/fc-career-manager run build
 RUN mkdir -p artifacts/api-server/public && \
     cp -r artifacts/fc-career-manager/dist/public/. artifacts/api-server/public/
 
+RUN PORT=3001 BASE_PATH=/admin/ pnpm --filter @workspace/admin-panel run build
+
 RUN pnpm --filter @workspace/api-server run build
+
+RUN mkdir -p artifacts/api-server/dist/admin-panel && \
+    cp -r artifacts/admin-panel/dist/public/. artifacts/api-server/dist/admin-panel/
 
 FROM node:22-slim AS runtime
 WORKDIR /app
