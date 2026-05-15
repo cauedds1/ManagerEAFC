@@ -1896,7 +1896,7 @@ function SofifaTab() {
           <p className="text-white/80 text-sm font-semibold">Importar CSV</p>
           <p className="text-white/35 text-xs mt-0.5">
             Dataset: <a href="https://www.kaggle.com/datasets/stefanoleone992/ea-sports-fc-24-complete-player-dataset" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">EA FC no Kaggle</a>.
-            O CSV deve ter as colunas: <code className="text-white/60">sofifa_id, short_name, club_name, overall, potential, preferred_foot, nationality_name</code>
+            O CSV deve ter as colunas: <code className="text-white/60">player_id (ou sofifa_id), short_name, overall, potential, preferred_foot, nationality_name</code>
           </p>
         </div>
 

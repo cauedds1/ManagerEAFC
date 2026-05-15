@@ -113,10 +113,11 @@ router.post(
     const header = parseCsvLine(lines[0]).map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase());
     const col = (name: string) => header.indexOf(name);
 
-    const sofifaIdIdx = col("sofifa_id");
+    // Accept player_id (SoFIFA/FuDB dataset) as alias for sofifa_id
+    const sofifaIdIdx = col("sofifa_id") >= 0 ? col("sofifa_id") : col("player_id");
     const shortNameIdx = col("short_name") >= 0 ? col("short_name") : col("name");
     const longNameIdx = col("long_name");
-    const clubIdx = col("club_name");
+    const clubIdx = col("club_name") >= 0 ? col("club_name") : col("club_team_id");
     const leagueIdx = col("league_name");
     const overallIdx = col("overall");
     const potentialIdx = col("potential");
@@ -128,7 +129,7 @@ router.post(
 
     if (sofifaIdIdx === -1 || overallIdx === -1 || potentialIdx === -1) {
       return res.status(400).json({
-        error: "CSV sem colunas obrigatórias (sofifa_id, overall, potential)",
+        error: "CSV sem colunas obrigatórias (sofifa_id ou player_id, overall, potential)",
         found: header.join(", "),
       });
     }
