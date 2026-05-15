@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
 import type { PlayerOverride, OvrHistoryEntry } from "@/types/playerStats";
@@ -93,6 +93,7 @@ interface PlayerDetailPanelProps {
   careerId: string;
   seasonId?: string;
   override?: PlayerOverride;
+  clubName?: string;
   onClose: () => void;
   onUpdated: () => void;
   onRemove?: () => void;
@@ -107,6 +108,7 @@ export function PlayerDetailPanel({
   careerId,
   seasonId,
   override,
+  clubName,
   onClose,
   onUpdated,
   onRemove,
@@ -174,6 +176,55 @@ export function PlayerDetailPanel({
   const pos      = POS_STYLE[displayPosition] ?? POS_STYLE.MID;
   const moodStyle = MOOD_COLORS[stats.mood];
   const fanStyle  = FAN_MORAL_COLORS[stats.fanMoral];
+
+  // ── SoFIFA enrichment ────────────────────────────────────────────────────────
+  interface SofifaData {
+    sofifaId: number;
+    overall: number;
+    potential: number;
+    preferredFoot: string;
+    nationality: string;
+    heightCm: number | null;
+    weightKg: number | null;
+    sofifaUrl: string;
+  }
+  const [sofifaData, setSofifaData] = useState<SofifaData | null>(null);
+  const [sofifaLoading, setSofifaLoading] = useState(false);
+  const sofifaFetchedRef = useRef(false);
+
+  useEffect(() => {
+    if (sofifaFetchedRef.current || player.id <= 0) return;
+    sofifaFetchedRef.current = true;
+
+    const CACHE_KEY = `sofifa_cache_${player.id}`;
+    const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (raw) {
+        const { data, ts } = JSON.parse(raw) as { data: SofifaData; ts: number };
+        if (Date.now() - ts < CACHE_TTL) {
+          setSofifaData(data);
+          return;
+        }
+      }
+    } catch { /* ignore */ }
+
+    setSofifaLoading(true);
+    const playerName  = encodeURIComponent(player.name);
+    const clubEncoded = encodeURIComponent(clubName ?? "");
+    fetch(`/api/sofifa/player/${player.id}?name=${playerName}&club=${clubEncoded}`)
+      .then((r) => r.ok ? r.json() as Promise<SofifaData> : null)
+      .then((data) => {
+        if (data) {
+          setSofifaData(data);
+          try {
+            localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
+          } catch { /* ignore */ }
+        }
+      })
+      .catch(() => { /* silently skip */ })
+      .finally(() => setSofifaLoading(false));
+  }, [player.id, player.name]);
 
   const saveEdit = (logHistory = false) => {
     const numberVal  = parseInt(editNumber, 10);
@@ -321,6 +372,55 @@ export function PlayerDetailPanel({
 
             {tab === "stats" && (
               <>
+                {/* ── SoFIFA Data ── */}
+                {player.id > 0 && (sofifaLoading || sofifaData) && (
+                  <div
+                    className="rounded-xl px-3 py-2.5 flex items-center gap-3 flex-wrap"
+                    style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
+                  >
+                    <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
+                    {sofifaLoading ? (
+                      <span className="text-white/25 text-xs">Buscando dados...</span>
+                    ) : sofifaData ? (
+                      <>
+                        <span
+                          className="text-xs font-black px-2 py-0.5 rounded-lg"
+                          style={overallColor(sofifaData.overall)}
+                        >
+                          {sofifaData.overall} OVR
+                        </span>
+                        <span
+                          className="text-xs font-bold px-2 py-0.5 rounded-lg"
+                          style={{ background: "rgba(96,165,250,0.12)", color: "#60a5fa" }}
+                        >
+                          {sofifaData.potential} POT
+                        </span>
+                        {sofifaData.preferredFoot && (
+                          <span
+                            className="text-xs font-semibold px-2 py-0.5 rounded-lg"
+                            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)" }}
+                          >
+                            {sofifaData.preferredFoot === "right"
+                              ? (lang === "pt" ? "Direito" : lang === "de" ? "Rechts" : "Right")
+                              : sofifaData.preferredFoot === "left"
+                              ? (lang === "pt" ? "Esquerdo" : lang === "de" ? "Links" : "Left")
+                              : (lang === "pt" ? "Ambos" : lang === "de" ? "Beide" : "Both")}
+                          </span>
+                        )}
+                        <a
+                          href={sofifaData.sofifaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-lg transition-opacity hover:opacity-80 ml-auto shrink-0"
+                          style={{ background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)" }}
+                        >
+                          Ver no SoFIFA ↗
+                        </a>
+                      </>
+                    ) : null}
+                  </div>
+                )}
+
                 {/* Humor / Torcida */}
                 <div className="grid grid-cols-2 gap-3">
                   {[

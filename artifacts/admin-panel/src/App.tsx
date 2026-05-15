@@ -34,7 +34,7 @@ async function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports";
+type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports" | "sofifa";
 
 interface CommunityReport {
   id: number;
@@ -1810,6 +1810,188 @@ function ReferralsTab() {
   );
 }
 
+// ─── SoFIFA Tab ───────────────────────────────────────────────────────────────
+function SofifaTab() {
+  const qc = useQueryClient();
+  const token = getToken();
+  const [uploading, setUploading] = useState(false);
+  const [uploadResult, setUploadResult] = useState<{ ok?: boolean; inserted?: number; error?: string } | null>(null);
+  const [fileRef, setFileRef] = useState<File | null>(null);
+  const [clearConfirm, setClearConfirm] = useState<null | "maps" | "all">(null);
+
+  const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<{
+    totalPlayers: number;
+    totalMappings: number;
+  }>({
+    queryKey: ["sofifa-stats"],
+    queryFn: () => apiFetch("/admin-panel/sofifa/stats"),
+  });
+
+  const handleUpload = async () => {
+    if (!fileRef) return;
+    setUploading(true);
+    setUploadResult(null);
+    try {
+      const form = new FormData();
+      form.append("csv", fileRef);
+      const res = await fetch("/api/admin-panel/sofifa/import", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token ?? ""}` },
+        body: form,
+      });
+      const body = await res.json() as { ok?: boolean; inserted?: number; error?: string };
+      setUploadResult(body);
+      if (body.ok) {
+        setFileRef(null);
+        refetchStats();
+        qc.invalidateQueries({ queryKey: ["sofifa-stats"] });
+      }
+    } catch (e) {
+      setUploadResult({ error: String(e) });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleClear = async (type: "maps" | "all") => {
+    const path = type === "maps" ? "/admin-panel/sofifa/clear-maps" : "/admin-panel/sofifa/clear-all";
+    await apiFetch(path, { method: "DELETE" });
+    setClearConfirm(null);
+    refetchStats();
+    qc.invalidateQueries({ queryKey: ["sofifa-stats"] });
+  };
+
+  return (
+    <div className="flex flex-col gap-6 max-w-2xl">
+      <div>
+        <h2 className="text-white font-bold text-base">SoFIFA / EA FC 26 — Dados de Jogadores</h2>
+        <p className="text-white/40 text-xs mt-0.5">
+          Importe o CSV do Kaggle EA FC 26 para popular OVR, POT e pé preferido automaticamente nos cards de jogadores.
+        </p>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-3">
+        {[
+          { label: "Jogadores importados", value: statsLoading ? "..." : (stats?.totalPlayers ?? 0).toLocaleString("pt-BR") },
+          { label: "Mapeamentos ativos", value: statsLoading ? "..." : (stats?.totalMappings ?? 0).toLocaleString("pt-BR") },
+        ].map(({ label, value }) => (
+          <div
+            key={label}
+            className="p-4 rounded-xl flex flex-col gap-1"
+            style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+          >
+            <span className="text-white font-black text-2xl tabular-nums">{value}</span>
+            <span className="text-white/40 text-xs">{label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* CSV import */}
+      <div
+        className="flex flex-col gap-4 p-5 rounded-xl"
+        style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
+      >
+        <div>
+          <p className="text-white/80 text-sm font-semibold">Importar CSV</p>
+          <p className="text-white/35 text-xs mt-0.5">
+            Dataset: <a href="https://www.kaggle.com/datasets/stefanoleone992/ea-sports-fc-24-complete-player-dataset" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">EA FC no Kaggle</a>.
+            O CSV deve ter as colunas: <code className="text-white/60">sofifa_id, short_name, club_name, overall, potential, preferred_foot, nationality_name</code>
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <label className="text-white/40 text-xs font-semibold">Selecionar arquivo CSV</label>
+          <input
+            type="file"
+            accept=".csv"
+            className="text-white/70 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:text-white file:cursor-pointer"
+            style={{ background: "rgba(255,255,255,0.06)", borderRadius: 10, padding: "8px 12px" }}
+            onChange={(e) => { setFileRef(e.target.files?.[0] ?? null); setUploadResult(null); }}
+          />
+          {fileRef && (
+            <p className="text-white/40 text-xs">
+              Arquivo: <span className="text-white/60">{fileRef.name}</span> ({(fileRef.size / 1024 / 1024).toFixed(1)} MB)
+            </p>
+          )}
+        </div>
+
+        <button
+          onClick={handleUpload}
+          disabled={!fileRef || uploading}
+          className="px-4 py-2 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+          style={{ background: "rgba(74,222,128,0.2)", border: "1px solid rgba(74,222,128,0.3)", color: "#4ade80" }}
+        >
+          {uploading ? "Importando..." : "Importar CSV"}
+        </button>
+
+        {uploadResult && (
+          <div
+            className="px-4 py-3 rounded-xl text-sm font-semibold"
+            style={{
+              background: uploadResult.ok ? "rgba(74,222,128,0.1)" : "rgba(239,68,68,0.1)",
+              color: uploadResult.ok ? "#4ade80" : "#f87171",
+              border: `1px solid ${uploadResult.ok ? "rgba(74,222,128,0.2)" : "rgba(239,68,68,0.2)"}`,
+            }}
+          >
+            {uploadResult.ok
+              ? `✓ ${(uploadResult.inserted ?? 0).toLocaleString("pt-BR")} jogadores importados com sucesso.`
+              : `Erro: ${uploadResult.error}`}
+          </div>
+        )}
+      </div>
+
+      {/* Danger zone */}
+      <div
+        className="flex flex-col gap-3 p-5 rounded-xl"
+        style={{ background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.15)" }}
+      >
+        <p className="text-red-400/70 text-xs font-semibold uppercase tracking-wider">Zona de Perigo</p>
+        <div className="flex gap-3 flex-wrap">
+          {clearConfirm === null ? (
+            <>
+              <button
+                onClick={() => setClearConfirm("maps")}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-orange-400 hover:opacity-80 transition-opacity"
+                style={{ background: "rgba(251,146,60,0.12)", border: "1px solid rgba(251,146,60,0.25)" }}
+              >
+                Limpar Mapeamentos
+              </button>
+              <button
+                onClick={() => setClearConfirm("all")}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-400 hover:opacity-80 transition-opacity"
+                style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.25)" }}
+              >
+                Apagar Todos os Dados SoFIFA
+              </button>
+            </>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="text-white/60 text-xs">
+                {clearConfirm === "maps" ? "Limpar todos os mapeamentos (jogadores serão re-mapeados automaticamente)?" : "Apagar TODOS os dados SoFIFA? Isso requer nova importação."}
+              </span>
+              <button
+                onClick={() => handleClear(clearConfirm)}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-400 hover:opacity-80"
+                style={{ background: "rgba(239,68,68,0.18)", border: "1px solid rgba(239,68,68,0.3)" }}
+              >
+                Confirmar
+              </button>
+              <button
+                onClick={() => setClearConfirm(null)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white/50 hover:text-white/80"
+                style={{ background: "rgba(255,255,255,0.06)" }}
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   {
     id: "overview",
@@ -1871,6 +2053,15 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+  },
+  {
+    id: "sofifa",
+    label: "SoFIFA",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
       </svg>
     ),
   },
@@ -2055,6 +2246,7 @@ function AdminApp() {
           {tab === "notifications" && <NotificationsTab />}
           {tab === "referrals" && <ReferralsTab />}
           {tab === "community-reports" && <CommunityReportsTab />}
+          {tab === "sofifa" && <SofifaTab />}
         </main>
       </div>
     </div>

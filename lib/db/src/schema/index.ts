@@ -288,3 +288,28 @@ export const notificationReadsTable = pgTable(
   },
   (table) => [primaryKey({ columns: [table.notificationId, table.userId] })],
 );
+
+export const sofifaPlayersTable = pgTable("sofifa_players", {
+  sofifaId: integer("sofifa_id").primaryKey(),
+  shortName: text("short_name").notNull(),
+  longName: text("long_name").notNull(),
+  clubName: text("club_name").notNull().default(""),
+  leagueName: text("league_name").notNull().default(""),
+  overall: integer("overall").notNull(),
+  potential: integer("potential").notNull(),
+  preferredFoot: text("preferred_foot").notNull().default(""),
+  nationality: text("nationality").notNull().default(""),
+  heightCm: integer("height_cm"),
+  weightKg: integer("weight_kg"),
+  positions: text("positions").notNull().default(""),
+  normName: text("norm_name").notNull().default(""),
+  normClub: text("norm_club").notNull().default(""),
+}, (table) => [
+  index("idx_sofifa_norm_name").on(table.normName),
+]);
+
+export const sofifaPlayerMapTable = pgTable("sofifa_player_map", {
+  apiFootballPlayerId: integer("api_football_player_id").primaryKey(),
+  sofifaId: integer("sofifa_id").notNull(),
+  matchedAt: bigint("matched_at", { mode: "number" }).notNull(),
+});

@@ -1560,6 +1560,7 @@ export function ElencoView({
           careerId={careerId}
           seasonId={seasonId}
           override={overrides[detailPlayer.id]}
+          clubName={clubName}
           onClose={() => setDetailPlayer(null)}
           onUpdated={refreshOverrides}
           onRemove={!isDemo ? () => handleRemovePlayer(detailPlayer) : undefined}

@@ -1,0 +1,306 @@
+import { Router } from "express";
+import multer from "multer";
+import { db, sofifaPlayersTable, sofifaPlayerMapTable } from "@workspace/db";
+import { eq, inArray, sql } from "drizzle-orm";
+import jwt from "jsonwebtoken";
+import type { Request, Response } from "express";
+
+const router = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
+
+const ADMIN_JWT_SECRET = () => {
+  const secret = process.env.ADMIN_SECRET;
+  if (!secret) throw new Error("ADMIN_SECRET not set");
+  return `admin-${secret}`;
+};
+
+function validateAdminToken(req: Request, res: Response): boolean {
+  const header = req.headers.authorization;
+  if (!header?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "Token de admin necessário" });
+    return false;
+  }
+  try {
+    const payload = jwt.verify(header.slice(7), ADMIN_JWT_SECRET()) as { role?: string };
+    if (payload.role !== "admin") throw new Error("not admin");
+    return true;
+  } catch {
+    res.status(401).json({ error: "Token inválido ou expirado" });
+    return false;
+  }
+}
+
+function normalizeName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\./g, "")
+    .replace(/\s+/g, " ");
+}
+
+function normalizeClub(club: string): string {
+  return club
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\b(fc|cf|sc|ac|as|ss|ca|cd|rc|rcd|ud|sd|sv|vv|bk|fk|sk|ik|gd|sl|os|cs|afc|bfc|cfc|rsc|asd|ssc|de|do|da|los|las|el|le|les|la|il|lo|dei|1899)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function strSimilarity(a: string, b: string): number {
+  if (a === b) return 1;
+  if (!a || !b) return 0;
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  let prev = 0;
+  for (let i = 1; i <= m; i++) {
+    prev = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? dp[j - 1] : 1 + Math.min(dp[j - 1], dp[j], prev);
+      dp[j - 1] = prev;
+      prev = temp;
+    }
+    dp[n] = prev;
+  }
+  const longer = Math.max(m, n);
+  return (longer - dp[n]) / longer;
+}
+
+function parseCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      result.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+// ─── Admin: import CSV ────────────────────────────────────────────────────────
+// POST /api/admin-panel/sofifa/import
+router.post(
+  "/admin-panel/sofifa/import",
+  upload.single("csv"),
+  async (req: Request, res: Response) => {
+    if (!validateAdminToken(req, res)) return;
+    const file = req.file;
+    if (!file) return res.status(400).json({ error: "No file uploaded" });
+
+    const text = file.buffer.toString("utf-8");
+    const lines = text.split(/\r?\n/);
+    if (lines.length < 2) return res.status(400).json({ error: "CSV vazio" });
+
+    const header = parseCsvLine(lines[0]).map((h) => h.trim().replace(/^"|"$/g, "").toLowerCase());
+    const col = (name: string) => header.indexOf(name);
+
+    const sofifaIdIdx = col("sofifa_id");
+    const shortNameIdx = col("short_name") >= 0 ? col("short_name") : col("name");
+    const longNameIdx = col("long_name");
+    const clubIdx = col("club_name");
+    const leagueIdx = col("league_name");
+    const overallIdx = col("overall");
+    const potentialIdx = col("potential");
+    const footIdx = col("preferred_foot");
+    const nationalityIdx = col("nationality_name") >= 0 ? col("nationality_name") : col("nationality");
+    const heightIdx = col("height_cm");
+    const weightIdx = col("weight_kg");
+    const positionsIdx = col("player_positions");
+
+    if (sofifaIdIdx === -1 || overallIdx === -1 || potentialIdx === -1) {
+      return res.status(400).json({
+        error: "CSV sem colunas obrigatórias (sofifa_id, overall, potential)",
+        found: header.join(", "),
+      });
+    }
+
+    type InsertRow = typeof sofifaPlayersTable.$inferInsert;
+    const rows: InsertRow[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const cells = parseCsvLine(line);
+      const get = (idx: number) => (idx >= 0 ? (cells[idx] ?? "").replace(/^"|"$/g, "").trim() : "");
+
+      const sofifaId = parseInt(get(sofifaIdIdx), 10);
+      const overall = parseInt(get(overallIdx), 10);
+      const potential = parseInt(get(potentialIdx), 10);
+      if (isNaN(sofifaId) || isNaN(overall) || isNaN(potential)) continue;
+
+      const shortName = get(shortNameIdx);
+      const longName = get(longNameIdx) || shortName;
+      const clubName = get(clubIdx);
+
+      rows.push({
+        sofifaId,
+        shortName,
+        longName,
+        clubName,
+        leagueName: get(leagueIdx),
+        overall,
+        potential,
+        preferredFoot: get(footIdx).toLowerCase(),
+        nationality: get(nationalityIdx),
+        heightCm: parseInt(get(heightIdx), 10) || null,
+        weightKg: parseInt(get(weightIdx), 10) || null,
+        positions: get(positionsIdx),
+        normName: normalizeName(shortName || longName),
+        normClub: normalizeClub(clubName),
+      });
+    }
+
+    if (rows.length === 0) return res.status(400).json({ error: "Nenhuma linha válida encontrada no CSV" });
+
+    const CHUNK = 500;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const chunk = rows.slice(i, i + CHUNK);
+      await db
+        .insert(sofifaPlayersTable)
+        .values(chunk)
+        .onConflictDoUpdate({
+          target: sofifaPlayersTable.sofifaId,
+          set: {
+            shortName: sql`excluded.short_name`,
+            longName: sql`excluded.long_name`,
+            clubName: sql`excluded.club_name`,
+            leagueName: sql`excluded.league_name`,
+            overall: sql`excluded.overall`,
+            potential: sql`excluded.potential`,
+            preferredFoot: sql`excluded.preferred_foot`,
+            nationality: sql`excluded.nationality`,
+            heightCm: sql`excluded.height_cm`,
+            weightKg: sql`excluded.weight_kg`,
+            positions: sql`excluded.positions`,
+            normName: sql`excluded.norm_name`,
+            normClub: sql`excluded.norm_club`,
+          },
+        });
+    }
+
+    // Clear stale player maps so they get re-matched with fresh data
+    await db.delete(sofifaPlayerMapTable);
+
+    return res.json({ ok: true, inserted: rows.length });
+  },
+);
+
+// ─── Admin: stats ─────────────────────────────────────────────────────────────
+// GET /api/admin-panel/sofifa/stats
+router.get("/admin-panel/sofifa/stats", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  const [pc] = await db.select({ count: sql<number>`count(*)::int` }).from(sofifaPlayersTable);
+  const [mc] = await db.select({ count: sql<number>`count(*)::int` }).from(sofifaPlayerMapTable);
+  return res.json({ totalPlayers: pc?.count ?? 0, totalMappings: mc?.count ?? 0 });
+});
+
+// ─── Admin: clear maps ────────────────────────────────────────────────────────
+// DELETE /api/admin-panel/sofifa/clear-maps
+router.delete("/admin-panel/sofifa/clear-maps", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  await db.delete(sofifaPlayerMapTable);
+  return res.json({ ok: true });
+});
+
+// ─── Admin: clear all SoFIFA data ────────────────────────────────────────────
+// DELETE /api/admin-panel/sofifa/clear-all
+router.delete("/admin-panel/sofifa/clear-all", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  await db.delete(sofifaPlayerMapTable);
+  await db.delete(sofifaPlayersTable);
+  return res.json({ ok: true });
+});
+
+// ─── Public: get SoFIFA data for a player ────────────────────────────────────
+// GET /api/sofifa/player/:playerId?name=...&club=...
+router.get("/sofifa/player/:playerId", async (req: Request, res: Response) => {
+  const playerId = parseInt(req.params.playerId, 10);
+  if (isNaN(playerId) || playerId <= 0) return res.status(400).json({ error: "Invalid player ID" });
+
+  const nameParam = (req.query.name as string | undefined) ?? "";
+  const clubParam = (req.query.club as string | undefined) ?? "";
+
+  // Check existing map first
+  const [existing] = await db
+    .select()
+    .from(sofifaPlayerMapTable)
+    .where(eq(sofifaPlayerMapTable.apiFootballPlayerId, playerId));
+
+  let sofifaId: number | undefined = existing?.sofifaId;
+
+  if (!sofifaId && nameParam) {
+    // Try to match by normalised name + club
+    const normName = normalizeName(nameParam);
+    const normClub = normalizeClub(clubParam);
+
+    const candidates = await db
+      .select()
+      .from(sofifaPlayersTable)
+      .where(eq(sofifaPlayersTable.normName, normName));
+
+    if (candidates.length > 0) {
+      const scored = candidates
+        .map((c) => ({ c, sim: clubParam ? strSimilarity(c.normClub, normClub) : 0.8 }))
+        .filter(({ sim }) => sim > 0.55)
+        .sort((a, b) => b.sim - a.sim);
+
+      const best = scored[0];
+      const second = scored[1];
+
+      // Accept if: single match, OR best is clearly better than second
+      if (best && (!second || best.sim > second.sim + 0.12)) {
+        sofifaId = best.c.sofifaId;
+        await db
+          .insert(sofifaPlayerMapTable)
+          .values({ apiFootballPlayerId: playerId, sofifaId: best.c.sofifaId, matchedAt: Date.now() })
+          .onConflictDoUpdate({
+            target: sofifaPlayerMapTable.apiFootballPlayerId,
+            set: { sofifaId: sql`excluded.sofifa_id`, matchedAt: sql`excluded.matched_at` },
+          });
+      }
+    }
+  }
+
+  if (!sofifaId) return res.status(404).json({ error: "No SoFIFA match" });
+
+  const [player] = await db
+    .select()
+    .from(sofifaPlayersTable)
+    .where(eq(sofifaPlayersTable.sofifaId, sofifaId));
+
+  if (!player) return res.status(404).json({ error: "SoFIFA player not found" });
+
+  return res.json({
+    sofifaId: player.sofifaId,
+    shortName: player.shortName,
+    overall: player.overall,
+    potential: player.potential,
+    preferredFoot: player.preferredFoot,
+    nationality: player.nationality,
+    heightCm: player.heightCm,
+    weightKg: player.weightKg,
+    positions: player.positions,
+    sofifaUrl: `https://sofifa.com/player/${player.sofifaId}`,
+  });
+});
+
+export default router;
