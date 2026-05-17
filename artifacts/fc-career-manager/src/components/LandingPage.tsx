@@ -3,6 +3,7 @@ import { ClubDemoMockup } from "./ClubDemoMockup";
 import { LangToggle } from "./LangToggle";
 import { LP, getAiTexts, getHeadlineTemplates, getBodyTemplates, getSteps, getFaqItems, getFeaturesExplorer, getTestimonials, type Lang } from "@/lib/i18n";
 import { getPreviewPosts } from "@/lib/community";
+import { useRegionCurrency } from "@/lib/useRegionCurrency";
 import type { CommunityPost } from "@/types/community";
 
 function CommunityPreviewSection({ lang }: { lang: Lang }) {
@@ -1050,8 +1051,26 @@ function MagneticButton({ onClick, label, style }: { onClick: () => void; label:
 }
 
 /* ─── Desktop component (only mounts when viewport ≥ 768px) ─── */
+/** Region-aware pricing labels for the landing page static pricing section. */
+const REGION_PRICES = {
+  brl: { free: "R$0", freeDec: "", pro: "R$14", proDec: ",90", ultra: "R$39", ultraDec: ",90" },
+  eur: { free: "€0",  freeDec: "", pro: "€4",   proDec: ",99", ultra: "€9",   ultraDec: ",99" },
+  usd: { free: "$0",  freeDec: "", pro: "$4",    proDec: ".99", ultra: "$9",   ultraDec: ".99" },
+} as const;
+
 function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }: LandingPageProps) {
-  const t = LP[lang];
+  const { currency: regionCurrency } = useRegionCurrency(lang);
+  const baseT = LP[lang];
+  const prices = REGION_PRICES[regionCurrency];
+  const t = useMemo(() => ({
+    ...baseT,
+    pricingFreePriceWhole: prices.free,
+    pricingFreePriceDec:   prices.freeDec,
+    pricingProPriceWhole:  prices.pro,
+    pricingProPriceDec:    prices.proDec,
+    pricingUltraPriceWhole: prices.ultra,
+    pricingUltraPriceDec:   prices.ultraDec,
+  }), [baseT, prices]);
   const AI_TEXTS_DATA = getAiTexts(lang);
   const steps = getSteps(lang);
   const faqItems = getFaqItems(lang);

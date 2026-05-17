@@ -12,6 +12,28 @@ function isMonday(): boolean {
   return new Date().getDay() === 1;
 }
 
+/** Infer language from email domain as a fallback when the stored lang may be wrong.
+ *  .de / .at / .ch / .nl / .be → "de"
+ *  .pt / .br → "pt"
+ *  everything else → "en"
+ */
+function langFromEmail(email: string): Lang {
+  const tld = email.split(".").pop()?.toLowerCase() ?? "";
+  if (["de", "at", "ch", "nl", "be", "fr", "es", "it", "pl", "cz", "dk", "fi", "no", "se", "ro", "hu"].includes(tld)) return "de";
+  if (["pt", "br"].includes(tld)) return "pt";
+  return "en";
+}
+
+/** Resolve the best lang for a user: prefer the stored DB value unless it's "pt"
+ *  and the email domain strongly suggests another language. */
+function resolveUserLang(storedLang: string | null | undefined, email: string): Lang {
+  const lang = (storedLang === "en" || storedLang === "de" || storedLang === "pt") ? storedLang as Lang : null;
+  if (lang && lang !== "pt") return lang; // explicitly set to en/de — trust it
+  const detected = langFromEmail(email);
+  if (lang === "pt" && detected !== "pt") return detected; // stored "pt" but email domain says otherwise
+  return lang ?? detected;
+}
+
 // ─── Inactivity reminder (7 days without login) ──────────────────────────────
 
 async function runInactivityCheck(): Promise<void> {
@@ -54,7 +76,7 @@ async function runInactivityCheck(): Promise<void> {
         user.name,
         career?.clubName,
         career?.season || undefined,
-        (user.lang ?? "pt") as Lang,
+        resolveUserLang(user.lang, user.email),
       );
       console.log(`[emailCron] inactivity reminder sent to user ${user.id}`);
     } catch (err) {
@@ -115,7 +137,7 @@ async function runCareerPausedCheck(): Promise<void> {
         career.clubName,
         seasonLabel,
         daysSince,
-        (user.lang ?? "pt") as Lang,
+        resolveUserLang(user.lang, user.email),
       );
       console.log(`[emailCron] career paused reminder sent to user ${career.userId}`);
     } catch (err) {
@@ -203,7 +225,7 @@ async function runWeeklySummary(): Promise<void> {
         career.clubName,
         seasonLabel,
         stats,
-        (user.lang ?? "pt") as Lang,
+        resolveUserLang(user.lang, user.email),
       );
       console.log(`[emailCron] weekly summary sent to user ${career.userId}`);
     } catch (err) {
