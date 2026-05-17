@@ -403,9 +403,11 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         const prices = await priceRes.json() as Array<{ planTier: string; priceId: string; currency: string }>;
         const exactMatch = prices.find((p) => p.planTier === selectedPlan && p.currency === regionCurrency);
         if (!exactMatch) {
-          console.warn(`[AuthPage] No ${regionCurrency} price found for ${selectedPlan}, falling back to first available`);
+          console.warn(`[AuthPage] No ${regionCurrency} price found for ${selectedPlan}, falling back to USD`);
         }
-        const match = exactMatch ?? prices.find((p) => p.planTier === selectedPlan);
+        const match = exactMatch
+          ?? prices.find((p) => p.planTier === selectedPlan && p.currency === "usd")
+          ?? prices.find((p) => p.planTier === selectedPlan);
         if (!match?.priceId) throw new Error(t.errPlanNotFound);
         const res = await fetch(`${API_BASE}/stripe/checkout-register`, {
           method: "POST",

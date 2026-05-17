@@ -142,6 +142,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const getPrice = (tier: string) => {
     const match =
       plans.find((p) => p.planTier === tier && p.currency === regionCurrency) ??
+      plans.find((p) => p.planTier === tier && p.currency === "usd") ??
       plans.find((p) => p.planTier === tier);
     if (!match) return null;
     const amount = (match.unitAmount / 100).toFixed(2).replace(".", ",");
