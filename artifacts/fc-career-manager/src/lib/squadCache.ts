@@ -1,8 +1,16 @@
 import { putCareerData } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 
-function proxyPlayers<T extends { photo: string }>(players: T[]): T[] {
-  return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
+function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[] {
+  return players.map((p) => {
+    // If no photo is stored, try the api-football CDN as a best-effort fallback.
+    // Mirrors the backfillMissingPhotos logic in the backend.
+    // The proxy will fetch it; onError in the UI handles 404s gracefully.
+    const rawUrl = p.photo || (p.id > 0
+      ? `https://media.api-sports.io/football/players/${p.id}.png`
+      : "");
+    return { ...p, photo: proxyImageUrl(rawUrl) };
+  });
 }
 
 const CACHE_VERSION = "v3";
