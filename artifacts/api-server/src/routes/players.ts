@@ -139,9 +139,8 @@ async function backfillMissingPhotos(rows: DbRow[]): Promise<DbRow[]> {
     const donor = photoByKey.get(nameKey(r.name));
     if (donor) return { ...r, photo: donor };
     // Fallback: synthesize the api-football CDN URL from the player id.
-    // Safe only when the row was actually sourced from api-football (msmc may
-    // use unrelated ids that would 404 against the football CDN).
-    if (r.playerId > 0 && (r.source ?? "").startsWith("api-football")) {
+    // msmc@search uses the same player IDs as API-Football, so this is safe for both sources.
+    if (r.playerId > 0) {
       return { ...r, photo: `https://media.api-sports.io/football/players/${r.playerId}.png` };
     }
     return r;
