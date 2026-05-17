@@ -103,6 +103,7 @@ export function computeFanMoodDelta(
   mySquadOvr?: number,
   leagueAvgOvr?: number,
   isEliteOpponent: boolean = false,
+  losingStreak: number = 0,
 ): number {
   const isDraw = myScore === opponentScore;
   const isLoss = myScore < opponentScore;
@@ -126,7 +127,10 @@ export function computeFanMoodDelta(
     } else {
       base = isEliteOpponent ? -6 : -9;
     }
-    if (prestige === "large") return Math.round(base * 1.1);
+    if (prestige === "large") base = Math.round(base * 1.1);
+    // Consecutive losses compound fan frustration
+    if (losingStreak >= 3) return Math.round(base * 2.0);
+    if (losingStreak >= 2) return Math.round(base * 1.5);
     return base;
   }
 

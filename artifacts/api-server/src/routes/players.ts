@@ -309,6 +309,7 @@ router.get("/players/search", async (req, res) => {
       }
     }
     // api-football rows — always update photo/age/name so real face photo wins
+    // but never overwrite an existing non-empty photo with an empty string
     if (afRows.length > 0) {
       for (let i = 0; i < afRows.length; i += CHUNK) {
         await db
@@ -317,7 +318,7 @@ router.get("/players/search", async (req, res) => {
           .onConflictDoUpdate({
             target: [squadPlayersTable.teamId, squadPlayersTable.playerId],
             set: {
-              photo:       sql`excluded.photo`,
+              photo:       sql`CASE WHEN excluded.photo != '' THEN excluded.photo ELSE ${squadPlayersTable.photo} END`,
               age:         sql`excluded.age`,
               name:        sql`excluded.name`,
               positionPtBr: sql`excluded.position_pt_br`,
@@ -468,7 +469,7 @@ router.post("/players/sync", async (req, res) => {
               .onConflictDoUpdate({
                 target: [squadPlayersTable.teamId, squadPlayersTable.playerId],
                 set: {
-                  photo: sql`excluded.photo`,
+                  photo: sql`CASE WHEN excluded.photo != '' THEN excluded.photo ELSE ${squadPlayersTable.photo} END`,
                   age: sql`excluded.age`,
                   source: sql`excluded.source`,
                   cachedAt: sql`excluded.cached_at`,

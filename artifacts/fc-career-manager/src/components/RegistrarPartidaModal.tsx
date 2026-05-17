@@ -2053,9 +2053,15 @@ export function RegistrarPartidaModal({
     return { benchPlayers: bench, notRelatedPlayers: notRelated };
   }, [careerId, allPlayers, pitchSlots, pitchEjected, playersWithOverrides, pitchFormation, injuredIds]);
 
+  const benchPool = useMemo(
+    () => [...benchPlayers, ...notRelatedPlayers],
+    [benchPlayers, notRelatedPlayers],
+  );
+
   const allUnusedForSub = useCallback((excludeId: number) => {
-    return allPlayers.filter((p) => !usedIds.has(p.id) && p.id !== excludeId && !injuredIds.has(p.id));
-  }, [allPlayers, usedIds, injuredIds]);
+    const pool = benchPool.length > 0 ? benchPool : allPlayers;
+    return pool.filter((p) => !usedIds.has(p.id) && p.id !== excludeId && !injuredIds.has(p.id));
+  }, [benchPool, allPlayers, usedIds, injuredIds]);
 
   // PlayerPicker pool that excludes injured players so they can't be picked
   // as starter/sub via the search dialog.

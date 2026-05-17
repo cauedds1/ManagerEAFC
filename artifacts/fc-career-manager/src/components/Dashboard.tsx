@@ -1692,11 +1692,20 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         break;
       }
     }
+    let losingStreak = 0;
+    for (let i = sortedMatches.length - 1; i >= 0; i--) {
+      const m = sortedMatches[i];
+      if (m.myScore < m.opponentScore) {
+        losingStreak++;
+      } else {
+        break;
+      }
+    }
     const squadAvgOvr = calcSquadAvgOvr(allPlayers, getAllPlayerOverrides(career.id));
     const clubTotalTitles = career.clubTitles?.reduce((sum, t) => sum + t.count, 0);
     const leagueAvgOvr = getLeagueExpectedOvr(effectiveLeague);
     const isEliteOpponent = isEliteClub(match.opponent);
-    const moodDelta = computeFanMoodDelta(match.myScore, match.opponentScore, isClassico, unbeatenStreak, clubTotalTitles, squadAvgOvr ?? undefined, leagueAvgOvr, isEliteOpponent);
+    const moodDelta = computeFanMoodDelta(match.myScore, match.opponentScore, isClassico, unbeatenStreak, clubTotalTitles, squadAvgOvr ?? undefined, leagueAvgOvr, isEliteOpponent, losingStreak);
     const newMoodScore = Math.max(0, Math.min(100, currentMood + moodDelta));
     void setFanMood(activeSeasonId, newMoodScore);
     setFanMoodScore(newMoodScore);
