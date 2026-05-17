@@ -14,15 +14,29 @@ function langFallback(lang: string): RegionCurrency {
   return "usd";
 }
 
+function readCache(): { currency: RegionCurrency; fresh: boolean } | null {
+  try {
+    const ttl = Number(sessionStorage.getItem(STORAGE_TTL_KEY) ?? "0");
+    const stored = sessionStorage.getItem(STORAGE_KEY) as RegionCurrency | null;
+    if (stored && (stored === "brl" || stored === "eur" || stored === "usd")) {
+      return { currency: stored, fresh: ttl > Date.now() };
+    }
+  } catch {}
+  return null;
+}
+
+function writeCache(currency: RegionCurrency) {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, currency);
+    sessionStorage.setItem(STORAGE_TTL_KEY, String(Date.now() + TTL_MS));
+  } catch {}
+}
+
 export function useRegionCurrency(lang: string): { currency: RegionCurrency; loading: boolean } {
   const [currency, setCurrency] = useState<RegionCurrency>(() => {
-    try {
-      const ttl = Number(sessionStorage.getItem(STORAGE_TTL_KEY) ?? "0");
-      if (ttl > Date.now()) {
-        const stored = sessionStorage.getItem(STORAGE_KEY) as RegionCurrency | null;
-        if (stored) return stored;
-      }
-    } catch {}
+    // Use cached value for initial render only (prevents flash)
+    const cached = readCache();
+    if (cached) return cached.currency;
     return langFallback(lang);
   });
   const [loading, setLoading] = useState(true);
@@ -30,14 +44,20 @@ export function useRegionCurrency(lang: string): { currency: RegionCurrency; loa
   useEffect(() => {
     let cancelled = false;
 
-    // If cached and fresh, skip the fetch
-    try {
-      const ttl = Number(sessionStorage.getItem(STORAGE_TTL_KEY) ?? "0");
-      if (ttl > Date.now()) {
-        const stored = sessionStorage.getItem(STORAGE_KEY) as RegionCurrency | null;
-        if (stored) { setLoading(false); return; }
-      }
-    } catch {}
+    const cached = readCache();
+
+    // If the cache is fresh AND it agrees with the lang fallback direction,
+    // we trust it and skip the API call.  But if there is any mismatch
+    // (e.g. cached "brl" but lang is now "de") we always refresh from the API
+    // so users who switch language get the correct IP-based region.
+    const langHint = langFallback(lang);
+    const cacheMismatch = cached?.currency === "brl" && langHint !== "brl";
+
+    if (cached?.fresh && !cacheMismatch) {
+      setCurrency(cached.currency);
+      setLoading(false);
+      return;
+    }
 
     fetch(`${API_BASE}/region/currency`)
       .then((r) => r.json())
@@ -45,18 +65,21 @@ export function useRegionCurrency(lang: string): { currency: RegionCurrency; loa
         if (cancelled) return;
         const c = data.currency ?? langFallback(lang);
         setCurrency(c);
-        try {
-          sessionStorage.setItem(STORAGE_KEY, c);
-          sessionStorage.setItem(STORAGE_TTL_KEY, String(Date.now() + TTL_MS));
-        } catch {}
+        writeCache(c);
       })
       .catch(() => {
-        if (!cancelled) setCurrency(langFallback(lang));
+        if (!cancelled) {
+          const fallback = langFallback(lang);
+          setCurrency(fallback);
+          writeCache(fallback);
+        }
       })
       .finally(() => { if (!cancelled) setLoading(false); });
 
     return () => { cancelled = true; };
-  }, []);
+  // Re-run whenever lang changes so switching PT→DE always gets a fresh lookup
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   return { currency, loading };
 }

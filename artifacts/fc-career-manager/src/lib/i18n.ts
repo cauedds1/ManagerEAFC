@@ -793,7 +793,7 @@ export function getPlanCards(lang: Lang) {
     {
       plan: "free" as const,
       label: "Free",
-      price: "R$ 0",
+      price: "0",
       period: t.periodFree,
       accentRgb: "255,255,255",
       accentColor: "rgba(255,255,255,0.6)",
