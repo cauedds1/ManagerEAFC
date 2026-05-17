@@ -14,7 +14,7 @@ function proxyClubs(clubs: ClubEntry[]): ClubEntry[] {
 //   13 = CONMEBOL Libertadores (47 teams)
 // ID 14 (CONMEBOL Sudamericana) is SKIPPED — returns European U19 teams (bad data).
 
-export const CACHE_KEY = "fc-career-manager-clubs-v4";
+export const CACHE_KEY = "fc-career-manager-clubs-v5";
 
 interface CacheData {
   clubs: ClubEntry[];
@@ -98,8 +98,11 @@ export function getClubsByLeague(leagueId: number, clubs: ClubEntry[]): ClubEntr
 function buildLeagueNameToIdMap(): Map<string, number> {
   const map = new Map<string, number>();
   for (const l of [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES]) {
-    map.set(l.name, l.id);
-    if (l.displayName) map.set(l.displayName, l.id);
+    // First match wins — prevents leagues with shared names (e.g. "Premier League"
+    // for England=39 and Ukraine=333, "Serie A" for Italy=135 and Ecuador=242)
+    // from mapping static fallback clubs to the wrong league ID.
+    if (!map.has(l.name)) map.set(l.name, l.id);
+    if (l.displayName && !map.has(l.displayName)) map.set(l.displayName, l.id);
   }
   return map;
 }
