@@ -20,6 +20,7 @@ import communityRouter from "./community";
 import communityAdminRouter from "./communityAdmin";
 import scanStatsRouter from "./scanStats";
 import sofifaRouter from "./sofifa";
+import regionRouter from "./region";
 
 
 const router: IRouter = Router();
@@ -45,6 +46,7 @@ router.use(communityRouter);
 router.use(communityAdminRouter);
 router.use(scanStatsRouter);
 router.use(sofifaRouter);
+router.use(regionRouter);
 
 
 export default router;

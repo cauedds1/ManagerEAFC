@@ -4,6 +4,7 @@ import { useLang } from "@/hooks/useLang";
 import type { Lang } from "@/lib/i18n";
 import { getEffectiveToken } from "@/lib/authToken";
 import { getPlanLabel, type Plan } from "@/lib/userPlan";
+import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
 
 const API_BASE = "/api";
 
@@ -105,6 +106,7 @@ const PLAN_META: Array<{ tier: Plan; color: string; rgb: string }> = [
 
 export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [lang] = useLang();
+  const { currency: regionCurrency } = useRegionCurrency(lang);
   const [plans, setPlans] = useState<PlanEntry[]>([]);
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -138,13 +140,12 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   }, []);
 
   const getPrice = (tier: string) => {
-    const targetCurrency = lang === "pt" ? "brl" : "usd";
     const match =
-      plans.find((p) => p.planTier === tier && p.currency === targetCurrency) ??
+      plans.find((p) => p.planTier === tier && p.currency === regionCurrency) ??
       plans.find((p) => p.planTier === tier);
     if (!match) return null;
     const amount = (match.unitAmount / 100).toFixed(2).replace(".", ",");
-    return { amount, currency: match.currency.toUpperCase(), priceId: match.priceId };
+    return { amount, currency: match.currency.toLowerCase() as "brl" | "eur" | "usd", priceId: match.priceId };
   };
 
   const handleCheckout = async (priceId: string, tier: string) => {
@@ -304,7 +305,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
                         </p>
                       ) : priceData ? (
                         <p className="text-white font-bold text-xl leading-none">
-                          {priceData.currency === "BRL" ? "R$" : "$"}{" "}
+                          {currencySymbol(priceData.currency)}{" "}
                           {priceData.amount}
                           <span className="text-white/30 text-xs font-normal ml-1">
                             {lang === "pt" ? "/mês" : "/mo"}

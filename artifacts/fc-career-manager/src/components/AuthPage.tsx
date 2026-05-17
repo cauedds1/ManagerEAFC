@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { AUTH, getPlanCards, getPlanDetailData, getPlanWelcome, getNewsStories, type Lang } from "@/lib/i18n";
+import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
 import { LangToggle } from "./LangToggle";
 
 type Plan = "free" | "pro" | "ultra";
@@ -341,6 +342,8 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   const planWelcome = getPlanWelcome(lang);
   const newsStories = getNewsStories(lang);
 
+  const { currency: regionCurrency } = useRegionCurrency(lang);
+
   const hasDraft = !!checkoutDraft;
   const startsWithPlan = hasDraft || (!!initialPlan && initialPlan !== "free");
   const [mode, setMode] = useState<"login" | "signup">(startsWithPlan ? "signup" : "login");
@@ -396,10 +399,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         const priceRes = await fetch(`${API_BASE}/stripe/products-with-plan`);
         if (!priceRes.ok) throw new Error(t.errPlans);
         const prices = await priceRes.json() as Array<{ planTier: string; priceId: string; currency: string }>;
-        const targetCurrency = lang === "pt" ? "brl" : "usd";
-        const exactMatch = prices.find((p) => p.planTier === selectedPlan && p.currency === targetCurrency);
-        if (!exactMatch && targetCurrency === "usd") {
-          console.warn(`[AuthPage] No USD price found for ${selectedPlan}, falling back to BRL`);
+        const exactMatch = prices.find((p) => p.planTier === selectedPlan && p.currency === regionCurrency);
+        if (!exactMatch) {
+          console.warn(`[AuthPage] No ${regionCurrency} price found for ${selectedPlan}, falling back to first available`);
         }
         const match = exactMatch ?? prices.find((p) => p.planTier === selectedPlan);
         if (!match?.priceId) throw new Error(t.errPlanNotFound);
