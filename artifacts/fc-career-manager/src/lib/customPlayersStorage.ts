@@ -1,6 +1,11 @@
 import type { SquadPlayer } from "@/lib/squadCache";
 import { putCareerData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet } from "@/lib/sessionStore";
+import { proxyImageUrl } from "@/lib/proxyImage";
+
+function proxyPlayers(players: SquadPlayer[]): SquadPlayer[] {
+  return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
+}
 
 function lsGet<T>(key: string): T | null {
   try {
@@ -22,9 +27,10 @@ function formerKey(careerId: string): string {
 }
 
 export function getFormerPlayers(careerId: string): SquadPlayer[] {
-  return sessionGet<SquadPlayer[]>(formerKey(careerId))
+  const players = sessionGet<SquadPlayer[]>(formerKey(careerId))
     ?? lsGet<SquadPlayer[]>(formerKey(careerId))
     ?? [];
+  return proxyPlayers(players);
 }
 
 export function saveFormerPlayers(careerId: string, players: SquadPlayer[]): void {
@@ -66,9 +72,10 @@ function key(careerId: string): string {
 }
 
 export function getCustomPlayers(careerId: string): SquadPlayer[] {
-  return sessionGet<SquadPlayer[]>(key(careerId))
+  const players = sessionGet<SquadPlayer[]>(key(careerId))
     ?? lsGet<SquadPlayer[]>(key(careerId))
     ?? [];
+  return proxyPlayers(players);
 }
 
 export function saveCustomPlayers(careerId: string, players: SquadPlayer[]): void {
