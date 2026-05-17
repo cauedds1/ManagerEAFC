@@ -109,6 +109,10 @@ export const usersTable = pgTable("users", {
   referralCode: text("referral_code").unique(),
   pushToken: text("push_token"),
   username: text("username").unique(),
+  emailVerificationToken: text("email_verification_token"),
+  emailVerificationTokenExpiresAt: bigint("email_verification_token_expires_at", { mode: "number" }),
+  passwordResetToken: text("password_reset_token"),
+  passwordResetTokenExpiresAt: bigint("password_reset_token_expires_at", { mode: "number" }),
 });
 
 export const publicProfilesTable = pgTable("public_profiles", {

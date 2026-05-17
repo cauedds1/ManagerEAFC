@@ -127,6 +127,13 @@
       "when": 1778822000000,
       "tag": "0017_sofifa_players",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1778988800000,
+      "tag": "0018_email_tokens",
+      "breakpoints": true
     }
   ]
 }

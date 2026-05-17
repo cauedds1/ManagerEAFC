@@ -4,6 +4,7 @@ import { db, usersTable, careersTable, seasonsTable, bugReportsTable, notificati
 import { eq, sql, desc, count, sum } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import type { Request, Response } from "express";
+import { sendSupportTicketEmail } from "../lib/emailClient";
 
 const router = Router();
 
@@ -733,14 +734,21 @@ router.post("/bug-reports", requireAuth, async (req: AuthRequest, res: Response)
       return res.status(400).json({ error: "Descrição obrigatória" });
     }
 
-    await db.insert(bugReportsTable).values({
+    const [report] = await db.insert(bugReportsTable).values({
       userId: req.user?.id ?? null,
       userEmail: req.user?.email ?? null,
       description: description.trim().slice(0, 2000),
       page: (page ?? "").slice(0, 500),
       status: "open",
       createdAt: Date.now(),
-    });
+    }).returning({ id: bugReportsTable.id });
+
+    sendSupportTicketEmail(
+      report.id,
+      req.user?.email ?? null,
+      description.trim().slice(0, 2000),
+      (page ?? "").slice(0, 500),
+    ).catch((err) => console.error("[email] support ticket notification failed:", err));
 
     return res.json({ ok: true });
   } catch (err) {

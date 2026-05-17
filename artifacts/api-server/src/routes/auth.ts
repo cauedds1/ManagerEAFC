@@ -7,6 +7,7 @@ import { eq, isNull } from "drizzle-orm";
 import { requireAuth, signToken, signDemoToken, type AuthRequest } from "../middleware/auth";
 import { getUncachableStripeClient } from "../lib/stripeClient";
 import type Stripe from "stripe";
+import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/emailClient";
 
 const router = Router();
 
@@ -45,6 +46,9 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const codeExists = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.referralCode, referralCode)).limit(1);
     if (codeExists.length > 0) referralCode = generateReferralCode();
 
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24h
+
     const [user] = await db.insert(usersTable).values({
       email: email.toLowerCase().trim(),
       passwordHash,
@@ -54,11 +58,16 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       aiUsageCount: 0,
       aiUsageResetDate: "",
       referralCode,
+      emailVerificationToken: verificationToken,
+      emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
     }).returning();
 
     await db.update(careersTable)
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
+
+    sendVerificationEmail(user.email, user.name, verificationToken)
+      .catch((err) => console.error("[email] verification email failed:", err));
 
     const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(201).json({
@@ -309,6 +318,96 @@ router.get("/auth/demo", demoRateLimit, async (_req, res) => {
     });
   } catch (err) {
     console.error("GET /auth/demo error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// GET /api/auth/verify-email?token=...
+router.get("/auth/verify-email", async (req, res) => {
+  try {
+    const { token } = req.query as { token?: string };
+    if (!token) return res.status(400).json({ error: "Token obrigatório" });
+
+    const [user] = await db
+      .select({ id: usersTable.id, emailVerificationTokenExpiresAt: usersTable.emailVerificationTokenExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.emailVerificationToken, token))
+      .limit(1);
+
+    if (!user) return res.status(400).json({ error: "Token inválido ou já utilizado" });
+    if (user.emailVerificationTokenExpiresAt && Date.now() > user.emailVerificationTokenExpiresAt) {
+      return res.status(400).json({ error: "Token expirado. Solicite um novo e-mail de confirmação." });
+    }
+
+    await db.update(usersTable)
+      .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+
+    return res.json({ ok: true, message: "E-mail confirmado com sucesso!" });
+  } catch (err) {
+    console.error("GET /auth/verify-email error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// POST /api/auth/forgot-password
+router.post("/auth/forgot-password", authRateLimit, async (req, res) => {
+  try {
+    const { email } = req.body as { email?: string };
+    if (!email?.trim()) return res.status(400).json({ error: "E-mail obrigatório" });
+
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase().trim()))
+      .limit(1);
+
+    // Always return 200 to avoid email enumeration
+    if (!user) return res.json({ ok: true });
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetTokenExpiresAt = Date.now() + 60 * 60 * 1000; // 1h
+
+    await db.update(usersTable)
+      .set({ passwordResetToken: resetToken, passwordResetTokenExpiresAt: resetTokenExpiresAt })
+      .where(eq(usersTable.id, user.id));
+
+    sendPasswordResetEmail(user.email, user.name, resetToken)
+      .catch((err) => console.error("[email] password reset email failed:", err));
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /auth/forgot-password error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// POST /api/auth/reset-password
+router.post("/auth/reset-password", authRateLimit, async (req, res) => {
+  try {
+    const { token, password } = req.body as { token?: string; password?: string };
+    if (!token || !password) return res.status(400).json({ error: "Token e senha são obrigatórios" });
+    if (password.length < 6) return res.status(400).json({ error: "Senha deve ter no mínimo 6 caracteres" });
+
+    const [user] = await db
+      .select({ id: usersTable.id, passwordResetTokenExpiresAt: usersTable.passwordResetTokenExpiresAt })
+      .from(usersTable)
+      .where(eq(usersTable.passwordResetToken, token))
+      .limit(1);
+
+    if (!user) return res.status(400).json({ error: "Token inválido ou já utilizado" });
+    if (user.passwordResetTokenExpiresAt && Date.now() > user.passwordResetTokenExpiresAt) {
+      return res.status(400).json({ error: "Token expirado. Solicite uma nova redefinição de senha." });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    await db.update(usersTable)
+      .set({ passwordHash, passwordResetToken: null, passwordResetTokenExpiresAt: null })
+      .where(eq(usersTable.id, user.id));
+
+    return res.json({ ok: true, message: "Senha redefinida com sucesso!" });
+  } catch (err) {
+    console.error("POST /auth/reset-password error:", err);
     return res.status(500).json({ error: "Erro interno do servidor" });
   }
 });
