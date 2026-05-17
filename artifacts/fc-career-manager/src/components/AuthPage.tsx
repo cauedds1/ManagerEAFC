@@ -337,12 +337,14 @@ function FieldLines() {
 /* ── Main component ── */
 export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
   const t = AUTH[lang];
-  const planCards = getPlanCards(lang);
+  const { currency: regionCurrency } = useRegionCurrency(lang);
+
+  const planCards = getPlanCards(lang).map(c =>
+    c.plan === "free" ? { ...c, price: `${currencySymbol(regionCurrency)} 0` } : c
+  );
   const planDetailData = getPlanDetailData(lang);
   const planWelcome = getPlanWelcome(lang);
   const newsStories = getNewsStories(lang);
-
-  const { currency: regionCurrency } = useRegionCurrency(lang);
 
   const hasDraft = !!checkoutDraft;
   const startsWithPlan = hasDraft || (!!initialPlan && initialPlan !== "free");
@@ -420,7 +422,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
       const res = await fetch(`${API_BASE}/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password, name: name.trim(), ...(referralRef ? { ref: referralRef } : {}) }),
+        body: JSON.stringify({ email: email.trim(), password, name: name.trim(), lang, ...(referralRef ? { ref: referralRef } : {}) }),
       });
       const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; emailSent?: boolean; message?: string; };
       if (!res.ok) { setError(data.error ?? t.errGeneric); return; }

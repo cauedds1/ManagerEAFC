@@ -31,7 +31,8 @@ function generateReferralCode(): string {
 
 router.post("/auth/register", authRateLimit, async (req, res) => {
   try {
-    const { email, password, name } = req.body as { email?: string; password?: string; name?: string };
+    const { email, password, name, lang: rawLang } = req.body as { email?: string; password?: string; name?: string; lang?: string };
+    const lang = (rawLang === "en" || rawLang === "de") ? rawLang : "pt";
 
     if (!email?.trim() || !password || !name?.trim()) {
       return res.status(400).json({ error: "Email, senha e nome são obrigatórios" });
@@ -64,6 +65,7 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       aiUsageCount: 0,
       aiUsageResetDate: "",
       referralCode,
+      lang,
       emailVerificationToken: verificationToken,
       emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
     }).returning();
@@ -72,7 +74,7 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
 
-    sendVerificationEmail(user.email, user.name, verificationToken, (user.lang ?? "pt") as "pt" | "en" | "de")
+    sendVerificationEmail(user.email, user.name, verificationToken, lang)
       .catch((err) => console.error("[email] verification email failed:", err));
 
     return res.status(201).json({
