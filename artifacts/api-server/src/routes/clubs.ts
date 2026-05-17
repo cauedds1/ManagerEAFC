@@ -106,8 +106,10 @@ const LEAGUE_SEASON_MAP: Record<number, number> = {
   281: 2026,
   // Venezuela (2026)
   299: 2026,
-  // CONMEBOL Libertadores (2025 edition)
-  13: 2025,
+  // MLS (2026, Mar-Dec)
+  253: 2026,
+  // CONMEBOL Libertadores (2026 edition, Feb-Nov)
+  13: 2026,
   // UEFA competitions (2025/26)
   2: 2025, 3: 2025, 848: 2025,
 };
