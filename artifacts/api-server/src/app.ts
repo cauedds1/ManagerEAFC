@@ -220,6 +220,14 @@ app.post(
 
 app.set("trust proxy", 1);
 
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.hostname === "managereafc-production.up.railway.app") {
+    res.redirect(301, `https://fccareerhub.com${req.url}`);
+    return;
+  }
+  next();
+});
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
