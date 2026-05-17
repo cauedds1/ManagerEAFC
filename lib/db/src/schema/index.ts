@@ -113,6 +113,8 @@ export const usersTable = pgTable("users", {
   emailVerificationTokenExpiresAt: bigint("email_verification_token_expires_at", { mode: "number" }),
   passwordResetToken: text("password_reset_token"),
   passwordResetTokenExpiresAt: bigint("password_reset_token_expires_at", { mode: "number" }),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  emailNotificationSentAt: bigint("email_notification_sent_at", { mode: "number" }),
 });
 
 export const publicProfilesTable = pgTable("public_profiles", {

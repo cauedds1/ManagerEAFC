@@ -7,7 +7,13 @@ import { eq, isNull } from "drizzle-orm";
 import { requireAuth, signToken, signDemoToken, type AuthRequest } from "../middleware/auth";
 import { getUncachableStripeClient } from "../lib/stripeClient";
 import type Stripe from "stripe";
-import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/emailClient";
+import {
+  sendVerificationEmail,
+  sendPasswordResetEmail,
+  sendWelcomeEmail,
+  sendSubscriptionActivatedEmail,
+  sendReferralConvertedEmail,
+} from "../lib/emailClient";
 
 const router = Router();
 
@@ -66,13 +72,12 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
 
-    sendVerificationEmail(user.email, user.name, verificationToken)
+    sendVerificationEmail(user.email, user.name, verificationToken, (user.lang ?? "pt") as "pt" | "en" | "de")
       .catch((err) => console.error("[email] verification email failed:", err));
 
-    const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(201).json({
-      token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan },
+      message: "Conta criada! Verifique seu e-mail para ativar o acesso.",
+      emailSent: true,
     });
   } catch (err) {
     console.error("POST /auth/register error:", err);
@@ -96,6 +101,13 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: "E-mail ou senha incorretos" });
+    }
+
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        error: "E-mail não confirmado. Verifique sua caixa de entrada.",
+        code: "EMAIL_NOT_VERIFIED",
+      });
     }
 
     db.update(usersTable).set({ lastLoginAt: Date.now() }).where(eq(usersTable.id, user.id)).catch((err) => {
@@ -207,11 +219,15 @@ router.post("/auth/from-checkout", async (req, res) => {
       user = newUser;
     }
 
+    // Send subscription activated email
+    sendSubscriptionActivatedEmail(user.email, user.name, validPlan, (user.lang ?? "pt") as "pt" | "en" | "de")
+      .catch((err) => console.error("[email] subscription activated email failed:", err));
+
     // Create referral record if referralRef code was provided and this is a paid plan
     if (referralRef && isNewUser) {
       try {
         const [referrer] = await db
-          .select({ id: usersTable.id })
+          .select({ id: usersTable.id, email: usersTable.email, name: usersTable.name, lang: usersTable.lang })
           .from(usersTable)
           .where(eq(usersTable.referralCode, referralRef))
           .limit(1);
@@ -223,6 +239,8 @@ router.post("/auth/from-checkout", async (req, res) => {
             status: "pending",
             createdAt: Date.now(),
           });
+          sendReferralConvertedEmail(referrer.email, referrer.name, user.name, (referrer.lang ?? "pt") as "pt" | "en" | "de")
+            .catch((err) => console.error("[email] referral converted email failed:", err));
         }
       } catch (refErr) {
         console.error("Non-fatal: failed to create referral record:", refErr);
@@ -329,7 +347,14 @@ router.get("/auth/verify-email", async (req, res) => {
     if (!token) return res.status(400).json({ error: "Token obrigatório" });
 
     const [user] = await db
-      .select({ id: usersTable.id, emailVerificationTokenExpiresAt: usersTable.emailVerificationTokenExpiresAt })
+      .select({
+        id: usersTable.id,
+        email: usersTable.email,
+        name: usersTable.name,
+        lang: usersTable.lang,
+        emailVerified: usersTable.emailVerified,
+        emailVerificationTokenExpiresAt: usersTable.emailVerificationTokenExpiresAt,
+      })
       .from(usersTable)
       .where(eq(usersTable.emailVerificationToken, token))
       .limit(1);
@@ -340,8 +365,13 @@ router.get("/auth/verify-email", async (req, res) => {
     }
 
     await db.update(usersTable)
-      .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null })
+      .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null, emailVerified: true })
       .where(eq(usersTable.id, user.id));
+
+    if (!user.emailVerified) {
+      sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de")
+        .catch((err) => console.error("[email] welcome email failed:", err));
+    }
 
     return res.json({ ok: true, message: "E-mail confirmado com sucesso!" });
   } catch (err) {

@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { db, runMigrations, squadPlayersTable } from "@workspace/db";
 import { inArray, sql, like } from "drizzle-orm";
 import { getStripeSync } from "./lib/stripeClient";
+import { startEmailCron } from "./lib/emailCron";
 
 const rawPort = process.env["PORT"];
 
@@ -198,4 +199,6 @@ app.listen(port, "0.0.0.0", (err) => {
     .then(clearCardPhotos)
     .then(initStripe)
     .catch((err) => logger.error({ err }, "Background startup tasks failed"));
+
+  startEmailCron();
 });

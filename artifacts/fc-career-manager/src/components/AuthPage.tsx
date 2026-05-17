@@ -354,6 +354,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const [emailSent, setEmailSent] = useState<string | null>(null);
 
   // Read referral code from URL ?ref= param
   const referralRef = (() => {
@@ -419,8 +420,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password, name: name.trim(), ...(referralRef ? { ref: referralRef } : {}) }),
       });
-      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; };
+      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; emailSent?: boolean; message?: string; };
       if (!res.ok) { setError(data.error ?? t.errGeneric); return; }
+      if (data.emailSent) { setEmailSent(email.trim()); return; }
       if (!data.token || !data.user) { setError(t.errInvalidResponse); return; }
       localStorage.setItem("fc_auth_token", data.token);
       localStorage.setItem("fc_auth_user", JSON.stringify(data.user));
@@ -441,8 +443,12 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password }),
       });
-      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; };
-      if (!res.ok) { setError(data.error ?? t.errGeneric); return; }
+      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; code?: string; };
+      if (!res.ok) {
+        if (data.code === "EMAIL_NOT_VERIFIED") { setError(t.errEmailNotVerified); return; }
+        setError(data.error ?? t.errGeneric);
+        return;
+      }
       if (!data.token || !data.user) { setError(t.errInvalidResponse); return; }
       localStorage.setItem("fc_auth_token", data.token);
       localStorage.setItem("fc_auth_user", JSON.stringify(data.user));
@@ -474,6 +480,32 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
       {children}
     </button>
   );
+
+  /* ─── EMAIL SENT ─── */
+  if (emailSent) {
+    return (
+      <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#09090f", fontFamily: "DM Sans, sans-serif", overflow: "hidden" }}>
+        <FieldLines />
+        <div style={{ position: "relative", zIndex: 1, textAlign: "center", maxWidth: 380, padding: "0 24px" }}>
+          <div style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(124,92,252,0.12)", border: "2px solid rgba(124,92,252,0.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#7c5cfc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <polyline points="2,4 12,13 22,4" />
+            </svg>
+          </div>
+          <h2 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 12px", fontFamily: "DM Sans, sans-serif" }}>{t.emailSentTitle}</h2>
+          <p style={{ color: "#8888aa", fontSize: 14, margin: "0 0 6px", lineHeight: 1.6 }}>{t.emailSentSub}</p>
+          <p style={{ color: "#7c5cfc", fontSize: 15, fontWeight: 700, margin: "0 0 20px", wordBreak: "break-all" }}>{emailSent}</p>
+          <p style={{ color: "#666688", fontSize: 13, margin: "0 0 32px", lineHeight: 1.6 }}>{t.emailSentNote}</p>
+          <button
+            onClick={() => { setEmailSent(null); setMode("login"); }}
+            style={{ padding: "12px 28px", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#f0f0ff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer", fontFamily: "DM Sans, sans-serif" }}>
+            {t.back}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   /* ─── REDIRECTING ─── */
   if (redirecting) {

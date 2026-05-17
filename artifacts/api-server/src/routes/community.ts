@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { and, desc, eq, gt, gte, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
+import { sendPostInteractionEmail, sendPostRepostedEmail } from "../lib/emailClient";
 
 const router = Router();
 
@@ -630,6 +631,26 @@ router.post("/community/posts/:id/reactions", requireAuth, async (req: AuthReque
   if (await isBlockedBetween(userId, post.userId)) return res.status(403).json({ error: "Blocked", code: "BLOCKED" });
   await db.insert(postReactionsTable).values({ postId: id, userId, reactionType: t, createdAt: Date.now() }).onConflictDoNothing();
   await db.update(publicProfilesTable).set({ lastActivityAt: Date.now() }).where(eq(publicProfilesTable.careerId, post.careerId));
+
+  // Notify post owner (throttled: 1 per day)
+  if (post.userId !== userId) {
+    try {
+      const [owner] = await db.select({ email: usersTable.email, name: usersTable.name, lang: usersTable.lang, emailNotificationSentAt: usersTable.emailNotificationSentAt }).from(usersTable).where(eq(usersTable.id, post.userId)).limit(1);
+      const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      if (owner && (!owner.emailNotificationSentAt || owner.emailNotificationSentAt < oneDayAgo)) {
+        const [actor] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+        const [postRow] = await db.select({ content: publicPostsTable.content }).from(publicPostsTable).where(eq(publicPostsTable.id, id)).limit(1);
+        if (actor?.username && postRow) {
+          await db.update(usersTable).set({ emailNotificationSentAt: Date.now() }).where(eq(usersTable.id, post.userId));
+          sendPostInteractionEmail(owner.email, owner.name, "liked", actor.username, postRow.content ?? "", (owner.lang ?? "pt") as "pt" | "en" | "de")
+            .catch((err) => console.error("[email] post liked notification failed:", err));
+        }
+      }
+    } catch (err) {
+      console.error("[email] reaction notification failed (non-fatal):", err);
+    }
+  }
+
   res.json({ ok: true });
 });
 
@@ -708,6 +729,25 @@ router.post("/community/posts/:id/comments", requireAuth, async (req: AuthReques
     postId: id, userId, parentCommentId: parent, content, createdAt: now,
   }).returning({ id: postCommentsTable.id });
   await db.update(publicProfilesTable).set({ lastActivityAt: now }).where(eq(publicProfilesTable.careerId, post.careerId));
+
+  // Notify post owner (throttled: 1 per day)
+  if (post.userId !== userId) {
+    try {
+      const [owner] = await db.select({ email: usersTable.email, name: usersTable.name, lang: usersTable.lang, emailNotificationSentAt: usersTable.emailNotificationSentAt }).from(usersTable).where(eq(usersTable.id, post.userId)).limit(1);
+      const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+      if (owner && (!owner.emailNotificationSentAt || owner.emailNotificationSentAt < oneDayAgo)) {
+        const [postRow] = await db.select({ content: publicPostsTable.content }).from(publicPostsTable).where(eq(publicPostsTable.id, id)).limit(1);
+        if (username && postRow) {
+          await db.update(usersTable).set({ emailNotificationSentAt: Date.now() }).where(eq(usersTable.id, post.userId));
+          sendPostInteractionEmail(owner.email, owner.name, "commented", username, postRow.content ?? "", (owner.lang ?? "pt") as "pt" | "en" | "de")
+            .catch((err) => console.error("[email] post comment notification failed:", err));
+        }
+      }
+    } catch (err) {
+      console.error("[email] comment notification failed (non-fatal):", err);
+    }
+  }
+
   res.status(201).json({ id: inserted.id, createdAt: now });
 });
 
@@ -757,6 +797,22 @@ router.post("/community/posts/:id/repost", requireAuth, async (req: AuthRequest,
   if (await isBlockedBetween(userId, post.userId)) return res.status(403).json({ error: "Blocked", code: "BLOCKED" });
   await db.insert(postRepostsTable).values({ postId: id, userId, createdAt: Date.now() }).onConflictDoNothing();
   await db.update(publicProfilesTable).set({ lastActivityAt: Date.now() }).where(eq(publicProfilesTable.careerId, post.careerId));
+
+  // Notify post owner
+  if (post.userId !== userId) {
+    try {
+      const [owner] = await db.select({ email: usersTable.email, name: usersTable.name, lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, post.userId)).limit(1);
+      const [actor] = await db.select({ username: usersTable.username }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      const [postRow] = await db.select({ content: publicPostsTable.content }).from(publicPostsTable).where(eq(publicPostsTable.id, id)).limit(1);
+      if (owner && actor?.username && postRow) {
+        sendPostRepostedEmail(owner.email, owner.name, actor.username, postRow.content ?? "", (owner.lang ?? "pt") as "pt" | "en" | "de")
+          .catch((err) => console.error("[email] repost notification failed:", err));
+      }
+    } catch (err) {
+      console.error("[email] repost notification failed (non-fatal):", err);
+    }
+  }
+
   res.status(201).json({ ok: true });
 });
 

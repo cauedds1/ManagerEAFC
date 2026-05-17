@@ -5,6 +5,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { getPlanLimits } from "../lib/planLimits";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 import { callDiretoriaWithPlan } from "../lib/aiProvider";
+import { sendTrophyWonEmail, sendNewSeasonEmail } from "../lib/emailClient";
 
 const router = Router();
 
@@ -420,6 +421,32 @@ router.put("/careers/:id", requireAuth, async (req: AuthRequest, res) => {
     if (body.backstory !== undefined) patch.backstory = body.backstory;
     if (body.initialContext !== undefined) patch.initialContextJson = JSON.stringify(body.initialContext);
 
+    // Detect new titles added and send trophy email
+    if (body.clubTitles !== undefined) {
+      try {
+        const [existing] = await db
+          .select({ clubTitlesJson: careersTable.clubTitlesJson, clubName: careersTable.clubName, userId: careersTable.userId })
+          .from(careersTable).where(eq(careersTable.id, id)).limit(1);
+        if (existing?.userId) {
+          const oldTitles = existing.clubTitlesJson ? (JSON.parse(existing.clubTitlesJson) as Array<{ name: string; count: number }>) : [];
+          const newTitles = body.clubTitles as Array<{ name: string; count: number }>;
+          const oldMap = new Map(oldTitles.map((t) => [t.name, t.count]));
+          const added = newTitles.filter((t) => (t.count ?? 0) > (oldMap.get(t.name) ?? 0));
+          if (added.length > 0) {
+            const [userRow] = await db.select({ email: usersTable.email, name: usersTable.name, lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, existing.userId)).limit(1);
+            if (userRow) {
+              for (const title of added) {
+                sendTrophyWonEmail(userRow.email, userRow.name, title.name, existing.clubName, (userRow.lang ?? "pt") as "pt" | "en" | "de")
+                  .catch((err) => console.error("[email] trophy email failed:", err));
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[email] trophy detection failed (non-fatal):", err);
+      }
+    }
+
     await db.update(careersTable).set(patch).where(eq(careersTable.id, id));
 
     if (body.clubId) {
@@ -540,6 +567,22 @@ router.post("/careers/:id/seasons", requireAuth, async (req: AuthRequest, res) =
         .update(careersTable)
         .set({ currentSeasonId: id, updatedAt: now })
         .where(eq(careersTable.id, careerId));
+    }
+
+    // Send new season email
+    try {
+      const [careerRow] = await db
+        .select({ clubName: careersTable.clubName, userId: careersTable.userId })
+        .from(careersTable).where(eq(careersTable.id, careerId)).limit(1);
+      if (careerRow?.userId) {
+        const [userRow] = await db.select({ email: usersTable.email, name: usersTable.name, lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, careerRow.userId)).limit(1);
+        if (userRow) {
+          sendNewSeasonEmail(userRow.email, userRow.name, body.label, careerRow.clubName, (userRow.lang ?? "pt") as "pt" | "en" | "de")
+            .catch((err) => console.error("[email] new season email failed:", err));
+        }
+      }
+    } catch (err) {
+      console.error("[email] new season notification failed (non-fatal):", err);
     }
 
     return res.status(201).json({ id });

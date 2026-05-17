@@ -7,8 +7,8 @@ import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { getPlanLimits, getTodayDateString } from "../lib/planLimits";
 import { buildFanNamingRule } from "../lib/fanRegion";
-
 import { checkDemoRateLimit } from "../lib/demoRateLimit";
+import { sendAiLimitReachedEmail } from "../lib/emailClient";
 
 const router = Router();
 
@@ -337,6 +337,13 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     usageCount = 0;
   }
   if (limits.aiGenerationsPerDay !== Infinity && usageCount >= limits.aiGenerationsPerDay) {
+    // Send limit reached email (throttled: once per day)
+    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    if (!dbUser.emailNotificationSentAt || dbUser.emailNotificationSentAt < oneDayAgo) {
+      db.update(usersTable).set({ emailNotificationSentAt: Date.now() }).where(eq(usersTable.id, userId)).catch(() => {});
+      sendAiLimitReachedEmail(dbUser.email, dbUser.name, limits.aiGenerationsPerDay, dbUser.plan, (dbUser.lang ?? "pt") as "pt" | "en" | "de")
+        .catch((err) => console.error("[email] AI limit reached email failed:", err));
+    }
     res.status(403).json({ error: `Limite de ${limits.aiGenerationsPerDay} gerações por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: dbUser.plan, limit: limits.aiGenerationsPerDay });
     return;
   }
