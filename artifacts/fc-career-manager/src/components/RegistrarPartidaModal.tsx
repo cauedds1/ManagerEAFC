@@ -1042,16 +1042,17 @@ function PlayerLineupRow({
   const [showStatsHelp, setShowStatsHelp] = useState(false);
   const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
   const isGK = player.positionPtBr === "GOL";
-  const rc = getRatingColor(stats.rating);
+  const rc = getRatingColor(stats.rating ?? 7);
+  const safeGoals = stats.goals ?? [];
 
   const addGoal = () => {
-    onUpdate({ goals: [...stats.goals, { id: generateGoalId(), minute: 0 }] });
+    onUpdate({ goals: [...safeGoals, { id: generateGoalId(), minute: 0 }] });
   };
   const updateGoal = (idx: number, g: GoalEntry) => {
-    onUpdate({ goals: stats.goals.map((gp, i) => (i === idx ? g : gp)) });
+    onUpdate({ goals: safeGoals.map((gp, i) => (i === idx ? g : gp)) });
   };
   const removeGoal = (idx: number) => {
-    onUpdate({ goals: stats.goals.filter((_, i) => i !== idx) });
+    onUpdate({ goals: safeGoals.filter((_, i) => i !== idx) });
   };
 
   const handleSubToggle = (on: boolean) => {
@@ -1080,10 +1081,10 @@ function PlayerLineupRow({
           <div className="flex-1 min-w-0">
             <p className="text-white font-semibold text-sm leading-tight truncate">{player.name}</p>
             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-xs font-bold" style={{ color: rc.color }}>{stats.rating.toFixed(1)}</span>
+              <span className="text-xs font-bold" style={{ color: rc.color }}>{(stats.rating ?? 7).toFixed(1)}</span>
               <span className="text-white/30 text-xs">{player.positionPtBr}</span>
               {isSub && <span className="text-xs" style={{ color: "#2dd4bf" }}>{t.subBadge}</span>}
-              {stats.goals.length > 0 && <span className="text-xs text-white/60">⚽ {stats.goals.length}</span>}
+              {safeGoals.length > 0 && <span className="text-xs text-white/60">⚽ {safeGoals.length}</span>}
               {assistCount > 0 && <span className="text-xs" style={{ color: "#60a5fa" }}>👟 {assistCount > 1 ? assistCount : ""}</span>}
               {stats.ownGoal && <span className="text-xs" style={{ color: "#f87171" }}>GC</span>}
               {stats.yellowCard && !stats.yellowCard2 && <span className="text-xs">🟨</span>}
@@ -1126,11 +1127,11 @@ function PlayerLineupRow({
                 {t.addGoal}
               </button>
             </div>
-            {stats.goals.length === 0 ? (
+            {safeGoals.length === 0 ? (
               <p className="text-white/20 text-xs text-center py-1">{t.noGoals}</p>
             ) : (
               <div className="space-y-2">
-                {stats.goals.map((g, i) => (
+                {safeGoals.map((g, i) => (
                   <GoalEditor
                     key={g.id}
                     goal={g}
@@ -2728,7 +2729,7 @@ export function RegistrarPartidaModal({
                             const stats = draft.playerStats[id];
                             if (!player || !stats) return null;
                             const assistCount = Object.values(draft.playerStats).reduce((n, ps) =>
-                              n + ps.goals.filter((g) => g.assistPlayerId === id).length, 0);
+                              n + (ps.goals ?? []).filter((g) => g.assistPlayerId === id).length, 0);
                             return (
                               <PlayerLineupRow
                                 key={id}
@@ -3022,7 +3023,7 @@ export function RegistrarPartidaModal({
                   const stats = draft.playerStats[pitchSelectedId];
                   if (!player || !stats) return null;
                   const assistCount = Object.values(draft.playerStats).reduce((n, ps) =>
-                    n + ps.goals.filter((g) => g.assistPlayerId === pitchSelectedId).length, 0);
+                    n + (ps.goals ?? []).filter((g) => g.assistPlayerId === pitchSelectedId).length, 0);
                   return (
                     <div
                       className="rounded-2xl overflow-hidden"
@@ -3082,7 +3083,7 @@ export function RegistrarPartidaModal({
                 const stats = draft.playerStats[id];
                 if (!player || !stats) return null;
                 const assistCount = Object.values(draft.playerStats).reduce((n, ps) =>
-                  n + ps.goals.filter((g) => g.assistPlayerId === id).length, 0);
+                  n + (ps.goals ?? []).filter((g) => g.assistPlayerId === id).length, 0);
                 return (
                   <PlayerLineupRow
                     key={id}

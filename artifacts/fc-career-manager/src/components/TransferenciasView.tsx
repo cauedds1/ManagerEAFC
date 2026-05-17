@@ -503,7 +503,7 @@ function TransferCard({
 
   const migratedPosKey = migratePositionOverride(transfer.playerPositionPtBr) ?? "MID";
   const pos = POS_STYLE[migratedPosKey] ?? POS_STYLE.MID;
-  const role = ROLE_COLORS[transfer.role];
+  const role = ROLE_COLORS[transfer.role] ?? ROLE_COLORS.importante;
   const isVenda = transfer.type === "venda";
   const isEmprestimo = transfer.type === "emprestimo";
   const isFree = !transfer.fromClub && !transfer.toClub;
