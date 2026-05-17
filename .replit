@@ -79,6 +79,7 @@ ADMIN_DIST = "/home/runner/workspace/artifacts/admin-panel/dist/public"
 RESEND_FROM_EMAIL = "noreply@fccareerhub.com"
 RESEND_ADMIN_EMAIL = "admin@fccareerhub.com"
 PUBLIC_BASE_URL = "https://fccareerhub.com"
+POSTGRES_URL = "postgresql://postgres:[REDACTED]@metro.proxy.rlwy.net:31986/railway"
 
 [[ports]]
 localPort = 5000

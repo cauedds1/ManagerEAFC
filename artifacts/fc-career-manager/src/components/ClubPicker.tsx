@@ -23,7 +23,7 @@ function LeagueLogo({ logoUrl, size = 24 }: { logoUrl: string; size?: number }) 
     >
       {!err && (
         <img
-          src={logoUrl}
+          src={proxyImageUrl(logoUrl)}
           alt=""
           className={`object-contain transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
           style={{ width: size, height: size }}
@@ -45,7 +45,7 @@ function ClubLogo({ logo, name, size = 36 }: { logo: string; name: string; size?
     >
       {logo && !err ? (
         <img
-          src={logo}
+          src={proxyImageUrl(logo)}
           alt={name}
           className={`object-contain transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
           style={{ width: size - 8, height: size - 8 }}
@@ -389,7 +389,7 @@ export function ClubPicker({ allClubs, onSelectClub, initialLeague }: ClubPicker
                 style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
               >
                 {customSelectedLeague.logo && (
-                  <img src={customSelectedLeague.logo} alt="" className="w-5 h-5 object-contain flex-shrink-0" onError={(e) => (e.currentTarget.style.display = "none")} />
+                  <img src={proxyImageUrl(customSelectedLeague.logo)} alt="" className="w-5 h-5 object-contain flex-shrink-0" onError={(e) => (e.currentTarget.style.display = "none")} />
                 )}
                 <span className="text-white text-sm font-semibold flex-1">{customSelectedLeague.displayName ?? customSelectedLeague.name}</span>
                 <svg className="w-3.5 h-3.5 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -420,7 +420,7 @@ export function ClubPicker({ allClubs, onSelectClub, initialLeague }: ClubPicker
                       className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-all hover:bg-white/05 w-full"
                     >
                       {league.logo ? (
-                        <img src={league.logo} alt="" className="w-5 h-5 object-contain flex-shrink-0" onError={(e) => (e.currentTarget.style.display = "none")} />
+                        <img src={proxyImageUrl(league.logo)} alt="" className="w-5 h-5 object-contain flex-shrink-0" onError={(e) => (e.currentTarget.style.display = "none")} />
                       ) : (
                         <div className="w-5 h-5 flex-shrink-0" />
                       )}

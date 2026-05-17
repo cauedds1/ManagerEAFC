@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
@@ -506,7 +507,8 @@ function OpponentGoalEditor({
 
 function ClubBadge({ src, name, size = 28 }: { src: string | null; name: string; size?: number }) {
   const [err, setErr] = useState(false);
-  if (!src || err) {
+  const proxied = proxyImageUrl(src);
+  if (!proxied || err) {
     return (
       <div
         className="rounded-lg flex items-center justify-center font-black text-white/40 flex-shrink-0"
@@ -516,7 +518,7 @@ function ClubBadge({ src, name, size = 28 }: { src: string | null; name: string;
       </div>
     );
   }
-  return <img src={src} alt={name} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} onError={() => setErr(true)} />;
+  return <img src={proxied} alt={name} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} onError={() => setErr(true)} />;
 }
 
 function OpponentAutocomplete({

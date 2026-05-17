@@ -3,6 +3,7 @@ import type { Season } from "@/types/career";
 import { getMatches } from "@/lib/matchStorage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import {
   getCompetitionResults,
   addCompetitionResult,
@@ -716,7 +717,7 @@ function TinyLogo({ logoUrl, name, isMe, size = 20 }: { logoUrl?: string | null;
     );
   }
   return (
-    <img src={logoUrl} alt={name} width={size} height={size}
+    <img src={proxyImageUrl(logoUrl)} alt={name} width={size} height={size}
       style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }}
       onError={() => setFailed(true)} />
   );

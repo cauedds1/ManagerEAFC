@@ -113,7 +113,7 @@ function ClubCrest({
 
   return (
     <img
-      src={logoUrl}
+      src={proxyImageUrl(logoUrl)}
       alt={name}
       width={size}
       height={size}
@@ -144,7 +144,7 @@ function MiniCrest({ logoUrl, name, size = 32, themed = false, flipped = false, 
       }}>{initials}</div>
     );
   }
-  return <img src={logoUrl} alt={name} width={size} height={size} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, ...extraStyle }} onError={() => setFailed(true)} />;
+  return <img src={proxyImageUrl(logoUrl)} alt={name} width={size} height={size} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, ...extraStyle }} onError={() => setFailed(true)} />;
 }
 
 function StarButton({ favorited, onToggle, tooltip }: { favorited?: boolean; onToggle: (e: React.MouseEvent) => void; tooltip: string }) {

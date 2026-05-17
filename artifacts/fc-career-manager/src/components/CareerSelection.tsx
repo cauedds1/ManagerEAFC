@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Career } from "@/types/career";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { deleteCareer } from "@/lib/careerStorage";
 import { getClubColors, ClubColors } from "@/lib/clubColors";
 import { APIFOOTBALL_TO_FC26_NAME } from "@/lib/footballApiMap";
@@ -49,7 +50,7 @@ function ClubLogoLg({ logo, name, rgb }: { logo: string; name: string; rgb: stri
     <div className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0"
       style={{ background: `rgba(${rgb},0.1)`, border: `1.5px solid rgba(${rgb},0.2)`, boxShadow: `0 0 20px rgba(${rgb},0.15)` }}>
       {logo && !err ? (
-        <img src={logo} alt={name} className={`w-10 h-10 object-contain transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
+        <img src={proxyImageUrl(logo)} alt={name} className={`w-10 h-10 object-contain transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
           onLoad={() => setLoaded(true)} onError={() => setErr(true)} />
       ) : (
         <span className="text-base font-black" style={{ color: `rgba(${rgb},0.7)` }}>{name.slice(0, 2).toUpperCase()}</span>
@@ -77,7 +78,7 @@ function CoachAvatar({ career, rgb }: { career: Career; rgb: string }) {
 function ClubLogoSmall({ logo, name }: { logo: string; name: string }) {
   const [err, setErr] = useState(false);
   if (logo && !err) {
-    return <img src={logo} alt={name} className="w-full h-full object-contain p-0.5" onError={() => setErr(true)} />;
+    return <img src={proxyImageUrl(logo)} alt={name} className="w-full h-full object-contain p-0.5" onError={() => setErr(true)} />;
   }
   return <span className="text-[9px] font-black text-white/50">{name.slice(0, 2).toUpperCase()}</span>;
 }

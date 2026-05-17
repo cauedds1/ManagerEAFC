@@ -14,6 +14,7 @@ import {
 import { setPlayerStats, defaultStats, setPlayerOverride, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { useLang } from "@/hooks/useLang";
 import { TRANSFERENCIAS, LOAN_DURATION_LABELS, LOAN_DURATION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n";
 import { isCria as isCriaCheck, buildCriaTooltipMap } from "@/lib/criaStorage";
@@ -80,7 +81,8 @@ function formatFeeInput(raw: string): string {
 
 function ClubBadge({ src, name, size = 24 }: { src?: string | null; name: string; size?: number }) {
   const [err, setErr] = useState(false);
-  if (!src || err) {
+  const proxied = proxyImageUrl(src);
+  if (!proxied || err) {
     return (
       <div
         className="rounded-lg flex items-center justify-center font-black text-white/40 flex-shrink-0"
@@ -90,7 +92,7 @@ function ClubBadge({ src, name, size = 24 }: { src?: string | null; name: string
       </div>
     );
   }
-  return <img src={src} alt={name} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} onError={() => setErr(true)} />;
+  return <img src={proxied} alt={name} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} onError={() => setErr(true)} />;
 }
 
 interface PlayerSuggestion {
@@ -373,10 +375,11 @@ function findClubLogo(name: string): string | null {
   const cached = getCachedClubList();
   if (cached && cached.length > 0) {
     const match = cached.find((c) => c.name.toLowerCase() === q || c.name.toLowerCase().includes(q));
-    if (match?.logo) return match.logo;
+    if (match?.logo) return match.logo; // already proxied by getCachedClubList
   }
   const staticMatches = searchStaticClubs(name);
-  return staticMatches[0]?.logo ?? null;
+  const raw = staticMatches[0]?.logo ?? null;
+  return raw ? proxyImageUrl(raw) : null;
 }
 
 function ClubAutocomplete({

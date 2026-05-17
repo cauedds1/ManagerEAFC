@@ -2,15 +2,86 @@ import { putCareerData } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 
 function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[] {
-  return players.map((p) => {
-    // If no photo is stored, try the api-football CDN as a best-effort fallback.
-    // Mirrors the backfillMissingPhotos logic in the backend.
-    // The proxy will fetch it; onError in the UI handles 404s gracefully.
-    const rawUrl = p.photo || (p.id > 0
-      ? `https://media.api-sports.io/football/players/${p.id}.png`
-      : "");
-    return { ...p, photo: proxyImageUrl(rawUrl) };
-  });
+  return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
+}
+
+/**
+ * "lastname|firstinitial" key — same algorithm as the backend backfill.
+ * Handles abbreviated names: "V. Mykolenko" matches "Vitaliy Mykolenko".
+ */
+function nameKey(name: string): string {
+  const norm = name
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\./g, "")
+    .trim();
+  const parts = norm.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return name.toLowerCase();
+  const last = parts[parts.length - 1];
+  const firstInitial = parts[0]?.[0] ?? "";
+  return `${last}|${firstInitial}`;
+}
+
+/** Read the raw JSON from localStorage without applying proxyPlayers. */
+function readRawLocalCache(teamId: number, clubName: string): SquadResult | null {
+  try {
+    const raw = localStorage.getItem(getCacheKey(teamId, clubName));
+    if (!raw) return null;
+    return JSON.parse(raw) as SquadResult;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One-time-per-session flag so we don't spam the backend when the team simply
+ * has players not present in the api-football squad (e.g. transfers, custom).
+ */
+const _photoRefreshed = new Set<string>();
+
+/**
+ * Fetches the api-football squad for a team and backfills missing photos in
+ * the consolidated localStorage squad by matching on nameKey.
+ * Only touches the `photo` field — roster (names, ages, numbers) is unchanged.
+ */
+async function refreshConsolidatedPhotos(
+  teamId: number,
+  clubName: string,
+  rawData: SquadResult,
+): Promise<void> {
+  const sessionKey = getCacheKey(teamId, clubName);
+  if (_photoRefreshed.has(sessionKey)) return;
+  _photoRefreshed.add(sessionKey);
+
+  try {
+    const res = await fetch(`/api/squad/${teamId}`);
+    if (!res.ok) return;
+    const fetched = await res.json() as { players: { id: number; name: string; photo: string }[] };
+    if (!Array.isArray(fetched.players) || fetched.players.length === 0) return;
+
+    // Build nameKey → raw CDN photo URL
+    const photoMap = new Map<string, string>();
+    for (const p of fetched.players) {
+      if (p.photo) photoMap.set(nameKey(p.name), p.photo);
+    }
+    if (photoMap.size === 0) return;
+
+    let updated = false;
+    const updatedPlayers = rawData.players.map((p) => {
+      if (p.photo) return p;
+      const photo = photoMap.get(nameKey(p.name));
+      if (!photo) return p;
+      updated = true;
+      return { ...p, photo };
+    });
+
+    if (updated) {
+      localStorage.setItem(sessionKey, JSON.stringify({ ...rawData, players: updatedPlayers }));
+      invalidateAllCachedPlayers();
+    }
+  } catch {
+    // non-fatal — photos stay empty, UI shows initials fallback
+  }
 }
 
 const CACHE_VERSION = "v3";
@@ -218,7 +289,18 @@ export async function getSquad(teamId: number, clubName: string): Promise<SquadR
 
   // Career squads consolidated at season transition are always authoritative.
   // Skip the network call entirely — no real-world API data should overwrite them.
-  if (localCached?.consolidated) return localCached;
+  // Exception: if any player is missing a photo, fire a one-time background refresh
+  // that fetches photos from api-football by name-matching and patches localStorage.
+  if (localCached?.consolidated) {
+    const rawData = readRawLocalCache(teamId, clubName);
+    if (teamId > 0 && rawData && rawData.players.some((p) => !p.photo)) {
+      // Await so the caller gets photos on first load, not just after a re-render.
+      await refreshConsolidatedPhotos(teamId, clubName, rawData);
+      // Re-read so proxyPlayers is applied to the freshly-patched raw data.
+      return readLocalCache(teamId, clubName) ?? localCached;
+    }
+    return localCached;
+  }
 
   const dbOutcome = await readDbSquad(teamId);
 
