@@ -222,8 +222,11 @@ app.set("trust proxy", 1);
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   if (req.hostname === "managereafc-production.up.railway.app") {
-    res.redirect(301, `https://fccareerhub.com${req.url}`);
-    return;
+    const isApiOrAdmin = req.path.startsWith("/api/") || req.path.startsWith("/admin");
+    if (!isApiOrAdmin) {
+      res.redirect(301, `https://fccareerhub.com${req.url}`);
+      return;
+    }
   }
   next();
 });
