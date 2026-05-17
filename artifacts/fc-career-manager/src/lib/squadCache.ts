@@ -2,7 +2,10 @@ import { putCareerData } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 
 function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[] {
-  return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
+  return players.map((p) => {
+    const photo = p.photo || (p.id > 0 ? `https://media.api-sports.io/football/players/${p.id}.png` : "");
+    return { ...p, photo: proxyImageUrl(photo) };
+  });
 }
 
 /**
