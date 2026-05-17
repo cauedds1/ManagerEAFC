@@ -1,6 +1,13 @@
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+function getResend(): Resend {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) {
+    throw new Error("RESEND_API_KEY is not configured. Email sending is unavailable.");
+  }
+  return new Resend(key);
+}
+
 const FROM = process.env.RESEND_FROM_EMAIL ?? "noreply@fccareerhub.com";
 const ADMIN_EMAIL = process.env.RESEND_ADMIN_EMAIL ?? "admin@fccareerhub.com";
 const BASE_URL = process.env.PUBLIC_BASE_URL ?? "https://fccareerhub.com";
@@ -11,7 +18,7 @@ export async function sendVerificationEmail(
   token: string,
 ): Promise<void> {
   const link = `${BASE_URL}/verify-email?token=${token}`;
-  await resend.emails.send({
+  await getResend().emails.send({
     from: FROM,
     to: email,
     subject: "Confirme seu e-mail — FC Career Hub",
@@ -66,7 +73,7 @@ export async function sendPasswordResetEmail(
   token: string,
 ): Promise<void> {
   const link = `${BASE_URL}/reset-password?token=${token}`;
-  await resend.emails.send({
+  await getResend().emails.send({
     from: FROM,
     to: email,
     subject: "Redefinir senha — FC Career Hub",
@@ -121,7 +128,7 @@ export async function sendSupportTicketEmail(
   description: string,
   page: string,
 ): Promise<void> {
-  await resend.emails.send({
+  await getResend().emails.send({
     from: FROM,
     to: ADMIN_EMAIL,
     subject: `[Suporte #${ticketId}] Novo ticket — FC Career Hub`,
