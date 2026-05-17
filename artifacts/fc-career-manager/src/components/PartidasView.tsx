@@ -13,6 +13,7 @@ import { isRival } from "@/lib/rivalsStorage";
 import { useLang } from "@/hooks/useLang";
 import { PARTIDAS, getLocationLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { SectionHelp } from "./SectionHelp";
+import { proxyImageUrl } from "@/lib/proxyImage";
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
