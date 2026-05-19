@@ -2207,10 +2207,10 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
       )}
 
       {/* Feed + Sidebar layout */}
-      <div className="flex flex-col lg:flex-row items-start gap-6">
+      <div className="flex flex-col lg:flex-row gap-6">
 
         {/* Feed column */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 w-full">
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
               <div
@@ -2270,7 +2270,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
 
         {/* Sidebar — only on lg+ when there are posts */}
         {posts.length > 0 && (
-          <div className="flex flex-col gap-3 w-64 flex-shrink-0 lg:sticky lg:top-4 max-h-[70vh] lg:max-h-[calc(100vh-6rem)] overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}>
+          <div className="hidden lg:flex flex-col gap-3 w-64 flex-shrink-0 lg:sticky lg:top-4 max-h-[70vh] lg:max-h-[calc(100vh-6rem)] overflow-y-auto" style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}>
 
             {/* Por fonte */}
             <div
