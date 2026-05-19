@@ -2080,7 +2080,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           }}
         />
       )}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         <header
           className="relative w-full overflow-hidden glass"
           style={{ borderBottom: "1px solid var(--surface-border)" }}
