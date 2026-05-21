@@ -1185,8 +1185,16 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         });
       }
     }
-    return Array.from(map.values());
-  }, [allPlayersWithFormer, allCareerTransfers]);
+    // Apply photoOverride so that custom photos set by the user in the Elenco
+    // view are reflected in historical match views. Without this, matches
+    // registered before a photo was added show a blank avatar even though the
+    // player has a photo now (the override lives outside the squad record).
+    return Array.from(map.values()).map((p) => {
+      const photoOverride = overrides[p.id]?.photoOverride;
+      if (!photoOverride) return p;
+      return { ...p, photo: photoOverride };
+    });
+  }, [allPlayersWithFormer, allCareerTransfers, overrides]);
 
   // ─── Best-effort backfill: add playerSnapshot to old matches that lack it ───
   useEffect(() => {
