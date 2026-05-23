@@ -48,6 +48,15 @@ Thumbs.db
 .cache/
 .local/
 
+# Credentials — NEVER commit actual secrets to .replit or any file below
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+secrets.json
+credentials.json
+
 # Railway build output (generated during deploy)
 artifacts/api-server/public/
 artifacts/fc-career-manager/dist/
