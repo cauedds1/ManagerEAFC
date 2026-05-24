@@ -303,6 +303,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const [finalizeTargetSeasonId, setFinalizeTargetSeasonId] = useState<string | null>(null);
   const [dbSynced, setDbSynced] = useState(false);
   const isReadOnly = isDemo || (seasons.length > 0 && seasons.find((s) => s.id === activeSeasonId)?.isActive === false);
+  // editModeOverride: pencil button on past-season banner temporarily unlocks editing
+  const [editModeOverride, setEditModeOverride] = useState(false);
 
   const [squad, setSquad] = useState<SquadResult | null>(null);
   const [squadLoading, setSquadLoading] = useState(true);
@@ -2008,6 +2010,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const effectiveLeague = activeSeason?.competitions?.[0] ?? career.clubLeague;
   const currentCompetitions = activeSeason?.competitions ?? career.competitions ?? [];
   const isFinalized = !!activeSeason?.finalized;
+  // Reset edit override whenever the user switches to a different season
+  useEffect(() => { setEditModeOverride(false); }, [activeSeasonId]);
+  // Effective states: edit override temporarily lifts read-only restrictions on past seasons
+  const effectiveReadOnly  = isReadOnly  && !editModeOverride;
+  const effectiveFinalized = isFinalized && !editModeOverride;
 
   const handleFinalizeSeason = useCallback((seasonId: string) => {
     setFinalizeTargetSeasonId(seasonId);
@@ -2384,26 +2391,61 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         </div>
 
         {isReadOnly && !isDemo && (
-          <div
-            className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4"
-          >
-            <div
-              className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm"
-              style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)" }}
-            >
-              <svg className="w-4 h-4 text-yellow-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <span className="text-yellow-400/80">
-                {t.readOnlyBannerPre}<strong>{displayLabel}</strong>{t.readOnlyBannerPost}
-              </span>
-              <button
-                onClick={() => setShowSeasonModal(true)}
-                className="ml-auto text-yellow-400/70 hover:text-yellow-400 text-xs font-semibold underline whitespace-nowrap"
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+            {editModeOverride ? (
+              /* ── Edit-override active: blue banner ── */
+              <div
+                className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm flex-wrap"
+                style={{ background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)" }}
               >
-                {t.goToCurrent}
-              </button>
-            </div>
+                <svg className="w-4 h-4 text-blue-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H9v-2a2 2 0 01.586-1.414z" />
+                </svg>
+                <span className="text-blue-300/90 min-w-0">
+                  {t.editModeActivePre}<strong>{displayLabel}</strong>{t.editModeActivePost}
+                </span>
+                <button
+                  onClick={() => setEditModeOverride(false)}
+                  className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-300 hover:text-white hover:bg-blue-500/20 transition-all whitespace-nowrap flex-shrink-0"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  {t.exitEditMode}
+                </button>
+              </div>
+            ) : (
+              /* ── Default: yellow read-only banner with pencil button ── */
+              <div
+                className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm flex-wrap"
+                style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)" }}
+              >
+                <svg className="w-4 h-4 text-yellow-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span className="text-yellow-400/80 min-w-0">
+                  {t.readOnlyBannerPre}<strong>{displayLabel}</strong>{t.readOnlyBannerPost}
+                </span>
+                <div className="ml-auto flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => setEditModeOverride(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/80 hover:text-white transition-all active:scale-95"
+                    style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.12)" }}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H9v-2a2 2 0 01.586-1.414z" />
+                    </svg>
+                    {t.editSeason}
+                  </button>
+                  <button
+                    onClick={() => setShowSeasonModal(true)}
+                    className="text-yellow-400/70 hover:text-yellow-400 text-xs font-semibold underline whitespace-nowrap"
+                  >
+                    {t.goToCurrent}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2444,8 +2486,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             onPlayerRemoved={handlePlayerRemoved}
             onImportSquad={handleImportSquad}
             onCustomPlayersChange={handleCustomPlayersChange}
-            isReadOnly={isReadOnly}
-            isFinalized={isFinalized}
+            isReadOnly={effectiveReadOnly}
+            isFinalized={effectiveFinalized}
             finalizedPlayers={finalizedSquadData?.finalizedPlayers}
             finalizedLeftIds={finalizedSquadData?.finalizedLeftIds}
             finalizedSeasonStats={finalizedSquadData?.finalizedSeasonStats}
@@ -2481,7 +2523,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   matches={matches}
                   transferCount={transfers.length}
                   competitions={activeSeason?.competitions ?? career.competitions}
-                  isReadOnly={isReadOnly}
+                  isReadOnly={effectiveReadOnly}
                   onNavigateToSettings={!isDemo ? () => setActiveTab("configuracoes") : undefined}
                   leaguePosition={leaguePositionState}
                   seasonObjectives={seasonObjectives}
@@ -2501,7 +2543,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
                 competitions={activeSeason?.competitions ?? career.competitions}
-                isReadOnly={isReadOnly}
+                isReadOnly={effectiveReadOnly}
               />
             )}
             {activeTab === "transferencias" && (
@@ -2520,9 +2562,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 onPlayerLeftInTrade={handlePlayerLeftInTrade}
                 transferWindowOpen={transferWindow.open}
                 transferWindowOpenCount={transferWindow.openCount}
-                onToggleWindow={!isReadOnly ? handleWindowToggle : undefined}
+                onToggleWindow={!effectiveReadOnly ? handleWindowToggle : undefined}
                 windowActivatedCount={windowActivatedCount}
-                isReadOnly={isReadOnly}
+                isReadOnly={effectiveReadOnly}
               />
             )}
             {activeTab === "noticias" && (
@@ -2532,7 +2574,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 allPlayers={allTimeCareerPlayers}
                 matches={matches}
                 pastSeasons={seasons.filter((s) => !s.isActive)}
-                isReadOnly={isReadOnly}
+                isReadOnly={effectiveReadOnly}
                 onGenerateBackground={handleNoticiaGenerateBackground}
                 userPlan={userPlan}
                 aiUsageToday={aiUsageToday}
@@ -2563,7 +2605,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
               <MomentosView
                 seasonId={activeSeasonId}
                 allSeasonIds={seasons.map((s) => s.id)}
-                isReadOnly={isReadOnly}
+                isReadOnly={effectiveReadOnly}
                 allPlayers={allPlayers}
                 highlightMomentoId={highlightMomentoId}
                 onClearHighlight={() => setHighlightMomentoId(undefined)}
