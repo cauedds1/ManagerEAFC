@@ -308,36 +308,63 @@ router.post("/scan-stats", async (req, res) => {
       return `  [Row ${i + 1}] key: "${row.key}" — ${row.hint}${typeHint}`;
     }).join("\n");
 
+    const resumoTwoColumnBlock = tabId === "resumo" ? `
+══ RESUMO TAB — TWO-COLUMN READING (READ THIS FIRST — MOST CRITICAL RULE) ══
+
+Every row in the RESUMO tab shows EXACTLY two numbers:
+   [STAT LABEL]    [PLAYER_VALUE]    [TEAM_VALUE]
+
+VISUAL COLUMN IDENTIFIER — look at the TOP of the stats table:
+  • LEFT column header  = player's face/headshot photo  → this is the PLAYER column
+  • RIGHT column header = team badge / club shield logo  → this is the TEAM column
+The PLAYER column is always the one closer to the stat labels (left of the two numbers).
+The TEAM column is always the number further to the right.
+
+⛔ ABSOLUTE RULE — ZERO PRESERVATION:
+A player value of 0 (zero) is completely normal and MUST be output as 0.
+When you see "LABEL   0   [nonzero]", the player's value IS 0 — output 0.
+You are FORBIDDEN from "upgrading" a 0 to the team's non-zero value.
+
+Confirmed real-world examples of this layout:
+  "Finalizações    0    1"    → {"key":"shots","value":0}        // player had 0 shots
+  "Precisão fin.   0  100"   → {"key":"shotsOnTargetPct","value":0}  // 0%, NOT 100%
+  "Taxa divididas  0   12"   → {"key":"dividasTotalWonPct","value":0} // 0%, NOT 12%
+  "Passes         13  140"   → {"key":"passes","value":13}       // 13, NOT 140
+  "Dribles        11  107"   → {"key":"dribbles","value":11}     // 11, NOT 107
+  "Assistências    1    1"   → {"key":"assists","value":1}        // both 1, output 1
+
+If you cannot clearly see the LEFT (player) value for a row: OMIT that key.
+Do NOT substitute the team value as a stand-in.
+
+` : "";
+
     const prompt = `You are an OCR system extracting player match statistics from an EA Sports FC / FIFA screenshot.
 
 ══ TAB IDENTIFICATION ══
 Expected tab: "${tabLabel}" (ID: "${tabId}")
 Look for this section header in the image: ${TAB_HEADERS[tabId] ?? tabLabel}
 If a completely different tab header is visible, report detectedTab accordingly.
-
+${resumoTwoColumnBlock}
 ══ READING RULES ══
 
-RULE 1 — TWO-COLUMN LAYOUT (RESUMO tab only):
-  The RESUMO/SUMMARY tab shows two numbers per row: PLAYER_VALUE  TEAM_VALUE
-  ALWAYS take the FIRST (leftmost) number = player's own value. IGNORE the second.
-  All other tabs show only ONE number per row.
+RULE 1 — ZEROS: Zero (0) is valid and common. Output 0 when clearly present.
+  Do NOT skip, replace, or "upgrade" a 0 to any other value.
 
-RULE 2 — ZEROS: Zero (0) is valid and common. Output 0 when clearly present.
-  Do NOT skip fields with value 0.
+RULE 2 — DECIMALS: Comma = decimal separator. "10,5" → 10.5  "0,0" → 0.0
 
-RULE 3 — DECIMALS: Comma = decimal separator. "10,5" → 10.5  "0,0" → 0.0
+RULE 3 — PERCENTAGES: Extract the raw number only. "74 %" → 74
 
-RULE 4 — PERCENTAGES: Extract the raw number only. "74 %" → 74
+RULE 4 — DASHES: A dash "—" or "–" in a value cell means zero or no data → output 0.
 
-RULE 5 — DASHES: A dash "—" or "–" in a value cell means zero or no data → output 0.
-
-RULE 6 — NO HALLUCINATION: Only extract values clearly visible in the image.
-  If a row is cut off or unreadable → omit that key from output.
+RULE 5 — NO HALLUCINATION: Only extract values clearly visible in the image.
+  If a row is cut off, blurry, or unreadable → omit that key. Do NOT guess.
 
 ══ POSITIONAL ROW MAP FOR TAB "${tabId}" ══
-The rows in this tab appear in a FIXED ORDER. Read them top-to-bottom and assign values by position.
-Do NOT try to match by label text — use row NUMBER as the primary guide.
-The label hint is only to help you locate the row visually.
+Rows appear in a FIXED ORDER top-to-bottom. Use BOTH the row number AND the label hint:
+  1. Find row N by counting from the top of the stats table
+  2. Confirm the label hint matches what you see (it should match)
+  3. Extract the value (RESUMO: LEFT/player column only; all other tabs: single column)
+  4. If the visible label does NOT match the hint at all → omit that key, do not guess
 
 ${positionalGuide}
 
