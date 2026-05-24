@@ -225,6 +225,53 @@ RULE 6 — NO HALLUCINATION: Only extract values you can clearly read in the ima
   If a value is unclear, partially hidden, or the row is not visible → OMIT that field.
   Do NOT invent, guess, or infer values.
 
+══ CRITICAL NOTE FOR "resumo" TAB ══
+The RESUMO/SUMMARY tab in EA FC ALWAYS shows TWO columns of numbers per row:
+  [Label text]   [PLAYER value]   [TEAM value]
+RULE: ALWAYS take the FIRST (left) number — that is the player's own value.
+
+IMPORTANT — the FIRST visible row in the RESUMO tab is "Gols" / "Goals" / "Tore".
+"Gols" is NOT in your field list. SKIP IT COMPLETELY. Do not assign its value to any field.
+Start matching your field list from the SECOND row, which is "Assistências" / "Assists".
+
+IMPORTANT — there is NO "Faltas sofridas" / "Fouls Won" row in the RESUMO tab.
+The row after "Faltas cometidas" in RESUMO is "Posses de bola ganhas" / "Balls Won" → key: "ballRecoveries".
+
+══ CRITICAL NOTE FOR "finalizacoes" TAB — SUB-SECTIONS ══
+This tab has a PARENT row "Finalizações" (total shots) followed by 4 INDENTED sub-rows:
+  Sub-row "Certas"       → key: "shotsOnTarget"   ← shots on target
+  Sub-row "Erradas"      → key: "shotsErradas"    ← shots off target
+  Sub-row "Bloqueadas"   → key: "shotsBlocked"    ← shots blocked
+  Sub-row "Precisão (%)" → key: "shotsOnTargetPct"← shot accuracy %
+At the BOTTOM of this tab, there is a shot-type section with 3 sub-rows:
+  Sub-row "Normal"    → key: "shotTypeNormal"    ← normal shots count
+  Sub-row "Colocada"  → key: "shotTypeColocada"  ← finesse shots count
+  Sub-row "Cabeçada"  → key: "shotTypeHeader"    ← header shots count
+IMPORTANT: "Certas" here means shots on target (NOT accurate passes — that is in the passes tab).
+Read each sub-row from its OWN line. Do not swap values between sub-rows.
+
+══ CRITICAL NOTE FOR "passes" TAB — SUB-SECTIONS ══
+This tab has a PARENT row "Passes" (total passes) followed by 3 INDENTED sub-rows:
+  Sub-row "Certos"        → key: "shortPasses"        ← accurate passes
+  Sub-row "Interceptados" → key: "interceptedPasses"  ← intercepted passes
+  Sub-row "Precisão (%)"  → key: "passAccuracy"       ← pass accuracy %
+There is also a "Cruzamentos" / "Crosses" section with sub-rows:
+  "Tentativas de cruzamento"           → key: "crossAttempts"
+  "Cruzamentos certos"                 → key: "successfulCrosses"
+  "Cruzamentos bloqueados"             → key: "blockedCrosses"
+  "Precisão de cruzamentos certos (%)" → key: "crossAccuracyPct"
+And a "Passes sob pressão" / "Under Pressure" section at the bottom:
+  "Total de passes sob pressão" → key: "passesUnderPressure"
+  "Passes certos sob pressão"   → key: "accuratePassesUnderPressure"
+IMPORTANT: "Certos" here means accurate passes (NOT shots on target — that is in the finalizacoes tab).
+
+══ CRITICAL NOTE FOR "gl" TAB — SUB-SECTIONS ══
+At the BOTTOM of the Goalkeeper tab there is a saved-shot-type section with 3 sub-rows:
+  Sub-row "Normal"    → key: "savedTypeNormal"    ← saves from normal shots
+  Sub-row "Colocada"  → key: "savedTypeColocada"  ← saves from finesse shots
+  Sub-row "Cabeçada"  → key: "savedTypeHeader"    ← saves from headers
+These are SAVE types, NOT shot types. They only appear in the GL tab.
+
 ══ CRITICAL NOTE FOR "posse" TAB — CONDUÇÃO SUB-TYPES ══
 At the bottom of the Posse tab there are 4 carry-type rows in this EXACT screen order:
   Row 1: "Condução normal (%)"      → key: "conductionNormalPct"     ← first row

@@ -45,6 +45,10 @@ interface TabConfigI18n {
 
 const SCAN_TABS_I18N: TabConfigI18n[] = [
   // ── Resumo / Summary / Zusammenfassung ─────────────────────────────────────
+  // NOTE: The game shows "Gols" as the FIRST row in this tab, but goals are
+  // managed via GoalEntry[] and are NOT scanned here. The AI prompt explicitly
+  // skips that row. "Faltas sofridas" does NOT appear on the Resumo tab —
+  // it is replaced by "Posses de bola ganhas" (ballRecoveries).
   {
     id: "resumo",
     pt: "Resumo",
@@ -64,10 +68,11 @@ const SCAN_TABS_I18N: TabConfigI18n[] = [
       { key: "dividasTotalWonPct", pt: "Taxa de divididas ganhas (%)",  en: "Tackle Win Rate (%)",      de: "Zweikampfquote (%)",      isPct: true },
       { key: "offsides",           pt: "Impedimentos",                  en: "Offsides",                 de: "Abseits" },
       { key: "foulsCommitted",     pt: "Faltas cometidas",              en: "Fouls Committed",          de: "Begangene Fouls" },
-      { key: "foulsSuffered",      pt: "Faltas sofridas",               en: "Fouls Won",                de: "Erzielte Fouls" },
+      // "Posses de bola ganhas" appears here in the game (NOT "Faltas sofridas")
+      { key: "ballRecoveries",     pt: "Posses de bola ganhas",         en: "Balls Won",                de: "Gewonnene Bälle" },
       { key: "ballLosses",         pt: "Perdas de posse de bola",       en: "Ball Lost",                de: "Ballverluste" },
       { key: "minutesPlayed",      pt: "Minutos jogados",               en: "Minutes Played",           de: "Gespielte Minuten" },
-      { key: "distanceDribbled",   pt: "Distância conduzida (km)",      en: "Distance Covered (km)",    de: "Gelaufene Strecke (km)",  isDecimal: true },
+      { key: "distanceDribbled",   pt: "Distância percorrida (km)",     en: "Distance Covered (km)",    de: "Gelaufene Strecke (km)",  isDecimal: true },
     ],
   },
 
