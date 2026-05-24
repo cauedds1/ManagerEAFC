@@ -168,11 +168,10 @@ router.post("/scan-stats", async (req, res) => {
       return res.status(400).json({ error: "image and fields are required" });
     }
 
-    const fieldList = fields
-      .map((f) =>
-        `- "${f.label}" → key: "${f.key}"${f.isPct ? " (percentage 0-100)" : ""}${f.isDecimal ? " (decimal number)" : " (integer)"}`,
-      )
-      .join("\n");
+    // Field type lookup for output formatting hints
+    const fieldMeta = Object.fromEntries(
+      fields.map((f) => [f.key, { isPct: f.isPct, isDecimal: f.isDecimal }]),
+    );
 
     // Per-tab section header as it appears in the game (PT/EN/ES/IT/DE/FR)
     const TAB_HEADERS: Record<string, string> = {
@@ -183,119 +182,171 @@ router.post("/scan-stats", async (req, res) => {
       defesa:       "DEFESA (GERAL) / DEFENDING (GENERAL) / DEFENSA (GENERAL) / DIFESA (GENERALE) / VERTEIDIGUNG (ALLGEMEIN)",
       gl:           "DEFESAS (GERAL) / GOALKEEPER (GENERAL) / PORTERO (GENERAL) / PORTIERE (GENERALE) / TORWART (ALLGEMEIN)",
     };
-    const tabHeaderHint = TAB_HEADERS[tabId] ?? tabLabel;
+
+    // ── Positional row guides — each entry is [key, hint] in screen order.
+    // "SKIP" rows appear in the game but are not extracted.
+    // "HEADER" rows are section titles — skip and continue counting.
+    type RowEntry = { key: string; hint: string } | { skip: string } | { header: string };
+    const POSITIONAL_ROWS: Record<string, RowEntry[]> = {
+      resumo: [
+        // ⚠ RESUMO always has TWO numbers per row — take the LEFT (player) value, ignore right (team)
+        { skip:   "Gols / Goals / Tore — NOT in field list, skip entirely" },
+        { key: "assists",            hint: "Assistências / Assists / Torvorlagen" },
+        { key: "shots",              hint: "Finalizações / Shots / Torschüsse" },
+        { key: "shotsOnTargetPct",   hint: "Precisão nas finalizações (%) / Shot Accuracy / Schussgenauigkeit — % field" },
+        { key: "passes",             hint: "Passes / Passes / Pässe" },
+        { key: "passAccuracy",       hint: "Precisão nos passes (%) / Pass Accuracy / Passgenauigkeit — % field" },
+        { key: "dribbles",           hint: "Dribles / Dribbles / Dribblings" },
+        { key: "dribblesShortPct",   hint: "Taxa de dribles certos (%) / Dribble Success / Dribbling-Erfolgsrate — % field" },
+        { key: "dividasTotal",       hint: "Divididas / Tackles / Zweikämpfe" },
+        { key: "dividasTotalWonPct", hint: "Taxa de divididas ganhas (%) / Tackle Win Rate / Zweikampfquote — % field" },
+        { key: "offsides",           hint: "Impedimentos / Offsides / Abseits" },
+        { key: "foulsCommitted",     hint: "Faltas cometidas / Fouls Committed / Begangene Fouls" },
+        { key: "ballRecoveries",     hint: "Posses de bola ganhas / Balls Won / Gewonnene Bälle" },
+        { key: "ballLosses",         hint: "Perdas de posse de bola / Ball Lost / Ballverluste" },
+        { key: "minutesPlayed",      hint: "Minutos jogados / Minutes Played / Gespielte Minuten — take LEFT number" },
+        { key: "distanceDribbled",   hint: "Distância percorrida (km) / Distance Covered / Gelaufene Strecke — take LEFT decimal, e.g. 10,5 → 10.5" },
+        { skip:   "Distância corrida / Sprint Distance — NOT in field list, skip" },
+      ],
+      finalizacoes: [
+        { key: "goalsNoPenalty",     hint: "Gols (sem pênalti) / Goals excl. Pen / Tore o. Elfm." },
+        { key: "xGNoPenalty",        hint: "Gols esperados (sem pênalti) / Expected Goals excl. Pen — decimal" },
+        { key: "shots",              hint: "Finalizações / Shots / Torschüsse — PARENT row total" },
+        { key: "shotsOnTarget",      hint: "Certas / On Target / Aufs Tor — sub-row" },
+        { key: "shotsErradas",       hint: "Erradas / Off Target / Daneben — sub-row" },
+        { key: "shotsBlocked",       hint: "Bloqueadas / Blocked / Geblockt — sub-row" },
+        { key: "shotsOnTargetPct",   hint: "Precisão (%) / Accuracy (%) / Genauigkeit — sub-row % field" },
+        { key: "freeKickGoals",      hint: "Gols de falta / Free Kick Goals / Freistoßtore" },
+        { key: "penaltyGoalsScored", hint: "Gols de pênalti / Penalty Goals / Elfmetertore" },
+        { key: "shotAssists",        hint: "Assistências de finalizações / Shot Assists / Torschuss-Vorlagen" },
+        { header: "TIPO DE FINALIZAÇÃO / SHOT TYPE / SCHUSSTYP — section header, skip" },
+        { key: "shotTypeNormal",     hint: "Normal / Normal / Normal — shot type sub-row" },
+        { key: "shotTypeColocada",   hint: "Colocada / Finesse Shot / Platzierter Schuss — sub-row" },
+        { key: "shotTypeHeader",     hint: "Cabeçada / Header / Kopfball — sub-row" },
+      ],
+      posse: [
+        { key: "possession",             hint: "Posse de bola (%) / Ball Possession / Ballbesitz — % field" },
+        { key: "dribbles",               hint: "Dribles / Dribbles / Dribblings" },
+        { key: "dribblesShort",          hint: "Dribles completos / Completed Dribbles / Abgeschlossene Dribblings" },
+        { key: "dribblesShortPct",       hint: "Taxa de dribles certos (%) / Dribble Success / Erfolgsrate — % field" },
+        { key: "distanceDribbled",       hint: "Distância percorrida (km) / Distance Covered — decimal e.g. 10,8 → 10.8" },
+        { key: "tacklesLost",            hint: "Divididas perdidas / Failed Tackles / Verlorene Zweikämpfe" },
+        { key: "cornersWon",             hint: "Escanteios conquistados / Corners Won / Gewonnene Ecken" },
+        { key: "foulsSuffered",          hint: "Faltas sofridas / Fouls Won / Erzielte Fouls" },
+        { key: "penaltiesSuffered",      hint: "Pênaltis sofridos / Penalties Won / Gewonnene Elfmeter" },
+        { key: "dribbleAssists",         hint: "Assistências de dribles / Dribble Assists / Dribbling-Torvorlagen" },
+        { header: "TIPO DE CONDUÇÃO / CARRY TYPE / FÜHRUNGSTYP — section header, skip" },
+        { key: "conductionNormalPct",    hint: "Condução normal (%) / Normal (%) / Normal (%) — % field" },
+        { key: "conductionProtectedPct", hint: "Condução com proteção (%) / Protected (%) / Mit Körperschutz — % field" },
+        { key: "conductionLateralPct",   hint: "Condução lateral (%) / Lateral (%) / Lateral (%) — % field" },
+        { key: "conductionAgilePct",     hint: "Condução ágil (%) / Agile (%) / Wendig (%) — % field" },
+      ],
+      passes: [
+        { key: "assists",                     hint: "Assistências / Assists / Torvorlagen" },
+        { key: "expectedAssists",             hint: "Assistências esperadas / Expected Assists — decimal" },
+        { key: "preAssists",                  hint: "Pré-assistências / Pre-Assists / Vorvorlagen" },
+        { key: "keyPasses",                   hint: "Passes importantes / Key Passes / Schlüsselpässe" },
+        { key: "passesWithDribbles",          hint: "Superações com passes / Passes Beating a Man" },
+        { key: "passes",                      hint: "Passes / Passes / Pässe — PARENT row total" },
+        { key: "shortPasses",                 hint: "Certos / Accurate / Genau — sub-row under Passes" },
+        { key: "interceptedPasses",           hint: "Interceptados / Intercepted / Abgefangen — sub-row" },
+        { key: "passAccuracy",                hint: "Precisão no passe (%) / Pass Accuracy — sub-row % field" },
+        { key: "forwardPasses",               hint: "Para impedimento / Into Offside / Ins Abseits" },
+        { header: "CRUZAMENTOS / CROSSES / FLANKEN — section header, skip" },
+        { key: "crossAttempts",               hint: "Tentativas de cruzamento / Cross Attempts / Flankenversuche" },
+        { key: "successfulCrosses",           hint: "Cruzamentos certos / Accurate Crosses / Genaue Flanken" },
+        { key: "blockedCrosses",              hint: "Cruzamentos bloqueados / Blocked Crosses / Geblockte Flanken" },
+        { key: "crossAccuracyPct",            hint: "Precisão de cruzamentos (%) / Cross Accuracy — % field" },
+        { header: "PASSES SOB PRESSÃO / UNDER PRESSURE / UNTER DRUCK — section header, skip" },
+        { key: "passesUnderPressure",         hint: "Total de passes sob pressão / Under Pressure Passes" },
+        { key: "accuratePassesUnderPressure", hint: "Passes certos sob pressão / Accurate Under Pressure" },
+      ],
+      defesa: [
+        { key: "standingTackles",      hint: "Divididas em pé / Standing Tackles / Stehende Zweikämpfe" },
+        { key: "standingTacklesWon",   hint: "Divididas em pé vencidas / Standing Tackles Won" },
+        { key: "standingTackleWonPct", hint: "Taxa de divididas em pé vencidas (%) — % field" },
+        { key: "slidingTackles",       hint: "Carrinhos / Sliding Tackles / Grätsche" },
+        { key: "slidingTackleWonPct",  hint: "Taxa de carrinhos certos (%) — % field" },
+        { key: "interceptions",        hint: "Interceptações / Interceptions / Abfangaktionen" },
+        { key: "defensiveBlocks",      hint: "Bloqueios / Defensive Blocks / Defensivblöcke" },
+        { key: "clearances",           hint: "Afastadas / Clearances / Klärungsaktionen" },
+        { key: "forcedOffsides",       hint: "Impedimentos provocados / Forced Offsides / Provozierte Abseits" },
+        { key: "attackDuels",          hint: "Disputas no ataque / Attacking Duels / Angriffsduelle" },
+        { key: "attackDuelsWon",       hint: "Disputas no ataque vencidas / Attacking Duels Won" },
+        { key: "attackDuelWonPct",     hint: "Taxa de disputas no ataque vencidas (%) — % field" },
+        { key: "defenseDuels",         hint: "Disputas na defesa / Defensive Duels / Abwehrduelle" },
+        { key: "defenseDuelsWon",      hint: "Disputas na defesa vencidas / Defensive Duels Won" },
+        { key: "defenseDuelWonPct",    hint: "Taxa de disputas na defesa vencidas (%) — % field" },
+      ],
+      gl: [
+        { key: "shotsFaced",                   hint: "Finalizações contra / Shots Against / Torschüsse gegen" },
+        { key: "shotsOnTargetFaced",           hint: "Finalizações certas / Shots on Target Against" },
+        { key: "accurateSaves",                hint: "Defesas / Saves / Paraden" },
+        { key: "goalsConceded",                hint: "Gols sofridos / Goals Conceded / Kassierte Tore" },
+        { key: "saveRatePct",                  hint: "Taxa de defesas (%) / Save Rate — % field" },
+        { key: "punchSaves",                   hint: "Defesas de soco / Punch Saves / Faustabwehren" },
+        { key: "rushSaves",                    hint: "Defesas em saídas do gol / Rush Saves / Herauslaufen" },
+        { key: "penaltiesSaved",               hint: "Pênaltis defendidos / Penalties Saved / Gehaltene Elfmeter" },
+        { key: "penaltyGoalsConceded",         hint: "Gols sofridos de pênalti / Penalty Goals Conceded" },
+        { key: "penaltyShootoutSaves",         hint: "Defesas na disputa de pênaltis / Pen. Shootout Saves" },
+        { key: "penaltyShootoutGoalsConceded", hint: "Gols sofridos na disputa / Pen. Shootout Goals Conceded" },
+        { key: "punchClearances",              hint: "Afastar de soco / Punch Clearances / Faustklärungen" },
+        { key: "crossesCaught",               hint: "Agarrar cruzamento / Catches / Abgefangene Flanken" },
+        { header: "TIPO DE DEFESA / SAVE TYPE / ABWEHRTYP — section header, skip" },
+        { key: "savedTypeNormal",             hint: "Normal / Normal / Normal — save type sub-row" },
+        { key: "savedTypeColocada",           hint: "Colocada / Finesse Shot / Platzierter Schuss — sub-row" },
+        { key: "savedTypeHeader",             hint: "Cabeçada / Header / Kopfball — sub-row" },
+      ],
+    };
+
+    const rows = POSITIONAL_ROWS[tabId] ?? [];
+    const positionalGuide = rows.map((row, i) => {
+      if ("skip" in row)   return `  [Row ${i + 1}] SKIP — ${row.skip}`;
+      if ("header" in row) return `  [Row ${i + 1}] SECTION HEADER — ${row.header} — skip this, resume counting`;
+      const meta = fieldMeta[row.key];
+      const typeHint = meta?.isPct ? " → % value (0-100, no symbol)" : meta?.isDecimal ? " → decimal number" : " → integer";
+      return `  [Row ${i + 1}] key: "${row.key}" — ${row.hint}${typeHint}`;
+    }).join("\n");
 
     const prompt = `You are an OCR system extracting player match statistics from an EA Sports FC / FIFA screenshot.
 
-══ STEP 1 — IDENTIFY THE TAB ══
-Look for the BOLD SECTION HEADER at the top of the stats panel. Match it to one of these IDs:
-- "resumo"       → header contains: ${TAB_HEADERS.resumo}
-- "posse"        → header contains: ${TAB_HEADERS.posse}
-- "finalizacoes" → header contains: ${TAB_HEADERS.finalizacoes}
-- "passes"       → header contains: ${TAB_HEADERS.passes}
-- "defesa"       → header contains: ${TAB_HEADERS.defesa}
-- "gl"           → header contains: ${TAB_HEADERS.gl}
-- "outro"        → cannot determine
+══ TAB IDENTIFICATION ══
+Expected tab: "${tabLabel}" (ID: "${tabId}")
+Look for this section header in the image: ${TAB_HEADERS[tabId] ?? tabLabel}
+If a completely different tab header is visible, report detectedTab accordingly.
 
-Expected tab for this scan: "${tabLabel}" (ID: "${tabId}")
-Header you should see: ${tabHeaderHint}
+══ READING RULES ══
 
-══ STEP 2 — READING RULES (follow precisely) ══
+RULE 1 — TWO-COLUMN LAYOUT (RESUMO tab only):
+  The RESUMO/SUMMARY tab shows two numbers per row: PLAYER_VALUE  TEAM_VALUE
+  ALWAYS take the FIRST (leftmost) number = player's own value. IGNORE the second.
+  All other tabs show only ONE number per row.
 
-RULE 1 — LAYOUT: Each row has a label on the left and a value on the right edge.
-  Some screens show TWO numbers per row: "PLAYER_VALUE  TEAM_AVERAGE"
-  → ALWAYS extract only the FIRST (leftmost) number = the player's own value.
-  → IGNORE the second number (team average).
+RULE 2 — ZEROS: Zero (0) is valid and common. Output 0 when clearly present.
+  Do NOT skip fields with value 0.
 
-RULE 2 — ZEROS ARE VALID: Zero (0) is extremely common in football stats.
-  When a row clearly ends in "0", output 0. NEVER replace a zero with another number.
-  NEVER skip a field just because its value is 0.
+RULE 3 — DECIMALS: Comma = decimal separator. "10,5" → 10.5  "0,0" → 0.0
 
-RULE 3 — DECIMALS: Some fields use comma as decimal separator.
-  "1,2" → 1.2   "0,0" → 0.0   "8,7" → 8.7
+RULE 4 — PERCENTAGES: Extract the raw number only. "74 %" → 74
 
-RULE 4 — PERCENTAGES: For % fields extract the raw number only.
-  "100 %" → 100   "74 %" → 74   "0 %" → 0
+RULE 5 — DASHES: A dash "—" or "–" in a value cell means zero or no data → output 0.
 
-RULE 5 — ROW ORDER: Read each row INDEPENDENTLY, top-to-bottom.
-  Do NOT merge, shift, or borrow values between adjacent rows.
-  Each label gets exactly one value — the value on its own row.
+RULE 6 — NO HALLUCINATION: Only extract values clearly visible in the image.
+  If a row is cut off or unreadable → omit that key from output.
 
-RULE 6 — NO HALLUCINATION: Only extract values you can clearly read in the image.
-  If a value is unclear, partially hidden, or the row is not visible → OMIT that field.
-  Do NOT invent, guess, or infer values.
+══ POSITIONAL ROW MAP FOR TAB "${tabId}" ══
+The rows in this tab appear in a FIXED ORDER. Read them top-to-bottom and assign values by position.
+Do NOT try to match by label text — use row NUMBER as the primary guide.
+The label hint is only to help you locate the row visually.
 
-══ CRITICAL NOTE FOR "resumo" TAB ══
-The RESUMO/SUMMARY/ZUSAMMENFASSUNG tab ALWAYS shows TWO columns of numbers per row:
-  [Label text]   [PLAYER value]   [TEAM value]
-RULE: ALWAYS take the FIRST (left) number — that is the player's own value.
-
-IMPORTANT — the FIRST visible row in the RESUMO tab is:
-  PT: "Gols" / EN: "Goals" / DE: "Tore"
-This row is NOT in your field list. SKIP IT COMPLETELY. Do not assign its value to any field.
-Start matching from the SECOND row:  PT: "Assistências" / EN: "Assists" / DE: "Torvorlagen"
-
-IMPORTANT — there is NO "Faltas sofridas" / "Fouls Won" / "Erzielte Fouls" row in the RESUMO tab.
-The row after PT: "Faltas cometidas" / EN: "Fouls Committed" / DE: "Begangene Fouls" is:
-  PT: "Posses de bola ganhas" / EN: "Balls Won" / DE: "Gewonnene Bälle" → key: "ballRecoveries"
-
-══ CRITICAL NOTE FOR "finalizacoes" TAB — SUB-SECTIONS ══
-This tab has a PARENT row (total shots) followed by 4 INDENTED sub-rows:
-  Parent: PT "Finalizações" / EN "Shots" / DE "Torschüsse"
-  Sub-row PT "Certas"       / EN "On Target"   / DE "Aufs Tor"   → key: "shotsOnTarget"
-  Sub-row PT "Erradas"      / EN "Off Target"  / DE "Daneben"    → key: "shotsErradas"
-  Sub-row PT "Bloqueadas"   / EN "Blocked"     / DE "Geblockt"   → key: "shotsBlocked"
-  Sub-row PT "Precisão (%)" / EN "Accuracy (%)"/ DE "Genauigkeit (%)" → key: "shotsOnTargetPct"
-At the BOTTOM of this tab there is a shot-type section with 3 sub-rows:
-  Sub-row PT "Normal"   / EN "Normal"       / DE "Normal"              → key: "shotTypeNormal"
-  Sub-row PT "Colocada" / EN "Finesse Shot" / DE "Platzierter Schuss"  → key: "shotTypeColocada"
-  Sub-row PT "Cabeçada" / EN "Header"       / DE "Kopfball"            → key: "shotTypeHeader"
-IMPORTANT: "On Target"/"Certas"/"Aufs Tor" here = shots on target (NOT accurate passes from passes tab).
-Read each sub-row from its OWN line. Do not swap values between sub-rows.
-
-══ CRITICAL NOTE FOR "passes" TAB — SUB-SECTIONS ══
-This tab has a PARENT row (total passes) followed by 3 INDENTED sub-rows:
-  Parent: PT "Passes" / EN "Passes" / DE "Pässe"
-  Sub-row PT "Certos"        / EN "Accurate"    / DE "Genau"      → key: "shortPasses"
-  Sub-row PT "Interceptados" / EN "Intercepted" / DE "Abgefangen" → key: "interceptedPasses"
-  Sub-row PT "Precisão (%)"  / EN "Accuracy (%)"/ DE "Genauigkeit (%)" → key: "passAccuracy"
-There is also a crosses section:
-  PT "Tentativas de cruzamento"           / EN "Cross Attempts"         → key: "crossAttempts"
-  PT "Cruzamentos certos"                 / EN "Accurate Crosses"       → key: "successfulCrosses"
-  PT "Cruzamentos bloqueados"             / EN "Blocked Crosses"        → key: "blockedCrosses"
-  PT "Precisão de cruzamentos certos (%)" / EN "Cross Accuracy (%)"     → key: "crossAccuracyPct"
-And an under-pressure section at the bottom:
-  PT "Total de passes sob pressão" / EN "Under Pressure Passes"         → key: "passesUnderPressure"
-  PT "Passes certos sob pressão"   / EN "Accurate Under Pressure"       → key: "accuratePassesUnderPressure"
-IMPORTANT: "Accurate"/"Certos"/"Genau" here = accurate passes (NOT shots on target from finalizacoes tab).
-
-══ CRITICAL NOTE FOR "gl" TAB — SUB-SECTIONS ══
-At the BOTTOM of the Goalkeeper tab there is a saved-shot-type section with 3 sub-rows:
-  Sub-row PT "Normal"   / EN "Normal"       / DE "Normal"             → key: "savedTypeNormal"
-  Sub-row PT "Colocada" / EN "Finesse Shot" / DE "Platzierter Schuss" → key: "savedTypeColocada"
-  Sub-row PT "Cabeçada" / EN "Header"       / DE "Kopfball"           → key: "savedTypeHeader"
-These are SAVE types, NOT shot types. They only appear in the GL/Goalkeeper tab.
-
-══ CRITICAL NOTE FOR "posse" TAB — CARRY SUB-TYPES ══
-At the bottom of the Possession tab there are 4 carry-type rows in this EXACT screen order:
-  Row 1: PT "Condução normal (%)"       / EN "Normal (%)"              / DE "Normal (%)"              → key: "conductionNormalPct"
-  Row 2: PT "Condução com proteção (%)" / EN "Protected (%)"           / DE "Mit Körperschutz (%)"    → key: "conductionProtectedPct"
-  Row 3: PT "Condução lateral (%)"      / EN "Lateral (%)"             / DE "Lateral (%)"             → key: "conductionLateralPct"
-  Row 4: PT "Condução ágil (%)"         / EN "Agile (%)"               / DE "Wendig (%)"              → key: "conductionAgilePct"
-Read each value from its OWN row. These 4 values together sum to 100 (or all 0 if no possession).
-"Protected"/"Condução com proteção" and "Lateral"/"Condução lateral" have DIFFERENT values — do NOT swap them.
-
-══ STEP 3 — EXTRACT FIELDS ══
-Fields to extract for tab "${tabLabel}" — the label column shows the text to find in the image (may be in any language), the key column is the identifier for the JSON output:
-
-${fieldList}
+${positionalGuide}
 
 ══ OUTPUT FORMAT ══
-Respond with ONLY valid JSON. No markdown, no explanation, no extra text:
+Respond with ONLY valid JSON. No markdown, no explanation:
 {"detectedTab": "${tabId}", "fields": [{"key": "fieldKey", "value": 123}, ...]}
 
-If zero: {"key": "cornersWon", "value": 0}  ← include zeros explicitly
-If not visible: omit the field entirely  ← do not guess`;
+Example with zero: {"key": "offsides", "value": 0}
+If a row is not visible or unreadable: omit that key entirely — do not guess.`;
 
     const { text, provider } = await callVisionWithFallback(
       image,
