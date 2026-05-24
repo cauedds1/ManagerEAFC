@@ -439,7 +439,17 @@ export function PlayerDetailPanel({
                                 ) : (
                                   <span className="text-white/20 text-base font-black leading-none">—</span>
                                 )}
-                                <span className="text-white/30 text-[10px] font-semibold uppercase tracking-wider text-center">{label}</span>
+                                <span
+                                  className="text-[10px] font-bold uppercase tracking-wider text-center"
+                                  style={{
+                                    color: type === "pot"
+                                      ? "rgba(96,165,250,0.7)"
+                                      : value != null
+                                        ? overallColor(value).color
+                                        : "rgba(255,255,255,0.35)",
+                                    opacity: 0.8,
+                                  }}
+                                >{label}</span>
                               </div>
                             );
                           })}
