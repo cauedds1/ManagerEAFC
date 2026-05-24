@@ -2260,15 +2260,46 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold text-sm text-white hover:bg-white/10 transition-colors duration-200 group glass"
                   >
                     {displayLabel}
-                    {isReadOnly && !isDemo && (
+                    {isReadOnly && !isDemo && !editModeOverride && (
                       <span className="text-xs font-normal text-white/40 px-1.5 py-0.5 rounded" style={{ background: "rgba(255,255,255,0.06)" }}>
                         {t.readOnlyBadge}
+                      </span>
+                    )}
+                    {editModeOverride && (
+                      <span className="text-xs font-semibold px-1.5 py-0.5 rounded text-blue-300" style={{ background: "rgba(59,130,246,0.18)" }}>
+                        ✏️
                       </span>
                     )}
                     <svg className="w-3 h-3 text-white/30 group-hover:text-white/60 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                     </svg>
                   </button>
+                  {/* Pencil edit button — only for past (read-only) seasons, never demo */}
+                  {isReadOnly && !isDemo && (
+                    editModeOverride ? (
+                      <button
+                        onClick={() => setEditModeOverride(false)}
+                        title={t.exitEditMode}
+                        className="flex items-center justify-center w-7 h-7 rounded-lg transition-all active:scale-95 hover:opacity-80"
+                        style={{ background: "rgba(59,130,246,0.22)", border: "1px solid rgba(59,130,246,0.4)", color: "#93c5fd" }}
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setEditModeOverride(true)}
+                        title={t.editSeason}
+                        className="flex items-center justify-center w-7 h-7 rounded-lg transition-all active:scale-95 hover:opacity-80"
+                        style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)", color: "rgba(255,255,255,0.6)" }}
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H9v-2a2 2 0 01.586-1.414z" />
+                        </svg>
+                      </button>
+                    )
+                  )}
                 </div>
                 {!isDemo && (
                   <button
@@ -2415,7 +2446,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 </button>
               </div>
             ) : (
-              /* ── Default: yellow read-only banner with pencil button ── */
+              /* ── Default: yellow read-only banner ── */
               <div
                 className="rounded-xl px-4 py-3 flex items-center gap-3 text-sm flex-wrap"
                 style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.2)" }}
@@ -2426,24 +2457,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 <span className="text-yellow-400/80 min-w-0">
                   {t.readOnlyBannerPre}<strong>{displayLabel}</strong>{t.readOnlyBannerPost}
                 </span>
-                <div className="ml-auto flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => setEditModeOverride(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/80 hover:text-white transition-all active:scale-95"
-                    style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.12)" }}
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 112.828 2.828L11.828 15.828a2 2 0 01-1.414.586H9v-2a2 2 0 01.586-1.414z" />
-                    </svg>
-                    {t.editSeason}
-                  </button>
-                  <button
-                    onClick={() => setShowSeasonModal(true)}
-                    className="text-yellow-400/70 hover:text-yellow-400 text-xs font-semibold underline whitespace-nowrap"
-                  >
-                    {t.goToCurrent}
-                  </button>
-                </div>
+                <button
+                  onClick={() => setShowSeasonModal(true)}
+                  className="ml-auto text-yellow-400/70 hover:text-yellow-400 text-xs font-semibold underline whitespace-nowrap flex-shrink-0"
+                >
+                  {t.goToCurrent}
+                </button>
               </div>
             )}
           </div>
