@@ -6,8 +6,9 @@ import { PARTIDAS, getLocationLabel, getGoalTypeLabel, getResultPill, matchDateL
 import { useLang } from "@/hooks/useLang";
 import { getAllMatchesForCareer } from "@/lib/matchStorage";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
-import { PT_BR_TO_POSITION } from "@/lib/squadCache";
+import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
 import { getCachedClubList } from "@/lib/clubListCache";
+import { getClubColors } from "@/lib/clubColors";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { FootballPitch, pickBestEleven } from "./FootballPitch";
 import { DEFAULT_FORMATION, isFormationKey } from "@/lib/formations";
@@ -46,6 +47,14 @@ function ratingBg(r: number): string {
 function lastName(name: string): string {
   const parts = name.trim().split(/\s+/);
   return parts.length > 1 ? (parts.at(-1) ?? name) : name;
+}
+
+function hexToRgb(hex: string): string {
+  const h = hex.replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `${r},${g},${b}`;
 }
 
 function calcMinutes(
@@ -871,7 +880,7 @@ export function MatchDetailPage({
       avgShotsAgainst: shotsCount > 0 ? +(totalShotsAgainst / shotsCount).toFixed(1) : null,
       cleanSheets, cleanSheetsAgainst,
       homeW, homeD, homeL, awayW, awayD, awayL,
-      myTopScorerName, myTopGoals,
+      myTopScorerName, myTopGoals, myTopScorerId: myTopId,
       carrascoName, carrascoGoals,
       bestWin, worstLoss,
       streak, streakType,
@@ -888,6 +897,11 @@ export function MatchDetailPage({
   const rs = RESULT_STYLE[result];
   const isHome = match.location !== "fora";
   const oppLogo = resolveOpponentLogo(match.opponent, match.opponentLogoUrl);
+
+  // Dual-club ambient colors for H2H modal
+  const oppClubColors = useMemo(() => getClubColors(match.opponent), [match.opponent]);
+  const oppPrimary = oppClubColors?.primary ?? "#a78bfa";
+  const oppRgb     = hexToRgb(oppPrimary);
 
   const isRivalWin  = result === "vitoria" && isRival(seasonId ?? "", match.opponent);
   const isRivalLoss = result === "derrota" && isRival(seasonId ?? "", match.opponent);
@@ -1048,12 +1062,12 @@ export function MatchDetailPage({
 
       {/* H2H Full-Screen Panel */}
       {showH2H && createPortal(
-        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#07040f" }}>
+        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: `radial-gradient(ellipse 80% 55% at 5% 18%, rgba(var(--club-primary-rgb),0.22) 0%, transparent 100%), radial-gradient(ellipse 80% 55% at 95% 18%, rgba(${oppRgb},0.22) 0%, transparent 100%), #07040f` }}>
 
           {/* ═══════════════════════════════════════════════════════
               STICKY HEADER — logos + record
           ═══════════════════════════════════════════════════════ */}
-          <div className="flex-shrink-0" style={{ background: "rgba(var(--club-primary-rgb),0.05)", borderBottom: "1px solid rgba(var(--club-primary-rgb),0.14)", boxShadow: "0 8px 40px rgba(0,0,0,0.5)" }}>
+          <div className="flex-shrink-0" style={{ background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.11) 0%, transparent 38%, transparent 62%, rgba(${oppRgb},0.11) 100%)`, boxShadow: "0 8px 40px rgba(0,0,0,0.5)" }}>
 
             {/* Top bar */}
             <div className="flex items-center justify-between px-5 pt-5 pb-1">
@@ -1147,6 +1161,9 @@ export function MatchDetailPage({
                 </div>
               );
             })()}
+
+            {/* Gradient divider — dual club colors */}
+            <div style={{ height: 1, background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.5) 0%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.05) 55%, rgba(${oppRgb},0.5) 100%)` }} />
           </div>
 
           {/* ═══════════════════════════════════════════════════════
@@ -1176,13 +1193,13 @@ export function MatchDetailPage({
                     return (
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{myAvg.toFixed(1)}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "var(--club-primary)" : "rgba(255,255,255,0.35)" }}>{myAvg.toFixed(1)}</span>
                           <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hGoalsPerGame}</span>
-                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{oppAvg.toFixed(1)}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? oppPrimary : "rgba(255,255,255,0.35)" }}>{oppAvg.toFixed(1)}</span>
                         </div>
                         <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
-                          <div style={{ width: `${myPct}%`,       background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
-                          <div style={{ width: `${100-myPct}%`,   background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                          <div style={{ width: `${myPct}%`,     background: iWin  ? `linear-gradient(90deg,rgba(var(--club-primary-rgb),0.9),rgba(var(--club-primary-rgb),0.45))` : `rgba(var(--club-primary-rgb),0.2)` }} />
+                          <div style={{ width: `${100-myPct}%`, background: !iWin ? `linear-gradient(90deg,rgba(${oppRgb},0.45),rgba(${oppRgb},0.9))` : `rgba(${oppRgb},0.18)` }} />
                         </div>
                       </div>
                     );
@@ -1196,13 +1213,13 @@ export function MatchDetailPage({
                     return (
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{myPct}%</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "var(--club-primary)" : "rgba(255,255,255,0.35)" }}>{myPct}%</span>
                           <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hPossession}</span>
-                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{oppPct}%</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? oppPrimary : "rgba(255,255,255,0.35)" }}>{oppPct}%</span>
                         </div>
                         <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
-                          <div style={{ width: `${myPct}%`,   background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
-                          <div style={{ width: `${oppPct}%`,  background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                          <div style={{ width: `${myPct}%`,   background: iWin  ? `linear-gradient(90deg,rgba(var(--club-primary-rgb),0.9),rgba(var(--club-primary-rgb),0.45))` : `rgba(var(--club-primary-rgb),0.2)` }} />
+                          <div style={{ width: `${oppPct}%`,  background: !iWin ? `linear-gradient(90deg,rgba(${oppRgb},0.45),rgba(${oppRgb},0.9))` : `rgba(${oppRgb},0.18)` }} />
                         </div>
                       </div>
                     );
@@ -1218,13 +1235,13 @@ export function MatchDetailPage({
                     return (
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{sf}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "var(--club-primary)" : "rgba(255,255,255,0.35)" }}>{sf}</span>
                           <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hShots}</span>
-                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{sa}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? oppPrimary : "rgba(255,255,255,0.35)" }}>{sa}</span>
                         </div>
                         <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
-                          <div style={{ width: `${myPct}%`,     background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
-                          <div style={{ width: `${100-myPct}%`, background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                          <div style={{ width: `${myPct}%`,     background: iWin  ? `linear-gradient(90deg,rgba(var(--club-primary-rgb),0.9),rgba(var(--club-primary-rgb),0.45))` : `rgba(var(--club-primary-rgb),0.2)` }} />
+                          <div style={{ width: `${100-myPct}%`, background: !iWin ? `linear-gradient(90deg,rgba(${oppRgb},0.45),rgba(${oppRgb},0.9))` : `rgba(${oppRgb},0.18)` }} />
                         </div>
                       </div>
                     );
@@ -1236,7 +1253,7 @@ export function MatchDetailPage({
 
             {/* ── SECTION: Cenário ── */}
             <div className="px-5 pb-6">
-              <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+              <div style={{ height: 1, background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.25) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.04) 55%, rgba(${oppRgb},0.25) 100%)` }} className="mb-6" />
               <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hScenario}</p>
               <div className="grid grid-cols-2 gap-2.5">
 
@@ -1316,13 +1333,19 @@ export function MatchDetailPage({
             {/* ── SECTION: Destaques ── */}
             {(h2hStats.myTopScorerName || h2hStats.carrascoName) && (
               <div className="px-5 pb-6">
-                <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+                <div style={{ height: 1, background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.25) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.04) 55%, rgba(${oppRgb},0.25) 100%)` }} className="mb-6" />
                 <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hHighlights}</p>
                 <div className="flex gap-3">
 
                   {h2hStats.myTopScorerName && (
                     <div className="flex-1 flex flex-col items-center gap-3 rounded-2xl py-6 px-4" style={{ background: "rgba(52,211,153,0.06)", border: "1px solid rgba(52,211,153,0.2)" }}>
                       <span className="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: "rgba(52,211,153,0.5)" }}>{t.h2hTopScorer}</span>
+                      <PlayerPhoto
+                        photo={resolvedPlayers.find(p => p.id === h2hStats.myTopScorerId)?.photo ?? ""}
+                        name={h2hStats.myTopScorerName}
+                        size={52}
+                        borderColor="#34d399"
+                      />
                       <div className="text-center">
                         <p className="text-white/90 text-base font-bold leading-tight">{lastName(h2hStats.myTopScorerName)}</p>
                         <p className="text-white/28 text-[10px] mt-0.5 leading-tight truncate">{clubName}</p>
@@ -1337,6 +1360,12 @@ export function MatchDetailPage({
                   {h2hStats.carrascoName && (
                     <div className="flex-1 flex flex-col items-center gap-3 rounded-2xl py-6 px-4" style={{ background: "rgba(248,113,113,0.06)", border: "1px solid rgba(248,113,113,0.2)" }}>
                       <span className="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: "rgba(248,113,113,0.55)" }}>{t.h2hNemesis}</span>
+                      <PlayerPhoto
+                        photo={getAllCachedPlayers().find(p => p.name.toLowerCase() === h2hStats.carrascoName!.toLowerCase())?.photo ?? ""}
+                        name={h2hStats.carrascoName}
+                        size={52}
+                        borderColor="#f87171"
+                      />
                       <div className="text-center">
                         <p className="text-white/90 text-base font-bold leading-tight">{lastName(h2hStats.carrascoName)}</p>
                         <p className="text-white/28 text-[10px] mt-0.5 leading-tight truncate">{match.opponent}</p>
@@ -1354,7 +1383,7 @@ export function MatchDetailPage({
 
             {/* ── SECTION: Histórico ── */}
             <div className="px-5 pb-20">
-              <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+              <div style={{ height: 1, background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.25) 0%, rgba(255,255,255,0.04) 45%, rgba(255,255,255,0.04) 55%, rgba(${oppRgb},0.25) 100%)` }} className="mb-6" />
               <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hHistory}</p>
 
               {h2hMatches.length === 0 && (
@@ -1406,9 +1435,18 @@ export function MatchDetailPage({
                       {/* Main row */}
                       <div className="flex items-center gap-3.5 px-4 py-3.5">
 
-                        {/* Result chip */}
-                        <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center font-black text-sm" style={{ background: resultBg, color: resultColor, border: `1px solid ${resultColor}30` }}>
-                          {resultLabel}
+                        {/* Result chip — winner's crest */}
+                        <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden" style={{ background: resultBg, border: `1px solid ${resultColor}30` }}>
+                          {r === "empate" ? (
+                            <div className="flex items-center gap-0.5">
+                              <ClubLogo logoUrl={clubLogoUrl} name={clubName} size={18} />
+                              <ClubLogo logoUrl={oppLogo} name={match.opponent} size={18} />
+                            </div>
+                          ) : r === "vitoria" ? (
+                            <ClubLogo logoUrl={clubLogoUrl} name={clubName} size={30} />
+                          ) : (
+                            <ClubLogo logoUrl={oppLogo} name={match.opponent} size={30} />
+                          )}
                         </div>
 
                         {/* Score */}
