@@ -2,6 +2,7 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import { putCareerData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet } from "@/lib/sessionStore";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { findBestPlayerMatch } from "@/lib/playerNameMatch";
 
 function proxyPlayers(players: SquadPlayer[]): SquadPlayer[] {
   return players.map((p) => ({ ...p, photo: proxyImageUrl(p.photo) }));
@@ -94,6 +95,29 @@ export function removeCustomPlayer(careerId: string, playerId: number): void {
 
 export function generateCustomPlayerId(): number {
   return -(Date.now() + Math.floor(Math.random() * 10_000));
+}
+
+/**
+ * Checks whether a player being signed (by name) is actually a former player
+ * returning to the club. If a match is found in the formerPlayers list:
+ *   - removes them from formerPlayers (they're active again)
+ *   - returns their original SquadPlayer (preserving id, photo, all attrs)
+ * Returns null if no match is found — caller should generate a fresh id.
+ */
+export function resolveReturningPlayer(
+  careerId: string,
+  playerName: string,
+): SquadPlayer | null {
+  if (!playerName.trim()) return null;
+  const former = getFormerPlayers(careerId);
+  if (former.length === 0) return null;
+
+  const match = findBestPlayerMatch(playerName, former, { minScore: 0.85, minMargin: 0.1 });
+  if (!match) return null;
+
+  // Remove from former list — they're returning to active squad
+  saveFormerPlayers(careerId, former.filter((p) => p.id !== match.player.id));
+  return match.player;
 }
 
 function exitSeasonKey(careerId: string): string {

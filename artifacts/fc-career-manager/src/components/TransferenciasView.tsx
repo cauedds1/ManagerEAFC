@@ -12,6 +12,7 @@ import {
   generateTransferId,
 } from "@/lib/transferStorage";
 import { setPlayerStats, defaultStats, setPlayerOverride, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
+import { resolveReturningPlayer } from "@/lib/customPlayersStorage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { proxyImageUrl } from "@/lib/proxyImage";
@@ -1403,12 +1404,22 @@ export function TransferenciasView({
     const isEntrada = !isVenda && !isLoanSaida;
     const isPending = !transferWindowOpen;
 
+    // For outgoing transfers, use the known playerId. For incoming, first check
+    // if this player already has a card in the formerPlayers list (returning player).
+    // If so, reuse their original id so all historical stats/overrides are preserved.
+    const returningPlayer = isEntrada
+      ? resolveReturningPlayer(careerId, form.playerName.trim())
+      : null;
+
     const playerId =
       ((isVenda || isLoanSaida) && form.resolvedPlayerId)
         ? form.resolvedPlayerId
-        : generatePlayerId();
+        : returningPlayer
+          ? returningPlayer.id
+          : generatePlayerId();
 
     if (isEntrada) {
+      // Reset current-season stats to zero (new season/contract) — historical data is preserved by id
       setPlayerStats(seasonId, playerId, defaultStats(playerId));
     }
 

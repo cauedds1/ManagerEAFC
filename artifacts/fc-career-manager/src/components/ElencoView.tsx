@@ -24,6 +24,7 @@ import {
   saveFormerPlayers,
   getFormerPlayers,
   generateCustomPlayerId,
+  resolveReturningPlayer,
 } from "@/lib/customPlayersStorage";
 import { FootballPitch, pickBestEleven } from "./FootballPitch";
 import { getInjuries, daysBetween, type InjuryRecord } from "@/lib/injuryStorage";
@@ -634,17 +635,24 @@ export function ElencoView({
   const handleAddPlayer = () => {
     if (!addFormValid) return;
     const ovrVal = parseInt(addForm.overall, 10);
-    const player: SquadPlayer = {
-      id: generateCustomPlayerId(),
-      name: addForm.name.trim(),
-      age: parseInt(addForm.age, 10),
-      positionPtBr: addForm.position,
-      position: PT_BR_TO_POSITION[addForm.position] as PositionGroup,
-      photo: addForm.photo.trim(),
-      number: undefined,
-    };
+    const playerName = addForm.name.trim();
+
+    // Check if this is a returning player — reuse their original card if so
+    const returning = resolveReturningPlayer(careerId, playerName);
+    const player: SquadPlayer = returning
+      ? { ...returning, age: parseInt(addForm.age, 10), positionPtBr: addForm.position, position: PT_BR_TO_POSITION[addForm.position] as PositionGroup, ...(addForm.photo.trim() ? { photo: addForm.photo.trim() } : {}) }
+      : {
+          id: generateCustomPlayerId(),
+          name: playerName,
+          age: parseInt(addForm.age, 10),
+          positionPtBr: addForm.position,
+          position: PT_BR_TO_POSITION[addForm.position] as PositionGroup,
+          photo: addForm.photo.trim(),
+          number: undefined,
+        };
+
     addCustomPlayer(careerId, player);
-    const next = [...customPlayers, player];
+    const next = [...customPlayers.filter((p) => p.id !== player.id), player];
     setCustomPlayers(next);
     if (ovrVal > 0 && !isNaN(ovrVal)) {
       import("@/lib/playerStatsStorage").then(({ setPlayerOverride }) => {
