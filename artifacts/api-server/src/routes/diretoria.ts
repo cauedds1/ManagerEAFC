@@ -206,7 +206,7 @@ router.post("/diretoria/chat", requireAuth, async (req: AuthRequest, res) => {
     return;
   }
 
-  const { member, message, history, context, squadOvrContext, squadRosterContext, playerPerformanceContext, lang } = req.body as {
+  const { member, message, history, context, squadOvrContext, squadRosterContext, playerPerformanceContext, boardMoodScore, boardMoodLabel, lang } = req.body as {
     member: MemberProfile & { messageLimit?: number };
     message: string;
     history: ChatHistoryItem[];
@@ -214,6 +214,8 @@ router.post("/diretoria/chat", requireAuth, async (req: AuthRequest, res) => {
     squadOvrContext?: string;
     squadRosterContext?: string;
     playerPerformanceContext?: string;
+    boardMoodScore?: number;
+    boardMoodLabel?: string;
     lang?: string;
   };
 
@@ -254,12 +256,24 @@ Antes de cobrar ou pressionar o técnico por resultados, leve em conta:
 - Uma sequência ruim contra adversários fortes é diferente de uma sequência ruim contra times inferiores
 - Considere o contexto coletivo antes de criticar individualmente`;
 
+  const boardMoodSection = typeof boardMoodScore === "number"
+    ? `\n━━━ HUMOR COLETIVO DA DIRETORIA ━━━
+${boardMoodLabel ?? "Observando"} (${boardMoodScore}/100) — este é o CLIMA GERAL do clube e define sua polaridade emocional base:
+• ≥80 (Satisfeita) → você está de bom humor, celebra resultados — mesmo que de forma mais contida se sua personalidade for reservada ou antipática
+• 60-79 (Estável) → reconhece progressos com tom construtivo e moderado
+• 40-59 (Observando) → cauteloso, pede consistência, tom neutro
+• 20-39 (Preocupada) → exigente, cobra ativamente, tom tenso
+• <20 (Em Crise) → pressiona fortemente, clima de urgência real
+Sua personalidade define o ESTILO (formal, direto, analítico, passional) — não contradiz o clima coletivo.`
+    : "";
+
   const systemPrompt = `Você é ${member.name}, ${member.roleLabel} do ${context.clubName}. Você é um personagem de FICÇÃO em um simulador de futebol.
 
 PERSONALIDADE:
 ${member.description}
 
 HUMOR ATUAL: ${moodLabel(member.mood)} | PACIÊNCIA: ${member.patience}/100
+${boardMoodSection}
 
 CONTEXTO:
 ${clubCtx}${squadOvrSection}${squadRosterSection}${playerPerfSection}
@@ -479,7 +493,7 @@ router.post("/diretoria/meeting-round", requireAuth, async (req: AuthRequest, re
     return;
   }
 
-  const { allMembers, history, context, triggerMessage, squadOvrContext, squadRosterContext, playerPerformanceContext, lang } = req.body as {
+  const { allMembers, history, context, triggerMessage, squadOvrContext, squadRosterContext, playerPerformanceContext, boardMoodScore, boardMoodLabel, lang } = req.body as {
     allMembers: MemberProfile[];
     history: { memberId?: string; memberName?: string; role: string; content: string }[];
     context: ClubContext;
@@ -487,6 +501,8 @@ router.post("/diretoria/meeting-round", requireAuth, async (req: AuthRequest, re
     squadOvrContext?: string;
     squadRosterContext?: string;
     playerPerformanceContext?: string;
+    boardMoodScore?: number;
+    boardMoodLabel?: string;
     lang?: string;
   };
 
@@ -499,6 +515,16 @@ router.post("/diretoria/meeting-round", requireAuth, async (req: AuthRequest, re
   const roundOvrSection = squadOvrContext?.trim() ? `\nELENCO — OVR RESUMO:\n${squadOvrContext}` : "";
   const roundRosterSection = squadRosterContext?.trim() ? `\nELENCO COMPLETO:\n${squadRosterContext}` : "";
   const roundPerfSection = playerPerformanceContext?.trim() ? `\nDESEMPENHO DOS JOGADORES:\n${playerPerformanceContext}` : "";
+  const roundBoardMoodSection = typeof boardMoodScore === "number"
+    ? `\n━━━ HUMOR COLETIVO DA DIRETORIA ━━━
+${boardMoodLabel ?? "Observando"} (${boardMoodScore}/100) — clima GERAL do clube:
+• ≥80 (Satisfeita) → membros celebram resultados, mesmo os mais reservados
+• 60-79 (Estável) → tom construtivo, moderado
+• 40-59 (Observando) → cautelosos, cobram consistência
+• 20-39 (Preocupada) → exigentes, tom tenso
+• <20 (Em Crise) → pressão real, urgência
+Personalidade define o ESTILO de cada membro — não contradiz o clima coletivo.`
+    : "";
 
   const histStr = history
     .slice(-24)
@@ -519,7 +545,7 @@ ${membersDesc}
 - Técnico ${context.coachName} (presente, é o usuário que conversa com a diretoria)
 
 CONTEXTO DO CLUBE:
-${clubCtx}${roundOvrSection}${roundRosterSection}${roundPerfSection}
+${clubCtx}${roundOvrSection}${roundRosterSection}${roundPerfSection}${roundBoardMoodSection}
 
 ━━━ REGRAS DO NARRADOR ━━━
 

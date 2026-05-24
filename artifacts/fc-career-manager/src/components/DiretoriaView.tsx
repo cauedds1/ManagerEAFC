@@ -41,6 +41,7 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import { buildPlayerPerformanceContext, buildSquadOvrContext, buildPlayerContextString, playerDisplayName } from "@/lib/playerContext";
 import { getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { getFinanceiroSettings, computeFinancialSnapshot } from "@/lib/financeiroStorage";
+import { getBoardMood, getBoardMoodLabel } from "@/lib/boardMoodStorage";
 import { getUserPlan, getPlanLimits } from "@/lib/userPlan";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { fetchPortals } from "@/lib/customPortalStorage";
@@ -893,6 +894,8 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
           squadOvrContext: squadOvrContext || undefined,
           squadRosterContext: squadRosterContext || undefined,
           playerPerformanceContext: playerContextStr || undefined,
+          boardMoodScore: getBoardMood(seasonId),
+          boardMoodLabel: getBoardMoodLabel(getBoardMood(seasonId), localStorage.getItem("fc_lang") ?? "pt").label,
           lang: localStorage.getItem("fc_lang") ?? "pt",
         }),
       });
@@ -991,6 +994,8 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
           squadOvrContext: squadOvrContext || undefined,
           squadRosterContext: squadRosterContext || undefined,
           playerPerformanceContext: playerContextStr || undefined,
+          boardMoodScore: getBoardMood(seasonId),
+          boardMoodLabel: getBoardMoodLabel(getBoardMood(seasonId), localStorage.getItem("fc_lang") ?? "pt").label,
           lang: localStorage.getItem("fc_lang") ?? "pt",
         }),
       });
