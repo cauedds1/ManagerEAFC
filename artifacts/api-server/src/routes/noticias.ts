@@ -61,6 +61,7 @@ interface GenerateNoticiaBody {
   fanPersonas?: Array<{ username: string; displayName: string; personality: string; trait: string; recentComment?: string; recentPostTitle?: string }>;
   clubRecordsContext?: string;
   loanContext?: string;
+  playerHistoryContext?: string;
 }
 
 function langInstruction(lang?: string): string {
@@ -250,6 +251,21 @@ function buildClubRecordsSection(records: string): string {
   return `\n\nRECORDES HISTÓRICOS DO CLUBE NESTA CARREIRA:\n${records.trim()}\n\nUso dos recordes: torcedores podem referenciar esses marcos de forma natural — celebrar recordes sendo perseguidos, comparar desempenho atual com temporadas históricas, ou lamentar quedas de nível. Use com moderação e naturalidade — não mencione todos em todo post.`;
 }
 
+function buildPlayerHistorySection(context: string): string {
+  return `\n\n━━━ HISTÓRICO INDIVIDUAL DOS JOGADORES NO CLUBE ━━━
+${context.trim()}
+
+REGRAS PARA USAR O HISTÓRICO NOS COMENTÁRIOS — OBRIGATÓRIO:
+- O humor geral da torcida NÃO cancela críticas individuais. Mesmo com torcida EUFÓRICA (score ≥80), fãs DEVEM criticar jogadores com histórico ruim ou com bancada frequente.
+- ÍDOLO EM DECLÍNIO: jogador que foi grande em temporadas passadas mas está mal agora → reações DIVIDIDAS: alguns lembram o passado glorioso ("esse cara nos levou ao acesso!"), outros cobram o presente com dureza ("era pra ser craque, não tá rendendo").
+- NUNCA ENTREGOU: jogador que sempre ficou no banco, notas consistentemente abaixo de 6.0, poucos jogos → ceticismo universal — sem nostalgia, sem defesa, sem euforia.
+- BANCO FREQUENTE: jogador com poucas aparições por temporada → torcedores questionam por que ele está no elenco; se foi uma contratação cara, ALGUNS comentários devem criticar a DIRETORIA pela contratação fracassada.
+- NOTA HISTÓRICA ≥7.0: jogador reconhecido de qualidade — torcida tem mais paciência em fases ruins, mas cobra quando o declínio se prolonga.
+- NOTA HISTÓRICA <6.0 consistente: torcida já perdeu a paciência há muito tempo — críticas são diretas, sem filtro, independente do humor geral.
+- Apelidos como "O Bombardeiro" ou "O Eterno" podem aparecer OCASIONALMENTE nos comentários de forma natural.
+- NÃO cite dados numéricos brutos — use o histórico para calibrar o TOM e a NARRATIVA. Torcedores falam com emoção, não com planilha.`;
+}
+
 function buildCrisisReactionSection(description: string, fanMoodScore?: number): string {
   const text = description.toLowerCase();
   const isBadLoss = /derrota|perdeu|perde|goleada sofrida|eliminado|vexame|apag[aã]o|tomou|sofreu|0-3|0x3|1-3|1x3|2-4|2x4|3 gols|quatro gols|4 gols/i.test(text);
@@ -354,7 +370,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     description, clubName, season, source, category,
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
     clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, fanMoodScore, fanMoodLabel,
-    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext,
+    fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, playerHistoryContext,
     matchPlayerContext, attachedMatchContext, currentCompetitions, backstory, lang,
   } = req.body as GenerateNoticiaBody;
 
@@ -387,6 +403,10 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
 
   const playersSection = playersContext?.trim()
     ? `\n\nELENCO — CONTEXTO DE DESEMPENHO (use com moderação para enriquecer comentários — nem todo comentário precisa mencionar jogadores; prefira os mais marcantes como ídolos, artilheiros ou jogadores com incidentes recentes):\n${playersContext.trim()}`
+    : "";
+
+  const playerHistorySection = playerHistoryContext?.trim()
+    ? buildPlayerHistorySection(playerHistoryContext.trim())
     : "";
 
   const squadOvrSection = squadOvrContext?.trim()
@@ -498,7 +518,7 @@ Use linguagem informal, autêntica, com gírias do futebol. Seja criativo e espe
 O time é ${clubName}${season ? ` (temporada ${season})` : ""}.
 O portal que publica é ${portalName} (${portalHandle}).
 Semente de unicidade: ${uniqueSeed} — use ela para garantir que este post seja diferente de qualquer outro.
-REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${playersSection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
+REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${playersSection}${playerHistorySection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
 
   const commentPersonalitiesRule = isGlobalPortal
     ? `AUDIÊNCIA DOS COMENTÁRIOS — portal global com seguidores de TODO o mundo e de VÁRIOS clubes:

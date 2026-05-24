@@ -9,7 +9,7 @@ import { wasEventHandled, markEventHandled } from "@/lib/autoNewsStorage";
 import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { fetchPortals } from "@/lib/customPortalStorage";
 import { getPosts, addPost, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
-import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext, buildLoanContextString } from "@/lib/playerContext";
+import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext, buildLoanContextString, buildPlayerHistoryContextString } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
 import { getAiHeaders } from "@/lib/apiStorage";
 import { getFanPersonas, updatePersonaComment } from "@/lib/fanPersonaStorage";
@@ -190,6 +190,11 @@ export async function runAutoNews(
       playerHistory,
     );
 
+    const playerHistoryContextStr = buildPlayerHistoryContextString(
+      playerHistory,
+      new Set(allPlayers.map((p) => p.name)),
+    );
+
     const loanContextStr = buildLoanContextString(transfers ?? []);
     const squadOvrContext = buildSquadOvrContext(allPlayers, allOverrides);
     const teamFormContext = buildTeamFormContext(allMatches, newMatch);
@@ -233,6 +238,7 @@ export async function runAutoNews(
           backstory: backstory || undefined,
           loanContext: loanContextStr || undefined,
           playersContext: playerContextStr || undefined,
+          playerHistoryContext: playerHistoryContextStr || undefined,
           squadOvrContext: squadOvrContext || undefined,
           teamFormContext: teamFormContext || undefined,
           startingXIContext: startingXIContext || undefined,
@@ -462,6 +468,10 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       buildPlayerPerformanceContext(seasonId, allPlayers, careerId),
       rumorPlayerHistory,
     );
+    const rumorPlayerHistoryCtx = buildPlayerHistoryContextString(
+      rumorPlayerHistory,
+      new Set(allPlayers.map((p) => p.name)),
+    );
     const rumorLoanContextStr = buildLoanContextString(transfers ?? []);
 
     const positionCounts: Record<string, number> = {};
@@ -495,6 +505,7 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       backstory: backstory || undefined,
       loanContext: rumorLoanContextStr || undefined,
       playersContext: playerContextStr || undefined,
+      playerHistoryContext: rumorPlayerHistoryCtx || undefined,
       squadPositionNeeds: squadPositionNeeds || undefined,
       fanMoodScore: fanMoodScore ?? undefined,
       fanMoodLabel: fanMoodLabel ?? undefined,

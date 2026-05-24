@@ -271,6 +271,93 @@ export function buildPlayerContextString(
   return sections.join("\n");
 }
 
+/**
+ * Builds a rich multi-season player history string for the AI prompt.
+ * Each player gets a season-by-season breakdown, career totals, and a
+ * historical quality tag — enabling the AI to generate historically-aware
+ * fan comments (e.g. "Nazarenko fez 36 gols e nos levou ao acesso, mas hoje…").
+ */
+export function buildPlayerHistoryContextString(
+  playerHistory: Record<string, PlayerHistoricalRecord>,
+  currentSquadNames?: Set<string>,
+): string {
+  // Only include players with meaningful history
+  const entries = Object.values(playerHistory).filter(
+    (r) =>
+      r.seasons.length >= 1 &&
+      (r.totalGoals >= 5 || r.totalAssists >= 5 || r.totalAppearances >= 10 || r.seasons.length >= 2),
+  );
+
+  if (entries.length === 0) return "";
+
+  // Assign narrative interest score so the most "story-rich" players come first
+  const arcInterest = (r: PlayerHistoricalRecord): number => {
+    const arcs = r.seasons.map((s) => s.narrativeArc);
+    if (arcs.includes("lenda consolidada")) return 5;
+    if (arcs.includes("ídolo em declínio")) return 4;
+    if (arcs.includes("volta por cima")) return 3;
+    if (arcs.includes("revelação")) return 3;
+    if (arcs.includes("decepção histórica")) return 2;
+    if (arcs.includes("promessa não cumprida")) return 2;
+    return 1;
+  };
+
+  entries.sort((a, b) => {
+    // Current squad players get priority — they're the ones fans comment about
+    const aInSquad = currentSquadNames?.has(a.playerName) ? 1 : 0;
+    const bInSquad = currentSquadNames?.has(b.playerName) ? 1 : 0;
+    if (aInSquad !== bInSquad) return bInSquad - aInSquad;
+    const arcDiff = arcInterest(b) - arcInterest(a);
+    if (arcDiff !== 0) return arcDiff;
+    return b.totalAppearances - a.totalAppearances;
+  });
+
+  const top = entries.slice(0, 15);
+  const lines: string[] = [];
+
+  for (const record of top) {
+    const { playerName, position, seasons, totalGoals, totalAssists, totalAppearances, nickname } = record;
+    const pos = position ?? "?";
+
+    const headerParts: string[] = [`[${playerName}] | ${pos}`];
+    if (nickname) headerParts.push(`apelido: "${nickname}"`);
+    lines.push(headerParts.join(" — "));
+
+    // Season-by-season breakdown
+    for (const s of seasons) {
+      const arc = s.narrativeArc ? ` → "${s.narrativeArc}"` : "";
+      lines.push(`  ${s.seasonName}: ${s.goals}G ${s.assists}A ${s.appearances}app nota ${s.avgRating}${arc}`);
+    }
+
+    // Career totals + bench-warmer tag
+    const avgSeasonApps = seasons.length > 0 ? Math.round(totalAppearances / seasons.length) : 0;
+    const benchTag = avgSeasonApps < 8 && seasons.length >= 2 ? " — banco frequente" : "";
+    lines.push(`  Carreira total: ${totalGoals}G ${totalAssists}A ${totalAppearances}app${benchTag}`);
+
+    // Historical average rating (only when 2+ qualified seasons)
+    if (seasons.length >= 2) {
+      const qualifiedSeasons = seasons.filter((s) => s.appearances >= 5);
+      if (qualifiedSeasons.length >= 2) {
+        const historicalAvg =
+          Math.round(
+            (qualifiedSeasons.reduce((acc, s) => acc + s.avgRating, 0) / qualifiedSeasons.length) * 10,
+          ) / 10;
+        const qualityTag =
+          historicalAvg >= 7.0
+            ? "jogador reconhecido de qualidade"
+            : historicalAvg >= 6.0
+              ? "desempenho irregular"
+              : "histórico fraco — torcida sem paciência";
+        lines.push(`  Nota histórica média: ${historicalAvg} — ${qualityTag}`);
+      }
+    }
+
+    lines.push(""); // blank separator between players
+  }
+
+  return lines.join("\n").trim();
+}
+
 export function buildSquadOvrContext(
   allPlayers: SquadPlayer[],
   overrides: Record<number, PlayerOverride>,

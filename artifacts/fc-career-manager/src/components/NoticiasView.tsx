@@ -23,7 +23,8 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import type { MatchRecord } from "@/types/match";
 import { getMatchResult, GOAL_TYPE_LABELS, LOCATION_LABELS } from "@/types/match";
 import { getMatches as getMatchesForStorage } from "@/lib/matchStorage";
-import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext } from "@/lib/playerContext";
+import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildPlayerHistoryContextString } from "@/lib/playerContext";
+import { getPlayerHistory } from "@/lib/playerHistoryStorage";
 import { buildTeamFormContext } from "@/lib/autoNewsService";
 import { stepPlayerMood } from "@/lib/playerPerformanceEngine";
 import { getMembers, addNotification } from "@/lib/diretoriaStorage";
@@ -171,6 +172,7 @@ export interface BgGenParams {
   teamFormContext?: string;
   historicalContext?: string;
   lastMatchPlayerContext?: string;
+  playerHistoryContext?: string;
   recentPostsContext?: { title?: string; category: string; headline: string }[];
   seasonId: string;
   careerId: string;
@@ -315,6 +317,7 @@ function AddPostModal({
   teamFormContext,
   historicalContext,
   lastMatchPlayerContext,
+  playerHistoryContext,
   recentPosts,
   customPortals,
   matches,
@@ -335,6 +338,7 @@ function AddPostModal({
   teamFormContext?: string;
   historicalContext?: string;
   lastMatchPlayerContext?: string;
+  playerHistoryContext?: string;
   recentPosts?: NewsPost[];
   customPortals?: CustomPortal[];
   matches?: MatchRecord[];
@@ -497,6 +501,7 @@ function AddPostModal({
       teamFormContext: teamFormContext || undefined,
       historicalContext: historicalContext || undefined,
       lastMatchPlayerContext: lastMatchPlayerContext || undefined,
+      playerHistoryContext: playerHistoryContext || undefined,
       recentPostsContext: recentPostsCtx,
       seasonId,
       careerId,
@@ -1496,9 +1501,16 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
 
   const playerContextStr = useMemo(() => {
     if (allPlayers.length === 0) return "";
+    const history = getPlayerHistory(career.id);
     const items = buildPlayerPerformanceContext(seasonId, allPlayers, career.id);
-    return buildPlayerContextString(items);
+    return buildPlayerContextString(items, history);
   }, [seasonId, allPlayers, career.id]);
+
+  const playerHistoryContext = useMemo(() => {
+    if (allPlayers.length === 0) return "";
+    const history = getPlayerHistory(career.id);
+    return buildPlayerHistoryContextString(history, new Set(allPlayers.map((p) => p.name)));
+  }, [allPlayers, career.id]);
 
   const squadOvrContext = useMemo(() => {
     if (allPlayers.length === 0) return "";
@@ -1731,6 +1743,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
           projeto: career.projeto || undefined,
           backstory: career.backstory || undefined,
           playersContext: playerContextStr || undefined,
+          playerHistoryContext: playerHistoryContext || undefined,
           squadOvrContext: squadOvrContext || undefined,
           teamFormContext: buildTeamFormContext(_matches, match) || undefined,
           historicalContext: historicalContext || undefined,
@@ -2433,6 +2446,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
         teamFormContext={teamFormContext || undefined}
         historicalContext={historicalContext}
         lastMatchPlayerContext={lastMatchPlayerContext || undefined}
+        playerHistoryContext={playerHistoryContext || undefined}
         recentPosts={posts.slice(0, 6)}
         customPortals={customPortals}
         matches={_matches}
