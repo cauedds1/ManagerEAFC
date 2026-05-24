@@ -23,7 +23,8 @@ export type GoalType =
   | "fora_area"
   | "falta"
   | "penalti"
-  | "contra_ataque";
+  | "contra_ataque"
+  | "rebote";
 
 export const GOAL_TYPE_LABELS: Record<GoalType, string> = {
   normal:        "Gol normal",
@@ -34,6 +35,7 @@ export const GOAL_TYPE_LABELS: Record<GoalType, string> = {
   falta:         "Falta",
   penalti:       "Pênalti",
   contra_ataque: "Contra-ataque",
+  rebote:        "Rebote",
 };
 
 export const GOAL_TYPE_ICONS: Record<GoalType, string> = {
@@ -45,6 +47,7 @@ export const GOAL_TYPE_ICONS: Record<GoalType, string> = {
   falta:         "🎯",
   penalti:       "🥅",
   contra_ataque: "⚡",
+  rebote:        "↩️",
 };
 
 export interface GoalEntry {

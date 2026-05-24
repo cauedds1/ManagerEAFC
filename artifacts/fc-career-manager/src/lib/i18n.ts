@@ -3726,6 +3726,7 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     goalFree: "Falta",
     goalPenalty: "Pênalti",
     goalCounter: "Contra-ataque",
+    goalRebound: "Rebote",
     // MatchDetailPage
     back: "Voltar",
     directMatches: "Confrontos Diretos",
@@ -3963,6 +3964,7 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     goalFree: "Free kick",
     goalPenalty: "Penalty",
     goalCounter: "Counter-attack",
+    goalRebound: "Rebound",
     // MatchDetailPage
     back: "Back",
     directMatches: "Head to Head",
@@ -4196,6 +4198,7 @@ export const PARTIDAS: Record<Lang, Record<string, string>> = {
     goalFree: "Freistoß",
     goalPenalty: "Elfmeter",
     goalCounter: "Konter",
+    goalRebound: "Abpraller",
     back: "Zurück",
     directMatches: "Direktvergleich",
     edit: "Bearbeiten",
@@ -4273,6 +4276,7 @@ export function getGoalTypeLabel(lang: Lang, type: string): string {
     falta: t.goalFree,
     penalti: t.goalPenalty,
     contra_ataque: t.goalCounter,
+    rebote:        t.goalRebound,
   };
   return map[type] ?? type;
 }
