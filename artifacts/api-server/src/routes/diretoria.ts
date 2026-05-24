@@ -914,7 +914,18 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
       }
     }
 
-    if (context.transfersCount >= 5 && gestor && !notifications.find((n) => n.memberId === gestor.id)) {
+    // Only flag budget pressure when transfers are genuinely straining the wallet (≥50% spent)
+    const budgetUsedPct =
+      context.transferBudget != null && context.remainingTransferBudget !== undefined
+        ? ((context.transferBudget - context.remainingTransferBudget) / context.transferBudget) * 100
+        : null;
+    if (
+      context.transfersCount >= 5 &&
+      budgetUsedPct !== null &&
+      budgetUsedPct >= 50 &&
+      gestor &&
+      !notifications.find((n) => n.memberId === gestor.id)
+    ) {
       notifications.push({
         memberId: gestor.id,
         preview: isEn
@@ -924,8 +935,14 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
     }
 
     if (playerPerformance && playerPerformance.length > 0) {
+      // Only flag players that are genuinely underperforming:
+      // – exclude fan favourites (Ídolo): they are celebrated, not concerns
+      // – exclude players with a solid avg rating (≥7.0): they are performing well
       const worstPlayers = playerPerformance.filter(
-        (p) => p.form === "péssima" || p.form === "ruim" || p.incidents.length >= 2,
+        (p) =>
+          p.fanMoral !== "Ídolo" &&
+          p.avgRating < 7.0 &&
+          (p.form === "péssima" || p.form === "ruim" || p.incidents.length >= 2),
       ).slice(0, 3);
 
       const vaiados = playerPerformance.filter((p) => p.fanMoral === "Vaiado");
