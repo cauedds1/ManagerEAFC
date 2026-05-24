@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
+import { getAllCachedPlayers } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
@@ -498,6 +499,7 @@ function OpponentGoalEditor({
           playerId={null}
           playerName={goal.playerName ?? ""}
           allPlayers={[]}
+          globalSearch
           onChange={(val) => onChange({ ...goal, playerName: val.playerName || undefined })}
         />
       </div>
@@ -615,20 +617,28 @@ function PlayerAvatar({ photo, name, size = 28 }: { photo?: string; name: string
   );
 }
 
+/** Normaliza string para busca sem acento e case-insensitive */
+function normalizeSearch(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
 function MotmAutocomplete({
   playerId,
   playerName,
   allPlayers,
   onChange,
+  globalSearch = false,
 }: {
   playerId: number | null;
   playerName: string;
   allPlayers: SquadPlayer[];
   onChange: (val: { playerId: number | null; playerName: string }) => void;
+  globalSearch?: boolean;
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
-  const selectedSquadPlayer = playerId != null ? allPlayers.find((p) => p.id === playerId) ?? null : null;
+  const pool = globalSearch ? getAllCachedPlayers() : allPlayers;
+  const selectedSquadPlayer = playerId != null ? pool.find((p) => p.id === playerId) ?? null : null;
   const displayName = selectedSquadPlayer?.name ?? playerName;
   const [query, setQuery] = useState(displayName);
   const [open, setOpen] = useState(false);
@@ -638,12 +648,15 @@ function MotmAutocomplete({
   }, [playerId, playerName]);
 
   const suggestions = useMemo(() => {
-    if (!query.trim() || !open) return [];
-    const q = query.toLowerCase().trim();
-    return allPlayers
-      .filter((p) => p.name.toLowerCase().includes(q) || p.positionPtBr.toLowerCase().includes(q))
-      .slice(0, 10);
-  }, [query, open, allPlayers]);
+    const trimmed = query.trim();
+    // Só busca a partir de 3 caracteres
+    if (!open || trimmed.length < 3) return [];
+    const q = normalizeSearch(trimmed);
+    return pool
+      .filter((p) => normalizeSearch(p.name).includes(q))
+      .slice(0, 12);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, open, globalSearch]);
 
   const handleSelect = (player: SquadPlayer) => {
     onChange({ playerId: player.id, playerName: player.name });
@@ -2096,9 +2109,10 @@ export function RegistrarPartidaModal({
     // so the snapshot captures the player's effective name/photo/position at
     // registration time (immutable record of the match).
     const overriddenMap = new Map<number, SquadPlayer>(playersWithOverrides.map((p) => [p.id, p]));
+    const globalPool = getAllCachedPlayers();
     for (const id of ids) {
       const overridden = overriddenMap.get(id);
-      const fallback = allPlayers.find((pl) => pl.id === id);
+      const fallback = allPlayers.find((pl) => pl.id === id) ?? globalPool.find((pl) => pl.id === id);
       const p = overridden ?? fallback;
       if (p) {
         snapshot[id] = {
@@ -3149,6 +3163,7 @@ export function RegistrarPartidaModal({
                 playerId={draft.motmPlayerId}
                 playerName={draft.motmPlayerName}
                 allPlayers={allPlayers}
+                globalSearch
                 onChange={(val) => onChange({ motmPlayerId: val.playerId, motmPlayerName: val.playerName })}
               />
             </div>

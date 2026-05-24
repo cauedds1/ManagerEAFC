@@ -1046,240 +1046,342 @@ export function MatchDetailPage({
         </div>
       </div>
 
-      {/* H2H Modal */}
+      {/* H2H Full-Screen Panel */}
       {showH2H && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0"
-            style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(18px)" }}
-            onClick={() => setShowH2H(false)}
-          />
-          <div
-            className="relative w-full max-w-md flex flex-col animate-fade-up rounded-2xl overflow-hidden"
-            style={{ background: "var(--app-bg)", border: "1px solid rgba(var(--club-primary-rgb),0.2)", maxHeight: "88vh" }}
-          >
-            {/* ── Top bar ── */}
-            <div className="flex items-center justify-between px-5 pt-4 pb-3 flex-shrink-0">
-              <span className="text-white/35 text-[11px] font-bold uppercase tracking-widest">{t.h2hTitle}</span>
+        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: "#07040f" }}>
+
+          {/* ═══════════════════════════════════════════════════════
+              STICKY HEADER — logos + record
+          ═══════════════════════════════════════════════════════ */}
+          <div className="flex-shrink-0" style={{ background: "rgba(var(--club-primary-rgb),0.05)", borderBottom: "1px solid rgba(var(--club-primary-rgb),0.14)", boxShadow: "0 8px 40px rgba(0,0,0,0.5)" }}>
+
+            {/* Top bar */}
+            <div className="flex items-center justify-between px-5 pt-5 pb-1">
+              <span className="text-white/25 text-[9px] font-black uppercase tracking-[0.22em]">{t.h2hTitle}</span>
               <button
                 onClick={() => setShowH2H(false)}
-                className="text-white/35 hover:text-white/90 transition-colors p-1.5 rounded-lg hover:bg-white/08"
+                className="w-8 h-8 flex items-center justify-center rounded-xl transition-all active:scale-95"
+                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} style={{ color: "rgba(255,255,255,0.45)" }}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            {/* ── Hero: crests + record ── */}
-            <div className="px-5 pb-4 flex-shrink-0">
-              <div className="flex items-center justify-between gap-2">
-                {/* My club */}
-                <div className="flex flex-col items-center gap-2 flex-1 min-w-0">
-                  <ClubLogo logoUrl={clubLogoUrl} name={clubName} size={52} />
-                  <span className="text-white/60 text-[11px] font-semibold text-center leading-tight truncate w-full text-center">{clubName}</span>
-                </div>
-                {/* W/D/L record */}
-                <div className="flex flex-col items-center gap-1 px-2">
-                  <div className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="text-2xl font-black" style={{ color: "#34d399" }}>{h2hStats.wins}</span>
-                    <span className="text-white/25 text-base">·</span>
-                    <span className="text-2xl font-black" style={{ color: "#fbbf24" }}>{h2hStats.draws}</span>
-                    <span className="text-white/25 text-base">·</span>
-                    <span className="text-2xl font-black" style={{ color: "#f87171" }}>{h2hStats.losses}</span>
-                  </div>
-                  <div className="text-white/25 text-[10px] tabular-nums">{lang === "en" ? "W · D · L" : "V · E · D"}</div>
-                  <div className="mt-1 text-white/55 text-sm font-bold tabular-nums">
-                    ⚽ {h2hStats.goalsFor} — {h2hStats.goalsAgainst}
-                  </div>
-                  <div className="text-white/25 text-[10px]">{h2hStats.total} {h2hStats.total !== 1 ? t.confrontoPlural : t.confrontoSingular}</div>
-                </div>
-                {/* Opponent */}
-                <div className="flex flex-col items-center gap-2 flex-1 min-w-0">
-                  <ClubLogo logoUrl={resolveOpponentLogo(match.opponent, match.opponentLogoUrl)} name={match.opponent} size={52} />
-                  <span className="text-white/60 text-[11px] font-semibold text-center leading-tight truncate w-full text-center">{match.opponent}</span>
-                </div>
+            {/* Hero: logos + giant W·D·L + bar */}
+            <div className="flex items-center gap-2 px-5 py-4">
+
+              {/* My club */}
+              <div className="flex flex-col items-center gap-2 w-20 flex-shrink-0">
+                <ClubLogo logoUrl={clubLogoUrl} name={clubName} size={60} />
+                <span className="text-white/50 text-[10px] font-semibold text-center leading-tight line-clamp-2 w-full">{clubName}</span>
               </div>
 
-              {/* Streak pill */}
-              {h2hStats.streak >= 2 && h2hStats.streakType && (() => {
-                const isWin = h2hStats.streakType === "vitoria";
-                const isDraw = h2hStats.streakType === "empate";
-                const bg = isWin ? "rgba(52,211,153,0.1)" : isDraw ? "rgba(251,191,36,0.1)" : "rgba(248,113,113,0.1)";
-                const border = isWin ? "rgba(52,211,153,0.25)" : isDraw ? "rgba(251,191,36,0.25)" : "rgba(248,113,113,0.25)";
-                const color = isWin ? "#34d399" : isDraw ? "#fbbf24" : "#f87171";
-                const emoji = isWin ? "🔥" : isDraw ? "➖" : "⚠️";
-                const label = isWin ? (lang === "en" ? "win streak" : "série de vitórias") : isDraw ? (lang === "en" ? "draw streak" : "série de empates") : (lang === "en" ? "loss streak" : "série de derrotas");
-                return (
-                  <div className="mt-3 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg" style={{ background: bg, border: `1px solid ${border}` }}>
-                    <span className="text-base">{emoji}</span>
-                    <span className="text-xs font-semibold" style={{ color }}>
-                      {h2hStats.streak}x {label}
-                    </span>
+              {/* Centre: numbers + bar + goals */}
+              <div className="flex-1 flex flex-col items-center gap-2.5">
+
+                {/* W · D · L giant */}
+                <div className="flex items-end gap-5">
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="text-[38px] font-black leading-none tabular-nums" style={{ color: "#34d399", textShadow: "0 0 24px rgba(52,211,153,0.4)" }}>{h2hStats.wins}</span>
+                    <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: "rgba(52,211,153,0.45)" }}>{t.resultV}</span>
                   </div>
-                );
-              })()}
-            </div>
-
-            <div style={{ height: 1, background: "rgba(255,255,255,0.05)", flexShrink: 0 }} />
-
-            {/* ── Scrollable body ── */}
-            <div className="overflow-y-auto flex-1">
-
-              {/* Stats comparison bars */}
-              {(h2hStats.avgPossession != null || h2hStats.avgShotsFor != null) && (
-                <div className="px-5 py-4">
-                  <p className="text-white/30 text-[10px] font-bold uppercase tracking-widest mb-3">
-                    {lang === "en" ? "Avg per match" : "Média por confronto"}
-                  </p>
-                  <div className="space-y-3">
-                    {h2hStats.avgPossession != null && (() => {
-                      const myPct = h2hStats.avgPossession!;
-                      const oppPct = 100 - myPct;
-                      return (
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-bold tabular-nums" style={{ color: myPct >= oppPct ? "#60a5fa" : "rgba(255,255,255,0.4)" }}>{myPct}%</span>
-                            <span className="text-[10px] text-white/30 uppercase tracking-wide">{lang === "en" ? "Possession" : "Posse de bola"}</span>
-                            <span className="text-xs font-bold tabular-nums" style={{ color: oppPct > myPct ? "#f87171" : "rgba(255,255,255,0.4)" }}>{oppPct}%</span>
-                          </div>
-                          <div className="flex rounded-full overflow-hidden h-2" style={{ background: "rgba(255,255,255,0.06)" }}>
-                            <div className="h-full transition-all" style={{ width: `${myPct}%`, background: myPct >= oppPct ? "rgba(96,165,250,0.7)" : "rgba(96,165,250,0.35)" }} />
-                            <div className="h-full transition-all" style={{ width: `${oppPct}%`, background: oppPct > myPct ? "rgba(248,113,113,0.5)" : "rgba(248,113,113,0.2)" }} />
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    {h2hStats.avgShotsFor != null && (() => {
-                      const sf = h2hStats.avgShotsFor!, sa = h2hStats.avgShotsAgainst!;
-                      const total = sf + sa || 1;
-                      return (
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-bold tabular-nums" style={{ color: sf >= sa ? "#60a5fa" : "rgba(255,255,255,0.4)" }}>{sf}</span>
-                            <span className="text-[10px] text-white/30 uppercase tracking-wide">{lang === "en" ? "Shots" : "Finalizações"}</span>
-                            <span className="text-xs font-bold tabular-nums" style={{ color: sa > sf ? "#f87171" : "rgba(255,255,255,0.4)" }}>{sa}</span>
-                          </div>
-                          <div className="flex rounded-full overflow-hidden h-2" style={{ background: "rgba(255,255,255,0.06)" }}>
-                            <div className="h-full" style={{ width: `${(sf / total) * 100}%`, background: sf >= sa ? "rgba(96,165,250,0.7)" : "rgba(96,165,250,0.35)" }} />
-                            <div className="h-full" style={{ width: `${(sa / total) * 100}%`, background: sa > sf ? "rgba(248,113,113,0.5)" : "rgba(248,113,113,0.2)" }} />
-                          </div>
-                        </div>
-                      );
-                    })()}
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="text-[38px] font-black leading-none tabular-nums" style={{ color: "#fbbf24", textShadow: "0 0 24px rgba(251,191,36,0.35)" }}>{h2hStats.draws}</span>
+                    <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: "rgba(251,191,36,0.45)" }}>{t.resultE}</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-0.5">
+                    <span className="text-[38px] font-black leading-none tabular-nums" style={{ color: "#f87171", textShadow: "0 0 24px rgba(248,113,113,0.4)" }}>{h2hStats.losses}</span>
+                    <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: "rgba(248,113,113,0.45)" }}>{t.resultD}</span>
                   </div>
                 </div>
-              )}
 
-              {/* Quick stats grid */}
-              <div className="px-5 pb-4 grid grid-cols-3 gap-2">
-                {[
-                  {
-                    icon: "⚽",
-                    value: h2hStats.total > 0 ? (h2hStats.goalsFor / h2hStats.total).toFixed(1) : "—",
-                    label: lang === "en" ? "Goals/game" : "Gols/jogo",
-                    sub: lang === "en" ? "scored" : "marcados",
-                  },
-                  {
-                    icon: "🧤",
-                    value: String(h2hStats.cleanSheets),
-                    label: "Clean sheets",
-                    sub: lang === "en" ? "without conceding" : "sem sofrer",
-                  },
-                  {
-                    icon: "🏠",
-                    value: `${h2hStats.homeW}V ${h2hStats.homeD}E ${h2hStats.homeL}D`,
-                    label: lang === "en" ? "Home" : "Em casa",
-                    sub: lang === "en" ? "record" : "aproveit.",
-                  },
-                ].map((s) => (
-                  <div key={s.label} className="flex flex-col items-center gap-1 rounded-xl py-3 px-2 text-center" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                    <span className="text-lg">{s.icon}</span>
-                    <span className="text-white font-black text-sm tabular-nums leading-none">{s.value}</span>
-                    <span className="text-white/35 text-[10px] leading-tight">{s.label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Artilheiro + Carrasco */}
-              {(h2hStats.myTopScorerName || h2hStats.carrascoName) && (
-                <div className="px-5 pb-4">
-                  <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-4" />
-                  <div className="flex gap-2.5">
-                    {h2hStats.myTopScorerName && (
-                      <div className="flex-1 flex flex-col items-center gap-1.5 rounded-xl py-3 px-2" style={{ background: "rgba(52,211,153,0.06)", border: "1px solid rgba(52,211,153,0.15)" }}>
-                        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "rgba(52,211,153,0.6)" }}>
-                          {lang === "en" ? "Top scorer" : "Artilheiro"}
-                        </span>
-                        <span className="text-white/85 text-sm font-semibold text-center leading-tight">{lastName(h2hStats.myTopScorerName)}</span>
-                        <span className="font-black text-lg tabular-nums" style={{ color: "#34d399" }}>{h2hStats.myTopGoals}⚽</span>
-                      </div>
+                {/* Distribution bar */}
+                {h2hStats.total > 0 && (
+                  <div className="w-full flex rounded-full overflow-hidden gap-px" style={{ height: 5 }}>
+                    {h2hStats.wins > 0 && (
+                      <div style={{ width: `${(h2hStats.wins / h2hStats.total) * 100}%`, background: "linear-gradient(90deg,#34d399,#10b981)" }} />
                     )}
-                    {h2hStats.carrascoName && (
-                      <div className="flex-1 flex flex-col items-center gap-1.5 rounded-xl py-3 px-2" style={{ background: "rgba(248,113,113,0.06)", border: "1px solid rgba(248,113,113,0.15)" }}>
-                        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: "rgba(248,113,113,0.65)" }}>
-                          {lang === "en" ? "Nemesis" : "Carrasco"}
-                        </span>
-                        <span className="text-white/85 text-sm font-semibold text-center leading-tight">{lastName(h2hStats.carrascoName)}</span>
-                        <span className="font-black text-lg tabular-nums" style={{ color: "#f87171" }}>{h2hStats.carrascoGoals}⚽</span>
-                      </div>
+                    {h2hStats.draws > 0 && (
+                      <div style={{ width: `${(h2hStats.draws / h2hStats.total) * 100}%`, background: "#fbbf24" }} />
                     )}
-                  </div>
-                </div>
-              )}
-
-              {/* Best win / worst loss records */}
-              {(h2hStats.bestWin || h2hStats.worstLoss) && (
-                <div className="px-5 pb-4 flex gap-2.5">
-                  {h2hStats.bestWin && (
-                    <div className="flex-1 flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: "rgba(52,211,153,0.06)", border: "1px solid rgba(52,211,153,0.12)" }}>
-                      <span className="text-base flex-shrink-0">🏆</span>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "rgba(52,211,153,0.6)" }}>{lang === "en" ? "Biggest win" : "Maior vitória"}</p>
-                        <p className="text-white/80 text-sm font-black tabular-nums">{h2hStats.bestWin.myScore}–{h2hStats.bestWin.opponentScore}</p>
-                      </div>
-                    </div>
-                  )}
-                  {h2hStats.worstLoss && (
-                    <div className="flex-1 flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: "rgba(248,113,113,0.06)", border: "1px solid rgba(248,113,113,0.12)" }}>
-                      <span className="text-base flex-shrink-0">💀</span>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "rgba(248,113,113,0.6)" }}>{lang === "en" ? "Worst loss" : "Pior derrota"}</p>
-                        <p className="text-white/80 text-sm font-black tabular-nums">{h2hStats.worstLoss.myScore}–{h2hStats.worstLoss.opponentScore}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} />
-
-              {/* Match list */}
-              <div className="p-3 space-y-1.5 pb-8">
-                {h2hMatches.length === 0 && (
-                  <div className="flex flex-col items-center justify-center py-12 text-center gap-3">
-                    <p className="text-white/30 text-sm">{t.noPreviousMatches}</p>
+                    {h2hStats.losses > 0 && (
+                      <div style={{ width: `${(h2hStats.losses / h2hStats.total) * 100}%`, background: "linear-gradient(90deg,#f87171,#ef4444)" }} />
+                    )}
                   </div>
                 )}
+
+                {/* Goals aggregate */}
+                <div className="flex items-center gap-2">
+                  <span className="text-white font-black text-xl tabular-nums leading-none">{h2hStats.goalsFor}</span>
+                  <span className="text-white/25 text-base">⚽</span>
+                  <span className="text-white/20 text-lg">—</span>
+                  <span className="text-white/25 text-base">⚽</span>
+                  <span className="text-white font-black text-xl tabular-nums leading-none">{h2hStats.goalsAgainst}</span>
+                </div>
+
+                <span className="text-white/22 text-[9px] tabular-nums">{h2hStats.total} {h2hStats.total !== 1 ? t.confrontoPlural : t.confrontoSingular}</span>
+              </div>
+
+              {/* Opponent */}
+              <div className="flex flex-col items-center gap-2 w-20 flex-shrink-0">
+                <ClubLogo logoUrl={resolveOpponentLogo(match.opponent, match.opponentLogoUrl)} name={match.opponent} size={60} />
+                <span className="text-white/50 text-[10px] font-semibold text-center leading-tight line-clamp-2 w-full">{match.opponent}</span>
+              </div>
+            </div>
+
+            {/* Streak pill */}
+            {h2hStats.streak >= 2 && h2hStats.streakType && (() => {
+              const isWin  = h2hStats.streakType === "vitoria";
+              const isDraw = h2hStats.streakType === "empate";
+              const bg     = isWin ? "rgba(52,211,153,0.1)"  : isDraw ? "rgba(251,191,36,0.1)"  : "rgba(248,113,113,0.1)";
+              const border = isWin ? "rgba(52,211,153,0.3)"  : isDraw ? "rgba(251,191,36,0.3)"  : "rgba(248,113,113,0.3)";
+              const color  = isWin ? "#34d399"               : isDraw ? "#fbbf24"               : "#f87171";
+              const emoji  = isWin ? "🔥" : isDraw ? "➖" : "⚠️";
+              const label  = isWin ? t.h2hWinStreak : isDraw ? t.h2hDrawStreak : t.h2hLossStreak;
+              return (
+                <div className="mx-5 mb-4 flex items-center justify-center gap-2 py-2 px-4 rounded-xl" style={{ background: bg, border: `1px solid ${border}` }}>
+                  <span className="text-sm">{emoji}</span>
+                  <span className="text-xs font-bold" style={{ color }}>{h2hStats.streak}× {label}</span>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* ═══════════════════════════════════════════════════════
+              SCROLLABLE BODY
+          ═══════════════════════════════════════════════════════ */}
+          <div className="flex-1 overflow-y-auto">
+
+            {/* ── SECTION: Comparativo ── */}
+            {(h2hStats.avgPossession != null || h2hStats.avgShotsFor != null || h2hStats.total > 0) && (
+              <div className="px-5 pt-7 pb-5">
+                <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-5">{t.h2hComparison}</p>
+                <div className="space-y-5">
+
+                  {/* Club labels row (shown once above bars) */}
+                  <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.22)" }}>
+                    <span>{clubName}</span>
+                    <span>{match.opponent}</span>
+                  </div>
+
+                  {/* Gols/jogo */}
+                  {h2hStats.total > 0 && (() => {
+                    const myAvg  = h2hStats.goalsFor  / h2hStats.total;
+                    const oppAvg = h2hStats.goalsAgainst / h2hStats.total;
+                    const tot    = myAvg + oppAvg || 1;
+                    const myPct  = (myAvg / tot) * 100;
+                    const iWin   = myAvg >= oppAvg;
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{myAvg.toFixed(1)}</span>
+                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hGoalsPerGame}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{oppAvg.toFixed(1)}</span>
+                        </div>
+                        <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
+                          <div style={{ width: `${myPct}%`,       background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
+                          <div style={{ width: `${100-myPct}%`,   background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Posse de bola */}
+                  {h2hStats.avgPossession != null && (() => {
+                    const myPct  = h2hStats.avgPossession!;
+                    const oppPct = 100 - myPct;
+                    const iWin   = myPct >= oppPct;
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{myPct}%</span>
+                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hPossession}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{oppPct}%</span>
+                        </div>
+                        <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
+                          <div style={{ width: `${myPct}%`,   background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
+                          <div style={{ width: `${oppPct}%`,  background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Finalizações */}
+                  {h2hStats.avgShotsFor != null && (() => {
+                    const sf  = h2hStats.avgShotsFor!;
+                    const sa  = h2hStats.avgShotsAgainst!;
+                    const tot = sf + sa || 1;
+                    const myPct = (sf / tot) * 100;
+                    const iWin  = sf >= sa;
+                    return (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-base font-black tabular-nums" style={{ color: iWin ? "#60a5fa" : "rgba(255,255,255,0.35)" }}>{sf}</span>
+                          <span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.3)" }}>{t.h2hShots}</span>
+                          <span className="text-base font-black tabular-nums" style={{ color: !iWin ? "#f87171" : "rgba(255,255,255,0.35)" }}>{sa}</span>
+                        </div>
+                        <div className="h-2 rounded-full overflow-hidden flex" style={{ background: "rgba(255,255,255,0.06)" }}>
+                          <div style={{ width: `${myPct}%`,     background: iWin  ? "linear-gradient(90deg,rgba(96,165,250,0.85),rgba(96,165,250,0.5))"  : "rgba(96,165,250,0.28)" }} />
+                          <div style={{ width: `${100-myPct}%`, background: !iWin ? "linear-gradient(90deg,rgba(248,113,113,0.5),rgba(248,113,113,0.85))" : "rgba(248,113,113,0.2)" }} />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                </div>
+              </div>
+            )}
+
+            {/* ── SECTION: Cenário ── */}
+            <div className="px-5 pb-6">
+              <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+              <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hScenario}</p>
+              <div className="grid grid-cols-2 gap-2.5">
+
+                {/* Em casa */}
+                <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                  <span className="text-2xl flex-shrink-0">🏠</span>
+                  <div>
+                    <p className="text-white/30 text-[9px] font-bold uppercase tracking-wide mb-1">{t.h2hHome}</p>
+                    <p className="font-black text-sm tabular-nums leading-none">
+                      <span style={{ color: "#34d399" }}>{h2hStats.homeW}{t.resultV} </span>
+                      <span style={{ color: "#fbbf24" }}>{h2hStats.homeD}{t.resultE} </span>
+                      <span style={{ color: "#f87171" }}>{h2hStats.homeL}{t.resultD}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Fora */}
+                <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                  <span className="text-2xl flex-shrink-0">✈️</span>
+                  <div>
+                    <p className="text-white/30 text-[9px] font-bold uppercase tracking-wide mb-1">{t.h2hAway}</p>
+                    <p className="font-black text-sm tabular-nums leading-none">
+                      <span style={{ color: "#34d399" }}>{h2hStats.awayW}{t.resultV} </span>
+                      <span style={{ color: "#fbbf24" }}>{h2hStats.awayD}{t.resultE} </span>
+                      <span style={{ color: "#f87171" }}>{h2hStats.awayL}{t.resultD}</span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Clean sheets */}
+                <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                  <span className="text-2xl flex-shrink-0">🧤</span>
+                  <div>
+                    <p className="text-white/30 text-[9px] font-bold uppercase tracking-wide mb-1">{t.h2hCleanSheets}</p>
+                    <p className="text-white font-black text-lg tabular-nums leading-none">{h2hStats.cleanSheets}</p>
+                  </div>
+                </div>
+
+                {/* Aproveitamento */}
+                {h2hStats.total > 0 && (
+                  <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                    <span className="text-2xl flex-shrink-0">📊</span>
+                    <div>
+                      <p className="text-white/30 text-[9px] font-bold uppercase tracking-wide mb-1">{t.h2hWinRate}</p>
+                      <p className="text-white font-black text-lg tabular-nums leading-none">
+                        {Math.round(((h2hStats.wins + h2hStats.draws * 0.5) / h2hStats.total) * 100)}%
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Maior vitória */}
+                {h2hStats.bestWin && (
+                  <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(52,211,153,0.05)", border: "1px solid rgba(52,211,153,0.18)" }}>
+                    <span className="text-2xl flex-shrink-0">🏆</span>
+                    <div>
+                      <p className="text-[9px] font-bold uppercase tracking-wide mb-1" style={{ color: "rgba(52,211,153,0.55)" }}>{t.h2hBiggestWin}</p>
+                      <p className="text-white font-black text-lg tabular-nums leading-none">{h2hStats.bestWin.myScore}–{h2hStats.bestWin.opponentScore}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Pior derrota */}
+                {h2hStats.worstLoss && (
+                  <div className="flex items-center gap-3 rounded-2xl px-4 py-3.5" style={{ background: "rgba(248,113,113,0.05)", border: "1px solid rgba(248,113,113,0.18)" }}>
+                    <span className="text-2xl flex-shrink-0">💀</span>
+                    <div>
+                      <p className="text-[9px] font-bold uppercase tracking-wide mb-1" style={{ color: "rgba(248,113,113,0.55)" }}>{t.h2hWorstLoss}</p>
+                      <p className="text-white font-black text-lg tabular-nums leading-none">{h2hStats.worstLoss.myScore}–{h2hStats.worstLoss.opponentScore}</p>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </div>
+
+            {/* ── SECTION: Destaques ── */}
+            {(h2hStats.myTopScorerName || h2hStats.carrascoName) && (
+              <div className="px-5 pb-6">
+                <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+                <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hHighlights}</p>
+                <div className="flex gap-3">
+
+                  {h2hStats.myTopScorerName && (
+                    <div className="flex-1 flex flex-col items-center gap-3 rounded-2xl py-6 px-4" style={{ background: "rgba(52,211,153,0.06)", border: "1px solid rgba(52,211,153,0.2)" }}>
+                      <span className="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: "rgba(52,211,153,0.5)" }}>{t.h2hTopScorer}</span>
+                      <div className="text-center">
+                        <p className="text-white/90 text-base font-bold leading-tight">{lastName(h2hStats.myTopScorerName)}</p>
+                        <p className="text-white/28 text-[10px] mt-0.5 leading-tight truncate">{clubName}</p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="font-black text-3xl tabular-nums leading-none" style={{ color: "#34d399" }}>{h2hStats.myTopGoals}</span>
+                        <span className="text-xl">⚽</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {h2hStats.carrascoName && (
+                    <div className="flex-1 flex flex-col items-center gap-3 rounded-2xl py-6 px-4" style={{ background: "rgba(248,113,113,0.06)", border: "1px solid rgba(248,113,113,0.2)" }}>
+                      <span className="text-[9px] font-black uppercase tracking-[0.18em]" style={{ color: "rgba(248,113,113,0.55)" }}>{t.h2hNemesis}</span>
+                      <div className="text-center">
+                        <p className="text-white/90 text-base font-bold leading-tight">{lastName(h2hStats.carrascoName)}</p>
+                        <p className="text-white/28 text-[10px] mt-0.5 leading-tight truncate">{match.opponent}</p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="font-black text-3xl tabular-nums leading-none" style={{ color: "#f87171" }}>{h2hStats.carrascoGoals}</span>
+                        <span className="text-xl">⚽</span>
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              </div>
+            )}
+
+            {/* ── SECTION: Histórico ── */}
+            <div className="px-5 pb-20">
+              <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} className="mb-6" />
+              <p className="text-white/22 text-[9px] font-black uppercase tracking-[0.22em] mb-4">{t.h2hHistory}</p>
+
+              {h2hMatches.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-14 gap-3">
+                  <p className="text-white/25 text-sm">{t.noPreviousMatches}</p>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
                 {h2hMatches.map((m, idx) => {
                   const r = getMatchResult(m.myScore, m.opponentScore);
                   const resultLabel = r === "vitoria" ? t.resultV : r === "empate" ? t.resultE : t.resultD;
                   const resultColor = r === "vitoria" ? "#34d399" : r === "empate" ? "#fbbf24" : "#f87171";
-                  const resultBg   = r === "vitoria" ? "rgba(52,211,153,0.13)" : r === "empate" ? "rgba(251,191,36,0.13)" : "rgba(248,113,113,0.13)";
+                  const resultBg    = r === "vitoria" ? "rgba(52,211,153,0.14)" : r === "empate" ? "rgba(251,191,36,0.14)" : "rgba(248,113,113,0.14)";
                   const dateFormatted = m.date
-                    ? new Date(m.date + "T12:00:00").toLocaleDateString(matchDateLocale(lang), { day: "2-digit", month: "2-digit", year: "numeric" })
+                    ? new Date(m.date + "T12:00:00").toLocaleDateString(matchDateLocale(lang), { day: "2-digit", month: "short", year: "numeric" })
                     : "—";
-                  const competition = [m.tournament, m.stage].filter(Boolean).join(" • ");
+                  const competition = [m.tournament, m.stage].filter(Boolean).join(" · ");
                   const isBestWin   = h2hStats.bestWin?.id   === m.id && r === "vitoria";
                   const isWorstLoss = h2hStats.worstLoss?.id === m.id && r === "derrota";
                   const isLatest    = idx === 0;
 
-                  // Goal scorers line
                   const myScorers: string[] = [];
                   const snapshotMap = m.playerSnapshot ?? {};
                   for (const [pid, ps] of Object.entries(m.playerStats ?? {})) {
                     const numId = Number(pid);
-                    const snap = snapshotMap[numId];
+                    const snap  = snapshotMap[numId];
                     const pName = snap?.name ?? resolvedPlayers.find(p => p.id === numId)?.name;
                     for (const g of ps.goals ?? []) {
                       myScorers.push(`${lastName(pName ?? "?")} ${g.minute}'`);
@@ -1293,41 +1395,74 @@ export function MatchDetailPage({
                     <button
                       key={m.id}
                       onClick={() => { setShowH2H(false); onSelectMatch?.(m); }}
-                      className="w-full text-left flex items-center gap-3 px-3 py-3 rounded-xl transition-colors active:scale-[0.99]"
-                      style={{ border: `1px solid ${isBestWin ? "rgba(52,211,153,0.2)" : isWorstLoss ? "rgba(248,113,113,0.2)" : "rgba(var(--club-primary-rgb),0.08)"}`, background: "rgba(var(--club-primary-rgb),0.03)" }}
-                      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(var(--club-primary-rgb),0.09)"; }}
-                      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(var(--club-primary-rgb),0.03)"; }}
+                      className="w-full text-left rounded-2xl overflow-hidden transition-all active:scale-[0.99]"
+                      style={{
+                        background: isBestWin ? "rgba(52,211,153,0.04)" : isWorstLoss ? "rgba(248,113,113,0.04)" : "rgba(255,255,255,0.025)",
+                        border: `1px solid ${isBestWin ? "rgba(52,211,153,0.22)" : isWorstLoss ? "rgba(248,113,113,0.22)" : "rgba(255,255,255,0.07)"}`,
+                      }}
+                      onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.05)"; }}
+                      onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isBestWin ? "rgba(52,211,153,0.04)" : isWorstLoss ? "rgba(248,113,113,0.04)" : "rgba(255,255,255,0.025)"; }}
                     >
-                      <div className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center font-bold text-sm" style={{ background: resultBg, color: resultColor, border: `1px solid ${resultColor}28` }}>
-                        {resultLabel}
-                      </div>
-                      <div className="text-white font-bold text-base w-10 text-center flex-shrink-0 tabular-nums">
-                        {m.myScore}–{m.opponentScore}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-white/70 text-sm font-medium">{dateFormatted}</span>
-                          {isLatest && <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.35)" }}>{lang === "en" ? "latest" : "último"}</span>}
-                          {isBestWin && <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: "rgba(52,211,153,0.12)", color: "#34d399" }}>🏆</span>}
-                          {isWorstLoss && <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: "rgba(248,113,113,0.12)", color: "#f87171" }}>💀</span>}
+                      {/* Main row */}
+                      <div className="flex items-center gap-3.5 px-4 py-3.5">
+
+                        {/* Result chip */}
+                        <div className="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center font-black text-sm" style={{ background: resultBg, color: resultColor, border: `1px solid ${resultColor}30` }}>
+                          {resultLabel}
                         </div>
-                        {competition && <p className="text-white/35 text-xs truncate mt-0.5">{competition}</p>}
-                        {(myScorers.length > 0 || oppScorers.length > 0) && (
-                          <p className="text-white/25 text-[10px] truncate mt-0.5">
-                            {myScorers.join(", ")}
-                            {myScorers.length > 0 && oppScorers.length > 0 && " · "}
-                            {oppScorers.length > 0 && <span style={{ color: "rgba(248,113,113,0.5)" }}>{oppScorers.join(", ")}</span>}
-                          </p>
-                        )}
+
+                        {/* Score */}
+                        <div className="font-black text-2xl tabular-nums text-white leading-none w-14 text-center flex-shrink-0">
+                          {m.myScore}–{m.opponentScore}
+                        </div>
+
+                        {/* Date + competition */}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-white/55 text-sm font-medium">{dateFormatted}</span>
+                            {isLatest && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-md font-bold" style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.32)" }}>
+                                {t.h2hLatest}
+                              </span>
+                            )}
+                            {isBestWin && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-md font-bold" style={{ background: "rgba(52,211,153,0.14)", color: "#34d399" }}>🏆</span>
+                            )}
+                            {isWorstLoss && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded-md font-bold" style={{ background: "rgba(248,113,113,0.14)", color: "#f87171" }}>💀</span>
+                            )}
+                          </div>
+                          {competition && (
+                            <p className="text-white/28 text-xs truncate mt-0.5">{competition}</p>
+                          )}
+                        </div>
+
+                        <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} style={{ color: "rgba(255,255,255,0.18)" }}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
                       </div>
-                      <svg className="w-4 h-4 text-white/22 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                      </svg>
+
+                      {/* Scorers footer */}
+                      {(myScorers.length > 0 || oppScorers.length > 0) && (
+                        <div className="px-4 pb-3.5 -mt-1 space-y-0.5">
+                          {myScorers.length > 0 && (
+                            <p className="text-[10px] leading-relaxed truncate" style={{ color: "rgba(255,255,255,0.38)" }}>
+                              ⚽ {myScorers.join("  ·  ")}
+                            </p>
+                          )}
+                          {oppScorers.length > 0 && (
+                            <p className="text-[10px] leading-relaxed truncate" style={{ color: "rgba(248,113,113,0.48)" }}>
+                              ⚽ {oppScorers.join("  ·  ")}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </button>
                   );
                 })}
               </div>
             </div>
+
           </div>
         </div>,
         document.body,
