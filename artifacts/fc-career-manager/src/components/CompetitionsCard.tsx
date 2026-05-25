@@ -538,6 +538,7 @@ export function CompetitionsCard({
   const [mode, setMode] = useState<"view" | "edit" | "add">("view");
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   // ── Carousel auto-advance ─────────────────────────────────────────────
   const startTimer = useCallback(() => {
@@ -749,8 +750,6 @@ export function CompetitionsCard({
   }
 
   // ── Render: carousel ─────────────────────────────────────────────────
-  const touchStartX = useRef<number | null>(null);
-
   return (
     <div
       className="glass rounded-2xl p-5 flex flex-col gap-3 relative"
