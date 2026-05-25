@@ -698,7 +698,8 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
   }, [activeMeeting?.messages, meetingTypingName]);
 
   const buildClubContext = useCallback(() => {
-    const leaguePos = getLeaguePosition(career.id);
+    // FIX: use seasonId (not career.id) — league position is stored per season
+    const leaguePos = getLeaguePosition(seasonId);
     const recentMatches = matches.slice(-10).reverse().map((m) => ({
       opponent: m.opponent,
       myScore: m.myScore,
@@ -709,6 +710,10 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
       tournament: m.tournament,
       date: m.date,
     }));
+    // Full season record (not just recent matches) so the AI sees the complete picture
+    const seasonWins   = matches.filter(m => m.myScore > m.opponentScore).length;
+    const seasonDraws  = matches.filter(m => m.myScore === m.opponentScore).length;
+    const seasonLosses = matches.filter(m => m.myScore < m.opponentScore).length;
     const finSettings = getFinanceiroSettings(career.id);
     const finSnapshot = computeFinancialSnapshot(finSettings, transfers, getAllPlayerOverrides(career.id));
     return {
@@ -720,6 +725,9 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
       squadSize,
       transfersCount: transfers.length,
       recentMatches,
+      seasonRecord: matches.length > 0
+        ? { wins: seasonWins, draws: seasonDraws, losses: seasonLosses, total: matches.length }
+        : undefined,
       leaguePosition: leaguePos,
       transferBudget: finSettings.transferBudget > 0 ? finSettings.transferBudget : undefined,
       remainingTransferBudget: finSettings.transferBudget > 0 ? finSnapshot.remainingTransferBudget : undefined,
@@ -730,7 +738,7 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
       projeto: career.projeto,
       backstory: career.backstory || undefined,
     };
-  }, [career, matches, transfers, squadSize, effectiveLeague, currentCompetitions]);
+  }, [career, seasonId, matches, transfers, squadSize, effectiveLeague, currentCompetitions]);
 
   const triggerLeak = useCallback(async (
     contentPreview: string,

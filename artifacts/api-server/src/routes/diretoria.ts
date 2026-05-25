@@ -36,6 +36,7 @@ interface ClubContext {
   squadSize: number;
   transfersCount: number;
   recentMatches: MatchCtx[];
+  seasonRecord?: { wins: number; draws: number; losses: number; total: number };
   leaguePosition: LeagueCtx | null;
   transferBudget?: number;
   remainingTransferBudget?: number;
@@ -138,9 +139,30 @@ function buildClubContext(ctx: ClubContext): string {
       }).join("\n")
     : "  Sem partidas registradas ainda";
 
-  const leagueStr = ctx.leaguePosition
-    ? `${ctx.leaguePosition.position}º de ${ctx.leaguePosition.totalTeams} — ${ctx.leaguePosition.points} pts (${ctx.leaguePosition.wins}V ${ctx.leaguePosition.draws}E ${ctx.leaguePosition.losses}D)`
-    : "posição não informada";
+  let leagueStr: string;
+  if (ctx.leaguePosition) {
+    const lp = ctx.leaguePosition;
+    const pct = lp.position / lp.totalTeams;
+    const posLabel = pct <= 0.2 ? "🏆 zona de título/Elite"
+      : pct <= 0.4 ? "✅ metade superior — bom desempenho"
+      : pct <= 0.55 ? "➡️ linha divisória"
+      : lp.position > lp.totalTeams - 3 ? "🚨 zona de rebaixamento"
+      : "⚠️ metade inferior — zona de atenção";
+    leagueStr = `${lp.position}º de ${lp.totalTeams} [${posLabel}] — ${lp.points} pts (${lp.wins}V ${lp.draws}E ${lp.losses}D)`;
+  } else {
+    // Fallback: derive approximate record from full season data
+    const sr = ctx.seasonRecord;
+    leagueStr = sr
+      ? `posição na liga não registrada | Temporada: ${sr.wins}V ${sr.draws}E ${sr.losses}D em ${sr.total} partidas`
+      : "posição não informada";
+  }
+
+  // Full season record line (always show if available, even when leaguePosition is known)
+  const seasonRecordLine = ctx.seasonRecord && !ctx.leaguePosition
+    ? ""  // already embedded in leagueStr fallback above
+    : ctx.seasonRecord
+      ? `\nTEMPORADA COMPLETA: ${ctx.seasonRecord.wins}V ${ctx.seasonRecord.draws}E ${ctx.seasonRecord.losses}D em ${ctx.seasonRecord.total} jogos`
+      : "";
 
   let streakAlert = "";
   if (matches.length >= 2) {
@@ -192,7 +214,7 @@ function buildClubContext(ctx: ClubContext): string {
 
   return `CLUBE: ${ctx.clubName} | LIGA: ${mainLeague} (${tier}) | TEMP: ${ctx.season}${competitionsLine}
 TÉCNICO: ${ctx.coachName} | ELENCO: ${ctx.squadSize} jogadores | CONTRATAÇÕES: ${ctx.transfersCount}
-TABELA: ${leagueStr}${streakAlert}${finStr}${projetoLine}${backstoryLine}${narrativeBlock}
+TABELA: ${leagueStr}${seasonRecordLine}${streakAlert}${finStr}${projetoLine}${backstoryLine}${narrativeBlock}
 ÚLTIMAS PARTIDAS:
 ${matchStr}`;
 }
@@ -249,12 +271,17 @@ router.post("/diretoria/chat", requireAuth, async (req: AuthRequest, res) => {
     : "";
 
   const calibratingSection = `\n━━━ CALIBRAÇÃO DE CONTEXTO ━━━
-Use seu conhecimento de futebol para avaliar a força de cada adversário listado nas últimas partidas.
-Antes de cobrar ou pressionar o técnico por resultados, leve em conta:
+⚠️ A POSIÇÃO NA TABELA É O DADO MAIS IMPORTANTE — ela reflete a temporada INTEIRA, não só as últimas partidas.
+Use este critério para calibrar o tom:
+- [🏆 zona de título/Elite] ou [✅ metade superior] → o time está indo BEM. Reconheça. Exija mais apenas com muito cuidado.
+- [➡️ linha divisória] → neutro: há mérito, mas há espaço para crescer.
+- [⚠️ metade inferior] ou [🚨 rebaixamento] → aí sim é hora de cobrar com firmeza.
+Além disso:
 - Se as derrotas foram contra adversários superiores (times de elite), modere a cobrança
 - O OVR médio do elenco define as expectativas realistas de desempenho
 - Uma sequência ruim contra adversários fortes é diferente de uma sequência ruim contra times inferiores
-- Considere o contexto coletivo antes de criticar individualmente`;
+- Consistência e foco nas copas/Européia também são conquistas que merecem reconhecimento
+- NUNCA diga que o time está "estagnado no meio da tabela" se a posição for top-40% da liga`;
 
   const boardMoodSection = typeof boardMoodScore === "number"
     ? `\n━━━ HUMOR COLETIVO DA DIRETORIA ━━━
