@@ -467,3 +467,81 @@ export function getAllCachedPlayers(): SquadPlayer[] {
   _allCachedPlayersMemCache = all.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   return _allCachedPlayersMemCache;
 }
+
+/**
+ * Background pre-fetches squads for a list of teams so their players are
+ * immediately available in goal / MOTM / assist autocomplete without the
+ * user having to manually open each team's page first.
+ *
+ * - Skips teams already cached and still within TTL (instant, no network call).
+ * - Staggered 150 ms between each real fetch to avoid hammering the server.
+ * - Completely silent: all errors are swallowed.
+ * - Each successful fetch writes to localStorage so `getAllCachedPlayers()`
+ *   picks up the new players immediately on the next call.
+ *
+ * @param teams  Array of { id, name } objects (id must be > 0).
+ */
+export async function prefetchLeagueSquadsInBackground(
+  teams: Array<{ id: number; name: string }>,
+): Promise<void> {
+  const DELAY_MS = 150;
+  for (const team of teams) {
+    if (team.id <= 0) continue;
+    // Skip if we already have a fresh (non-expired) entry in localStorage
+    if (readLocalCache(team.id, team.name) !== null) continue;
+    try {
+      const outcome = await readDbSquad(team.id);
+      if (outcome.status === "ok") {
+        writeLocalCache(team.id, team.name, outcome.data);
+      }
+    } catch {
+      // Non-fatal — a missing squad never breaks the UI
+    }
+    // Only stagger after an actual network call
+    await new Promise<void>((resolve) => setTimeout(resolve, DELAY_MS));
+  }
+}
+
+const GLOBAL_PREFETCH_KEY = "fc-squad-global-prefetch-v1";
+const GLOBAL_PREFETCH_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+/**
+ * Trigger a server-side bulk prefetch of all provided team IDs.
+ * The server checks the DB for each team and only calls API Football for
+ * stale/missing ones, then saves results to the shared DB so ALL users benefit.
+ *
+ * Guarded by a localStorage key so it fires at most once per 7 days per browser.
+ */
+export async function triggerGlobalSquadPrefetch(
+  teamIds: number[],
+): Promise<void> {
+  if (teamIds.length === 0) return;
+
+  // Check if already triggered recently
+  try {
+    const raw = localStorage.getItem(GLOBAL_PREFETCH_KEY);
+    if (raw) {
+      const { triggeredAt } = JSON.parse(raw) as { triggeredAt: number };
+      if (Date.now() - triggeredAt < GLOBAL_PREFETCH_TTL_MS) return;
+    }
+  } catch {
+    // ignore parse errors
+  }
+
+  try {
+    const res = await fetch("/api/squad/prefetch-all", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teamIds }),
+    });
+    // 202 = accepted, 204 = no API key configured (skip silently)
+    if (res.status === 202 || res.status === 204) {
+      localStorage.setItem(
+        GLOBAL_PREFETCH_KEY,
+        JSON.stringify({ triggeredAt: Date.now() }),
+      );
+    }
+  } catch {
+    // network error — will retry on next session
+  }
+}

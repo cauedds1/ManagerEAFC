@@ -117,10 +117,10 @@ export const DOMESTIC_LEAGUES: LeagueInfo[] = [
 // ID 14 (CONMEBOL Sudamericana) is intentionally EXCLUDED — returns European U19 youth
 // teams (bad data confirmed across season 2024 and 2025).
 export const INTERNATIONAL_LEAGUES: LeagueInfo[] = [
-  { id: 2,   name: "UEFA Champions League",    country: "Europa",         flag: "🏆", type: "international", logo: leaguelogo(2) },
-  { id: 3,   name: "UEFA Europa League",       country: "Europa",         flag: "🥈", type: "international", logo: leaguelogo(3) },
-  { id: 848, name: "UEFA Conference League",   country: "Europa",         flag: "🥉", type: "international", logo: leaguelogo(848) },
-  { id: 13,  name: "CONMEBOL Libertadores",    country: "America do Sul", flag: "🌎", type: "international", logo: leaguelogo(13) },
+  { id: 2,   name: "UEFA Champions League",    displayName: "Champions League",  country: "Europa",         flag: "🏆", type: "international", logo: leaguelogo(2) },
+  { id: 3,   name: "UEFA Europa League",       displayName: "Europa League",     country: "Europa",         flag: "🥈", type: "international", logo: leaguelogo(3) },
+  { id: 848, name: "UEFA Conference League",   displayName: "Conference League", country: "Europa",         flag: "🥉", type: "international", logo: leaguelogo(848) },
+  { id: 13,  name: "CONMEBOL Libertadores",    displayName: "Libertadores",      country: "America do Sul", flag: "🌎", type: "international", logo: leaguelogo(13) },
 ];
 
 export const DOMESTIC_CUPS: LeagueInfo[] = [
@@ -176,8 +176,14 @@ function getByNameMap(): Map<string, LeagueInfo> {
   if (_byNameMap) return _byNameMap;
   _byNameMap = new Map<string, LeagueInfo>();
   for (const l of ALL_COMPETITIONS) {
-    _byNameMap.set(l.name.toLowerCase(), l);
-    if (l.displayName) _byNameMap.set(l.displayName.toLowerCase(), l);
+    // First-wins: earlier entries (e.g. English Premier League id:39) are not
+    // overwritten by later duplicate names (e.g. Ukrainian Premier League id:333)
+    const nameKey = l.name.toLowerCase();
+    if (!_byNameMap.has(nameKey)) _byNameMap.set(nameKey, l);
+    if (l.displayName) {
+      const displayKey = l.displayName.toLowerCase();
+      if (!_byNameMap.has(displayKey)) _byNameMap.set(displayKey, l);
+    }
   }
   return _byNameMap;
 }

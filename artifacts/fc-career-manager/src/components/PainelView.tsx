@@ -1,5 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { CompetitionsCard } from "./CompetitionsCard";
+import type { CompetitionStanding } from "@/lib/competitionStandingsStorage";
+import { getCompetitionStandings } from "@/lib/competitionStandingsStorage";
+import { matchTournamentToCompetition } from "@/lib/competitionMatchEngine";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { type LeaguePosition } from "@/lib/leagueStorage";
@@ -147,11 +150,17 @@ function TopPerformers({
   allPlayers,
   type,
   matchCount,
+  filteredMatches,
+  compName,
 }: {
   seasonId: string;
   allPlayers: SquadPlayer[];
   type: "goals" | "assists";
   matchCount: number;
+  /** When set, compute rankings from these matches instead of season-wide stats. */
+  filteredMatches?: MatchRecord[];
+  /** Competition name shown as subtitle (only when filteredMatches is set). */
+  compName?: string;
 }) {
   const playerMap = useMemo(
     () => new Map(allPlayers.map((p) => [p.id, p])),
@@ -159,17 +168,51 @@ function TopPerformers({
   );
 
   const ranked = useMemo(() => {
+    // ── Per-competition mode: compute from match records ──────────────
+    if (filteredMatches !== undefined) {
+      const counts = new Map<number, number>();
+      if (type === "goals") {
+        for (const m of filteredMatches) {
+          for (const [pIdStr, stats] of Object.entries(m.playerStats)) {
+            const g = stats.goals?.length ?? 0;
+            if (g > 0) {
+              const pid = Number(pIdStr);
+              counts.set(pid, (counts.get(pid) ?? 0) + g);
+            }
+          }
+        }
+      } else {
+        // assists: scan every scorer's goal list for assistPlayerId
+        for (const m of filteredMatches) {
+          for (const stats of Object.values(m.playerStats)) {
+            for (const goal of stats.goals ?? []) {
+              if (goal.assistPlayerId) {
+                counts.set(goal.assistPlayerId, (counts.get(goal.assistPlayerId) ?? 0) + 1);
+              }
+            }
+          }
+        }
+      }
+      return [...counts.entries()]
+        .filter(([, c]) => c > 0)
+        .sort(([, a], [, b]) => b - a)
+        .slice(0, 3)
+        .map(([id, count]) => ({ count, player: playerMap.get(id) ?? null }))
+        .filter((r) => r.player !== null);
+    }
+
+    // ── Season-wide mode: use aggregated stats ────────────────────────
     const allStats = getAllPlayerStats(seasonId);
     return Object.entries(allStats)
       .filter(([, s]) => s[type] > 0)
       .sort(([, a], [, b]) => b[type] - a[type])
       .slice(0, 3)
       .map(([key, s]) => ({
-        stats: s,
+        count: s[type] as number,
         player: playerMap.get(s.playerId ?? Number(key)) ?? null,
       }))
       .filter((r) => r.player !== null);
-  }, [seasonId, playerMap, type, matchCount]);
+  }, [seasonId, playerMap, type, matchCount, filteredMatches]);
 
   const [lang] = useLang();
   const t = PAINEL[lang];
@@ -179,7 +222,12 @@ function TopPerformers({
 
   return (
     <div className="glass rounded-2xl p-5 flex flex-col gap-3">
-      <SectionTitle>{label}</SectionTitle>
+      <div className="flex flex-col gap-0.5">
+        <SectionTitle>{label}</SectionTitle>
+        {compName && (
+          <p className="text-white/25 text-[10px] -mt-2 mb-1 truncate">{compName}</p>
+        )}
+      </div>
       {ranked.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-5 gap-2 text-center">
           <svg
@@ -205,7 +253,7 @@ function TopPerformers({
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {ranked.map(({ stats, player }, idx) => {
+          {ranked.map(({ count, player }, idx) => {
             if (!player) return null;
             const pos = POS_STYLE[player.positionPtBr] ?? POS_STYLE.MID;
             const medals = ["🥇", "🥈", "🥉"];
@@ -223,7 +271,7 @@ function TopPerformers({
                   </span>
                 </div>
                 <div className="text-right flex-shrink-0">
-                  <span className="text-white font-black text-lg tabular-nums">{stats[type]}</span>
+                  <span className="text-white font-black text-lg tabular-nums">{count}</span>
                   <p className="text-white/35 text-xs">{statLabel}</p>
                 </div>
               </div>
@@ -496,6 +544,25 @@ export function PainelView({
   const [lang] = useLang();
   const t = PAINEL[lang];
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
+  const [currentCarouselComp, setCurrentCarouselComp] = useState<CompetitionStanding | null>(null);
+
+  const handleCarouselCompChange = useCallback((comp: CompetitionStanding | null) => {
+    setCurrentCarouselComp(comp);
+  }, []);
+
+  // Filter matches to only those belonging to the currently visible competition
+  const compFilteredMatches = useMemo<MatchRecord[] | undefined>(() => {
+    if (!currentCarouselComp) return undefined;
+    if (currentCarouselComp.type === "domestic_league") {
+      return matches.filter((m) => m.tournament === currentCarouselComp.name);
+    }
+    // For cups / european: use the engine's fuzzy matcher
+    const standings = getCompetitionStandings(seasonId);
+    return matches.filter((m) => {
+      const matched = matchTournamentToCompetition(m.tournament, standings);
+      return matched?.id === currentCarouselComp.id;
+    });
+  }, [matches, currentCarouselComp, seasonId]);
   const quickStats = [
     {
       label: t.statMatches,
@@ -609,9 +676,24 @@ export function PainelView({
           isReadOnly={isReadOnly}
           externalLeaguePosition={externalLeaguePosition}
           matches={matches}
+          onCurrentStandingChange={handleCarouselCompChange}
         />
-        <TopPerformers seasonId={seasonId} allPlayers={allPlayers} type="goals" matchCount={matches.length} />
-        <TopPerformers seasonId={seasonId} allPlayers={allPlayers} type="assists" matchCount={matches.length} />
+        <TopPerformers
+          seasonId={seasonId}
+          allPlayers={allPlayers}
+          type="goals"
+          matchCount={matches.length}
+          filteredMatches={compFilteredMatches}
+          compName={currentCarouselComp?.name}
+        />
+        <TopPerformers
+          seasonId={seasonId}
+          allPlayers={allPlayers}
+          type="assists"
+          matchCount={matches.length}
+          filteredMatches={compFilteredMatches}
+          compName={currentCarouselComp?.name}
+        />
       </div>
 
       <MessagesSection />

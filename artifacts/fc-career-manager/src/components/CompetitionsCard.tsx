@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { LeaguePosition } from "@/lib/leagueStorage";
 import { getLeaguePosition } from "@/lib/leagueStorage";
 import {
@@ -16,6 +16,7 @@ import {
   isDomesticLeagueCompetition,
   ALL_COMPETITIONS,
 } from "@/lib/footballApiMap";
+import { computeGoalsForCompetition } from "@/lib/competitionMatchEngine";
 import type { MatchRecord } from "@/types/match";
 
 // ── Props ────────────────────────────────────────────────────────────────────
@@ -27,6 +28,8 @@ export interface CompetitionsCardProps {
   isReadOnly?: boolean;
   externalLeaguePosition?: LeaguePosition | null;
   matches?: MatchRecord[];
+  /** Fires whenever the visible competition slide changes. */
+  onCurrentStandingChange?: (comp: CompetitionStanding | null) => void;
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
@@ -172,7 +175,12 @@ function LeagueContent({ s, autoGoals }: { s: CompetitionStanding; autoGoals: Au
 
 // ── Slide: cup / european ────────────────────────────────────────────────────
 
-function CupContent({ s }: { s: CompetitionStanding }) {
+interface CupGoals {
+  goalsFor: number;
+  goalsAgainst: number;
+}
+
+function CupContent({ s, goals }: { s: CompetitionStanding; goals?: CupGoals | null }) {
   const isElim = s.eliminated === true;
   const isChampion = s.phase === "Campeão 🏆";
   const inGroups = s.phase === "Fase de Grupos";
@@ -180,6 +188,10 @@ function CupContent({ s }: { s: CompetitionStanding }) {
     inGroups &&
     s.type === "european" &&
     (s.groupWins != null || s.groupDraws != null || s.groupLosses != null);
+
+  const gf = goals?.goalsFor ?? 0;
+  const ga = goals?.goalsAgainst ?? 0;
+  const diff = gf - ga;
 
   return (
     <div className="flex flex-col gap-2 mt-1">
@@ -220,6 +232,25 @@ function CupContent({ s }: { s: CompetitionStanding }) {
           <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{s.groupLosses ?? 0}D</span>
           <span className="text-white/15 text-xs">·</span>
           <span className="text-xs font-black text-white tabular-nums">{s.groupPoints ?? 0} pts</span>
+        </div>
+      )}
+      {goals != null && (
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs tabular-nums">
+            <span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{gf}</span>
+            <span style={{ color: "rgba(255,255,255,0.25)" }}> GM</span>
+          </span>
+          <span className="text-xs tabular-nums">
+            <span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{ga}</span>
+            <span style={{ color: "rgba(255,255,255,0.25)" }}> GS</span>
+          </span>
+          <span className="text-white/15 text-xs">·</span>
+          <span
+            className="text-xs font-semibold tabular-nums"
+            style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}
+          >
+            {diff > 0 ? "+" : ""}{diff} SG
+          </span>
         </div>
       )}
     </div>
@@ -491,6 +522,7 @@ export function CompetitionsCard({
   isReadOnly,
   externalLeaguePosition,
   matches = [],
+  onCurrentStandingChange,
 }: CompetitionsCardProps) {
   // ── Initialize standings ──────────────────────────────────────────────
   const [standings, setStandings] = useState<CompetitionStanding[]>(() => {
@@ -566,9 +598,26 @@ export function CompetitionsCard({
     };
   }, [matches, standings]);
 
+  // ── Goals for all competitions (computed live from match log) ──────────
+  const allCompGoals = useMemo<Record<string, CupGoals>>(() => {
+    if (matches.length === 0) return {};
+    const result: Record<string, CupGoals> = {};
+    for (const s of standings) {
+      if (s.type === "domestic_league") continue; // league uses autoGoals above
+      const g = computeGoalsForCompetition(s, matches, standings);
+      if (g) result[s.id] = { goalsFor: g.goalsFor, goalsAgainst: g.goalsAgainst };
+    }
+    return result;
+  }, [matches, standings]);
+
   // ── Safe index ────────────────────────────────────────────────────────
   const safeIdx = Math.min(currentIndex, Math.max(0, standings.length - 1));
   const current = standings[safeIdx] ?? null;
+
+  // ── Notify parent of active competition (synchronous, before paint) ───
+  useLayoutEffect(() => {
+    onCurrentStandingChange?.(current);
+  }, [current, onCurrentStandingChange]);
 
   // ── Navigation ────────────────────────────────────────────────────────
   const goTo = (idx: number) => { setCurrentIndex(idx); startTimer(); };
@@ -767,7 +816,7 @@ export function CompetitionsCard({
           {current.type === "domestic_league" ? (
             <LeagueContent s={current} autoGoals={autoGoals} />
           ) : (
-            <CupContent s={current} />
+            <CupContent s={current} goals={allCompGoals[current.id] ?? null} />
           )}
         </div>
       )}

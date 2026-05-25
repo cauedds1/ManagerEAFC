@@ -12,11 +12,15 @@ import {
   consolidateSquadForNewSeason,
   applyConsolidatedSquadToCache,
   getAllCachedPlayers,
+  prefetchLeagueSquadsInBackground,
+  triggerGlobalSquadPrefetch,
   type SquadResult,
   type SquadPlayer,
   PT_BR_TO_POSITION,
   migratePositionOverride,
 } from "@/lib/squadCache";
+import { getCachedClubList } from "@/lib/clubListCache";
+import { STATIC_CLUBS } from "@/lib/staticClubList";
 import { getAllPlayerOverrides, setPlayerOverride, deletePlayerStats, deletePlayerOverride } from "@/lib/playerStatsStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { getTransfers, addTransfer, updateTransfer, removeTransfer, saveTransfers, maybeEmitReturningCriaForTransfer } from "@/lib/transferStorage";
@@ -36,8 +40,9 @@ import type { MatchRecord } from "@/types/match";
 import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { getLeaguePosition, setLeaguePosition, type LeaguePosition } from "@/lib/leagueStorage";
-import { DOMESTIC_LEAGUES } from "@/lib/footballApiMap";
-import { getCompetitionStandings } from "@/lib/competitionStandingsStorage";
+import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES } from "@/lib/footballApiMap";
+import { getCompetitionStandings, setCompetitionStandings } from "@/lib/competitionStandingsStorage";
+import { processMatchForCompetitions, recalculateAllCompetitionGoals } from "@/lib/competitionMatchEngine";
 import { InitialContextBanner } from "./InitialContextBanner";
 import { runAutoNews, runRumorNews, runPromotionRelegationNews, runSeasonEndRecording, leagueTierLevel } from "@/lib/autoNewsService";
 import { getAutoNewsEnabled } from "@/lib/autoNewsPreference";
@@ -519,6 +524,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const [bgGenLabel, setBgGenLabel] = useState("");
   const bgGenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backfillDoneRef = useRef(false);
+  const squadPrefetchDoneRef = useRef(false);
   const [aiUsageToday, setAiUsageToday] = useState<number | undefined>(undefined);
   const [aiUsageLimit, setAiUsageLimit] = useState<number | undefined>(undefined);
 
@@ -1258,6 +1264,49 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     }
   }, [dbSynced, seasons, allTimeCareerPlayers, activeSeasonId]);
 
+  // Pre-fetch all league team squads in background so players are always available
+  // in match registration autocomplete (goal scorer, MOTM, assists) without needing
+  // to manually open each opposing team first.
+  useEffect(() => {
+    if (!dbSynced || squadPrefetchDoneRef.current) return;
+    squadPrefetchDoneRef.current = true;
+
+    const allLeagues = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
+    const leagueName = career.clubLeague;
+    if (!leagueName) return;
+
+    const league = allLeagues.find(
+      (l) => l.name === leagueName || (l as { displayName?: string }).displayName === leagueName,
+    );
+    if (!league) return;
+
+    // Prefer the full club list if already cached; fall back to static list
+    const cached = getCachedClubList();
+    let teams: Array<{ id: number; name: string }>;
+    if (cached && cached.length > 0) {
+      teams = cached
+        .filter((c) => c.leagueId === league.id && c.id > 0)
+        .map((c) => ({ id: c.id, name: c.name }));
+    } else {
+      teams = STATIC_CLUBS
+        .filter(
+          (c) =>
+            c.league === league.name ||
+            c.league === ((league as { displayName?: string }).displayName ?? ""),
+        )
+        .map((c) => ({ id: c.id, name: c.name }));
+    }
+
+    if (teams.length === 0) return;
+    void prefetchLeagueSquadsInBackground(teams);
+
+    // Also trigger a server-side bulk prefetch for ALL known clubs so the shared
+    // DB is populated for every user. The server skips teams already fresh in the DB.
+    // Guarded by a 7-day localStorage key so it fires at most once per week per browser.
+    const allTeamIds = STATIC_CLUBS.filter((c) => c.id > 0).map((c) => c.id);
+    void triggerGlobalSquadPrefetch(allTeamIds);
+  }, [dbSynced]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // For the elenco (squad) display in historical (read-only) seasons, include former
   // players who were NOT sold/loaned out in that specific season — they were still
   // squad members during that season.
@@ -1687,6 +1736,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         setLeaguePosition(activeSeasonId, newPos);
         setLeaguePositionState(newPos);
       }
+
+      // Recalculate all competition goals/group-stats after any match edit
+      const _allStandings = getCompetitionStandings(activeSeasonId);
+      if (_allStandings.length > 0) {
+        setCompetitionStandings(activeSeasonId, recalculateAllCompetitionGoals(updated, _allStandings));
+      }
+
       return updated;
     });
   }, [activeSeasonId]);
@@ -1708,6 +1764,38 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
     if (match.tablePositionBefore != null) {
       computeAndSaveLeaguePosition(match.tablePositionBefore, updatedMatches);
+    }
+
+    // Auto-update competition standings (phase, elimination, goals) from match result
+    {
+      const currentStandings = getCompetitionStandings(activeSeasonId);
+      if (currentStandings.length > 0) {
+        const newStandings = processMatchForCompetitions(match, updatedMatches, currentStandings);
+        if (newStandings) setCompetitionStandings(activeSeasonId, newStandings);
+      }
+    }
+
+    // Background-prefetch the opponent's squad so their players are always
+    // available in future match registrations (goal scorer, MOTM, assist)
+    // without the user needing to open that team manually.
+    if (match.opponent) {
+      const cachedClubs = getCachedClubList();
+      let opponentTeamId = 0;
+      if (cachedClubs && cachedClubs.length > 0) {
+        const found = cachedClubs.find(
+          (c) => c.name.toLowerCase() === match.opponent.toLowerCase(),
+        );
+        if (found && found.id > 0) opponentTeamId = found.id;
+      }
+      if (!opponentTeamId) {
+        const found = STATIC_CLUBS.find(
+          (c) => c.name.toLowerCase() === match.opponent.toLowerCase(),
+        );
+        if (found && found.id > 0) opponentTeamId = found.id;
+      }
+      if (opponentTeamId > 0) {
+        void prefetchLeagueSquadsInBackground([{ id: opponentTeamId, name: match.opponent }]);
+      }
     }
 
     const seasonLabel = seasons.find((s) => s.id === activeSeasonId)?.label ?? activeSeasonLabel;

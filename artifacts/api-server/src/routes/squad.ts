@@ -232,6 +232,53 @@ router.post("/squad/:teamId/fetch", async (req, res) => {
   }
 });
 
+// POST /squad/prefetch-all
+// Accepts { teamIds: number[] } and background-fetches any teams that are stale/missing
+// in the DB. Responds immediately with 202 so the client doesn't wait.
+// Because the DB is shared across all users, this only needs to run once per 7 days
+// for everyone to benefit.
+router.post("/squad/prefetch-all", async (req, res) => {
+  try {
+    const { teamIds } = req.body as { teamIds?: unknown };
+    if (!Array.isArray(teamIds) || teamIds.length === 0) {
+      return res.status(400).json({ error: "teamIds array required" });
+    }
+    const ids = (teamIds as unknown[]).filter(
+      (id): id is number => typeof id === "number" && id > 0,
+    );
+    if (ids.length === 0) return res.status(400).json({ error: "No valid teamIds" });
+    if (!process.env.API_FOOTBALL_KEY) return res.status(204).end();
+
+    // Respond immediately — work happens in background
+    res.status(202).json({ queued: ids.length });
+    void (async () => {
+      const DELAY_MS = 300; // ~3 req/sec, well within API-Football rate limits
+      for (const teamId of ids) {
+        try {
+          // Check if DB already has a fresh squad for this team
+          const rows = await db
+            .select({ cachedAt: squadPlayersTable.cachedAt })
+            .from(squadPlayersTable)
+            .where(eq(squadPlayersTable.teamId, teamId))
+            .limit(1);
+          const cachedAt = rows.length > 0 ? Number(rows[0].cachedAt) : 0;
+          if (Date.now() - cachedAt < SQUAD_TTL_MS) continue; // already fresh — skip
+
+          await buildAndSaveSquad(teamId);
+          // Only delay after an actual API call
+          await new Promise<void>((r) => setTimeout(r, DELAY_MS));
+        } catch {
+          // Ignore individual team failures — continue with the rest
+        }
+      }
+    })();
+    return;
+  } catch (err) {
+    console.error("POST /squad/prefetch-all error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.put("/squad/:teamId", async (req, res) => {
   try {
     const teamId = parseInt(req.params.teamId ?? "", 10);
