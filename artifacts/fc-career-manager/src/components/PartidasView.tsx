@@ -774,6 +774,9 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
+  const [compFilter, setCompFilter] = useState<string | null>(null);
+  const [showCompDropdown, setShowCompDropdown] = useState(false);
+  const compDropdownRef = useRef<HTMLDivElement>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<MatchRecord | null>(null);
   const [hasDraft, setHasDraft] = useState(() => hasSavedDraft(careerId, seasonId));
@@ -803,6 +806,27 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
   useEffect(() => {
     try { localStorage.setItem(VIEW_MODE_KEY, viewMode); } catch { /* noop */ }
   }, [viewMode]);
+
+  // Unique competitions sorted by match count
+  const availableComps = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of matches) {
+      if (m.tournament) counts.set(m.tournament, (counts.get(m.tournament) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  }, [matches]);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    if (!showCompDropdown) return;
+    const handler = (e: MouseEvent) => {
+      if (compDropdownRef.current && !compDropdownRef.current.contains(e.target as Node)) {
+        setShowCompDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [showCompDropdown]);
 
   const handleModalClose = () => {
     setModalOpen(false);
@@ -854,19 +878,22 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
     );
   }
 
-  const wins   = matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "vitoria").length;
-  const draws  = matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "empate").length;
-  const losses = matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "derrota").length;
-  const goalsFor     = matches.reduce((s, m) => s + m.myScore, 0);
-  const goalsAgainst = matches.reduce((s, m) => s + m.opponentScore, 0);
+  // Matches scoped to the selected competition (or all)
+  const compMatches = compFilter ? matches.filter((m) => m.tournament === compFilter) : matches;
+
+  const wins   = compMatches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "vitoria").length;
+  const draws  = compMatches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "empate").length;
+  const losses = compMatches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === "derrota").length;
+  const goalsFor     = compMatches.reduce((s, m) => s + m.myScore, 0);
+  const goalsAgainst = compMatches.reduce((s, m) => s + m.opponentScore, 0);
 
   const isFavoritesFilter = filter === "favoritos";
 
   const filtered = isFavoritesFilter
     ? favoriteMatches
     : filter === "todos"
-      ? matches
-      : matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === filter);
+      ? compMatches
+      : compMatches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === filter);
 
   const sorted = [...filtered].sort((a, b) => b.createdAt - a.createdAt);
 
@@ -963,12 +990,79 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
       {(matches.length > 0 || isFavoritesFilter) && (
         <>
           {!isFavoritesFilter && (
-            <div className="flex gap-2 flex-wrap">
+            <div className="flex gap-2 flex-wrap items-stretch">
               <StatCard label={t.statWins}         value={wins}          color={RESULT_STYLE.vitoria.color} />
               <StatCard label={t.statDraws}        value={draws}         color={RESULT_STYLE.empate.color} />
               <StatCard label={t.statLosses}       value={losses}        color={RESULT_STYLE.derrota.color} />
               <StatCard label={t.statGoalsFor}     value={goalsFor} />
               <StatCard label={t.statGoalsAgainst} value={goalsAgainst} />
+
+              {/* Competition filter — only shown when there are ≥2 distinct tournaments */}
+              {availableComps.length >= 2 && (
+                <div ref={compDropdownRef} className="relative glass rounded-2xl p-4 flex flex-col gap-1 min-w-[120px]" style={{ flex: "0 0 auto" }}>
+                  <span className="text-white/40 text-xs font-medium uppercase tracking-wider">Competição</span>
+                  <button
+                    onClick={() => setShowCompDropdown((v) => !v)}
+                    className="flex items-center gap-1.5 text-left"
+                  >
+                    <span
+                      className="text-sm font-black truncate max-w-[120px]"
+                      style={{ color: compFilter ? "var(--club-primary)" : "white" }}
+                    >
+                      {compFilter ?? "Todas"}
+                    </span>
+                    <svg
+                      className="w-3.5 h-3.5 flex-shrink-0 transition-transform duration-150"
+                      style={{
+                        color: "rgba(255,255,255,0.35)",
+                        transform: showCompDropdown ? "rotate(180deg)" : "none",
+                      }}
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {showCompDropdown && (
+                    <div
+                      className="absolute right-0 top-full mt-1.5 z-30 rounded-2xl overflow-hidden shadow-2xl min-w-[180px]"
+                      style={{ background: "rgba(12,12,18,0.97)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(20px)" }}
+                    >
+                      <button
+                        onClick={() => { setCompFilter(null); setShowCompDropdown(false); }}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-left transition-colors hover:bg-white/5"
+                        style={{ color: !compFilter ? "var(--club-primary)" : "rgba(255,255,255,0.7)", fontWeight: !compFilter ? 700 : 400 }}
+                      >
+                        Todas
+                        {!compFilter && (
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </button>
+                      {availableComps.map((comp) => (
+                        <button
+                          key={comp}
+                          onClick={() => { setCompFilter(comp); setShowCompDropdown(false); }}
+                          className="w-full flex items-center justify-between px-4 py-2.5 text-sm text-left transition-colors hover:bg-white/5"
+                          style={{
+                            color: compFilter === comp ? "var(--club-primary)" : "rgba(255,255,255,0.7)",
+                            fontWeight: compFilter === comp ? 700 : 400,
+                            borderTop: "1px solid rgba(255,255,255,0.05)",
+                          }}
+                        >
+                          <span className="truncate pr-2">{comp}</span>
+                          {compFilter === comp && (
+                            <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -997,7 +1091,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
                       : "rgba(255,255,255,0.35)",
                   }}
                 >
-                  {filterLabel} {f !== "todos" && `(${matches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === f).length})`}
+                  {filterLabel} {f !== "todos" && `(${compMatches.filter((m) => getMatchResult(m.myScore, m.opponentScore) === f).length})`}
                 </button>
               );
             })}
