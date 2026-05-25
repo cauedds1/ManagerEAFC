@@ -204,9 +204,9 @@ router.post("/scan-stats", async (req, res) => {
         { key: "foulsCommitted",     hint: "Faltas cometidas / Fouls Committed / Begangene Fouls" },
         { key: "ballRecoveries",     hint: "Posses de bola ganhas / Balls Won / Gewonnene Bälle" },
         { key: "ballLosses",         hint: "Perdas de posse de bola / Ball Lost / Ballverluste" },
-        { key: "minutesPlayed",      hint: "Minutos jogados / Minutes Played / Gespielte Minuten — take LEFT number" },
-        { key: "distanceDribbled",   hint: "Distância percorrida (km) / Distance Covered / Gelaufene Strecke — take LEFT decimal, e.g. 10,5 → 10.5" },
-        { skip:   "Distância corrida / Sprint Distance — NOT in field list, skip" },
+        { key: "minutesPlayed",      hint: "Minutos jogados x média do time / Minutes Played vs team avg — label contains 'x média do time'. Both values are SIMILAR (e.g. 71 | 70, or 45 | 68). Take the LEFT value (the player's actual minutes). Integer." },
+        { key: "distanceDribbled",   hint: "Distância percorrida x média do time (km) / Distance Covered vs avg — label contains 'x média do time'. Both values are SIMILAR decimals (e.g. 8,8 | 8,7). Take the LEFT decimal. Comma = decimal point: 8,8 → 8.8" },
+        { skip:   "Distância corrida x média do time / Sprint Distance vs avg — NOT in field list, skip" },
       ],
       finalizacoes: [
         { key: "goalsNoPenalty",     hint: "Gols (sem pênalti) / Goals excl. Pen / Tore o. Elfm." },
@@ -325,13 +325,22 @@ A player value of 0 (zero) is completely normal and MUST be output as 0.
 When you see "LABEL   0   [nonzero]", the player's value IS 0 — output 0.
 You are FORBIDDEN from "upgrading" a 0 to the team's non-zero value.
 
-Confirmed real-world examples of this layout:
-  "Finalizações    0    1"    → {"key":"shots","value":0}        // player had 0 shots
-  "Precisão fin.   0  100"   → {"key":"shotsOnTargetPct","value":0}  // 0%, NOT 100%
-  "Taxa divididas  0   12"   → {"key":"dividasTotalWonPct","value":0} // 0%, NOT 12%
-  "Passes         13  140"   → {"key":"passes","value":13}       // 13, NOT 140
-  "Dribles        11  107"   → {"key":"dribbles","value":11}     // 11, NOT 107
-  "Assistências    1    1"   → {"key":"assists","value":1}        // both 1, output 1
+Column layout examples (PVal = player's value, TVal = team's value):
+  "Finalizações    0    9"    → {"key":"shots","value":0}               // player had 0 shots; 9 is team total
+  "Precisão fin.  100   56"  → {"key":"shotsOnTargetPct","value":100}  // player LEFT=100; team RIGHT=56
+  "Assistências    0    1"   → {"key":"assists","value":0}              // player=0, team=1 → OUTPUT 0, not 1
+  "Passes        [PVal] [TVal]" → extract PVal (the LEFT number), ignore TVal
+  "Dribles       [PVal] [TVal]" → extract PVal (the LEFT number), ignore TVal
+
+PROPORTION CHECK — use as verification:
+  A single player's stats are typically much lower than the team total (1 player vs ~11).
+  Passes, dribbles, tackles: player value is usually a SMALL fraction of the team value.
+  Exception: percentages (%) — both columns show a % between 0 and 100.
+  If the value you extracted is EQUAL to the larger of the two numbers, you likely took the TEAM value — go back and take the LEFT (smaller) number instead.
+
+⚠️ DO NOT USE EXAMPLE NUMBERS AS DEFAULTS:
+  Only output numbers you can actually READ in the image.
+  If a value is blurry or unclear → OMIT that key entirely. Never guess or invent a number.
 
 If you cannot clearly see the LEFT (player) value for a row: OMIT that key.
 Do NOT substitute the team value as a stand-in.
@@ -356,8 +365,9 @@ RULE 3 — PERCENTAGES: Extract the raw number only. "74 %" → 74
 
 RULE 4 — DASHES: A dash "—" or "–" in a value cell means zero or no data → output 0.
 
-RULE 5 — NO HALLUCINATION: Only extract values clearly visible in the image.
-  If a row is cut off, blurry, or unreadable → omit that key. Do NOT guess.
+RULE 5 — NO HALLUCINATION: Only extract values CLEARLY VISIBLE in the image.
+  If a row is cut off, blurry, or unreadable → OMIT that key entirely. Do NOT guess.
+  NEVER use numbers from this prompt's instructions or examples as values — only what you see in the image.
 
 ══ POSITIONAL ROW MAP FOR TAB "${tabId}" ══
 Rows appear in a FIXED ORDER top-to-bottom. Use BOTH the row number AND the label hint:
