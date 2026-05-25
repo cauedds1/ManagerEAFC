@@ -3,6 +3,7 @@ import { db, clubsTable, squadPlayersTable, careersTable, seasonsTable, careerDa
 import { sql, eq, notInArray } from "drizzle-orm";
 import { mapPosition, AF_TO_FC26 } from "../lib/positions";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
+import { buildAndSaveSquad } from "./squad";
 
 const router = Router();
 
@@ -419,6 +420,100 @@ router.get("/admin/reenrich-positions", async (req, res) => {
     res.end();
   } catch (err) {
     console.error("GET /admin/reenrich-positions error:", err);
+    emit({ type: "error", message: "Erro interno no servidor." });
+    res.end();
+  }
+});
+
+// GET /admin/refresh-squads — SSE stream that force-refreshes all squads already in the DB
+// from API Football, ignoring TTL. Use after transfer windows to get updated rosters.
+// Only processes teams that are already in the DB — never creates new teams.
+router.get("/admin/refresh-squads", async (req, res) => {
+  const apiKey = process.env.API_FOOTBALL_KEY ?? "";
+  if (!apiKey) {
+    res.status(503).json({ error: "API_FOOTBALL_KEY not configured on server" });
+    return;
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  const emit = (data: object) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+    if (typeof (res as unknown as { flush?: () => void }).flush === "function") {
+      (res as unknown as { flush: () => void }).flush();
+    }
+  };
+
+  try {
+    // Get all distinct team IDs that are already in the DB — never touch unknown teams
+    const rows = await db
+      .selectDistinct({ teamId: squadPlayersTable.teamId })
+      .from(squadPlayersTable);
+
+    if (rows.length === 0) {
+      emit({ type: "error", message: "Nenhum elenco encontrado no banco. Execute 'Importar tudo' primeiro." });
+      res.end();
+      return;
+    }
+
+    const teamIds: number[] = rows.map((r: { teamId: number }) => r.teamId);
+    const total = teamIds.length;
+    emit({ type: "start", total, message: `Atualizando ${total} elencos via API Football...` });
+
+    let processed = 0;
+    let teamsUpdated = 0;
+    let playersUpdated = 0;
+
+    // Load club names from DB for progress display
+    const clubRows = await db
+      .select({ id: clubsTable.id, name: clubsTable.name })
+      .from(clubsTable);
+    const clubNameMap = new Map<number, string>(
+      clubRows.map((c: { id: number; name: string }): [number, string] => [c.id, c.name]),
+    );
+
+    for (const teamId of teamIds) {
+      const clubName = clubNameMap.get(teamId) ?? `Time #${teamId}`;
+      try {
+        const players = await buildAndSaveSquad(teamId);
+        if (players && players.length > 0) {
+          teamsUpdated++;
+          playersUpdated += players.length;
+        }
+      } catch { /* skip individual failures */ }
+
+      processed++;
+
+      if (processed % 10 === 0 || processed === total) {
+        emit({
+          type: "progress",
+          processed,
+          total,
+          teamsUpdated,
+          playersUpdated,
+          clubName,
+          message: `${processed}/${total} times · ${playersUpdated} jogadores atualizados`,
+        });
+      }
+
+      await sleep(300);
+    }
+
+    emit({
+      type: "done",
+      processed: total,
+      teamsUpdated,
+      playersUpdated,
+      message: `Concluído! ${teamsUpdated} elencos e ${playersUpdated} jogadores atualizados.`,
+    });
+
+    res.end();
+  } catch (err) {
+    console.error("GET /admin/refresh-squads error:", err);
     emit({ type: "error", message: "Erro interno no servidor." });
     res.end();
   }

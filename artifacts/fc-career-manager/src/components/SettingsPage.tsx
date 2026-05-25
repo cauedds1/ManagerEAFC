@@ -507,6 +507,13 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
   const reenrichEsRef                             = useRef<EventSource | null>(null);
   const reenrichFinishedRef                       = useRef(false);
 
+  /* ── Squad refresh SSE ── */
+  const [squadRefreshState, setSquadRefreshState]       = useState<SyncState>("idle");
+  const [squadRefreshProgress, setSquadRefreshProgress] = useState<{ processed: number; total: number; teamsUpdated: number; playersUpdated: number; clubName: string } | null>(null);
+  const [squadRefreshMsg, setSquadRefreshMsg]           = useState("");
+  const squadRefreshEsRef                               = useRef<EventSource | null>(null);
+  const squadRefreshFinishedRef                         = useRef(false);
+
   /* ── Portal photos ── */
   const [portalPhotos, setPortalPhotosState] = useState<PortalPhotos>({});
   const [draftUrls, setDraftUrls] = useState<Record<PortalSource, string>>({ tnt: "", espn: "", fanpage: "" });
@@ -525,6 +532,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
   useEffect(() => () => {
     esRef.current?.close();
     reenrichEsRef.current?.close();
+    squadRefreshEsRef.current?.close();
   }, []);
 
   useEffect(() => {
@@ -620,6 +628,24 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
       } catch { /* ignore */ }
     };
     es.onerror = () => { if (!reenrichFinishedRef.current) { setReenrichMsg(SETTINGS[lang].connectionLostSimple); setReenrichState("error"); } es.close(); };
+  };
+
+  const handleSquadRefresh = () => {
+    setSquadRefreshState("running"); setSquadRefreshMsg(SETTINGS[lang].connectingMsg); setSquadRefreshProgress(null); squadRefreshFinishedRef.current = false;
+    squadRefreshEsRef.current?.close();
+    const es = new EventSource("/api/admin/refresh-squads");
+    squadRefreshEsRef.current = es;
+    es.onmessage = (e) => {
+      try {
+        const ev = JSON.parse(e.data) as Record<string, unknown>;
+        const type = ev.type as string;
+        if (type === "start") setSquadRefreshMsg(String(ev.message ?? ""));
+        else if (type === "progress") setSquadRefreshProgress({ processed: Number(ev.processed ?? 0), total: Number(ev.total ?? 0), teamsUpdated: Number(ev.teamsUpdated ?? 0), playersUpdated: Number(ev.playersUpdated ?? 0), clubName: String(ev.clubName ?? "") });
+        else if (type === "done") { squadRefreshFinishedRef.current = true; setSquadRefreshMsg(String(ev.message ?? t.doneExclaim)); setSquadRefreshState("done"); setSquadRefreshProgress(null); es.close(); }
+        else if (type === "error") { squadRefreshFinishedRef.current = true; setSquadRefreshMsg(String(ev.message ?? t.errorFallback)); setSquadRefreshState("error"); es.close(); }
+      } catch { /* ignore */ }
+    };
+    es.onerror = () => { if (!squadRefreshFinishedRef.current) { setSquadRefreshMsg(SETTINGS[lang].connectionLostSimple); setSquadRefreshState("error"); } es.close(); };
   };
 
   const uploadToR2 = async (file: File, folder: string): Promise<string | null> => {
@@ -840,6 +866,50 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
           </div>
         )}
         <StatusMsg state={reenrichState} msg={(reenrichState === "done" || reenrichState === "error") ? reenrichMsg : ""} />
+      </SectionCard>
+
+      {/* Squad refresh */}
+      <SectionCard
+        title={t.squadRefreshTitle}
+        subtitle={t.squadRefreshSubtitle}
+      >
+        <div className="flex flex-wrap gap-3 items-start">
+          <button
+            onClick={handleSquadRefresh}
+            disabled={squadRefreshState === "running"}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02] active:scale-[0.98]"
+            style={{
+              background: squadRefreshState === "done" ? "rgba(16,185,129,0.12)" : "rgba(var(--club-primary-rgb),0.12)",
+              border: `1px solid ${squadRefreshState === "done" ? "rgba(16,185,129,0.3)" : "rgba(var(--club-primary-rgb),0.25)"}`,
+              color: squadRefreshState === "done" ? "#34d399" : "var(--club-primary)",
+            }}
+          >
+            {squadRefreshState === "running" ? (
+              <><div className="w-4 h-4 border-2 border-current/20 border-t-current rounded-full animate-spin" /> {t.squadRefreshing}</>
+            ) : squadRefreshState === "done" ? (
+              <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg> {t.squadRefreshDone}</>
+            ) : (
+              <><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg> {t.squadRefreshBtn}</>
+            )}
+          </button>
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold self-center" style={{ background: "rgba(var(--club-primary-rgb),0.12)", color: "var(--club-primary)" }}>ADMIN</span>
+        </div>
+
+        {squadRefreshState === "running" && (
+          <div className="mt-4 rounded-xl p-4 space-y-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+            <p className="text-white/60 text-xs">{squadRefreshMsg}</p>
+            {squadRefreshProgress && (
+              <>
+                <div className="w-full rounded-full overflow-hidden" style={{ height: 5, background: "rgba(255,255,255,0.08)" }}>
+                  <div className="h-full rounded-full transition-all duration-300" style={{ width: `${squadRefreshProgress.total > 0 ? Math.round((squadRefreshProgress.processed / squadRefreshProgress.total) * 100) : 0}%`, background: "var(--club-primary)" }} />
+                </div>
+                <p className="text-white/40 text-xs">{t.progressTeamsSquads.replace("{processed}", String(squadRefreshProgress.processed)).replace("{total}", String(squadRefreshProgress.total)).replace("{players}", squadRefreshProgress.playersUpdated.toLocaleString())}</p>
+                {squadRefreshProgress.clubName && <p className="text-white/25 text-xs truncate">↳ {squadRefreshProgress.clubName}</p>}
+              </>
+            )}
+          </div>
+        )}
+        <StatusMsg state={squadRefreshState} msg={(squadRefreshState === "done" || squadRefreshState === "error") ? squadRefreshMsg : ""} />
       </SectionCard>
 
       {/* Sync players + club list side by side */}

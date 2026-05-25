@@ -72,7 +72,7 @@ async function fetchApiFootballSquad(teamId: number, apiKey: string): Promise<Sq
   });
 }
 
-async function buildAndSaveSquad(teamId: number): Promise<SquadPlayerBody[] | null> {
+export async function buildAndSaveSquad(teamId: number): Promise<SquadPlayerBody[] | null> {
   const apiKey = process.env.API_FOOTBALL_KEY;
   if (!apiKey) return null;
 
