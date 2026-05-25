@@ -36,6 +36,7 @@ import type { MatchRecord } from "@/types/match";
 import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { getLeaguePosition, setLeaguePosition, type LeaguePosition } from "@/lib/leagueStorage";
+import { DOMESTIC_LEAGUES } from "@/lib/footballApiMap";
 import { InitialContextBanner } from "./InitialContextBanner";
 import { runAutoNews, runRumorNews, runPromotionRelegationNews, runSeasonEndRecording, leagueTierLevel } from "@/lib/autoNewsService";
 import { getAutoNewsEnabled } from "@/lib/autoNewsPreference";
@@ -255,6 +256,8 @@ function CoachAvatar({ career }: { career: Career }) {
     </div>
   );
 }
+
+const DASHBOARD_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => l.name));
 
 export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, initialTab, isDemo }: DashboardProps) {
   const [lang] = useLang();
@@ -1613,8 +1616,10 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     tablePosition: number,
     allMatches: MatchRecord[],
   ): LeaguePosition => {
+    // Only count domestic league matches — cups / international comps are excluded
+    const leagueOnly = allMatches.filter((m) => DASHBOARD_LEAGUE_NAMES.has(m.tournament));
     let wins = 0, draws = 0, losses = 0;
-    for (const m of allMatches) {
+    for (const m of leagueOnly) {
       if (m.penaltyShootout != null) {
         if (m.penaltyShootout.myScore > m.penaltyShootout.opponentScore) wins++;
         else losses++;
@@ -1644,8 +1649,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     setMatches((prev) => {
       const updated = prev.map((m) => m.id === match.id ? match : m);
       if (match.tablePositionBefore != null) {
+        const leagueOnly = updated.filter((m) => DASHBOARD_LEAGUE_NAMES.has(m.tournament));
         let wins = 0, draws = 0, losses = 0;
-        for (const m of updated) {
+        for (const m of leagueOnly) {
           if (m.penaltyShootout != null) {
             if (m.penaltyShootout.myScore > m.penaltyShootout.opponentScore) wins++;
             else losses++;

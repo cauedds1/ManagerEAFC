@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { getAllPlayerStats } from "@/lib/playerStatsStorage";
 import {
@@ -165,6 +165,8 @@ function LeagueCard({
   const [draft, setDraft] = useState<LeaguePosition>(
     data ?? { position: 1, totalTeams: 20, wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0 }
   );
+  // Prevents the externalValue sync effect from clobbering a manual save
+  const skipNextSyncRef = useRef(false);
 
   const autoGoals = useMemo(() => {
     if (!matches || matches.length === 0) return null;
@@ -178,6 +180,12 @@ function LeagueCard({
   }, [matches]);
 
   useEffect(() => {
+    // When the user just clicked "Salvar", skip this effect so we don't
+    // overwrite the freshly-saved data with the stale externalValue
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
     if (externalValue !== undefined && externalValue !== null) {
       setData(externalValue);
       setDraft((d) => editing ? d : externalValue);
@@ -188,6 +196,7 @@ function LeagueCard({
     const updated = { ...draft, points: draft.wins * 3 + draft.draws };
     setLeaguePosition(seasonId, updated);
     setData(updated);
+    skipNextSyncRef.current = true; // guard against the effect re-running on setEditing(false)
     setEditing(false);
   };
 
