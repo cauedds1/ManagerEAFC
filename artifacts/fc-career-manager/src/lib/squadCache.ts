@@ -444,7 +444,8 @@ export function applyConsolidatedSquadToCache(
 export function getAllCachedPlayers(): SquadPlayer[] {
   if (_allCachedPlayersMemCache !== null) return _allCachedPlayersMemCache;
 
-  const seen = new Set<number>();
+  const seenById = new Set<number>();
+  const seenByName = new Set<string>(); // nameKey(name):position — catches same player with different IDs across team caches
   const all: SquadPlayer[] = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -456,8 +457,10 @@ export function getAllCachedPlayers(): SquadPlayer[] {
       if (!Array.isArray(data.players)) continue;
       const players = reNormalizePlayers(data.players);
       for (const p of players) {
-        if (!seen.has(p.id)) {
-          seen.add(p.id);
+        const nk = `${nameKey(p.name)}:${p.position}`;
+        if (!seenById.has(p.id) && !seenByName.has(nk)) {
+          seenById.add(p.id);
+          seenByName.add(nk);
           all.push(p);
         }
       }
