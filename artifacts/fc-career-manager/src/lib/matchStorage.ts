@@ -107,6 +107,22 @@ export function getAllMatchesForCareer(careerId: string): MatchRecord[] {
   return all;
 }
 
+/**
+ * Populates the in-memory session store with matches for the given season IDs
+ * by reading from localStorage (no network).  Safe to call multiple times —
+ * seasons already in session are skipped.  This makes getAllMatchesForCareer()
+ * return complete cross-season data without requiring the user to navigate to
+ * the Seasons / Clube tab first.
+ */
+export function preloadMatchesIntoSession(seasonIds: string[]): void {
+  for (const id of seasonIds) {
+    const key = matchesKey(id);
+    if (sessionGet<MatchRecord[]>(key) !== null) continue; // already loaded
+    const fromLs = lsGet<MatchRecord[]>(key);
+    if (fromLs !== null) sessionSet(key, fromLs);
+  }
+}
+
 export function applyMatchToPlayerStats(
   seasonId: string,
   starterIds: number[],

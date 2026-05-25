@@ -31,7 +31,7 @@ import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObj
 import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
 import { calcSquadAvgOvr } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
-import { getMatches, updateMatch } from "@/lib/matchStorage";
+import { getMatches, updateMatch, preloadMatchesIntoSession } from "@/lib/matchStorage";
 import type { MatchRecord } from "@/types/match";
 import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
@@ -426,6 +426,15 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         await syncSeasonFromDb(initialSeasonId);
       }
       await hydrateInitialContext(career, initialSeasonId);
+
+      // Preload all remaining past seasons' matches from localStorage into the
+      // in-memory session store. This ensures getAllMatchesForCareer() returns
+      // complete cross-season data (H2H, player stats) immediately on startup,
+      // without requiring the user to navigate to the Seasons / Clube tab first.
+      // Reads only from localStorage — no network calls, synchronous and fast.
+      const alreadySynced = new Set([effectiveSeasonId, initialSeasonId]);
+      const pastSeasonIds = loaded.map((s) => s.id).filter((id) => !alreadySynced.has(id));
+      if (pastSeasonIds.length > 0) preloadMatchesIntoSession(pastSeasonIds);
 
       const loadedTransfers = getTransfers(effectiveSeasonId);
       const existingOverrides = getAllPlayerOverrides(career.id);
