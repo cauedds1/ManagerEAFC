@@ -58,11 +58,12 @@ const COMP_ALIASES: Record<string, string[]> = {
  *   "Champions League Fase de Grupos" → "Fase de Grupos"
  */
 export function extractPhase(tournament: string): string | null {
-  const t = tournament.toLowerCase();
+  const t = tournament.toLowerCase().trim();
 
   // Semi must be checked before final to avoid "semifinal" matching "final"
-  if (t.includes("semifinal") || t.includes("semi-final") ||
-      (t.includes("semi") && (t.includes("final") || t.includes("semi ")))) {
+  if (t === "semi" || t === "semifinal" || t === "semi-final" ||
+      t.includes("semifinal") || t.includes("semi-final") ||
+      (t.includes("semi") && t.includes("final"))) {
     return "Semifinal";
   }
 
@@ -79,14 +80,15 @@ export function extractPhase(tournament: string): string | null {
   }
 
   // Final (but NOT semi, quartas, oitavas — already handled above)
-  if (t.includes("final")) {
+  if (t === "final" || t.includes("final")) {
     return "Final";
   }
 
-  // Groups
+  // Groups / league phase (Europa League "Fase de Liga", Champions League groups, etc.)
   if (t.includes("grupo") || t.includes("group") ||
       t.includes("fase de grup") || t.includes("fase grup") ||
-      t.includes("fase group")) {
+      t.includes("fase group") || t.includes("fase de liga") ||
+      t.includes("liga phase") || t.includes("league phase")) {
     return "Fase de Grupos";
   }
 
@@ -272,8 +274,17 @@ export function processMatchForCompetitions(
   const comp = matchTournamentToCompetition(match.tournament, standings);
   if (!comp) return null;
 
-  const phase = extractPhase(match.tournament);
-  const leg   = detectLeg(match.tournament);
+  // Try to extract canonical phase from tournament string first, then stage field.
+  // If neither yields a canonical phase, fall back to using the raw stage value
+  // (e.g. "Fase 3", "Fase 1") so the card always shows something meaningful.
+  const phaseFromTournament = extractPhase(match.tournament);
+  const phaseFromStage      = match.stage ? extractPhase(match.stage) : null;
+  const canonicalPhase      = phaseFromTournament ?? phaseFromStage;
+  // rawStage: used only when canonical extraction fails, purely for display
+  const rawStage = match.stage?.trim() || null;
+  const phase = canonicalPhase ?? rawStage;
+
+  const leg = detectLeg(match.tournament);
 
   // Always recalculate goals
   const goals = computeGoalsForCompetition(comp, allMatchesForSeason, standings);
@@ -283,8 +294,11 @@ export function processMatchForCompetitions(
   let eliminated  = comp.eliminated ?? false;
 
   const isGroupStage = phase === "Fase de Grupos";
+  // Advancement / elimination logic only applies to canonical phases (in PHASE_NEXT).
+  // Raw stages like "Fase 3" or "Fase 1" just record the phase without advancement.
+  const isCanonicalKnockout = canonicalPhase !== null && !isGroupStage;
 
-  if (phase && !isGroupStage) {
+  if (phase && isCanonicalKnockout) {
     // ── Knockout logic ────────────────────────────────────────────────
 
     if (leg === "single") {
@@ -350,6 +364,45 @@ export function processMatchForCompetitions(
   }
 
   return standings.map(s => s.id === comp.id ? updated : s);
+}
+
+// ── Reprocess all existing matches (backfill) ────────────────────────────────
+
+/**
+ * Replays all matches in chronological order to rebuild phase + goals for every
+ * competition. Use on startup to sync competitions that were registered before
+ * the match engine was introduced.
+ */
+export function reprocessAllMatchesForCompetitions(
+  allMatches: MatchRecord[],
+  standings: CompetitionStanding[],
+): CompetitionStanding[] {
+  // Sort chronologically so phase progression is correct
+  const sorted = [...allMatches].sort((a, b) => {
+    const da = new Date(a.date).getTime();
+    const db = new Date(b.date).getTime();
+    return da !== db ? da - db : a.createdAt - b.createdAt;
+  });
+
+  // Reset phase/eliminated/goals so we start fresh
+  let current: CompetitionStanding[] = standings.map((s) => ({
+    ...s,
+    phase: undefined,
+    eliminated: false,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    groupWins: 0,
+    groupDraws: 0,
+    groupLosses: 0,
+    groupPoints: 0,
+  }));
+
+  for (const match of sorted) {
+    const next = processMatchForCompetitions(match, sorted, current);
+    if (next) current = next;
+  }
+
+  return current;
 }
 
 // ── Recalculate all goals (for match-update scenarios) ───────────────────────

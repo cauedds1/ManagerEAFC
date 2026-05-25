@@ -42,7 +42,7 @@ import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStats
 import { getLeaguePosition, setLeaguePosition, type LeaguePosition } from "@/lib/leagueStorage";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES } from "@/lib/footballApiMap";
 import { getCompetitionStandings, setCompetitionStandings } from "@/lib/competitionStandingsStorage";
-import { processMatchForCompetitions, recalculateAllCompetitionGoals } from "@/lib/competitionMatchEngine";
+import { processMatchForCompetitions, recalculateAllCompetitionGoals, reprocessAllMatchesForCompetitions } from "@/lib/competitionMatchEngine";
 import { InitialContextBanner } from "./InitialContextBanner";
 import { runAutoNews, runRumorNews, runPromotionRelegationNews, runSeasonEndRecording, leagueTierLevel } from "@/lib/autoNewsService";
 import { getAutoNewsEnabled } from "@/lib/autoNewsPreference";
@@ -525,6 +525,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const bgGenTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const backfillDoneRef = useRef(false);
   const squadPrefetchDoneRef = useRef(false);
+  const compPhaseBackfillDoneRef = useRef(false);
   const [aiUsageToday, setAiUsageToday] = useState<number | undefined>(undefined);
   const [aiUsageLimit, setAiUsageLimit] = useState<number | undefined>(undefined);
 
@@ -1263,6 +1264,18 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       setNoticiasPosts(getNoticiaPosts(activeSeasonId));
     }
   }, [dbSynced, seasons, allTimeCareerPlayers, activeSeasonId]);
+
+  // ─── Competition phase backfill ──────────────────────────────────────────────
+  // Reprocess all existing matches once per session to sync competition phases
+  // and goals for matches registered before the match engine was introduced.
+  useEffect(() => {
+    if (!dbSynced || matches.length === 0 || compPhaseBackfillDoneRef.current) return;
+    const standings = getCompetitionStandings(activeSeasonId);
+    if (standings.length === 0) return;
+    compPhaseBackfillDoneRef.current = true;
+    const updated = reprocessAllMatchesForCompetitions(matches, standings);
+    setCompetitionStandings(activeSeasonId, updated);
+  }, [dbSynced, matches, activeSeasonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pre-fetch all league team squads in background so players are always available
   // in match registration autocomplete (goal scorer, MOTM, assists) without needing
