@@ -37,6 +37,7 @@ import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { getLeaguePosition, setLeaguePosition, type LeaguePosition } from "@/lib/leagueStorage";
 import { DOMESTIC_LEAGUES } from "@/lib/footballApiMap";
+import { getCompetitionStandings } from "@/lib/competitionStandingsStorage";
 import { InitialContextBanner } from "./InitialContextBanner";
 import { runAutoNews, runRumorNews, runPromotionRelegationNews, runSeasonEndRecording, leagueTierLevel } from "@/lib/autoNewsService";
 import { getAutoNewsEnabled } from "@/lib/autoNewsPreference";
@@ -1616,8 +1617,15 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     tablePosition: number,
     allMatches: MatchRecord[],
   ): LeaguePosition => {
-    // Only count domestic league matches — cups / international comps are excluded
-    const leagueOnly = allMatches.filter((m) => DASHBOARD_LEAGUE_NAMES.has(m.tournament));
+    // Prefer matching by the user-configured domestic_league competition name;
+    // fall back to the hardcoded set for seasons that haven't migrated yet
+    const compStandings = getCompetitionStandings(activeSeasonId);
+    const domLeagueEntry = compStandings.find((s) => s.type === "domestic_league");
+    const leagueOnly = allMatches.filter((m) =>
+      domLeagueEntry
+        ? m.tournament === domLeagueEntry.name
+        : DASHBOARD_LEAGUE_NAMES.has(m.tournament),
+    );
     let wins = 0, draws = 0, losses = 0;
     for (const m of leagueOnly) {
       if (m.penaltyShootout != null) {
@@ -1649,7 +1657,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     setMatches((prev) => {
       const updated = prev.map((m) => m.id === match.id ? match : m);
       if (match.tablePositionBefore != null) {
-        const leagueOnly = updated.filter((m) => DASHBOARD_LEAGUE_NAMES.has(m.tournament));
+        const _compStandings = getCompetitionStandings(activeSeasonId);
+        const _domLeague = _compStandings.find((s) => s.type === "domestic_league");
+        const leagueOnly = updated.filter((m) =>
+          _domLeague ? m.tournament === _domLeague.name : DASHBOARD_LEAGUE_NAMES.has(m.tournament),
+        );
         let wins = 0, draws = 0, losses = 0;
         for (const m of leagueOnly) {
           if (m.penaltyShootout != null) {
@@ -2549,6 +2561,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   careerId={career.id}
                   seasonId={activeSeasonId}
                   clubName={career.clubName}
+                  clubLeague={career.clubLeague}
                   clubLogoUrl={logoUrl}
                   allPlayers={allTimeCareerPlayers}
                   squadPlayers={elencoPlayers}

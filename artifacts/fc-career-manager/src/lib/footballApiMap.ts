@@ -123,11 +123,86 @@ export const INTERNATIONAL_LEAGUES: LeagueInfo[] = [
   { id: 13,  name: "CONMEBOL Libertadores",    country: "America do Sul", flag: "🌎", type: "international", logo: leaguelogo(13) },
 ];
 
+export const DOMESTIC_CUPS: LeagueInfo[] = [
+  // England
+  { id: 45,  name: "FA Cup",              country: "Inglaterra",     flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", type: "domestic", logo: leaguelogo(45) },
+  { id: 48,  name: "Carabao Cup",         country: "Inglaterra",     flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", type: "domestic", logo: leaguelogo(48) },
+  // Spain
+  { id: 143, name: "Copa del Rey",        country: "Espanha",        flag: "🇪🇸", type: "domestic", logo: leaguelogo(143) },
+  // Italy
+  { id: 137, name: "Coppa Italia",        country: "Itália",         flag: "🇮🇹", type: "domestic", logo: leaguelogo(137) },
+  // Germany
+  { id: 81,  name: "DFB-Pokal",           country: "Alemanha",       flag: "🇩🇪", type: "domestic", logo: leaguelogo(81) },
+  // France
+  { id: 66,  name: "Coupe de France",     country: "França",         flag: "🇫🇷", type: "domestic", logo: leaguelogo(66) },
+  // Portugal
+  { id: 79,  name: "Taça de Portugal",    country: "Portugal",       flag: "🇵🇹", type: "domestic", logo: leaguelogo(79) },
+  // Netherlands
+  { id: 90,  name: "KNVB Beker",          country: "Holanda",        flag: "🇳🇱", type: "domestic", logo: leaguelogo(90) },
+  // Scotland
+  { id: 572, name: "Scottish Cup",        country: "Escócia",        flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", type: "domestic", logo: leaguelogo(572) },
+  { id: 573, name: "Scottish League Cup", country: "Escócia",        flag: "🏴󠁧󠁢󠁳󠁣󠁴󠁿", type: "domestic", logo: leaguelogo(573) },
+  // Brazil
+  { id: 73,  name: "Copa do Brasil",      country: "Brasil",         flag: "🇧🇷", type: "domestic", logo: leaguelogo(73) },
+  // Argentina
+  { id: 131, name: "Copa Argentina",      country: "Argentina",      flag: "🇦🇷", type: "domestic", logo: leaguelogo(131) },
+  // Turkey
+  { id: 156, name: "Turkish Cup",         country: "Turquia",        flag: "🇹🇷", type: "domestic", logo: leaguelogo(156) },
+  // Belgium
+  { id: 526, name: "Croky Cup",           country: "Bélgica",        flag: "🇧🇪", type: "domestic", logo: leaguelogo(526) },
+  // USA
+  { id: 686, name: "US Open Cup",         country: "EUA",            flag: "🇺🇸", type: "domestic", logo: leaguelogo(686) },
+  // CONMEBOL
+  { id: 13,  name: "CONMEBOL Libertadores", country: "América do Sul", flag: "🌎", type: "international", logo: leaguelogo(13) },
+];
+
 export const ALL_LEAGUES: LeagueInfo[] = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
+
+export const ALL_COMPETITIONS: LeagueInfo[] = [
+  ...DOMESTIC_LEAGUES,
+  ...INTERNATIONAL_LEAGUES,
+  ...DOMESTIC_CUPS,
+];
 
 export const LEAGUE_BY_ID: Map<number, LeagueInfo> = new Map(
   ALL_LEAGUES.map((l) => [l.id, l])
 );
+
+// ── Competition lookup helpers ────────────────────────────────────────────────
+
+let _byNameMap: Map<string, LeagueInfo> | null = null;
+
+function getByNameMap(): Map<string, LeagueInfo> {
+  if (_byNameMap) return _byNameMap;
+  _byNameMap = new Map<string, LeagueInfo>();
+  for (const l of ALL_COMPETITIONS) {
+    _byNameMap.set(l.name.toLowerCase(), l);
+    if (l.displayName) _byNameMap.set(l.displayName.toLowerCase(), l);
+  }
+  return _byNameMap;
+}
+
+/** Returns the LeagueInfo for a competition matched by name (case-insensitive), or null. */
+export function getCompetitionByName(name: string): LeagueInfo | null {
+  return getByNameMap().get(name.toLowerCase()) ?? null;
+}
+
+/** Returns the logo URL for a competition matched by name, or null. */
+export function getCompetitionLogoByName(name: string): string | null {
+  return getByNameMap().get(name.toLowerCase())?.logo ?? null;
+}
+
+export function isEuropeanCompetition(name: string): boolean {
+  return INTERNATIONAL_LEAGUES.some((l) => l.name.toLowerCase() === name.toLowerCase());
+}
+
+export function isDomesticCupCompetition(name: string): boolean {
+  return DOMESTIC_CUPS.some((l) => l.name.toLowerCase() === name.toLowerCase());
+}
+
+export function isDomesticLeagueCompetition(name: string): boolean {
+  return DOMESTIC_LEAGUES.some((l) => l.name.toLowerCase() === name.toLowerCase());
+}
 
 export const APIFOOTBALL_TO_FC26_NAME: Record<string, string> = {
   // ── Serie A ───────────────────────────────────────────────────────────────

@@ -1,16 +1,12 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo } from "react";
+import { CompetitionsCard } from "./CompetitionsCard";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { getAllPlayerStats } from "@/lib/playerStatsStorage";
-import {
-  getLeaguePosition,
-  setLeaguePosition,
-  type LeaguePosition,
-} from "@/lib/leagueStorage";
+import { type LeaguePosition } from "@/lib/leagueStorage";
 import type { MatchRecord } from "@/types/match";
 import { getMatchResultFull, RESULT_STYLE } from "@/types/match";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
-import { DOMESTIC_LEAGUES } from "@/lib/footballApiMap";
 import { isRival } from "@/lib/rivalsStorage";
 import { MatchDetailPage } from "./MatchDetailPage";
 import { useLang } from "@/hooks/useLang";
@@ -62,6 +58,7 @@ interface PainelViewProps {
   careerId: string;
   seasonId: string;
   clubName: string;
+  clubLeague?: string;
   clubLogoUrl?: string | null;
   allPlayers: SquadPlayer[];
   squadPlayers?: SquadPlayer[];
@@ -140,205 +137,6 @@ function PlayerPhoto({ src, name, size = 8 }: { src: string; name: string; size?
           <circle cx="20" cy="14" r="7" />
           <path d="M6 36c0-7.732 6.268-14 14-14s14 6.268 14 14H6z" />
         </svg>
-      )}
-    </div>
-  );
-}
-
-const DOMESTIC_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => l.name));
-
-function LeagueCard({
-  seasonId,
-  isReadOnly,
-  externalValue,
-  matches,
-}: {
-  seasonId: string;
-  isReadOnly?: boolean;
-  externalValue?: LeaguePosition | null;
-  matches?: MatchRecord[];
-}) {
-  const [lang] = useLang();
-  const t = PAINEL[lang];
-  const [data, setData] = useState<LeaguePosition | null>(() => getLeaguePosition(seasonId));
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<LeaguePosition>(
-    data ?? { position: 1, totalTeams: 20, wins: 0, draws: 0, losses: 0, points: 0, goalsFor: 0, goalsAgainst: 0 }
-  );
-  // Prevents the externalValue sync effect from clobbering a manual save
-  const skipNextSyncRef = useRef(false);
-
-  const autoGoals = useMemo(() => {
-    if (!matches || matches.length === 0) return null;
-    const leagueMatches = matches.filter((m) => DOMESTIC_LEAGUE_NAMES.has(m.tournament));
-    if (leagueMatches.length === 0) return null;
-    return {
-      goalsFor: leagueMatches.reduce((sum, m) => sum + m.myScore, 0),
-      goalsAgainst: leagueMatches.reduce((sum, m) => sum + m.opponentScore, 0),
-      matchCount: leagueMatches.length,
-    };
-  }, [matches]);
-
-  useEffect(() => {
-    // When the user just clicked "Salvar", skip this effect so we don't
-    // overwrite the freshly-saved data with the stale externalValue
-    if (skipNextSyncRef.current) {
-      skipNextSyncRef.current = false;
-      return;
-    }
-    if (externalValue !== undefined && externalValue !== null) {
-      setData(externalValue);
-      setDraft((d) => editing ? d : externalValue);
-    }
-  }, [externalValue, editing]);
-
-  const save = () => {
-    const updated = { ...draft, points: draft.wins * 3 + draft.draws };
-    setLeaguePosition(seasonId, updated);
-    setData(updated);
-    skipNextSyncRef.current = true; // guard against the effect re-running on setEditing(false)
-    setEditing(false);
-  };
-
-  const numInput = (
-    label: string,
-    field: keyof LeaguePosition,
-    min = 0,
-    max = 99
-  ) => (
-    <div className="flex flex-col gap-1">
-      <label className="text-white/40 text-xs">{label}</label>
-      <input
-        type="number"
-        min={min}
-        max={max}
-        value={draft[field]}
-        onChange={(e) =>
-          setDraft((d) => ({ ...d, [field]: Math.max(min, Math.min(max, Number(e.target.value) || 0)) }))
-        }
-        className="w-full px-2.5 py-1.5 rounded-lg text-white text-sm font-semibold focus:outline-none glass tabular-nums"
-      />
-    </div>
-  );
-
-  if (editing) {
-    return (
-      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <SectionTitle>{t.leaguePosition}</SectionTitle>
-          <button onClick={() => setEditing(false)} className="text-white/30 hover:text-white/60 transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          {numInput(t.position, "position", 1, 40)}
-          {numInput(t.numTeams, "totalTeams", 2, 40)}
-          {numInput(t.wins, "wins", 0, 99)}
-          {numInput(t.draws, "draws", 0, 99)}
-          {numInput(t.losses, "losses", 0, 99)}
-        </div>
-        {autoGoals && (
-          <div className="flex items-center gap-2 rounded-lg px-3 py-2" style={{ background: "rgba(52,211,153,0.08)", border: "1px solid rgba(52,211,153,0.15)" }}>
-            <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: "#34d399" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01" />
-            </svg>
-            <span className="text-xs" style={{ color: "#34d399" }}>
-              {t.autoGoalsNote} — {autoGoals.goalsFor} GM / {autoGoals.goalsAgainst} GS ({autoGoals.matchCount} {t.leagueMatchesLabel})
-            </span>
-          </div>
-        )}
-        <div className="flex items-center gap-2 text-white/40 text-xs">
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01" />
-          </svg>
-          {t.autoPoints} ({draft.wins * 3 + draft.draws} {t.pts})
-        </div>
-        <button
-          onClick={save}
-          className="w-full py-2.5 rounded-xl text-sm font-bold text-white transition-all duration-200 hover:opacity-90 active:scale-95"
-          style={{ background: "var(--club-gradient)" }}
-        >
-          {t.savePosition}
-        </button>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className="glass rounded-2xl p-5 flex flex-col gap-3 items-center justify-center text-center min-h-[140px]">
-        <SectionTitle>{t.leaguePosition}</SectionTitle>
-        <svg className="w-7 h-7 text-white/15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-        </svg>
-        <p className="text-white/30 text-xs">{t.noPosition}</p>
-        {!isReadOnly && (
-          <button
-            onClick={() => setEditing(true)}
-            className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white transition-all hover:opacity-80"
-            style={{ background: "rgba(var(--club-primary-rgb),0.2)", color: "var(--club-primary)" }}
-          >
-            {t.registerPosition}
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="glass rounded-2xl p-5 flex flex-col gap-2 relative">
-      <div className="flex items-center justify-between mb-1">
-        <SectionTitle>{t.leaguePosition}</SectionTitle>
-        {!isReadOnly && (
-          <button
-            onClick={() => { setDraft(data); setEditing(true); }}
-            className="text-white/25 hover:text-white/55 transition-colors"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
-          </button>
-        )}
-      </div>
-      <div className="flex items-end gap-2">
-        <span className="text-5xl font-black text-white tabular-nums leading-none">{data.position}°</span>
-        <span className="text-white/35 text-sm mb-1">/ {data.totalTeams} {t.teams}</span>
-      </div>
-      <div className="flex items-center gap-3 mt-1">
-        <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{data.wins}{t.abbrevWin}</span>
-        <span className="text-xs font-semibold tabular-nums text-white/40">{data.draws}{t.abbrevDraw}</span>
-        <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{data.losses}{t.abbrevLoss}</span>
-        <span className="text-white/20 text-xs">·</span>
-        <span className="text-xs font-black text-white tabular-nums">{data.points} {t.pts}</span>
-      </div>
-      {(autoGoals || data.goalsFor != null || data.goalsAgainst != null) && (
-        <div className="flex items-center gap-3 mt-0.5">
-          <span className="text-xs tabular-nums text-white/50">
-            <span className="text-white/70 font-semibold">{autoGoals ? autoGoals.goalsFor : (data.goalsFor ?? 0)}</span>
-            <span className="text-white/30"> GM</span>
-          </span>
-          <span className="text-xs tabular-nums text-white/50">
-            <span className="text-white/70 font-semibold">{autoGoals ? autoGoals.goalsAgainst : (data.goalsAgainst ?? 0)}</span>
-            <span className="text-white/30"> GS</span>
-          </span>
-          <span className="text-white/20 text-xs">·</span>
-          {(() => {
-            const gf = autoGoals ? autoGoals.goalsFor : (data.goalsFor ?? 0);
-            const ga = autoGoals ? autoGoals.goalsAgainst : (data.goalsAgainst ?? 0);
-            const diff = gf - ga;
-            const color = diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : undefined;
-            return (
-              <span className="text-xs font-semibold tabular-nums" style={color ? { color } : { color: "rgba(255,255,255,0.4)" }}>
-                {diff > 0 ? "+" : ""}{diff} {t.goalDiffLabel}
-              </span>
-            );
-          })()}
-          {autoGoals && (
-            <span className="text-white/20 text-xs ml-auto" title={t.autoGoalsNote}>⚡</span>
-          )}
-        </div>
       )}
     </div>
   );
@@ -680,6 +478,7 @@ export function PainelView({
   careerId: careerIdProp,
   seasonId,
   clubName,
+  clubLeague,
   clubLogoUrl,
   allPlayers,
   squadPlayers,
@@ -803,7 +602,14 @@ export function PainelView({
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <LeagueCard seasonId={seasonId} isReadOnly={isReadOnly} externalValue={externalLeaguePosition} matches={matches} />
+        <CompetitionsCard
+          seasonId={seasonId}
+          clubLeague={clubLeague ?? ""}
+          competitions={competitions}
+          isReadOnly={isReadOnly}
+          externalLeaguePosition={externalLeaguePosition}
+          matches={matches}
+        />
         <TopPerformers seasonId={seasonId} allPlayers={allPlayers} type="goals" matchCount={matches.length} />
         <TopPerformers seasonId={seasonId} allPlayers={allPlayers} type="assists" matchCount={matches.length} />
       </div>

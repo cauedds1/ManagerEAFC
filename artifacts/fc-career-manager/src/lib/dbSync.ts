@@ -10,6 +10,7 @@ function matchesKey(sid: string) { return `fc-career-manager-matches-${sid}`; }
 function statsKey(sid: string) { return `fc-career-manager-stats-${sid}`; }
 function transfersKey(sid: string) { return `fc-career-manager-transfers-${sid}`; }
 function leagueKey(sid: string) { return `fc-career-manager-league-${sid}`; }
+function compStandingsKey(sid: string) { return `fc-career-manager-comp-standings-${sid}`; }
 function financeKey(sid: string) { return `fc-financeiro-settings-${sid}`; }
 function newsKey(sid: string) { return `fc-career-noticias-${sid}`; }
 function injuryKey(sid: string) { return `fc-injuries-${sid}`; }
@@ -95,6 +96,7 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   }
   if (data.transfers !== undefined) sessionSet(transfersKey(seasonId), data.transfers);
   if (data.league_position !== undefined) sessionSet(leagueKey(seasonId), data.league_position);
+  if (data.competition_standings !== undefined) sessionSet(compStandingsKey(seasonId), data.competition_standings);
   if (data.finances !== undefined) sessionSet(financeKey(seasonId), data.finances);
 
   resolveField(
@@ -130,6 +132,8 @@ async function migrateSeasonToDb(seasonId: string): Promise<void> {
   if (stats) { sessionSet(statsKey(seasonId), stats); tasks.push(putSeasonData(seasonId, "player_stats", stats)); }
   if (transfers) { sessionSet(transfersKey(seasonId), transfers); tasks.push(putSeasonData(seasonId, "transfers", transfers)); }
   if (league) { sessionSet(leagueKey(seasonId), league); tasks.push(putSeasonData(seasonId, "league_position", league)); }
+  const compStandings = getLocal(compStandingsKey(seasonId));
+  if (compStandings) { sessionSet(compStandingsKey(seasonId), compStandings); tasks.push(putSeasonData(seasonId, "competition_standings", compStandings)); }
   if (finances) { sessionSet(financeKey(seasonId), finances); tasks.push(putSeasonData(seasonId, "finances", finances)); }
   if (news) { sessionSet(newsKey(seasonId), news); tasks.push(putSeasonData(seasonId, "news", news)); }
   if (injuries) { sessionSet(injuryKey(seasonId), injuries); tasks.push(putSeasonData(seasonId, "injuries", injuries)); }
