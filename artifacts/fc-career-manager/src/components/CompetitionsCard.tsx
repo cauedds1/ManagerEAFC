@@ -749,10 +749,20 @@ export function CompetitionsCard({
   }
 
   // ── Render: carousel ─────────────────────────────────────────────────
+  const touchStartX = useRef<number | null>(null);
+
   return (
     <div
       className="glass rounded-2xl p-5 flex flex-col gap-3 relative"
       style={{ minHeight: 160 }}
+      onTouchStart={(e) => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null || standings.length <= 1) return;
+        const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) < 40) return; // ignore taps / tiny drags
+        if (dx < 0) next(); else prev();
+      }}
     >
       <style>{`@keyframes compSlideIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}`}</style>
 
