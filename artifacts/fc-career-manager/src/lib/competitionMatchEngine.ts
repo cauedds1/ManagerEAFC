@@ -284,7 +284,13 @@ export function processMatchForCompetitions(
   const rawStage = match.stage?.trim() || null;
   const phase = canonicalPhase ?? rawStage;
 
-  const leg = detectLeg(match.tournament);
+  // Prefer the explicit legType stored on the match over text-based detection.
+  // Text detection is only a fallback for older matches that predate the legType field.
+  const leg: Leg =
+    match.legType === "first_leg"  ? "ida"    :
+    match.legType === "second_leg" ? "volta"  :
+    match.legType === "single"     ? "single" :
+    detectLeg(match.tournament);
 
   // Always recalculate goals
   const goals = computeGoalsForCompetition(comp, allMatchesForSeason, standings);
