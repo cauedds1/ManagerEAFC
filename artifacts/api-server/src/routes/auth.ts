@@ -31,6 +31,11 @@ function generateReferralCode(): string {
   return crypto.randomBytes(4).toString("hex");
 }
 
+/** 6-digit numeric confirmation/reset code */
+function generateCode(): string {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
 router.post("/auth/register", authRateLimit, async (req, res) => {
   try {
     const { email, password, name, lang: rawLang } = req.body as { email?: string; password?: string; name?: string; lang?: string };
@@ -55,7 +60,7 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const codeExists = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.referralCode, referralCode)).limit(1);
     if (codeExists.length > 0) referralCode = generateReferralCode();
 
-    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationToken = generateCode(); // 6-digit code
     const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24h
 
     const [user] = await db.insert(usersTable).values({
@@ -348,44 +353,62 @@ router.get("/auth/demo", demoRateLimit, async (_req, res) => {
   }
 });
 
-// GET /api/auth/verify-email?token=...
-router.get("/auth/verify-email", async (req, res) => {
+// POST /api/auth/verify-email — accepts { email, code } and returns JWT on success
+router.post("/auth/verify-email", authRateLimit, async (req, res) => {
   try {
-    const { token } = req.query as { token?: string };
-    if (!token) return res.status(400).json({ error: "Token obrigatório" });
+    const { email, code } = req.body as { email?: string; code?: string };
+    if (!email?.trim() || !code?.trim()) {
+      return res.status(400).json({ error: "E-mail e código são obrigatórios" });
+    }
 
     const [user] = await db
       .select({
         id: usersTable.id,
         email: usersTable.email,
         name: usersTable.name,
+        plan: usersTable.plan,
         lang: usersTable.lang,
         emailVerified: usersTable.emailVerified,
+        emailVerificationToken: usersTable.emailVerificationToken,
         emailVerificationTokenExpiresAt: usersTable.emailVerificationTokenExpiresAt,
       })
       .from(usersTable)
-      .where(eq(usersTable.emailVerificationToken, token))
+      .where(eq(usersTable.email, email.toLowerCase().trim()))
       .limit(1);
 
-    if (!user) return res.status(400).json({ error: "Token inválido ou já utilizado" });
+    if (!user) {
+      return res.status(400).json({ error: "Código inválido ou expirado.", code: "INVALID_CODE" });
+    }
+
+    // Already verified — just sign in
+    if (user.emailVerified) {
+      const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
+      return res.json({ token, user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" } });
+    }
+
+    if (user.emailVerificationToken !== code.trim()) {
+      return res.status(400).json({ error: "Código inválido ou expirado.", code: "INVALID_CODE" });
+    }
     if (user.emailVerificationTokenExpiresAt && Date.now() > user.emailVerificationTokenExpiresAt) {
-      return res.status(400).json({ error: "Token expirado. Solicite um novo e-mail de confirmação." });
+      return res.status(400).json({ error: "Código expirado. Solicite um novo.", code: "EXPIRED_CODE" });
     }
 
     await db.update(usersTable)
       .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null, emailVerified: true })
       .where(eq(usersTable.id, user.id));
 
-    if (!user.emailVerified) {
-      sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de")
-        .catch((err) => console.error("[email] welcome email failed:", err));
-      sendAdminAlertNewUser(user.name, user.email)
-        .catch((err) => console.error("[email] admin new user alert failed:", err));
-    }
+    sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de")
+      .catch((err) => console.error("[email] welcome email failed:", err));
+    sendAdminAlertNewUser(user.name, user.email)
+      .catch((err) => console.error("[email] admin new user alert failed:", err));
 
-    return res.json({ ok: true, message: "E-mail confirmado com sucesso!" });
+    const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
+    return res.json({
+      token,
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
+    });
   } catch (err) {
-    console.error("GET /auth/verify-email error:", err);
+    console.error("POST /auth/verify-email error:", err);
     return res.status(500).json({ error: "Erro interno do servidor" });
   }
 });
@@ -404,7 +427,7 @@ router.post("/auth/resend-verification", authRateLimit, async (req, res) => {
 
     if (!user || user.emailVerified) return res.json({ ok: true }); // silent
 
-    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationToken = generateCode(); // 6-digit code
     const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
 
     await db.update(usersTable)
@@ -436,7 +459,7 @@ router.post("/auth/forgot-password", authRateLimit, async (req, res) => {
     // Always return 200 to avoid email enumeration
     if (!user) return res.json({ ok: true });
 
-    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetToken = generateCode(); // 6-digit code
     const resetTokenExpiresAt = Date.now() + 60 * 60 * 1000; // 1h
 
     await db.update(usersTable)
@@ -453,22 +476,62 @@ router.post("/auth/forgot-password", authRateLimit, async (req, res) => {
   }
 });
 
-// POST /api/auth/reset-password
+// POST /api/auth/verify-reset-code — validates the 6-digit code before showing the new password form
+router.post("/auth/verify-reset-code", authRateLimit, async (req, res) => {
+  try {
+    const { email, code } = req.body as { email?: string; code?: string };
+    if (!email?.trim() || !code?.trim()) {
+      return res.status(400).json({ error: "E-mail e código são obrigatórios" });
+    }
+
+    const [user] = await db
+      .select({
+        id: usersTable.id,
+        passwordResetToken: usersTable.passwordResetToken,
+        passwordResetTokenExpiresAt: usersTable.passwordResetTokenExpiresAt,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase().trim()))
+      .limit(1);
+
+    if (!user || user.passwordResetToken !== code.trim()) {
+      return res.status(400).json({ error: "Código inválido ou expirado.", code: "INVALID_CODE" });
+    }
+    if (user.passwordResetTokenExpiresAt && Date.now() > user.passwordResetTokenExpiresAt) {
+      return res.status(400).json({ error: "Código expirado. Solicite um novo.", code: "EXPIRED_CODE" });
+    }
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /auth/verify-reset-code error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// POST /api/auth/reset-password — accepts { email, code, password }
 router.post("/auth/reset-password", authRateLimit, async (req, res) => {
   try {
-    const { token, password } = req.body as { token?: string; password?: string };
-    if (!token || !password) return res.status(400).json({ error: "Token e senha são obrigatórios" });
+    const { email, code, password } = req.body as { email?: string; code?: string; password?: string };
+    if (!email?.trim() || !code?.trim() || !password) {
+      return res.status(400).json({ error: "E-mail, código e senha são obrigatórios" });
+    }
     if (password.length < 6) return res.status(400).json({ error: "Senha deve ter no mínimo 6 caracteres" });
 
     const [user] = await db
-      .select({ id: usersTable.id, passwordResetTokenExpiresAt: usersTable.passwordResetTokenExpiresAt })
+      .select({
+        id: usersTable.id,
+        passwordResetToken: usersTable.passwordResetToken,
+        passwordResetTokenExpiresAt: usersTable.passwordResetTokenExpiresAt,
+      })
       .from(usersTable)
-      .where(eq(usersTable.passwordResetToken, token))
+      .where(eq(usersTable.email, email.toLowerCase().trim()))
       .limit(1);
 
-    if (!user) return res.status(400).json({ error: "Token inválido ou já utilizado" });
+    if (!user || user.passwordResetToken !== code.trim()) {
+      return res.status(400).json({ error: "Código inválido ou expirado." });
+    }
     if (user.passwordResetTokenExpiresAt && Date.now() > user.passwordResetTokenExpiresAt) {
-      return res.status(400).json({ error: "Token expirado. Solicite uma nova redefinição de senha." });
+      return res.status(400).json({ error: "Código expirado. Solicite uma nova redefinição de senha." });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);

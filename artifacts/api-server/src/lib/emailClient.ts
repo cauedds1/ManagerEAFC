@@ -93,20 +93,25 @@ function fallbackLink(url: string, lang: Lang): string {
 
 // ─── 1. Verificação de e-mail ─────────────────────────────────────────────────
 
-export async function sendVerificationEmail(email: string, name: string, token: string, lang: Lang = "pt"): Promise<void> {
-  const link = `${BASE_URL}/verify-email?token=${token}`;
+export async function sendVerificationEmail(email: string, name: string, code: string, lang: Lang = "pt"): Promise<void> {
   const subject = t(lang, { pt: "Confirme seu e-mail — FC Career Hub", en: "Confirm your email — FC Career Hub", de: "E-Mail bestätigen — FC Career Hub" });
+
+  const codeLabel = t(lang, { pt: "Código de verificação", en: "Verification code", de: "Bestätigungscode" });
+  const expiryNote = t(lang, { pt: "Expira em 24 horas", en: "Expires in 24 hours", de: "Läuft in 24 Stunden ab" });
 
   const body = `
     ${greeting(name, lang)}
     ${heading(t(lang, { pt: "Confirme seu endereço de e-mail", en: "Confirm your email address", de: "Bestätige deine E-Mail-Adresse" }))}
     ${para(t(lang, {
-      pt: "Clique no botão abaixo para confirmar seu e-mail e ativar sua conta. O link expira em <strong style=\"color:#f1f5f9;\">24 horas</strong>.",
-      en: "Click the button below to confirm your email and activate your account. The link expires in <strong style=\"color:#f1f5f9;\">24 hours</strong>.",
-      de: "Klicke auf den Button, um deine E-Mail zu bestätigen. Der Link läuft in <strong style=\"color:#f1f5f9;\">24 Stunden</strong> ab.",
+      pt: "Use o código abaixo para confirmar sua conta. Após a confirmação você será conectado automaticamente.",
+      en: "Use the code below to confirm your account. After confirmation you'll be signed in automatically.",
+      de: "Verwende den Code unten, um dein Konto zu bestätigen. Nach der Bestätigung wirst du automatisch angemeldet.",
     }))}
-    ${btn(t(lang, { pt: "Confirmar e-mail", en: "Confirm email", de: "E-Mail bestätigen" }), link)}
-    ${fallbackLink(link, lang)}
+    <div style="text-align:center;margin:28px 0;padding:28px 24px;background:#0a0814;border-radius:12px;border:2px solid rgba(22,163,74,0.35);">
+      <p style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;margin:0 0 16px;font-weight:600;">${codeLabel}</p>
+      <span style="font-size:52px;font-weight:800;color:#f1f5f9;letter-spacing:14px;font-family:'Courier New',Courier,monospace;display:inline-block;line-height:1;">${code}</span>
+      <p style="color:#4a4568;font-size:12px;margin:16px 0 0;">${expiryNote}</p>
+    </div>
     <p style="color:#64748b;font-size:12px;margin:0;">${t(lang, { pt: "Se você não criou uma conta, ignore este e-mail.", en: "If you didn't create an account, you can ignore this email.", de: "Falls du kein Konto erstellt hast, ignoriere diese E-Mail." })}</p>
   `;
 
@@ -143,20 +148,25 @@ export async function sendWelcomeEmail(email: string, name: string, lang: Lang =
 
 // ─── 3. Redefinição de senha ──────────────────────────────────────────────────
 
-export async function sendPasswordResetEmail(email: string, name: string, token: string, lang: Lang = "pt"): Promise<void> {
-  const link = `${BASE_URL}/reset-password?token=${token}`;
+export async function sendPasswordResetEmail(email: string, name: string, code: string, lang: Lang = "pt"): Promise<void> {
   const subject = t(lang, { pt: "Redefinir senha — FC Career Hub", en: "Reset your password — FC Career Hub", de: "Passwort zurücksetzen — FC Career Hub" });
+
+  const codeLabel = t(lang, { pt: "Código de redefinição", en: "Reset code", de: "Rücksetzcode" });
+  const expiryNote = t(lang, { pt: "Expira em 1 hora", en: "Expires in 1 hour", de: "Läuft in 1 Stunde ab" });
 
   const body = `
     ${greeting(name, lang)}
     ${heading(t(lang, { pt: "Redefinição de senha solicitada", en: "Password reset requested", de: "Passwort zurücksetzen" }))}
     ${para(t(lang, {
-      pt: "Recebemos uma solicitação para redefinir sua senha. Clique no botão abaixo para criar uma nova. O link expira em <strong style=\"color:#f1f5f9;\">1 hora</strong>.",
-      en: "We received a request to reset your password. Click below to set a new one. The link expires in <strong style=\"color:#f1f5f9;\">1 hour</strong>.",
-      de: "Wir haben eine Anfrage erhalten, dein Passwort zurückzusetzen. Der Link läuft in <strong style=\"color:#f1f5f9;\">1 Stunde</strong> ab.",
+      pt: "Use o código abaixo para redefinir sua senha.",
+      en: "Use the code below to reset your password.",
+      de: "Verwende den Code unten, um dein Passwort zurückzusetzen.",
     }))}
-    ${btn(t(lang, { pt: "Redefinir senha", en: "Reset password", de: "Passwort zurücksetzen" }), link, "#1d4ed8")}
-    ${fallbackLink(link, lang)}
+    <div style="text-align:center;margin:28px 0;padding:28px 24px;background:#0a0814;border-radius:12px;border:2px solid rgba(29,78,216,0.35);">
+      <p style="color:#64748b;font-size:11px;text-transform:uppercase;letter-spacing:1.5px;margin:0 0 16px;font-weight:600;">${codeLabel}</p>
+      <span style="font-size:52px;font-weight:800;color:#f1f5f9;letter-spacing:14px;font-family:'Courier New',Courier,monospace;display:inline-block;line-height:1;">${code}</span>
+      <p style="color:#4a4568;font-size:12px;margin:16px 0 0;">${expiryNote}</p>
+    </div>
     <p style="color:#64748b;font-size:12px;margin:0;">${t(lang, { pt: "Se você não solicitou isso, ignore este e-mail — sua senha não será alterada.", en: "If you didn't request this, ignore this email — your password won't change.", de: "Falls du das nicht angefordert hast, ignoriere diese E-Mail." })}</p>
   `;
 
