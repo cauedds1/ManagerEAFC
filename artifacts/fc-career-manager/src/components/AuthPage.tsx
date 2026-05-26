@@ -704,7 +704,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
                 <div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                     <label style={{ color: "#555577", fontSize: 12, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelPassword}</label>
-                    <button onClick={() => { setMode("forgot"); setError(""); setForgotDone(false); }} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: 0, opacity: 0.8 }}
+                    <button onClick={() => { setMode("forgot"); setError(""); setForgotStep("form"); }} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: 0, opacity: 0.8 }}
                       onMouseEnter={e => (e.currentTarget.style.opacity = "1")} onMouseLeave={e => (e.currentTarget.style.opacity = "0.8")}>
                       {t.forgotPasswordLink}
                     </button>

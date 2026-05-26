@@ -42,6 +42,7 @@ interface PartidasViewProps {
   onMatchUpdated?: (match: MatchRecord) => void;
   competitions?: string[];
   isReadOnly?: boolean;
+  onNavigateToPost?: (postId: string) => void;
 }
 
 type Filter = "todos" | "favoritos" | MatchResult;
@@ -770,7 +771,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 const VIEW_MODE_KEY = "fc-partidas-view-mode";
 
-export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly }: PartidasViewProps) {
+export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
@@ -874,6 +875,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
         competitions={competitions}
         isReadOnly={isReadOnly}
         onMatchUpdated={(updated) => { setSelectedMatch(updated); onMatchUpdated?.(updated); }}
+        onNavigateToPost={onNavigateToPost}
       />
     );
   }

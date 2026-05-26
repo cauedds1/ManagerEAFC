@@ -2692,6 +2692,10 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 onMatchUpdated={handleMatchUpdated}
                 competitions={activeSeason?.competitions ?? career.competitions}
                 isReadOnly={effectiveReadOnly}
+                onNavigateToPost={(postId) => {
+                  setFocusedPostId(postId);
+                  setActiveTab("noticias");
+                }}
               />
             )}
             {activeTab === "transferencias" && (

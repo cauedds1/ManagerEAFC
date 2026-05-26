@@ -541,6 +541,7 @@ function AddPostModal({
       ],
       createdAt: Date.now(),
       category: manCategory,
+      ...(attachedMatchId ? { matchId: attachedMatchId } : {}),
     };
     onSave(post);
     onClose();

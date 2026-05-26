@@ -212,10 +212,47 @@ export function getMatchAggregateInfo(
   match: MatchRecord,
   allMatches: MatchRecord[],
 ): { myTotal: number; opponentTotal: number } | null {
-  if (match.legType !== 'second_leg' || !match.tieId) return null;
-  const firstLeg = allMatches.find(
-    (m) => m.tieId === match.tieId && m.legType === 'first_leg',
-  );
+  if (match.legType !== 'second_leg') return null;
+
+  let firstLeg: MatchRecord | undefined;
+
+  if (match.tieId) {
+    // Try 1: exact tieId match — both legs explicitly share the same tieId string
+    firstLeg = allMatches.find(
+      (m) => m.tieId === match.tieId && m.legType === 'first_leg',
+    );
+
+    // Try 2: tieId is 'tie_<firstLegId>' (auto-fill pattern when first leg had no tieId)
+    if (!firstLeg && match.tieId.startsWith('tie_')) {
+      const impliedId = match.tieId.slice(4); // strip 'tie_' prefix
+      firstLeg = allMatches.find(
+        (m) => m.id === impliedId && m.legType === 'first_leg',
+      );
+    }
+  }
+
+  // Try 3: competition-scoped fallback — same tournament + opponent + marked as first leg.
+  // Covers cases where tieId was not set on the first leg or was randomly generated.
+  if (!firstLeg) {
+    const tournNorm = match.tournament.trim().toLowerCase();
+    const oppNorm   = match.opponent.trim().toLowerCase();
+    const candidates = allMatches.filter(
+      (m) =>
+        m.id !== match.id &&
+        m.legType === 'first_leg' &&
+        m.tournament.trim().toLowerCase() === tournNorm &&
+        m.opponent.trim().toLowerCase() === oppNorm,
+    );
+    if (candidates.length > 0) {
+      // Prefer the most-recent first_leg that was created before this second leg
+      firstLeg =
+        candidates
+          .filter((m) => m.createdAt <= match.createdAt)
+          .sort((a, b) => b.createdAt - a.createdAt)[0] ??
+        candidates.sort((a, b) => b.createdAt - a.createdAt)[0];
+    }
+  }
+
   if (!firstLeg) return null;
   return computeAggregate(firstLeg, match);
 }

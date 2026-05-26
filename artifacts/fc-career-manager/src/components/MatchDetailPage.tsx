@@ -14,6 +14,8 @@ import { FootballPitch, pickBestEleven } from "./FootballPitch";
 import { DEFAULT_FORMATION, isFormationKey } from "@/lib/formations";
 import { RegistrarPartidaModal } from "./RegistrarPartidaModal";
 import { isRival } from "@/lib/rivalsStorage";
+import { getPosts } from "@/lib/noticiaStorage";
+import type { NewsPost } from "@/types/noticias";
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
@@ -718,6 +720,158 @@ function ClubLogo({
   );
 }
 
+const SOURCE_EMOJI: Record<string, string> = {
+  tnt: "📺",
+  espn: "🏆",
+  fanpage: "⚽",
+  custom: "✍️",
+};
+
+const SOURCE_COLOR: Record<string, string> = {
+  tnt: "#E8002D",
+  espn: "#E67E22",
+  fanpage: "var(--club-primary)",
+  custom: "#a78bfa",
+};
+
+const CATEGORY_EMOJI: Record<string, string> = {
+  resultado: "🎯",
+  lesao: "🩺",
+  transferencia: "🔄",
+  renovacao: "✍️",
+  treino: "⚙️",
+  conquista: "🏆",
+  base_promotion: "🌟",
+  geral: "📋",
+};
+
+function LinkedNewsCard({
+  post,
+  onClick,
+  lang,
+}: {
+  post: NewsPost;
+  onClick: () => void;
+  lang: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  function formatDate(ts: number): string {
+    const locale = lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR";
+    return new Date(ts).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
+  }
+
+  const srcColor = SOURCE_COLOR[post.source] ?? "var(--club-primary)";
+  const srcEmoji = SOURCE_EMOJI[post.source] ?? "📰";
+  const catEmoji = CATEGORY_EMOJI[post.category] ?? "📋";
+  const hasImage = !!post.imageUrl && !imgFailed;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full text-left rounded-2xl overflow-hidden transition-all duration-150 hover:scale-[1.01] active:scale-[0.99]"
+      style={{
+        background: "rgba(255,255,255,0.03)",
+        border: "1px solid rgba(255,255,255,0.08)",
+        boxShadow: "0 2px 12px rgba(0,0,0,0.25)",
+      }}
+    >
+      {/* Image banner (optional) */}
+      {hasImage && (
+        <div className="w-full overflow-hidden" style={{ height: 130, position: "relative" }}>
+          <img
+            src={post.imageUrl!}
+            alt=""
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: post.imageFit === "contain" ? "contain" : "cover",
+              display: "block",
+            }}
+            onError={() => setImgFailed(true)}
+          />
+          {/* gradient overlay */}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.65) 100%)",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Body */}
+      <div className="px-4 py-3.5 flex flex-col gap-2">
+
+        {/* Source row */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-sm flex-shrink-0">{srcEmoji}</span>
+            <span
+              className="text-[11px] font-bold truncate"
+              style={{ color: srcColor }}
+            >
+              {post.sourceName}
+            </span>
+            {post.sourceHandle && (
+              <span className="text-white/25 text-[10px] truncate">{post.sourceHandle}</span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <span className="text-sm">{catEmoji}</span>
+            <span className="text-white/30 text-[10px]">{formatDate(post.createdAt)}</span>
+          </div>
+        </div>
+
+        {/* Title */}
+        {post.title && (
+          <p className="text-white/90 text-sm font-bold leading-snug line-clamp-2">{post.title}</p>
+        )}
+
+        {/* Content snippet */}
+        <p
+          className="text-white/50 text-xs leading-relaxed"
+          style={{
+            display: "-webkit-box",
+            WebkitLineClamp: post.title ? 2 : 3,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {post.content}
+        </p>
+
+        {/* Footer: engagement + read arrow */}
+        <div className="flex items-center justify-between pt-1">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1 text-[10px] text-white/30">
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-3 h-3">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+              {post.likes >= 1000 ? `${(post.likes / 1000).toFixed(1)}k` : post.likes}
+            </span>
+            <span className="flex items-center gap-1 text-[10px] text-white/30">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-3 h-3">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+              </svg>
+              {post.commentsCount}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: srcColor }}>
+            <span>{lang === "de" ? "Lesen" : lang === "en" ? "Read" : "Ler notícia"}</span>
+            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </button>
+  );
+}
+
 export function MatchDetailPage({
   match: initialMatch,
   clubName,
@@ -732,6 +886,7 @@ export function MatchDetailPage({
   onMatchUpdated,
   onSelectMatch,
   isReadOnly,
+  onNavigateToPost,
 }: {
   match: MatchRecord;
   clubName: string;
@@ -746,6 +901,7 @@ export function MatchDetailPage({
   onMatchUpdated?: (match: MatchRecord) => void;
   onSelectMatch?: (match: MatchRecord) => void;
   isReadOnly?: boolean;
+  onNavigateToPost?: (postId: string) => void;
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
@@ -886,6 +1042,12 @@ export function MatchDetailPage({
       streak, streakType,
     };
   }, [h2hMatches, resolvedPlayers]);
+
+  // Posts linked to this match via matchId
+  const linkedPosts = useMemo<NewsPost[]>(() => {
+    if (!seasonId) return [];
+    return getPosts(seasonId).filter((p) => p.matchId === match.id);
+  }, [seasonId, match.id]);
 
   const handleMatchUpdated = (updated: MatchRecord) => {
     setMatch(updated);
@@ -1967,6 +2129,25 @@ export function MatchDetailPage({
 
         </div>
       </div>
+
+      {/* ── Linked news section ── */}
+      {linkedPosts.length > 0 && (
+        <div className="space-y-3">
+          <p className="text-white/30 text-[10px] font-bold tracking-widest uppercase px-1">
+            📰 {lang === "de" ? "Verknüpfte Nachrichten" : lang === "en" ? "Linked News" : "Notícias da Partida"}
+          </p>
+          <div className="space-y-3">
+            {linkedPosts.map((post) => (
+              <LinkedNewsCard
+                key={post.id}
+                post={post}
+                onClick={() => onNavigateToPost?.(post.id)}
+                lang={lang}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Penalty kicks detail */}
       {match.penaltyShootout && (match.penaltyShootout.kicks.length > 0 || (match.penaltyShootout.goalkeeperSaves ?? 0) > 0) && (
