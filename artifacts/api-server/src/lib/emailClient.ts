@@ -10,6 +10,11 @@ function getResend(): Resend {
 
 const FROM = process.env.RESEND_FROM_EMAIL ?? "noreply@fccareerhub.com";
 const ADMIN_EMAIL = process.env.RESEND_ADMIN_EMAIL ?? "admin@fccareerhub.com";
+// ADMIN_ALERT_EMAIL: configure esta variável no painel da hospedagem para receber
+// alertas de novos usuários, assinaturas e bug reports. Se não configurada, usa
+// RESEND_ADMIN_EMAIL como fallback. Se nenhum dos dois estiver definido, alertas
+// são silenciados.
+const ADMIN_ALERT_EMAIL = process.env.ADMIN_ALERT_EMAIL ?? process.env.RESEND_ADMIN_EMAIL ?? "";
 const BASE_URL = process.env.PUBLIC_BASE_URL ?? "https://fccareerhub.com";
 
 type Lang = "pt" | "en" | "de";
@@ -478,12 +483,66 @@ export async function sendReferralConvertedEmail(email: string, name: string, re
   await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
 }
 
+// ─── Alertas internos (admin) ────────────────────────────────────────────────
+
+function adminRow(label: string, value: string): string {
+  return `<tr>
+    <td style="padding:10px 0;border-bottom:1px solid #1e1a35;color:#64748b;font-size:13px;text-transform:uppercase;letter-spacing:0.5px;width:120px;vertical-align:top;">${label}</td>
+    <td style="padding:10px 0;border-bottom:1px solid #1e1a35;color:#f1f5f9;font-size:15px;vertical-align:top;">${value}</td>
+  </tr>`;
+}
+
+function adminTimestamp(): string {
+  return new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+}
+
+// Alerta: novo usuário confirmado (disparado após verificação de e-mail)
+export async function sendAdminAlertNewUser(name: string, userEmail: string): Promise<void> {
+  if (!ADMIN_ALERT_EMAIL) return;
+  await getResend().emails.send({
+    from: FROM,
+    to: ADMIN_ALERT_EMAIL,
+    subject: `🆕 Novo usuário confirmado — FC Career Hub`,
+    html: layout(`
+      ${heading("🆕 Novo usuário confirmado")}
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+        ${adminRow("Nome", name)}
+        ${adminRow("E-mail", userEmail)}
+        ${adminRow("Horário", adminTimestamp())}
+      </table>
+      ${para(`<a href="${BASE_URL}/admin" style="color:#16a34a;">Ver no painel admin →</a>`)}
+    `, "#16a34a"),
+  });
+}
+
+// Alerta: nova assinatura ativada (disparado ao assinar um plano pago)
+export async function sendAdminAlertNewSubscription(name: string, userEmail: string, plan: "pro" | "ultra"): Promise<void> {
+  if (!ADMIN_ALERT_EMAIL) return;
+  const planLabel = plan === "ultra" ? "Ultra ⭐" : "Pro";
+  await getResend().emails.send({
+    from: FROM,
+    to: ADMIN_ALERT_EMAIL,
+    subject: `💳 Nova assinatura ${plan === "ultra" ? "Ultra" : "Pro"} — FC Career Hub`,
+    html: layout(`
+      ${heading("💳 Nova assinatura ativada")}
+      <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+        ${adminRow("Plano", planLabel)}
+        ${adminRow("Nome", name)}
+        ${adminRow("E-mail", userEmail)}
+        ${adminRow("Horário", adminTimestamp())}
+      </table>
+      ${para(`<a href="${BASE_URL}/admin" style="color:#7c3aed;">Ver no painel admin →</a>`)}
+    `, "#7c3aed"),
+  });
+}
+
 // ─── 18. Ticket de suporte (admin) ────────────────────────────────────────────
 
 export async function sendSupportTicketEmail(ticketId: number, userEmail: string | null, description: string, page: string): Promise<void> {
+  if (!ADMIN_ALERT_EMAIL) return;
   await getResend().emails.send({
     from: FROM,
-    to: ADMIN_EMAIL,
+    to: ADMIN_ALERT_EMAIL,
     subject: `[Suporte #${ticketId}] Novo ticket — FC Career Hub`,
     html: layout(`
       ${heading(`🎫 Ticket de Suporte #${ticketId}`)}

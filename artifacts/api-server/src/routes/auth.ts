@@ -13,6 +13,8 @@ import {
   sendWelcomeEmail,
   sendSubscriptionActivatedEmail,
   sendReferralConvertedEmail,
+  sendAdminAlertNewUser,
+  sendAdminAlertNewSubscription,
 } from "../lib/emailClient";
 
 const router = Router();
@@ -226,6 +228,8 @@ router.post("/auth/from-checkout", async (req, res) => {
     // Send subscription activated email
     sendSubscriptionActivatedEmail(user.email, user.name, validPlan, (user.lang ?? "pt") as "pt" | "en" | "de")
       .catch((err) => console.error("[email] subscription activated email failed:", err));
+    sendAdminAlertNewSubscription(user.name, user.email, validPlan)
+      .catch((err) => console.error("[email] admin subscription alert failed:", err));
 
     // Create referral record if referralRef code was provided and this is a paid plan
     if (referralRef && isNewUser) {
@@ -375,6 +379,8 @@ router.get("/auth/verify-email", async (req, res) => {
     if (!user.emailVerified) {
       sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de")
         .catch((err) => console.error("[email] welcome email failed:", err));
+      sendAdminAlertNewUser(user.name, user.email)
+        .catch((err) => console.error("[email] admin new user alert failed:", err));
     }
 
     return res.json({ ok: true, message: "E-mail confirmado com sucesso!" });

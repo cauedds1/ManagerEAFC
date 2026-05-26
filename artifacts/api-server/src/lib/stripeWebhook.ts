@@ -2,6 +2,7 @@ import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { logger } from "./logger";
 import { getUncachableStripeClient } from "./stripeClient";
+import { sendAdminAlertNewSubscription } from "./emailClient";
 import type Stripe from "stripe";
 
 const VALID_PLAN_TIERS: Record<string, "pro" | "ultra"> = {
@@ -93,6 +94,20 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
           .where(eq(usersTable.id, Number(userId)));
 
         logger.info({ userId, plan, stripeCustomerId }, "Plan activated via checkout.session.completed");
+
+        // Admin alert for existing user subscription
+        try {
+          const [updatedUser] = await db
+            .select({ name: usersTable.name, email: usersTable.email })
+            .from(usersTable)
+            .where(eq(usersTable.id, Number(userId)))
+            .limit(1);
+          if (updatedUser) {
+            sendAdminAlertNewSubscription(updatedUser.name, updatedUser.email, plan)
+              .catch((err) => logger.error({ err }, "admin subscription alert failed"));
+          }
+        } catch { /* non-fatal */ }
+
         break;
       }
 
