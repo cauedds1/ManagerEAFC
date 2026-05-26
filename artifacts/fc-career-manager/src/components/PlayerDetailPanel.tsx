@@ -192,6 +192,7 @@ export function PlayerDetailPanel({
   const [sofifaData, setSofifaData] = useState<SofifaData | null>(null);
   const [sofifaLoading, setSofifaLoading] = useState(false);
   const sofifaFetchedRef = useRef(false);
+  const editPhotoFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (sofifaFetchedRef.current || player.id <= 0) return;
@@ -761,19 +762,47 @@ export function PlayerDetailPanel({
                       )}
                     </div>
                     <div className="flex-1 flex flex-col gap-1.5">
-                      <input
-                        type="url"
-                        value={editPhoto}
-                        onChange={(e) => { setEditPhoto(e.target.value); setPhotoPreviewErr(false); }}
-                        placeholder={t.editPhotoPlaceholder}
-                        className="w-full px-3 py-2.5 rounded-xl text-white text-sm font-semibold focus:outline-none transition-colors"
-                        style={{
-                          background: "rgba(255,255,255,0.05)",
-                          border: "1px solid rgba(255,255,255,0.09)",
-                        }}
-                        onFocus={(e) => { e.currentTarget.style.border = "1px solid rgba(var(--club-primary-rgb),0.5)"; }}
-                        onBlur={(e) => { e.currentTarget.style.border = "1px solid rgba(255,255,255,0.09)"; }}
-                      />
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={editPhoto}
+                          onChange={(e) => { setEditPhoto(e.target.value); setPhotoPreviewErr(false); }}
+                          placeholder={t.editPhotoPlaceholder}
+                          className="flex-1 px-3 py-2.5 rounded-xl text-white text-sm font-semibold focus:outline-none transition-colors"
+                          style={{
+                            background: "rgba(255,255,255,0.05)",
+                            border: "1px solid rgba(255,255,255,0.09)",
+                          }}
+                          onFocus={(e) => { e.currentTarget.style.border = "1px solid rgba(var(--club-primary-rgb),0.5)"; }}
+                          onBlur={(e) => { e.currentTarget.style.border = "1px solid rgba(255,255,255,0.09)"; }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => editPhotoFileRef.current?.click()}
+                          className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all"
+                          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.09)" }}
+                          title="Enviar imagem do dispositivo"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                          </svg>
+                          Arquivo
+                        </button>
+                        <input
+                          ref={editPhotoFileRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => { setEditPhoto(reader.result as string); setPhotoPreviewErr(false); };
+                            reader.readAsDataURL(file);
+                            e.target.value = "";
+                          }}
+                        />
+                      </div>
                       {photoPreviewErr && editPhoto.trim() && (
                         <p className="text-[11px] text-red-400/70">{t.editPhotoInvalid}</p>
                       )}
