@@ -8,7 +8,9 @@ function getResend(): Resend {
   return new Resend(key);
 }
 
-const FROM = process.env.RESEND_FROM_EMAIL ?? "noreply@fccareerhub.com";
+// Display name melhora entregabilidade — nunca deixe sem nome antes do <email>
+const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL ?? "noreply@fccareerhub.com";
+const FROM = `FC Career Hub <${FROM_ADDRESS}>`;
 const ADMIN_EMAIL = process.env.RESEND_ADMIN_EMAIL ?? "admin@fccareerhub.com";
 // ADMIN_ALERT_EMAIL: configure esta variável no painel da hospedagem para receber
 // alertas de novos usuários, assinaturas e bug reports. Se não configurada, usa
@@ -16,6 +18,33 @@ const ADMIN_EMAIL = process.env.RESEND_ADMIN_EMAIL ?? "admin@fccareerhub.com";
 // são silenciados.
 const ADMIN_ALERT_EMAIL = process.env.ADMIN_ALERT_EMAIL ?? process.env.RESEND_ADMIN_EMAIL ?? "";
 const BASE_URL = process.env.PUBLIC_BASE_URL ?? "https://fccareerhub.com";
+
+// ─── Wrapper de entregabilidade ───────────────────────────────────────────────
+// Adiciona headers obrigatórios para passar filtros do Gmail/Outlook/Yahoo.
+// Usar em todos os envios para usuários (não em alertas internos de admin).
+async function sendTransactional(
+  to: string,
+  subject: string,
+  html: string,
+  replyTo?: string,
+): Promise<void> {
+  const unsubscribeMailto = `mailto:${FROM_ADDRESS}?subject=unsubscribe`;
+  const unsubscribeUrl = `${BASE_URL}/unsubscribe?email=${encodeURIComponent(to)}`;
+  await getResend().emails.send({
+    from: FROM,
+    to,
+    replyTo: replyTo ?? ADMIN_EMAIL,
+    subject,
+    html,
+    headers: {
+      // Exigido pelo Gmail para bulk senders desde fev/2024
+      "List-Unsubscribe": `<${unsubscribeMailto}>, <${unsubscribeUrl}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      // Identifica o tipo de email para filtros e relatórios
+      "X-Entity-Ref-ID": `fccareerhub-${Date.now()}`,
+    },
+  });
+}
 
 type Lang = "pt" | "en" | "de";
 
@@ -41,7 +70,11 @@ function layout(content: string, accentColor = "#16a34a"): string {
         <tr><td style="padding:36px 40px;">${content}</td></tr>
         <tr>
           <td style="background:#0a0814;padding:18px 40px;text-align:center;border-top:1px solid #1e1a35;">
-            <p style="color:#4a4568;font-size:12px;margin:0;">FC Career Hub · fccareerhub.com</p>
+            <p style="color:#4a4568;font-size:12px;margin:0 0 6px;">FC Career Hub · fccareerhub.com</p>
+            <p style="color:#2d2b42;font-size:11px;margin:0;">
+              Você está recebendo este email por ter uma conta no FC Career Hub. ·
+              <a href="${BASE_URL}/unsubscribe" style="color:#3d3a56;text-decoration:underline;">Cancelar recebimento</a>
+            </p>
           </td>
         </tr>
       </table>
@@ -115,7 +148,7 @@ export async function sendVerificationEmail(email: string, name: string, code: s
     <p style="color:#64748b;font-size:12px;margin:0;">${t(lang, { pt: "Se você não criou uma conta, ignore este e-mail.", en: "If you didn't create an account, you can ignore this email.", de: "Falls du kein Konto erstellt hast, ignoriere diese E-Mail." })}</p>
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 2. Boas-vindas ───────────────────────────────────────────────────────────
@@ -143,7 +176,7 @@ export async function sendWelcomeEmail(email: string, name: string, lang: Lang =
     ${btn(t(lang, { pt: "Começar agora", en: "Get started", de: "Jetzt starten" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 3. Redefinição de senha ──────────────────────────────────────────────────
@@ -170,7 +203,7 @@ export async function sendPasswordResetEmail(email: string, name: string, code: 
     <p style="color:#64748b;font-size:12px;margin:0;">${t(lang, { pt: "Se você não solicitou isso, ignore este e-mail — sua senha não será alterada.", en: "If you didn't request this, ignore this email — your password won't change.", de: "Falls du das nicht angefordert hast, ignoriere diese E-Mail." })}</p>
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#1d4ed8") });
+  await sendTransactional(email, subject, layout(body, "#1d4ed8"));
 }
 
 // ─── 4. Assinatura ativada ────────────────────────────────────────────────────
@@ -202,7 +235,7 @@ export async function sendSubscriptionActivatedEmail(email: string, name: string
     ${btn(t(lang, { pt: "Ir para o app", en: "Open the app", de: "App öffnen" }), `${BASE_URL}/`, "#7c3aed")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#7c3aed") });
+  await sendTransactional(email, subject, layout(body, "#7c3aed"));
 }
 
 // ─── 5. Renovação próxima ─────────────────────────────────────────────────────
@@ -222,7 +255,7 @@ export async function sendRenewalReminderEmail(email: string, name: string, plan
     ${btn(t(lang, { pt: "Gerenciar assinatura", en: "Manage subscription", de: "Abo verwalten" }), `${BASE_URL}/settings`, "#d97706")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#d97706") });
+  await sendTransactional(email, subject, layout(body, "#d97706"));
 }
 
 // ─── 6. Assinatura cancelada (agendado) ───────────────────────────────────────
@@ -242,7 +275,7 @@ export async function sendSubscriptionCancelledEmail(email: string, name: string
     ${btn(t(lang, { pt: "Reativar assinatura", en: "Reactivate subscription", de: "Abo reaktivieren" }), `${BASE_URL}/settings`, "#0891b2")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#0891b2") });
+  await sendTransactional(email, subject, layout(body, "#0891b2"));
 }
 
 // ─── 7. Downgrade para free ───────────────────────────────────────────────────
@@ -262,7 +295,7 @@ export async function sendDowngradeToFreeEmail(email: string, name: string, lang
     ${btn(t(lang, { pt: "Ver planos", en: "View plans", de: "Pläne ansehen" }), `${BASE_URL}/settings#plans`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 8. Falha no pagamento ────────────────────────────────────────────────────
@@ -281,7 +314,7 @@ export async function sendPaymentFailedEmail(email: string, name: string, lang: 
     ${btn(t(lang, { pt: "Atualizar pagamento", en: "Update payment", de: "Zahlung aktualisieren" }), `${BASE_URL}/settings`, "#dc2626")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#dc2626") });
+  await sendTransactional(email, subject, layout(body, "#dc2626"));
 }
 
 // ─── 9. Título conquistado ────────────────────────────────────────────────────
@@ -300,7 +333,7 @@ export async function sendTrophyWonEmail(email: string, name: string, trophyName
     ${btn(t(lang, { pt: "Ver minha carreira", en: "View my career", de: "Karriere ansehen" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#d97706") });
+  await sendTransactional(email, subject, layout(body, "#d97706"));
 }
 
 // ─── 10. Nova temporada iniciada ──────────────────────────────────────────────
@@ -319,7 +352,7 @@ export async function sendNewSeasonEmail(email: string, name: string, seasonLabe
     ${btn(t(lang, { pt: "Gerenciar temporada", en: "Manage season", de: "Saison verwalten" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 11. Resumo semanal ───────────────────────────────────────────────────────
@@ -352,7 +385,7 @@ export async function sendWeeklySummaryEmail(
     ${btn(t(lang, { pt: "Ver carreira completa", en: "View full career", de: "Vollständige Karriere ansehen" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#0891b2") });
+  await sendTransactional(email, subject, layout(body, "#0891b2"));
 }
 
 // ─── 12. Lembrete de inatividade ──────────────────────────────────────────────
@@ -376,7 +409,7 @@ export async function sendInactivityReminderEmail(email: string, name: string, c
     ${btn(t(lang, { pt: "Voltar ao jogo", en: "Get back in the game", de: "Zurück ins Spiel" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 13. Carreira pausada ─────────────────────────────────────────────────────
@@ -396,7 +429,7 @@ export async function sendCareerPausedEmail(email: string, name: string, clubNam
     ${btn(t(lang, { pt: "Retomar carreira", en: "Resume career", de: "Karriere fortsetzen" }), `${BASE_URL}/`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── 14. Post curtido/comentado ───────────────────────────────────────────────
@@ -429,7 +462,7 @@ export async function sendPostInteractionEmail(
     ${btn(t(lang, { pt: "Ver na comunidade", en: "View in community", de: "In der Community ansehen" }), `${BASE_URL}/community`, "#7c3aed")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#7c3aed") });
+  await sendTransactional(email, subject, layout(body, "#7c3aed"));
 }
 
 // ─── 15. Post repostado ───────────────────────────────────────────────────────
@@ -451,7 +484,7 @@ export async function sendPostRepostedEmail(email: string, name: string, actorUs
     ${btn(t(lang, { pt: "Ver na comunidade", en: "View in community", de: "In der Community ansehen" }), `${BASE_URL}/community`, "#db2777")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#db2777") });
+  await sendTransactional(email, subject, layout(body, "#db2777"));
 }
 
 // ─── 16. Limite de IA atingido ────────────────────────────────────────────────
@@ -471,7 +504,7 @@ export async function sendAiLimitReachedEmail(email: string, name: string, limit
     ${btn(t(lang, { pt: "Ver planos", en: "View plans", de: "Pläne ansehen" }), `${BASE_URL}/settings#plans`, "#7c3aed")}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body, "#7c3aed") });
+  await sendTransactional(email, subject, layout(body, "#7c3aed"));
 }
 
 // ─── 17. Referral convertido ──────────────────────────────────────────────────
@@ -490,7 +523,7 @@ export async function sendReferralConvertedEmail(email: string, name: string, re
     ${btn(t(lang, { pt: "Ver meu link de indicação", en: "View my referral link", de: "Meinen Empfehlungslink ansehen" }), `${BASE_URL}/settings`)}
   `;
 
-  await getResend().emails.send({ from: FROM, to: email, subject, html: layout(body) });
+  await sendTransactional(email, subject, layout(body));
 }
 
 // ─── Alertas internos (admin) ────────────────────────────────────────────────
