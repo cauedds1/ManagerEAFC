@@ -53,6 +53,9 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const codeExists = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.referralCode, referralCode)).limit(1);
     if (codeExists.length > 0) referralCode = generateReferralCode();
 
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24h
+
     const [user] = await db.insert(usersTable).values({
       email: email.toLowerCase().trim(),
       passwordHash,
@@ -63,21 +66,21 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       aiUsageResetDate: "",
       referralCode,
       lang,
-      emailVerified: true,
+      emailVerified: false,
+      emailVerificationToken: verificationToken,
+      emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
     }).returning();
 
     await db.update(careersTable)
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
 
-    // Email verification disabled — log the user in immediately.
-    // sendVerificationEmail(user.email, user.name, verificationToken, lang)
-    //   .catch((err) => console.error("[email] verification email failed:", err));
+    sendVerificationEmail(user.email, user.name, verificationToken, lang)
+      .catch((err) => console.error("[email] verification email failed:", err));
 
-    const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(201).json({
-      token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
+      requiresEmailVerification: true,
+      email: user.email,
     });
   } catch (err) {
     console.error("POST /auth/register error:", err);
@@ -103,13 +106,13 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
       return res.status(401).json({ error: "E-mail ou senha incorretos" });
     }
 
-    // Email verification disabled — allow all users to log in directly.
-    // if (!user.emailVerified) {
-    //   return res.status(403).json({
-    //     error: "E-mail não confirmado. Verifique sua caixa de entrada.",
-    //     code: "EMAIL_NOT_VERIFIED",
-    //   });
-    // }
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        error: "E-mail não confirmado. Verifique sua caixa de entrada.",
+        code: "EMAIL_NOT_VERIFIED",
+        email: user.email,
+      });
+    }
 
     db.update(usersTable).set({ lastLoginAt: Date.now() }).where(eq(usersTable.id, user.id)).catch((err) => {
       console.error("Failed to update last_login_at:", err);
@@ -377,6 +380,37 @@ router.get("/auth/verify-email", async (req, res) => {
     return res.json({ ok: true, message: "E-mail confirmado com sucesso!" });
   } catch (err) {
     console.error("GET /auth/verify-email error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// POST /api/auth/resend-verification
+router.post("/auth/resend-verification", authRateLimit, async (req, res) => {
+  try {
+    const { email } = req.body as { email?: string };
+    if (!email?.trim()) return res.status(400).json({ error: "E-mail obrigatório" });
+
+    const [user] = await db
+      .select({ id: usersTable.id, name: usersTable.name, email: usersTable.email, emailVerified: usersTable.emailVerified, lang: usersTable.lang })
+      .from(usersTable)
+      .where(eq(usersTable.email, email.toLowerCase().trim()))
+      .limit(1);
+
+    if (!user || user.emailVerified) return res.json({ ok: true }); // silent
+
+    const verificationToken = crypto.randomBytes(32).toString("hex");
+    const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+
+    await db.update(usersTable)
+      .set({ emailVerificationToken: verificationToken, emailVerificationTokenExpiresAt: verificationTokenExpiresAt })
+      .where(eq(usersTable.id, user.id));
+
+    sendVerificationEmail(user.email, user.name, verificationToken, (user.lang ?? "pt") as "pt" | "en" | "de")
+      .catch((err) => console.error("[email] resend verification email failed:", err));
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /auth/resend-verification error:", err);
     return res.status(500).json({ error: "Erro interno do servidor" });
   }
 });

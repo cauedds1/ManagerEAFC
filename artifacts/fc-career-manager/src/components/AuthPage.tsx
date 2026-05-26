@@ -346,9 +346,15 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   const planWelcome = getPlanWelcome(lang);
   const newsStories = getNewsStories(lang);
 
+  // ── URL-based flows (verify-email / reset-password) ──────────────────
+  const urlParams = (() => { try { return new URLSearchParams(window.location.search); } catch { return new URLSearchParams(); } })();
+  const urlPath = (() => { try { return window.location.pathname; } catch { return ""; } })();
+  const urlResetToken = urlPath === "/reset-password" ? (urlParams.get("token") ?? null) : null;
+  const urlVerifyToken = urlPath === "/verify-email" ? (urlParams.get("token") ?? null) : null;
+
   const hasDraft = !!checkoutDraft;
   const startsWithPlan = hasDraft || (!!initialPlan && initialPlan !== "free");
-  const [mode, setMode] = useState<"login" | "signup">(startsWithPlan ? "signup" : "login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(startsWithPlan ? "signup" : "login");
   const [signupStep, setSignupStep] = useState<"plan" | "form">(
     hasDraft || (initialPlan && initialPlan !== "free") ? "form" : "plan"
   );
@@ -360,6 +366,18 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [emailSent, setEmailSent] = useState<string | null>(null);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendDone, setResendDone] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  // forgot password
+  const [forgotDone, setForgotDone] = useState(false);
+  // reset password
+  const [resetToken] = useState<string | null>(urlResetToken);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetDone, setResetDone] = useState(false);
+  // email verification
+  const [verifyState, setVerifyState] = useState<"pending" | "success" | "error" | null>(urlVerifyToken ? "pending" : null);
 
   // Read referral code from URL ?ref= param
   const referralRef = (() => {
@@ -375,12 +393,68 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Auto-verify email when URL contains /verify-email?token=...
+  useEffect(() => {
+    if (verifyState !== "pending" || !urlVerifyToken) return;
+    fetch(`${API_BASE}/auth/verify-email?token=${encodeURIComponent(urlVerifyToken)}`)
+      .then(r => r.json())
+      .then((data: { ok?: boolean }) => setVerifyState(data.ok ? "success" : "error"))
+      .catch(() => setVerifyState("error"));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleForgotSubmit = async () => {
+    setError("");
+    if (!email.trim()) { setError(t.errEmailPassword); return; }
+    setLoading(true);
+    try {
+      await fetch(`${API_BASE}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      setForgotDone(true);
+    } catch { setError(t.errConnect); }
+    finally { setLoading(false); }
+  };
+
+  const handleResetSubmit = async () => {
+    setError("");
+    if (!newPassword || newPassword.length < 6) { setError(t.errPasswordLen); return; }
+    if (newPassword !== confirmPassword) { setError(t.errPasswordMatch); return; }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: resetToken, password: newPassword }),
+      });
+      const data = await res.json() as { ok?: boolean; error?: string };
+      if (res.ok) setResetDone(true);
+      else setError(data.error ?? t.errResetTokenInvalid);
+    } catch { setError(t.errConnect); }
+    finally { setLoading(false); }
+  };
+
+  const handleResendVerification = async (targetEmail: string) => {
+    setResendLoading(true);
+    try {
+      await fetch(`${API_BASE}/auth/resend-verification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      setResendDone(true);
+    } catch { /* silent */ }
+    finally { setResendLoading(false); }
+  };
+
   const isLogin = mode === "login";
 
   const resetSignup = () => {
     setSignupStep("plan");
     setSelectedPlan("free");
-    setName(""); setEmail(""); setPassword(""); setError("");
+    setName(""); setEmail(""); setPassword(""); setError(""); setUnverifiedEmail(null);
   };
 
   const switchMode = () => { setMode(isLogin ? "signup" : "login"); resetSignup(); };
@@ -426,9 +500,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password, name: name.trim(), lang, ...(referralRef ? { ref: referralRef } : {}) }),
       });
-      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; emailSent?: boolean; message?: string; };
+      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; emailSent?: boolean; requiresEmailVerification?: boolean; email?: string; message?: string; };
       if (!res.ok) { setError(data.error ?? t.errGeneric); return; }
-      if (data.emailSent) { setEmailSent(email.trim()); return; }
+      if (data.requiresEmailVerification || data.emailSent) { setEmailSent(data.email ?? email.trim()); return; }
       if (!data.token || !data.user) { setError(t.errInvalidResponse); return; }
       localStorage.setItem("fc_auth_token", data.token);
       localStorage.setItem("fc_auth_user", JSON.stringify(data.user));
@@ -449,12 +523,17 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password }),
       });
-      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; code?: string; };
+      const data = await res.json() as { token?: string; user?: { id: number; email: string; name: string; plan?: Plan }; error?: string; code?: string; email?: string; };
       if (!res.ok) {
-        if (data.code === "EMAIL_NOT_VERIFIED") { setError(t.errEmailNotVerified); return; }
+        if (data.code === "EMAIL_NOT_VERIFIED") {
+          setUnverifiedEmail(data.email ?? email.trim());
+          setError(t.errEmailNotVerified);
+          return;
+        }
         setError(data.error ?? t.errGeneric);
         return;
       }
+      setUnverifiedEmail(null);
       if (!data.token || !data.user) { setError(t.errInvalidResponse); return; }
       localStorage.setItem("fc_auth_token", data.token);
       localStorage.setItem("fc_auth_user", JSON.stringify(data.user));
@@ -487,6 +566,79 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
     </button>
   );
 
+  /* ─── EMAIL VERIFICATION (via link) ─── */
+  if (verifyState === "pending" || verifyState === "success" || verifyState === "error") {
+    return (
+      <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#09090f", fontFamily: "DM Sans, sans-serif", overflow: "hidden" }}>
+        <FieldLines />
+        <div style={{ position: "relative", zIndex: 1, textAlign: "center", maxWidth: 380, padding: "0 24px" }}>
+          {verifyState === "pending" && (
+            <>
+              <div style={{ width: 40, height: 40, borderRadius: "50%", border: "3px solid rgba(124,92,252,0.2)", borderTopColor: "#7c5cfc", animation: "spin 0.8s linear infinite", margin: "0 auto 24px" }} />
+              <p style={{ color: "#8888aa", fontSize: 15 }}>{t.verifyingEmail}</p>
+            </>
+          )}
+          {verifyState === "success" && (
+            <>
+              <div style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(52,211,153,0.12)", border: "2px solid rgba(52,211,153,0.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#34d399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>
+              </div>
+              <h2 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 12px" }}>{t.verifySuccessTitle}</h2>
+              <p style={{ color: "#8888aa", fontSize: 14, margin: "0 0 28px", lineHeight: 1.6 }}>{t.verifySuccessSub}</p>
+              <button onClick={() => { setVerifyState(null); setMode("login"); }} style={{ padding: "12px 28px", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer" }}>{t.verifyGoToLogin}</button>
+            </>
+          )}
+          {verifyState === "error" && (
+            <>
+              <div style={{ width: 72, height: 72, borderRadius: "50%", background: "rgba(239,68,68,0.10)", border: "2px solid rgba(239,68,68,0.25)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 18L18 6M6 6l12 12" /></svg>
+              </div>
+              <h2 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 12px" }}>{t.verifyErrorTitle}</h2>
+              <p style={{ color: "#8888aa", fontSize: 14, margin: "0 0 28px", lineHeight: 1.6 }}>{t.verifyErrorSub}</p>
+              <button onClick={() => { setVerifyState(null); setMode("login"); }} style={{ padding: "12px 28px", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer" }}>{t.verifyGoToLogin}</button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ─── RESET PASSWORD (via link) ─── */
+  if (resetToken) {
+    return (
+      <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#09090f", fontFamily: "DM Sans, sans-serif", overflow: "hidden" }}>
+        <FieldLines />
+        <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 400, padding: "0 24px" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 32, textAlign: "center" }}>
+            <img src="/logo.png" alt="" style={{ width: 52, height: 52, objectFit: "contain", marginBottom: 14, filter: "drop-shadow(0 0 16px rgba(124,92,252,0.35))" }} />
+            <h1 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 6px" }}>{resetDone ? t.resetDoneTitle : t.resetTitle}</h1>
+            <p style={{ color: "#555577", fontSize: 14, margin: 0 }}>{resetDone ? t.resetDoneSub : t.resetSub}</p>
+          </div>
+          {resetDone ? (
+            <button onClick={() => window.location.replace("/")} style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer" }}>{t.resetGoToLogin}</button>
+          ) : (
+            <>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 4 }}>
+                <div>
+                  <label style={{ display: "block", color: "#555577", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelNewPassword}</label>
+                  <AuthInput type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder={t.placeholderNewPassword} autoComplete="new-password" />
+                </div>
+                <div>
+                  <label style={{ display: "block", color: "#555577", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelConfirmPassword}</label>
+                  <AuthInput type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleResetSubmit()} placeholder={t.placeholderConfirmPassword} autoComplete="new-password" />
+                </div>
+              </div>
+              <ErrorBlock />
+              <div style={{ marginTop: 20 }}>
+                <PrimaryBtn onClick={handleResetSubmit} disabled={loading}>{loading ? t.loading : t.resetBtn}</PrimaryBtn>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   /* ─── EMAIL SENT ─── */
   if (emailSent) {
     return (
@@ -502,7 +654,18 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
           <h2 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 12px", fontFamily: "DM Sans, sans-serif" }}>{t.emailSentTitle}</h2>
           <p style={{ color: "#8888aa", fontSize: 14, margin: "0 0 6px", lineHeight: 1.6 }}>{t.emailSentSub}</p>
           <p style={{ color: "#7c5cfc", fontSize: 15, fontWeight: 700, margin: "0 0 20px", wordBreak: "break-all" }}>{emailSent}</p>
-          <p style={{ color: "#666688", fontSize: 13, margin: "0 0 32px", lineHeight: 1.6 }}>{t.emailSentNote}</p>
+          <p style={{ color: "#666688", fontSize: 13, margin: "0 0 24px", lineHeight: 1.6 }}>{t.emailSentNote}</p>
+          {resendDone ? (
+            <p style={{ color: "#34d399", fontSize: 13, margin: "0 0 20px" }}>{t.resendDone}</p>
+          ) : (
+            <button
+              onClick={() => handleResendVerification(emailSent)}
+              disabled={resendLoading}
+              style={{ background: "none", border: "1px solid rgba(124,92,252,0.3)", borderRadius: 10, color: "#7c5cfc", fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "9px 18px", marginBottom: 16, opacity: resendLoading ? 0.6 : 1, fontFamily: "DM Sans, sans-serif" }}>
+              {resendLoading ? t.loading : t.resendVerification}
+            </button>
+          )}
+          <br />
           <button
             onClick={() => { setEmailSent(null); setMode("login"); }}
             style={{ padding: "12px 28px", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#f0f0ff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer", fontFamily: "DM Sans, sans-serif" }}>
@@ -528,7 +691,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
     );
   }
 
-  const contentKey = `${mode}-${signupStep}`;
+  const contentKey = `${mode}-${signupStep}-${forgotDone}`;
 
   return (
     <div style={{ display: "flex", height: "100%", background: "#09090f", fontFamily: "DM Sans, sans-serif", position: "relative", overflow: "hidden" }}>
@@ -540,7 +703,8 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 28px 8px" }}>
           <button
             onClick={() => {
-              if (!isLogin && signupStep === "form") setSignupStep("plan");
+              if (mode === "forgot") { setMode("login"); setError(""); }
+              else if (!isLogin && signupStep === "form") setSignupStep("plan");
               else onBack();
             }}
             style={{ display: "flex", alignItems: "center", gap: 6, color: "#444466", fontSize: 13, background: "none", border: "none", cursor: "pointer", transition: "color 0.2s", padding: 0 }}
@@ -563,15 +727,30 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 4 }}>
                 <div>
                   <label style={{ display: "block", color: "#555577", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelEmail}</label>
-                  <AuthInput type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLoginSubmit()} placeholder={t.placeholderEmail} autoComplete="email" />
+                  <AuthInput type="email" value={email} onChange={e => { setEmail(e.target.value); setUnverifiedEmail(null); }} onKeyDown={e => e.key === "Enter" && handleLoginSubmit()} placeholder={t.placeholderEmail} autoComplete="email" />
                 </div>
                 <div>
-                  <label style={{ display: "block", color: "#555577", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelPassword}</label>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+                    <label style={{ color: "#555577", fontSize: 12, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelPassword}</label>
+                    <button onClick={() => { setMode("forgot"); setError(""); setForgotDone(false); }} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: 0, opacity: 0.8 }}
+                      onMouseEnter={e => (e.currentTarget.style.opacity = "1")} onMouseLeave={e => (e.currentTarget.style.opacity = "0.8")}>
+                      {t.forgotPasswordLink}
+                    </button>
+                  </div>
                   <AuthInput type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === "Enter" && handleLoginSubmit()} placeholder={t.placeholderPassword} autoComplete="current-password" />
                 </div>
               </div>
               <ErrorBlock />
-              <div style={{ marginTop: 20 }}>
+              {unverifiedEmail && !resendDone && (
+                <button onClick={() => handleResendVerification(unverifiedEmail)} disabled={resendLoading}
+                  style={{ display: "block", width: "100%", marginBottom: 12, padding: "10px 0", borderRadius: 10, background: "none", border: "1px solid rgba(124,92,252,0.3)", color: "#7c5cfc", fontSize: 13, fontWeight: 600, cursor: "pointer", opacity: resendLoading ? 0.6 : 1 }}>
+                  {resendLoading ? t.loading : t.resendVerification}
+                </button>
+              )}
+              {unverifiedEmail && resendDone && (
+                <p style={{ color: "#34d399", fontSize: 13, marginBottom: 12 }}>{t.resendDone}</p>
+              )}
+              <div style={{ marginTop: 12 }}>
                 <PrimaryBtn onClick={handleLoginSubmit} disabled={loading}>
                   {loading ? t.loading : t.loginBtn}
                 </PrimaryBtn>
@@ -584,6 +763,44 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
                   {t.loginCreateAccount}
                 </button>
               </p>
+            </div>
+          )}
+
+          {/* ── FORGOT PASSWORD ── */}
+          {mode === "forgot" && (
+            <div>
+              <FormHeader title={t.forgotTitle} subtitle={t.forgotSub} />
+              {forgotDone ? (
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ width: 64, height: 64, borderRadius: "50%", background: "rgba(124,92,252,0.12)", border: "2px solid rgba(124,92,252,0.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7c5cfc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg>
+                  </div>
+                  <h3 style={{ color: "#f0f0ff", fontWeight: 700, fontSize: 18, margin: "0 0 10px" }}>{t.forgotDoneTitle}</h3>
+                  <p style={{ color: "#8888aa", fontSize: 13, margin: "0 0 6px" }}>{t.forgotDoneSub}</p>
+                  <p style={{ color: "#7c5cfc", fontWeight: 700, fontSize: 14, margin: "0 0 10px", wordBreak: "break-all" }}>{email}</p>
+                  <p style={{ color: "#666688", fontSize: 12, margin: "0 0 28px", lineHeight: 1.6 }}>{t.forgotDoneNote}</p>
+                  <button onClick={() => { setMode("login"); setForgotDone(false); }}
+                    style={{ padding: "12px 28px", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: "pointer" }}>
+                    {t.back}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 4 }}>
+                    <div>
+                      <label style={{ display: "block", color: "#555577", fontSize: 12, fontWeight: 600, marginBottom: 6, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelEmail}</label>
+                      <AuthInput type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === "Enter" && handleForgotSubmit()} placeholder={t.placeholderEmail} autoComplete="email" autoFocus />
+                    </div>
+                  </div>
+                  <ErrorBlock />
+                  <div style={{ marginTop: 20 }}>
+                    <PrimaryBtn onClick={handleForgotSubmit} disabled={loading}>{loading ? t.loading : t.forgotBtn}</PrimaryBtn>
+                  </div>
+                  <p style={{ textAlign: "center", marginTop: 16 }}>
+                    <button onClick={() => { setMode("login"); setError(""); }} style={{ color: "#555577", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600 }}>{t.back}</button>
+                  </p>
+                </>
+              )}
             </div>
           )}
 
