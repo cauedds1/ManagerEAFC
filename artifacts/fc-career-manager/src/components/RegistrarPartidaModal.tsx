@@ -637,7 +637,17 @@ function MotmAutocomplete({
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
-  const pool = globalSearch ? getAllCachedPlayers() : allPlayers;
+
+  // When globalSearch is active, merge allPlayers (own squad + custom players) into
+  // the global cache pool so manually-created players always show up in suggestions.
+  const pool = useMemo(() => {
+    if (!globalSearch) return allPlayers;
+    const cached = getAllCachedPlayers();
+    const cachedIds = new Set(cached.map((p) => p.id));
+    const extra = allPlayers.filter((p) => !cachedIds.has(p.id));
+    return extra.length > 0 ? [...extra, ...cached] : cached;
+  }, [globalSearch, allPlayers]);
+
   const selectedSquadPlayer = playerId != null ? pool.find((p) => p.id === playerId) ?? null : null;
   const displayName = selectedSquadPlayer?.name ?? playerName;
   const [query, setQuery] = useState(displayName);
@@ -655,8 +665,7 @@ function MotmAutocomplete({
     return pool
       .filter((p) => normalizeSearch(p.name).includes(q))
       .slice(0, 12);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, open, globalSearch]);
+  }, [query, open, pool]);
 
   const handleSelect = (player: SquadPlayer) => {
     onChange({ playerId: player.id, playerName: player.name });
@@ -3163,7 +3172,6 @@ export function RegistrarPartidaModal({
                 playerId={draft.motmPlayerId}
                 playerName={draft.motmPlayerName}
                 allPlayers={allPlayers}
-                globalSearch
                 onChange={(val) => onChange({ motmPlayerId: val.playerId, motmPlayerName: val.playerName })}
               />
             </div>
