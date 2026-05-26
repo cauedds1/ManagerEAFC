@@ -27,6 +27,7 @@ export interface TransferRecord {
   transferDate?: string;
   transferredAt: number;
   windowPending?: boolean;
+  windowIndex?: number;
   tradePlayerName?: string;
   tradePlayerPhoto?: string;
   tradePlayerPosition?: string;

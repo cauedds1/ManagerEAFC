@@ -962,7 +962,7 @@ function EditTransferModal({
   const [playerPhoto, setPlayerPhoto] = useState(transfer.playerPhoto ?? "");
   const [fee, setFee] = useState(() => transfer.fee > 0 ? transfer.fee.toLocaleString("pt-BR") : "");
   const [salary, setSalary] = useState(() => transfer.salary > 0 ? String(transfer.salary) : "");
-  const [playerOverall, setPlayerOverall] = useState(() => transfer.playerOverall > 0 ? String(transfer.playerOverall) : "");
+  const [playerOverall, setPlayerOverall] = useState(() => (transfer.playerOverall ?? 0) > 0 ? String(transfer.playerOverall) : "");
   const [role, setRole] = useState<TeamRole>(transfer.role ?? "importante");
   const [playerPositionPtBr, setPlayerPositionPtBr] = useState<PositionPtBr>(
     migratePositionOverride(transfer.playerPositionPtBr) ?? "MID"
@@ -1438,6 +1438,19 @@ export function TransferenciasView({
     if (!a.windowPending && b.windowPending) return 1;
     return b.transferredAt - a.transferredAt;
   });
+
+  // Group transfers by windowIndex (undefined/missing → treated as window 1)
+  // Only show separators when there is more than one distinct window present
+  const windowGroups = useMemo(() => {
+    const groups = new Map<number, typeof sortedTransfers>();
+    for (const tr of sortedTransfers) {
+      const idx = tr.windowIndex ?? 1;
+      if (!groups.has(idx)) groups.set(idx, []);
+      groups.get(idx)!.push(tr);
+    }
+    // Sort groups descending (most recent window first)
+    return [...groups.entries()].sort((a, b) => b[0] - a[0]);
+  }, [sortedTransfers]);
   const comprasCount = transfers.filter((t) => !t.type || t.type === "compra").length;
   const vendasCount = transfers.filter((t) => t.type === "venda").length;
   const emprestimosCount = transfers.filter((t) => t.type === "emprestimo").length;
@@ -1557,6 +1570,7 @@ export function TransferenciasView({
       transferDate: form.transferDate || undefined,
       transferredAt: Date.now(),
       windowPending: isPending || undefined,
+      windowIndex: transferWindowOpenCount ?? 1,
       tradePlayerName: (form.tradeEnabled && form.tradePlayerName.trim()) ? form.tradePlayerName.trim() : undefined,
       tradePlayerPhoto: (form.tradeEnabled && form.tradePlayerPhoto.trim()) ? form.tradePlayerPhoto.trim() : undefined,
       tradePlayerPosition: (form.tradeEnabled && form.tradePlayerName.trim()) ? form.tradePlayerPosition : undefined,
@@ -1602,6 +1616,7 @@ export function TransferenciasView({
           loanEnded: false,
           transferredAt: Date.now() + 1,
           windowPending: isPending || undefined,
+          windowIndex: transferWindowOpenCount ?? 1,
         };
         onTransferAdded(tradeTransfer);
         if (!isPending && tradedPlayer) {
@@ -1637,6 +1652,7 @@ export function TransferenciasView({
           playerOverall: tradeOvr,
           transferredAt: Date.now() + 1,
           windowPending: isPending || undefined,
+          windowIndex: transferWindowOpenCount ?? 1,
         };
         onTransferAdded(tradeTransfer);
       }
@@ -1843,24 +1859,59 @@ export function TransferenciasView({
         </div>
       ) : (
         <div className="flex flex-col gap-3 overflow-x-auto">
-          {sortedTransfers.map((tr) => {
-            const cria = tr.careerId && typeof tr.playerId === "number"
-              ? isCriaCheck(tr.careerId, tr.playerId)
-              : false;
-            const tooltip = cria && tr.careerId
-              ? buildCriaTooltipMap(tr.careerId, BASE_I18N[lang].criaBadgeTooltip, BASE_I18N[lang].criaBadge).get(tr.playerId as number)
-              : undefined;
+          {windowGroups.map(([winIdx, group], groupIdx) => {
+            const showSeparator = windowGroups.length > 1;
+            const ordinal = lang === "de"
+              ? `${winIdx}. Transferfenster`
+              : lang === "en"
+                ? `Window ${winIdx}`
+                : `${winIdx}ª Janela`;
             return (
-              <TransferCard
-                key={tr.id}
-                transfer={tr}
-                clubName={clubName}
-                clubLogoUrl={clubLogoUrl}
-                onLoanAction={!isReadOnly && onTransferUpdated ? onTransferUpdated : undefined}
-                onEdit={!isReadOnly ? (t) => setEditingTransfer(t) : undefined}
-                isCriaPlayer={cria}
-                criaTooltip={tooltip}
-              />
+              <div key={winIdx} className="flex flex-col gap-3">
+                {/* Window label — shown above each group when there are multiple windows */}
+                {showSeparator && (
+                  <div className="flex items-center gap-3 px-1 py-1">
+                    <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.08)" }} />
+                    <span
+                      className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest flex-shrink-0"
+                      style={{
+                        background: groupIdx === 0
+                          ? "rgba(var(--club-primary-rgb),0.12)"
+                          : "rgba(255,255,255,0.04)",
+                        color: groupIdx === 0
+                          ? "var(--club-primary)"
+                          : "rgba(255,255,255,0.30)",
+                        border: groupIdx === 0
+                          ? "1px solid rgba(var(--club-primary-rgb),0.25)"
+                          : "1px solid rgba(255,255,255,0.07)",
+                      }}
+                    >
+                      🔄 {ordinal}
+                    </span>
+                    <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.08)" }} />
+                  </div>
+                )}
+                {group.map((tr) => {
+                  const cria = tr.careerId && typeof tr.playerId === "number"
+                    ? isCriaCheck(tr.careerId, tr.playerId)
+                    : false;
+                  const tooltip = cria && tr.careerId
+                    ? buildCriaTooltipMap(tr.careerId, BASE_I18N[lang].criaBadgeTooltip, BASE_I18N[lang].criaBadge).get(tr.playerId as number)
+                    : undefined;
+                  return (
+                    <TransferCard
+                      key={tr.id}
+                      transfer={tr}
+                      clubName={clubName}
+                      clubLogoUrl={clubLogoUrl}
+                      onLoanAction={!isReadOnly && onTransferUpdated ? onTransferUpdated : undefined}
+                      onEdit={!isReadOnly ? (t) => setEditingTransfer(t) : undefined}
+                      isCriaPlayer={cria}
+                      criaTooltip={tooltip}
+                    />
+                  );
+                })}
+              </div>
             );
           })}
         </div>
