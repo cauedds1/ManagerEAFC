@@ -167,6 +167,7 @@ export interface BgGenParams {
   videoKey?: string;
   customPortal?: { id: string; name: string; description?: string; tone?: string };
   attachedMatchContext?: string;
+  attachedMatchId?: string;
   playerContextStr?: string;
   squadOvrContext?: string;
   teamFormContext?: string;
@@ -496,6 +497,7 @@ function AddPostModal({
         tone: selectedCustomPortal.tone,
       } : undefined,
       attachedMatchContext: matchCtx,
+      attachedMatchId: attachedMatchId ?? undefined,
       playerContextStr: playerContextStr || undefined,
       squadOvrContext: squadOvrContext || undefined,
       teamFormContext: teamFormContext || undefined,
@@ -1221,6 +1223,94 @@ function AddPostModal({
                   <p className="text-red-400/80 text-xs mt-1.5">{videoUploadError}</p>
                 )}
               </div>
+
+              {/* Match picker (manual mode) */}
+              {(matches ?? []).length > 0 && (
+                <div>
+                  <label className="text-white/40 text-xs font-semibold uppercase tracking-wider block mb-2">
+                    {tModal.labelAttachMatch} <span className="text-white/25 normal-case font-normal">{tModal.labelAttachMatchOptional}</span>
+                  </label>
+                  {attachedMatch ? (
+                    <div
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(var(--club-primary-rgb),0.3)" }}
+                    >
+                      <span className="text-base flex-shrink-0">
+                        {getMatchResult(attachedMatch.myScore, attachedMatch.opponentScore) === "vitoria" ? "🟢" : getMatchResult(attachedMatch.myScore, attachedMatch.opponentScore) === "derrota" ? "🔴" : "⚪"}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-white/85 text-xs font-semibold truncate">
+                          {attachedMatch.myScore}x{attachedMatch.opponentScore} vs {attachedMatch.opponent}
+                        </div>
+                        <div className="text-white/35 text-[10px] truncate">
+                          {attachedMatch.tournament}{attachedMatch.stage ? ` — ${attachedMatch.stage}` : ""} · {attachedMatch.date}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => setAttachedMatchId(null)}
+                        className="text-white/30 hover:text-white/60 transition-colors flex-shrink-0"
+                        title={tModal.removeMatch}
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <button
+                        onClick={() => setShowMatchPicker((v) => !v)}
+                        className="w-full py-3 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-150 hover:opacity-80"
+                        style={{
+                          background: "rgba(255,255,255,0.04)",
+                          border: "1px dashed rgba(255,255,255,0.12)",
+                          color: "rgba(255,255,255,0.35)",
+                        }}
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        {tModal.btnAttachMatch}
+                      </button>
+                      {showMatchPicker && (
+                        <div
+                          className="absolute z-20 left-0 right-0 mt-1.5 rounded-xl overflow-hidden"
+                          style={{
+                            background: "rgba(20,16,36,0.98)",
+                            border: "1px solid rgba(255,255,255,0.1)",
+                            boxShadow: "0 16px 48px rgba(0,0,0,0.6)",
+                            maxHeight: 220,
+                            overflowY: "auto",
+                          }}
+                        >
+                          {[...(matches ?? [])].sort((a, b) => b.createdAt - a.createdAt).map((m) => {
+                            const res = getMatchResult(m.myScore, m.opponentScore);
+                            const icon = res === "vitoria" ? "🟢" : res === "derrota" ? "🔴" : "⚪";
+                            return (
+                              <button
+                                key={m.id}
+                                onClick={() => { setAttachedMatchId(m.id); setShowMatchPicker(false); }}
+                                className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5 transition-colors"
+                                style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}
+                              >
+                                <span className="text-sm flex-shrink-0">{icon}</span>
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-white/80 text-xs font-semibold truncate">
+                                    {m.myScore}x{m.opponentScore} vs {m.opponent}
+                                  </div>
+                                  <div className="text-white/30 text-[10px] truncate">
+                                    {m.tournament}{m.stage ? ` — ${m.stage}` : ""} · {m.date}
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 onClick={handlePublishManual}

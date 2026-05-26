@@ -734,6 +734,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         })),
         createdAt: Date.now(),
         category: (data.category as NewsCategory) ?? "geral",
+        ...(params.attachedMatchId ? { matchId: params.attachedMatchId } : {}),
       };
 
       addNewsPost(params.seasonId, post);
