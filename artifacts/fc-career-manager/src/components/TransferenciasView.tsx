@@ -1432,6 +1432,7 @@ export function TransferenciasView({
   const [formTradePhotoUploading, setFormTradePhotoUploading] = useState(false);
   const formPhotoFileRef = useRef<HTMLInputElement>(null);
   const formTradePhotoFileRef = useRef<HTMLInputElement>(null);
+  const [showWindowConfirm, setShowWindowConfirm] = useState(false);
 
   const sortedTransfers = [...transfers].sort((a, b) => {
     if (a.windowPending && !b.windowPending) return -1;
@@ -1803,7 +1804,7 @@ export function TransferenciasView({
           </div>
           {onToggleWindow && (
             <button
-              onClick={onToggleWindow}
+              onClick={() => setShowWindowConfirm(true)}
               disabled={!transferWindowOpen && transferWindowOpenCount >= 2}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all hover:opacity-90 active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed flex-shrink-0"
               style={
@@ -2644,6 +2645,84 @@ export function TransferenciasView({
             onTransferCancelled?.(transfer);
           }}
         />
+      )}
+
+      {/* ── Transfer window confirmation modal ── */}
+      {showWindowConfirm && createPortal(
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-5"
+          style={{ background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)" }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowWindowConfirm(false); }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl overflow-hidden flex flex-col"
+            style={{
+              background: "rgba(18,14,31,0.98)",
+              border: transferWindowOpen
+                ? "1px solid rgba(239,68,68,0.25)"
+                : "1px solid rgba(34,197,94,0.25)",
+              boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+            }}
+          >
+            {/* Icon + title */}
+            <div className="flex flex-col items-center gap-3 px-6 pt-7 pb-4 text-center">
+              <div
+                className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0"
+                style={{
+                  background: transferWindowOpen
+                    ? "rgba(239,68,68,0.12)"
+                    : "rgba(34,197,94,0.12)",
+                }}
+              >
+                {transferWindowOpen ? (
+                  <svg className="w-6 h-6" style={{ color: "#f87171" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg className="w-6 h-6" style={{ color: "#22c55e" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                )}
+              </div>
+              <p className="text-white font-bold text-base leading-snug">
+                {transferWindowOpen ? t.confirmCloseTitle : t.confirmOpenTitle}
+              </p>
+              <p className="text-white/45 text-sm leading-relaxed">
+                {transferWindowOpen ? t.confirmCloseDesc : t.confirmOpenDesc}
+              </p>
+            </div>
+
+            {/* Buttons */}
+            <div
+              className="flex gap-2.5 px-6 pb-6"
+              style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: "1.25rem" }}
+            >
+              <button
+                onClick={() => setShowWindowConfirm(false)}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-80 active:scale-95"
+                style={{
+                  background: "rgba(255,255,255,0.06)",
+                  color: "rgba(255,255,255,0.55)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                {t.confirmCancel}
+              </button>
+              <button
+                onClick={() => { setShowWindowConfirm(false); onToggleWindow?.(); }}
+                className="flex-[2] py-2.5 rounded-xl text-sm font-bold transition-all hover:opacity-90 active:scale-95"
+                style={
+                  transferWindowOpen
+                    ? { background: "rgba(239,68,68,0.18)", color: "#f87171", border: "1px solid rgba(239,68,68,0.35)" }
+                    : { background: "rgba(34,197,94,0.18)", color: "#22c55e", border: "1px solid rgba(34,197,94,0.35)" }
+                }
+              >
+                {transferWindowOpen ? t.confirmCloseBtn : t.confirmOpenBtn}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
