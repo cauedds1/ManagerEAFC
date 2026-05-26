@@ -64,7 +64,8 @@ function layout(content: string, accentColor = "#16a34a"): string {
       <table width="560" cellpadding="0" cellspacing="0" style="background:#12101f;border-radius:12px;overflow:hidden;border:1px solid #1e1a35;">
         <tr>
           <td style="background:linear-gradient(135deg,${accentColor},${darken(accentColor)});padding:28px 40px;text-align:center;">
-            <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;">⚽ FC Career Hub</h1>
+            <img src="${BASE_URL}/logo.png" alt="FC Career Hub" width="52" height="52" style="display:block;margin:0 auto 10px;border-radius:12px;" />
+            <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.3px;">FC Career Hub</h1>
           </td>
         </tr>
         <tr><td style="padding:36px 40px;">${content}</td></tr>
