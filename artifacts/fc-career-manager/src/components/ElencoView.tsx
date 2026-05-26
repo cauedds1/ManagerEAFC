@@ -345,6 +345,7 @@ export function ElencoView({
   const [importFeedback, setImportFeedback] = useState<"success" | "error" | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const addPhotoFileRef = useRef<HTMLInputElement>(null);
+  const [addPhotoUploading, setAddPhotoUploading] = useState(false);
   const [profilePlayer, setProfilePlayer] = useState<SquadPlayer | null>(null);
   const backfillDoneRef = useRef(false);
   const [backfillLoading, setBackfillLoading] = useState(false);
@@ -1708,27 +1709,54 @@ export function ElencoView({
                     />
                     <button
                       type="button"
+                      disabled={addPhotoUploading}
                       onClick={() => addPhotoFileRef.current?.click()}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all glass glass-hover"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all glass glass-hover disabled:opacity-50"
                       style={{ color: "rgba(255,255,255,0.55)" }}
                     >
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                      </svg>
-                      Arquivo
+                      {addPhotoUploading ? (
+                        <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
+                        </svg>
+                      ) : (
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                      )}
+                      {addPhotoUploading ? "Enviando..." : "Arquivo"}
                     </button>
                     <input
                       ref={addPhotoFileRef}
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => {
+                      onChange={async (e) => {
                         const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => setAddField("photo", reader.result as string);
-                        reader.readAsDataURL(file);
                         e.target.value = "";
+                        if (!file) return;
+                        setAddPhotoUploading(true);
+                        try {
+                          const form = new FormData();
+                          form.append("file", file);
+                          const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", body: form });
+                          if (res.ok) {
+                            const { url } = await res.json() as { url: string };
+                            setAddField("photo", url);
+                          } else {
+                            // fallback to base64
+                            const reader = new FileReader();
+                            reader.onload = () => setAddField("photo", reader.result as string);
+                            reader.readAsDataURL(file);
+                          }
+                        } catch {
+                          // fallback to base64
+                          const reader = new FileReader();
+                          reader.onload = () => setAddField("photo", reader.result as string);
+                          reader.readAsDataURL(file);
+                        } finally {
+                          setAddPhotoUploading(false);
+                        }
                       }}
                     />
                   </div>

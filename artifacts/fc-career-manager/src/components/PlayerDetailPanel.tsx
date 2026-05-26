@@ -172,6 +172,7 @@ export function PlayerDetailPanel({
   const [editPosition, setEditPosition] = useState<PositionPtBr>(displayPosition);
   const [editPhoto,    setEditPhoto]    = useState(override?.photoOverride ?? "");
   const [photoPreviewErr, setPhotoPreviewErr] = useState(false);
+  const [editPhotoUploading, setEditPhotoUploading] = useState(false);
   const [editOvrDate,  setEditOvrDate]  = useState(() => new Date().toISOString().slice(0, 10));
 
   const pos      = POS_STYLE[displayPosition] ?? POS_STYLE.MID;
@@ -778,28 +779,53 @@ export function PlayerDetailPanel({
                         />
                         <button
                           type="button"
+                          disabled={editPhotoUploading}
                           onClick={() => editPhotoFileRef.current?.click()}
-                          className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all"
+                          className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
                           style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.09)" }}
                           title="Enviar imagem do dispositivo"
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                          </svg>
-                          Arquivo
+                          {editPhotoUploading ? (
+                            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z" />
+                            </svg>
+                          ) : (
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                          )}
+                          {editPhotoUploading ? "..." : "Arquivo"}
                         </button>
                         <input
                           ref={editPhotoFileRef}
                           type="file"
                           accept="image/*"
                           className="hidden"
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const file = e.target.files?.[0];
-                            if (!file) return;
-                            const reader = new FileReader();
-                            reader.onload = () => { setEditPhoto(reader.result as string); setPhotoPreviewErr(false); };
-                            reader.readAsDataURL(file);
                             e.target.value = "";
+                            if (!file) return;
+                            setEditPhotoUploading(true);
+                            try {
+                              const form = new FormData();
+                              form.append("file", file);
+                              const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", body: form });
+                              if (res.ok) {
+                                const { url } = await res.json() as { url: string };
+                                setEditPhoto(url); setPhotoPreviewErr(false);
+                              } else {
+                                const reader = new FileReader();
+                                reader.onload = () => { setEditPhoto(reader.result as string); setPhotoPreviewErr(false); };
+                                reader.readAsDataURL(file);
+                              }
+                            } catch {
+                              const reader = new FileReader();
+                              reader.onload = () => { setEditPhoto(reader.result as string); setPhotoPreviewErr(false); };
+                              reader.readAsDataURL(file);
+                            } finally {
+                              setEditPhotoUploading(false);
+                            }
                           }}
                         />
                       </div>
