@@ -884,6 +884,24 @@ interface FormData {
   tradePlayerMode: "search" | "create";
 }
 
+async function uploadPhotoFile(file: File): Promise<string> {
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", body: form });
+    if (res.ok) {
+      const { url } = await res.json() as { url: string };
+      if (url) return url;
+    }
+  } catch { /* fallback below */ }
+  // Fallback: base64 data URL
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsDataURL(file);
+  });
+}
+
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -960,6 +978,10 @@ function EditTransferModal({
   const [tradePlayerName, setTradePlayerName] = useState(transfer.tradePlayerName ?? "");
   const [tradePlayerPhoto, setTradePlayerPhoto] = useState(transfer.tradePlayerPhoto ?? "");
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [tradePhotoUploading, setTradePhotoUploading] = useState(false);
+  const editPhotoFileRef = useRef<HTMLInputElement>(null);
+  const editTradePhotoFileRef = useRef<HTMLInputElement>(null);
 
   function handleSave() {
     const changes: Partial<TransferRecord> = {
@@ -1040,13 +1062,30 @@ function EditTransferModal({
               </div>
               <div>
                 <label className="block text-white/40 text-xs font-semibold mb-1.5">{t.playerPhotoLabel ?? "URL da foto"}</label>
-                <input
-                  type="text"
-                  value={playerPhoto}
-                  onChange={(e) => setPlayerPhoto(e.target.value)}
-                  placeholder={t.playerPhotoPlaceholder ?? "https://..."}
-                  className="w-full px-3 py-2.5 rounded-xl text-white text-sm bg-white/[0.06] border border-white/10 focus:border-white/25 outline-none transition-colors"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={playerPhoto}
+                    onChange={(e) => setPlayerPhoto(e.target.value)}
+                    placeholder={t.playerPhotoPlaceholder ?? "https://..."}
+                    className="flex-1 px-3 py-2.5 rounded-xl text-white text-sm bg-white/[0.06] border border-white/10 focus:border-white/25 outline-none transition-colors"
+                  />
+                  <button type="button" disabled={photoUploading} onClick={() => editPhotoFileRef.current?.click()}
+                    className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+                    style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                    {photoUploading
+                      ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"/></svg>
+                      : <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>}
+                    {photoUploading ? "..." : "Arquivo"}
+                  </button>
+                  <input ref={editPhotoFileRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                    const file = e.target.files?.[0]; e.target.value = "";
+                    if (!file) return;
+                    setPhotoUploading(true);
+                    setPlayerPhoto(await uploadPhotoFile(file));
+                    setPhotoUploading(false);
+                  }} />
+                </div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1259,13 +1298,30 @@ function EditTransferModal({
                 </div>
                 <div>
                   <label className="block text-white/40 text-xs font-semibold mb-1.5">{t.playerPhotoLabel ?? "URL da foto"}</label>
-                  <input
-                    type="text"
-                    value={tradePlayerPhoto}
-                    onChange={(e) => setTradePlayerPhoto(e.target.value)}
-                    placeholder={t.playerPhotoPlaceholder ?? "https://..."}
-                    className="w-full px-3 py-2.5 rounded-xl text-white text-sm bg-white/[0.06] border border-white/10 focus:border-white/25 outline-none transition-colors"
-                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={tradePlayerPhoto}
+                      onChange={(e) => setTradePlayerPhoto(e.target.value)}
+                      placeholder={t.playerPhotoPlaceholder ?? "https://..."}
+                      className="flex-1 px-3 py-2.5 rounded-xl text-white text-sm bg-white/[0.06] border border-white/10 focus:border-white/25 outline-none transition-colors"
+                    />
+                    <button type="button" disabled={tradePhotoUploading} onClick={() => editTradePhotoFileRef.current?.click()}
+                      className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+                      style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                      {tradePhotoUploading
+                        ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"/></svg>
+                        : <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>}
+                      {tradePhotoUploading ? "..." : "Arquivo"}
+                    </button>
+                    <input ref={editTradePhotoFileRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                      const file = e.target.files?.[0]; e.target.value = "";
+                      if (!file) return;
+                      setTradePhotoUploading(true);
+                      setTradePlayerPhoto(await uploadPhotoFile(file));
+                      setTradePhotoUploading(false);
+                    }} />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1372,6 +1428,10 @@ export function TransferenciasView({
   const [form, setForm] = useState<FormData>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [editingTransfer, setEditingTransfer] = useState<TransferRecord | null>(null);
+  const [formPhotoUploading, setFormPhotoUploading] = useState(false);
+  const [formTradePhotoUploading, setFormTradePhotoUploading] = useState(false);
+  const formPhotoFileRef = useRef<HTMLInputElement>(null);
+  const formTradePhotoFileRef = useRef<HTMLInputElement>(null);
 
   const sortedTransfers = [...transfers].sort((a, b) => {
     if (a.windowPending && !b.windowPending) return -1;
@@ -1988,13 +2048,30 @@ export function TransferenciasView({
                       </div>
                       <div>
                         <label className={labelClass}>{t.photoLabel}</label>
-                        <input
-                          type="url"
-                          className={inputClass}
-                          value={form.playerPhoto}
-                          onChange={(e) => set("playerPhoto", e.target.value)}
-                          placeholder={t.phPhoto}
-                        />
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            className={`${inputClass} flex-1`}
+                            value={form.playerPhoto}
+                            onChange={(e) => set("playerPhoto", e.target.value)}
+                            placeholder={t.phPhoto}
+                          />
+                          <button type="button" disabled={formPhotoUploading} onClick={() => formPhotoFileRef.current?.click()}
+                            className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+                            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                            {formPhotoUploading
+                              ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"/></svg>
+                              : <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>}
+                            {formPhotoUploading ? "..." : "Arquivo"}
+                          </button>
+                          <input ref={formPhotoFileRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                            const file = e.target.files?.[0]; e.target.value = "";
+                            if (!file) return;
+                            setFormPhotoUploading(true);
+                            set("playerPhoto", await uploadPhotoFile(file));
+                            setFormPhotoUploading(false);
+                          }} />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2305,13 +2382,30 @@ export function TransferenciasView({
                                 </div>
                                 <div>
                                   <label className={labelClass}>{t.photoLabel}</label>
-                                  <input
-                                    type="url"
-                                    className={inputClass}
-                                    value={form.tradePlayerPhoto}
-                                    onChange={(e) => set("tradePlayerPhoto", e.target.value)}
-                                    placeholder={t.phPhoto}
-                                  />
+                                  <div className="flex gap-2">
+                                    <input
+                                      type="text"
+                                      className={`${inputClass} flex-1`}
+                                      value={form.tradePlayerPhoto}
+                                      onChange={(e) => set("tradePlayerPhoto", e.target.value)}
+                                      placeholder={t.phPhoto}
+                                    />
+                                    <button type="button" disabled={formTradePhotoUploading} onClick={() => formTradePhotoFileRef.current?.click()}
+                                      className="flex-shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all disabled:opacity-50"
+                                      style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                                      {formTradePhotoUploading
+                                        ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4l3-3-3-3v4a8 8 0 00-8 8h4z"/></svg>
+                                        : <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>}
+                                      {formTradePhotoUploading ? "..." : "Arquivo"}
+                                    </button>
+                                    <input ref={formTradePhotoFileRef} type="file" accept="image/*" className="hidden" onChange={async (e) => {
+                                      const file = e.target.files?.[0]; e.target.value = "";
+                                      if (!file) return;
+                                      setFormTradePhotoUploading(true);
+                                      set("tradePlayerPhoto", await uploadPhotoFile(file));
+                                      setFormTradePhotoUploading(false);
+                                    }} />
+                                  </div>
                                 </div>
                               </div>
                             </div>
