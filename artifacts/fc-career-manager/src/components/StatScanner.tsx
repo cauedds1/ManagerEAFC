@@ -4,6 +4,8 @@ import type { PlayerMatchStats } from "@/types/match";
 import { getTabsForLang, type TabConfig, type FieldDef, type ScanTab } from "@/lib/statScannerConfig";
 import { useLang } from "@/hooks/useLang";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
 interface Props {
   isGK: boolean;
   playerName: string;
@@ -15,7 +17,7 @@ interface Props {
   initialTabId?: ScanTab;
 }
 
-type ScanPhase = "camera" | "processing" | "review";
+type ScanPhase = "capture" | "processing" | "review";
 
 interface ScannedField {
   field: FieldDef;
@@ -27,8 +29,6 @@ interface TabResult {
   tab: TabConfig;
   fields: ScannedField[];
   provider?: string;
-  detectedTab?: string;
-  tabMismatch?: boolean;
 }
 
 // ─── i18n ─────────────────────────────────────────────────────────────────────
@@ -36,16 +36,13 @@ interface TabResult {
 const UI = {
   pt: {
     beta: "Scanner Beta",
-    instruction: (label: string) => `Abra a aba "${label}" no jogo e aponte a câmera para a TV`,
-    mismatchTitle: "Aba errada detectada!",
-    mismatchDetail: (detected: string, expected: string) =>
-      `A IA viu "${detected}", mas esperávamos "${expected}". Abra a aba certa e tente de novo.`,
-    processing: "Lendo com IA…",
-    processingTab: "Aba:",
-    processingHint: "O Gemini está analisando a imagem. Aguarde alguns segundos.",
+    instruction: (label: string) => `Abra "${label}" no jogo e enquadre as stats`,
+    captureBtn: "📷 Capturar",
+    scanAllBtn: (n: number) => `✨ Escanear ${n} aba${n !== 1 ? "s" : ""}`,
+    processing: "Analisando com IA…",
+    processingHint: "A IA está analisando as imagens capturadas. Aguarde alguns segundos.",
     skip: "Pular",
     screenshot: "🖼️ Print",
-    scanBtn: "✨ Ler com IA (Gemini)",
     cameraErr: "Não foi possível acessar a câmera. Verifique as permissões.",
     uploadBtn: "🖼️ Enviar print",
     reviewTitle: "Revisar dados escaneados",
@@ -55,20 +52,21 @@ const UI = {
     close: "✓ Fechar",
     replaceAll: "Substituir tudo (sobrescrever)",
     waiting: "⏳ Aguardando câmera…",
-    cameraReady: "📷 Pronto — clique em Ler com IA",
+    captureReady: "📷 Pronto — clique em Capturar",
+    captured: "📷 Capturado",
+    nextPlayer: "Próximo jogador →",
+    retryBtn: "Tentar novamente",
+    errTitle: "Erro no scan",
   },
   en: {
     beta: "Scanner Beta",
-    instruction: (label: string) => `Open the "${label}" tab in the game and point the camera at the screen`,
-    mismatchTitle: "Wrong tab detected!",
-    mismatchDetail: (detected: string, expected: string) =>
-      `AI detected "${detected}", but expected "${expected}". Open the correct tab and try again.`,
-    processing: "Reading with AI…",
-    processingTab: "Tab:",
-    processingHint: "Gemini is analyzing the image. Please wait a few seconds.",
+    instruction: (label: string) => `Open "${label}" in the game and frame the stats`,
+    captureBtn: "📷 Capture",
+    scanAllBtn: (n: number) => `✨ Scan ${n} tab${n !== 1 ? "s" : ""}`,
+    processing: "Analyzing with AI…",
+    processingHint: "AI is analyzing the captured images. Please wait a few seconds.",
     skip: "Skip",
     screenshot: "🖼️ Screenshot",
-    scanBtn: "✨ Scan with AI (Gemini)",
     cameraErr: "Could not access camera. Check browser permissions.",
     uploadBtn: "🖼️ Upload screenshot",
     reviewTitle: "Review scanned data",
@@ -78,20 +76,21 @@ const UI = {
     close: "✓ Close",
     replaceAll: "Replace all (overwrite existing)",
     waiting: "⏳ Waiting for camera…",
-    cameraReady: "📷 Ready — click Scan with AI",
+    captureReady: "📷 Ready — click Capture",
+    captured: "📷 Captured",
+    nextPlayer: "Next player →",
+    retryBtn: "Try again",
+    errTitle: "Scan error",
   },
   de: {
     beta: "Scanner Beta",
-    instruction: (label: string) => `Öffne die Registerkarte "${label}" im Spiel und richte die Kamera auf den Bildschirm`,
-    mismatchTitle: "Falsche Registerkarte erkannt!",
-    mismatchDetail: (detected: string, expected: string) =>
-      `KI hat "${detected}" erkannt, aber "${expected}" erwartet. Öffne die richtige Registerkarte und versuche es erneut.`,
-    processing: "KI liest…",
-    processingTab: "Registerkarte:",
-    processingHint: "Gemini analysiert das Bild. Bitte warte einige Sekunden.",
+    instruction: (label: string) => `Öffne "${label}" im Spiel und rahme die Stats ein`,
+    captureBtn: "📷 Aufnehmen",
+    scanAllBtn: (n: number) => `✨ ${n} Registerkarte${n !== 1 ? "n" : ""} scannen`,
+    processing: "KI analysiert…",
+    processingHint: "Die KI analysiert die aufgenommenen Bilder. Bitte warten.",
     skip: "Überspringen",
     screenshot: "🖼️ Screenshot",
-    scanBtn: "✨ Mit KI scannen (Gemini)",
     cameraErr: "Kamerazugriff fehlgeschlagen. Browserberechtigungen prüfen.",
     uploadBtn: "🖼️ Screenshot hochladen",
     reviewTitle: "Gescannte Daten prüfen",
@@ -101,9 +100,62 @@ const UI = {
     close: "✓ Schließen",
     replaceAll: "Alles ersetzen (vorhandene überschreiben)",
     waiting: "⏳ Warte auf Kamera…",
-    cameraReady: "📷 Bereit — KI-Scan klicken",
+    captureReady: "📷 Bereit — Aufnehmen klicken",
+    captured: "📷 Aufgenommen",
+    nextPlayer: "Nächster Spieler →",
+    retryBtn: "Erneut versuchen",
+    errTitle: "Scan-Fehler",
   },
 };
+
+// ─── Crop helper ──────────────────────────────────────────────────────────────
+// Maps the scan-frame overlay rect (screen pixels) back to native video pixels
+// so we send only the stats table area instead of the full camera frame.
+
+function cropToScanFrame(
+  sourceCanvas: HTMLCanvasElement,
+  videoEl: HTMLVideoElement,
+  scanFrameEl: HTMLElement,
+): HTMLCanvasElement {
+  const videoRect = videoEl.getBoundingClientRect();
+  const frameRect = scanFrameEl.getBoundingClientRect();
+  const nativeW = videoEl.videoWidth;
+  const nativeH = videoEl.videoHeight;
+
+  if (nativeW === 0 || nativeH === 0 || videoRect.width === 0 || videoRect.height === 0) {
+    return sourceCanvas; // fallback: return full frame
+  }
+
+  // object-cover scale: the factor at which the video is rendered on screen.
+  // The larger dimension constrains → may exceed container (gets clipped).
+  const scaleToFit = Math.max(videoRect.width / nativeW, videoRect.height / nativeH);
+
+  // Rendered video size on screen (may be larger than the container)
+  const renderedW = nativeW * scaleToFit;
+  const renderedH = nativeH * scaleToFit;
+
+  // Where the rendered video starts within the container (negative = clipped)
+  const videoOffsetX = (videoRect.width - renderedW) / 2;
+  const videoOffsetY = (videoRect.height - renderedH) / 2;
+
+  // Frame position relative to the video container
+  const frameRelX = frameRect.left - videoRect.left;
+  const frameRelY = frameRect.top - videoRect.top;
+
+  // Convert screen pixels → native video pixels
+  const cropX = Math.max(0, Math.round((frameRelX - videoOffsetX) / scaleToFit));
+  const cropY = Math.max(0, Math.round((frameRelY - videoOffsetY) / scaleToFit));
+  const cropW = Math.min(nativeW - cropX, Math.round(frameRect.width / scaleToFit));
+  const cropH = Math.min(nativeH - cropY, Math.round(frameRect.height / scaleToFit));
+
+  if (cropW <= 0 || cropH <= 0) return sourceCanvas;
+
+  const out = document.createElement("canvas");
+  out.width = cropW;
+  out.height = cropH;
+  out.getContext("2d")?.drawImage(sourceCanvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+  return out;
+}
 
 // ─── AI OCR ───────────────────────────────────────────────────────────────────
 
@@ -111,7 +163,7 @@ async function runAiOcr(
   base64: string,
   mimeType: string,
   tab: TabConfig,
-): Promise<TabResult & { provider?: string }> {
+): Promise<TabResult> {
   const response = await fetch("/api/scan-stats", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -132,8 +184,6 @@ async function runAiOcr(
   const data = await response.json() as {
     fields: { key: string; value: number }[];
     provider: string;
-    detectedTab?: string;
-    tabMismatch?: boolean;
   };
 
   const fields: ScannedField[] = (data.fields || [])
@@ -144,10 +194,10 @@ async function runAiOcr(
     })
     .filter(Boolean) as ScannedField[];
 
-  return { tab, fields, provider: data.provider, detectedTab: data.detectedTab, tabMismatch: data.tabMismatch };
+  return { tab, fields, provider: data.provider };
 }
 
-// ─── Numeric input component ──────────────────────────────────────────────────
+// ─── Numeric input ────────────────────────────────────────────────────────────
 
 function NumInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
@@ -166,7 +216,7 @@ function NumInput({ value, onChange }: { value: number; onChange: (v: number) =>
 export function StatScanner({
   isGK,
   playerName,
-  currentStats,
+  currentStats: _currentStats,
   onConfirm,
   onPartialSave,
   onClose,
@@ -180,36 +230,40 @@ export function StatScanner({
   const initialIdx = initialTabId ? Math.max(0, tabs.findIndex((tb) => tb.id === initialTabId)) : 0;
 
   const [tabIdx, setTabIdx] = useState(initialIdx);
-  const [phase, setPhase] = useState<ScanPhase>("camera");
-  const [results, setResults] = useState<TabResult[]>([]);
+  const [phase, setPhase] = useState<ScanPhase>("capture");
+
+  // capturedImages: raw base64 per tabId — populated by camera capture or file upload.
+  // No API call yet. All images are sent together when the user presses "Escanear X abas".
+  const [capturedImages, setCapturedImages] = useState<Record<string, { base64: string; mimeType: string }>>({});
+
   const [editableResults, setEditableResults] = useState<TabResult[]>([]);
   const [processing, setProcessing] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
-  const [tabMismatchWarning, setTabMismatchWarning] = useState<{ expected: string; detected: string } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement>(null);
+  const scanFrameRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
 
   const currentTab = tabs[tabIdx];
   const totalTabs = tabs.length;
+  const capturedCount = Object.keys(capturedImages).length;
+  const totalScanned = editableResults.reduce((acc, r) => acc + r.fields.length, 0);
 
   // ── Camera lifecycle ──────────────────────────────────────────────────────
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((tr) => tr.stop());
       streamRef.current = null;
     }
     setVideoReady(false);
   }, []);
 
   const startCamera = useCallback(async () => {
-    // NOTE: do NOT clear cameraError here — the error must remain visible
-    // so the user can read it. Clear it only at the start of a new scan attempt.
     setVideoReady(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -217,8 +271,7 @@ export function StatScanner({
         audio: false,
       });
       streamRef.current = stream;
-      // Poll for the video element — it may not be in the DOM yet if
-      // setPhase("camera") was called just before this (React hasn't re-rendered).
+      // Poll for the video element in case React hasn't painted yet
       let waited = 0;
       while (!videoRef.current && waited < 600) {
         await new Promise((r) => setTimeout(r, 50));
@@ -233,29 +286,27 @@ export function StatScanner({
     }
   }, [t.cameraErr]);
 
-  // Auto-start camera on mount
+  // Start camera on mount; camera stays on for the full capture session.
   useEffect(() => {
     startCamera();
     return () => stopCamera();
   }, [startCamera, stopCamera]);
 
-  // Poll for video readiness
+  // Poll for video readiness (videoWidth > 0 = decoder has a frame)
   useEffect(() => {
-    if (phase !== "camera") return;
+    if (phase !== "capture") return;
     const poll = setInterval(() => {
       if (videoRef.current && videoRef.current.videoWidth > 0) setVideoReady(true);
     }, 200);
     return () => clearInterval(poll);
   }, [phase]);
 
-  // Continuously paint video frames into a hidden canvas via rAF.
-  // This is the only reliable capture method on iOS Safari, where
-  // canvas.drawImage(video) in a one-shot call returns a black frame
-  // because the GPU-rendered video frame isn't accessible to the CPU
-  // canvas context at that instant. rAF keeps the canvas in sync with
-  // the video decoder output on every browser tick.
+  // rAF loop — continuously paints video frames to the hidden canvas.
+  // This is the only reliable capture method on iOS Safari (GPU frame sync).
+  // The loop runs throughout the entire capture phase; switching tabs does NOT
+  // stop/restart it. Camera stays active until the user presses "Escanear".
   useEffect(() => {
-    if (phase !== "camera") {
+    if (phase !== "capture") {
       if (rafRef.current != null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -285,159 +336,117 @@ export function StatScanner({
 
   // ── Tab navigation ────────────────────────────────────────────────────────
 
-  const handleTabClick = useCallback(
-    async (idx: number) => {
-      if (processing) return;
-      setTabMismatchWarning(null);
-      setCameraError(null);
-      setTabIdx(idx);
-      if (phase === "review") {
-        setPhase("camera");
-        await startCamera();
-      }
-    },
-    [processing, phase, startCamera],
-  );
+  const handleTabClick = useCallback((idx: number) => {
+    if (processing || phase === "review") return;
+    setTabIdx(idx);
+  }, [processing, phase]);
 
-  // ── Apply result from AI scan ─────────────────────────────────────────────
+  // ── Capture (saves image locally — no API call yet) ───────────────────────
 
-  const applyTabResult = useCallback(
-    async (tabResult: TabResult) => {
-      setTabMismatchWarning(null);
-
-      // Update results state
-      setResults((prev) => {
-        const next = [...prev];
-        const idx = next.findIndex((r) => r.tab.id === tabResult.tab.id);
-        if (idx >= 0) next[idx] = tabResult; else next.push(tabResult);
-        return next;
-      });
-      setEditableResults((prev) => {
-        const combined = [...prev];
-        const idx = combined.findIndex((r) => r.tab.id === tabResult.tab.id);
-        if (idx >= 0) combined[idx] = tabResult; else combined.push(tabResult);
-        return combined;
-      });
-
-      // Immediately fill fields in the drawer — works even if scanner is closed
-      if (onPartialSave && tabResult.fields.length > 0) {
-        const patch: Partial<PlayerMatchStats> = {};
-        for (const sf of tabResult.fields) {
-          (patch as Record<string, unknown>)[sf.field.key] = sf.value;
-        }
-        onPartialSave(patch);
-      }
-
-      // Advance: next tab or review
-      const curTabIdx = tabs.findIndex((tb) => tb.id === tabResult.tab.id);
-      const nextIdx = curTabIdx + 1;
-      if (nextIdx >= tabs.length) {
-        stopCamera();
-        setPhase("review");
-      } else {
-        setTabIdx(nextIdx);
-        setPhase("camera");
-        await startCamera();
-      }
-    },
-    [tabs, stopCamera, startCamera, onPartialSave],
-  );
-
-  // ── Capture with AI ───────────────────────────────────────────────────────
-
-  const handleAiCapture = useCallback(async () => {
-    if (!videoRef.current || processing) return;
-    if (videoRef.current.videoWidth === 0) {
+  const handleCapture = useCallback(async () => {
+    if (processing) return;
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) {
       setCameraError(t.cameraErr);
       return;
     }
-    setCameraError(null); // clear any previous error before new attempt
-    setProcessing(true);
-    setPhase("processing");
-
-    // Stop the rAF loop first so the canvas holds the last painted frame
-    if (rafRef.current != null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
+    setCameraError(null);
 
     try {
+      // Copy the current rAF canvas frame (most reliable on iOS Safari)
       const out = document.createElement("canvas");
       const ctx = out.getContext("2d")!;
-      let captured = false;
-
-      // Strategy 1 — rAF live canvas (most reliable on iOS Safari).
-      // The rAF loop keeps captureCanvasRef painted every frame while in
-      // camera phase, so we just copy from it synchronously.
       const live = captureCanvasRef.current;
+
       if (live && live.width > 0 && live.height > 0) {
         out.width = live.width;
         out.height = live.height;
         ctx.drawImage(live, 0, 0);
-        captured = true;
+      } else {
+        // Fallback: direct drawImage from video element
+        out.width = video.videoWidth;
+        out.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
       }
 
-      // Strategy 2 — ImageCapture.grabFrame() (Chrome/Android, newer Safari).
-      if (!captured) {
-        const track = streamRef.current?.getVideoTracks()[0];
-        if (track && typeof ImageCapture !== "undefined") {
-          try {
-            const ic = new ImageCapture(track) as ImageCapture & { grabFrame(): Promise<ImageBitmap> };
-            const bitmap = await ic.grabFrame();
-            out.width = bitmap.width;
-            out.height = bitmap.height;
-            ctx.drawImage(bitmap, 0, 0);
-            bitmap.close();
-            captured = true;
-          } catch { /* fall through */ }
-        }
-      }
+      // Crop to the scan frame overlay — only the stats table area
+      const cropped = scanFrameRef.current
+        ? cropToScanFrame(out, video, scanFrameRef.current)
+        : out;
 
-      // Strategy 3 — direct drawImage(video) last resort.
-      if (!captured) {
-        out.width = videoRef.current.videoWidth;
-        out.height = videoRef.current.videoHeight;
-        ctx.drawImage(videoRef.current, 0, 0);
-      }
-
-      stopCamera();
-
-      // Guard: convert canvas to JPEG, catching SecurityError (tainted canvas on iOS).
       let base64: string;
       try {
-        const dataUrl = out.toDataURL("image/jpeg", 0.9);
+        const dataUrl = cropped.toDataURL("image/jpeg", 0.92);
         base64 = dataUrl.split(",")[1] ?? "";
       } catch {
-        throw new Error("Não foi possível capturar o frame. Verifique as permissões da câmera e recarregue o app.");
+        throw new Error(
+          "Não foi possível capturar o frame. Verifique as permissões da câmera e recarregue o app.",
+        );
       }
 
-      // Guard: reject blank/empty frames before hitting the server.
-      if (!base64 || base64.length < 1000) {
-        throw new Error("Frame capturado está vazio ou inválido. Aguarde a câmera estabilizar e tente novamente.");
+      if (!base64 || base64.length < 500) {
+        throw new Error("Frame capturado está vazio. Aguarde a câmera estabilizar e tente novamente.");
       }
-      const tabResult = await runAiOcr(base64, "image/jpeg", currentTab);
 
-      if (tabResult.tabMismatch && tabResult.detectedTab) {
-        const tabLabelMap = Object.fromEntries(tabs.map((tb) => [tb.id, tb.label]));
-        setTabMismatchWarning({
-          expected: currentTab.label,
-          detected: tabLabelMap[tabResult.detectedTab] ?? tabResult.detectedTab,
-        });
-        setPhase("camera");
-        await startCamera();
-      } else {
-        await applyTabResult(tabResult);
+      // Save image for this tab — no API call yet
+      setCapturedImages((prev) => ({ ...prev, [currentTab.id]: { base64, mimeType: "image/jpeg" } }));
+
+      // Auto-advance to next tab
+      if (tabIdx < tabs.length - 1) {
+        setTabIdx((i) => i + 1);
       }
     } catch (err) {
+      setCameraError(err instanceof Error ? err.message : "Erro ao capturar");
+    }
+  }, [currentTab.id, tabIdx, tabs.length, processing, t.cameraErr]);
+
+  // ── Scan all captured images in parallel ──────────────────────────────────
+
+  const handleScanAll = useCallback(async () => {
+    if (processing || capturedCount === 0) return;
+
+    setProcessing(true);
+    stopCamera();
+    setPhase("processing");
+
+    try {
+      const tabsToScan = tabs.filter((tb) => capturedImages[tb.id]);
+
+      // Fire all OCR requests simultaneously
+      const settled = await Promise.allSettled(
+        tabsToScan.map((tb) =>
+          runAiOcr(capturedImages[tb.id].base64, capturedImages[tb.id].mimeType, tb),
+        ),
+      );
+
+      const tabResults: TabResult[] = [];
+      for (const r of settled) {
+        if (r.status === "fulfilled") tabResults.push(r.value);
+      }
+
+      setEditableResults(tabResults);
+
+      // Immediately fill fields in the form drawer
+      if (onPartialSave && tabResults.length > 0) {
+        const patch: Partial<PlayerMatchStats> = {};
+        for (const result of tabResults) {
+          for (const sf of result.fields) {
+            (patch as Record<string, unknown>)[sf.field.key] = sf.value;
+          }
+        }
+        onPartialSave(patch);
+      }
+
+      setPhase("review");
+    } catch (err) {
       console.error("[StatScanner] scan error:", err);
-      const msg = err instanceof Error ? err.message : "Error";
-      setCameraError(msg);
-      setPhase("camera");
+      setCameraError(err instanceof Error ? err.message : "Erro ao escanear");
+      setPhase("capture");
       await startCamera();
     } finally {
       setProcessing(false);
     }
-  }, [currentTab, processing, startCamera, stopCamera, applyTabResult, t, tabs]);
+  }, [capturedImages, capturedCount, tabs, processing, stopCamera, startCamera, onPartialSave]);
 
   // ── Upload / screenshot ───────────────────────────────────────────────────
 
@@ -448,10 +457,9 @@ export function StatScanner({
       const file = e.target.files?.[0];
       if (!file) return;
       e.target.value = "";
-      setCameraError(null); // clear any previous error before new attempt
+      setCameraError(null);
       setProcessing(true);
-      setPhase("processing");
-      stopCamera();
+
       try {
         const base64 = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -459,62 +467,46 @@ export function StatScanner({
           reader.onerror = () => reject(new Error("Failed to read file"));
           reader.readAsDataURL(file);
         });
-        const mimeType = file.type || "image/jpeg";
-        const tabResult = await runAiOcr(base64, mimeType, currentTab);
 
-        if (tabResult.tabMismatch && tabResult.detectedTab) {
-          const tabLabelMap = Object.fromEntries(tabs.map((tb) => [tb.id, tb.label]));
-          setTabMismatchWarning({
-            expected: currentTab.label,
-            detected: tabLabelMap[tabResult.detectedTab] ?? tabResult.detectedTab,
-          });
-          setPhase("camera");
-          await startCamera();
-        } else {
-          await applyTabResult(tabResult);
+        // Save to capturedImages (same flow as camera capture)
+        setCapturedImages((prev) => ({
+          ...prev,
+          [currentTab.id]: { base64, mimeType: file.type || "image/jpeg" },
+        }));
+
+        // Auto-advance
+        if (tabIdx < tabs.length - 1) {
+          setTabIdx((i) => i + 1);
         }
       } catch (err) {
-        console.error("[StatScanner] upload scan error:", err);
-        const msg = err instanceof Error ? err.message : "Error";
-        setCameraError(msg);
-        setPhase("camera");
-        await startCamera();
+        setCameraError(err instanceof Error ? err.message : "Erro ao ler arquivo");
       } finally {
         setProcessing(false);
       }
     },
-    [currentTab, tabs, stopCamera, startCamera, applyTabResult],
+    [currentTab.id, tabIdx, tabs.length],
   );
 
   // ── Skip tab ──────────────────────────────────────────────────────────────
 
-  const handleSkipTab = useCallback(async () => {
-    if (tabIdx === tabs.length - 1) {
-      stopCamera();
-      setPhase("review");
-    } else {
-      setTabIdx((i) => i + 1);
-    }
-  }, [tabIdx, tabs.length, stopCamera]);
+  const handleSkipTab = useCallback(() => {
+    if (tabIdx < tabs.length - 1) setTabIdx((i) => i + 1);
+  }, [tabIdx, tabs.length]);
 
-  // ── Retake (reset from tab 0) ─────────────────────────────────────────────
+  // ── Retake ────────────────────────────────────────────────────────────────
 
   const handleRetake = useCallback(async () => {
-    setPhase("camera");
+    setPhase("capture");
     setTabIdx(0);
-    setResults([]);
     setEditableResults([]);
+    setCapturedImages({});
     setCameraError(null);
-    setTabMismatchWarning(null);
     await startCamera();
   }, [startCamera]);
 
   // ── Review actions ────────────────────────────────────────────────────────
 
-  const handleClose = useCallback(() => {
-    // Data was already saved via onPartialSave — just close
-    onClose();
-  }, [onClose]);
+  const handleClose = useCallback(() => onClose(), [onClose]);
 
   const handleReplaceAll = useCallback(() => {
     const patch: Partial<PlayerMatchStats> = {};
@@ -529,13 +521,16 @@ export function StatScanner({
     setEditableResults((prev) =>
       prev.map((r) =>
         r.tab.id === tabId
-          ? { ...r, fields: r.fields.map((sf) => (sf.field.key === fieldKey ? { ...sf, value, uncertain: false } : sf)) }
+          ? {
+              ...r,
+              fields: r.fields.map((sf) =>
+                sf.field.key === fieldKey ? { ...sf, value, uncertain: false } : sf,
+              ),
+            }
           : r,
       ),
     );
   }, []);
-
-  const totalScanned = editableResults.reduce((acc, r) => acc + r.fields.length, 0);
 
   // ─────────────────────────────────────────────────────────────────────────
   // Render
@@ -547,12 +542,14 @@ export function StatScanner({
       style={{ background: "rgba(0,0,0,0.92)", height: "100dvh" }}
     >
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-      {/* Hidden canvas kept in DOM — rAF loop paints every video frame here so
-          capture is always available regardless of browser GPU acceleration */}
+      {/* Hidden canvas — rAF loop paints every video frame here for iOS-safe capture */}
       <canvas ref={captureCanvasRef} style={{ display: "none" }} aria-hidden="true" />
 
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+      {/* ── Header ── */}
+      <div
+        className="flex items-center justify-between px-4 py-3 flex-shrink-0"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
+      >
         <div className="flex items-center gap-3">
           <span className="text-lg">📷</span>
           <div>
@@ -568,14 +565,16 @@ export function StatScanner({
         </button>
       </div>
 
-      {/* Tab navigation — always visible, clickable */}
+      {/* ── Tab bar — 3 states: active / captured (📷) / scanned (✓) ── */}
       <div
         className="flex items-center gap-1.5 px-4 py-2.5 flex-shrink-0 overflow-x-auto"
         style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
       >
         {tabs.map((tab, i) => {
-          const done = results.some((r) => r.tab.id === tab.id);
+          const isScanned = editableResults.some((r) => r.tab.id === tab.id);
+          const isCaptured = !isScanned && !!capturedImages[tab.id];
           const active = i === tabIdx && phase !== "review";
+
           return (
             <button
               key={tab.id}
@@ -583,17 +582,33 @@ export function StatScanner({
               disabled={processing}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-all disabled:opacity-40"
               style={{
-                background: done
+                background: isScanned
                   ? "rgba(34,197,94,0.12)"
-                  : active
-                    ? "rgba(var(--club-primary-rgb),0.18)"
-                    : "rgba(255,255,255,0.05)",
-                color: done ? "#4ade80" : active ? "var(--club-primary)" : "rgba(255,255,255,0.3)",
-                border: `1px solid ${done ? "rgba(34,197,94,0.2)" : active ? "rgba(var(--club-primary-rgb),0.3)" : "rgba(255,255,255,0.07)"}`,
+                  : isCaptured
+                    ? "rgba(59,130,246,0.12)"
+                    : active
+                      ? "rgba(var(--club-primary-rgb),0.18)"
+                      : "rgba(255,255,255,0.05)",
+                color: isScanned
+                  ? "#4ade80"
+                  : isCaptured
+                    ? "#60a5fa"
+                    : active
+                      ? "var(--club-primary)"
+                      : "rgba(255,255,255,0.3)",
+                border: `1px solid ${
+                  isScanned
+                    ? "rgba(34,197,94,0.2)"
+                    : isCaptured
+                      ? "rgba(59,130,246,0.2)"
+                      : active
+                        ? "rgba(var(--club-primary-rgb),0.3)"
+                        : "rgba(255,255,255,0.07)"
+                }`,
                 cursor: processing ? "not-allowed" : "pointer",
               }}
             >
-              <span>{done ? "✓" : tab.icon}</span>
+              <span>{isScanned ? "✓" : isCaptured ? "📷" : tab.icon}</span>
               <span>{tab.label}</span>
               <span className="text-[10px] opacity-50">{i + 1}/{totalTabs}</span>
             </button>
@@ -601,15 +616,22 @@ export function StatScanner({
         })}
       </div>
 
-      {/* Phase: Camera */}
-      {(phase === "camera") && (
+      {/* ── Phase: Capture ── */}
+      {phase === "capture" && (
         <div className="flex-1 relative min-h-0 bg-black overflow-hidden">
           {/* Full-screen video feed */}
-          <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 w-full h-full object-cover" />
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="absolute inset-0 w-full h-full object-cover"
+          />
 
-          {/* Scan frame */}
+          {/* Scan frame overlay — ref used to compute crop bounds */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div
+              ref={scanFrameRef}
               className="w-5/6 rounded-2xl"
               style={{
                 height: "42%",
@@ -619,54 +641,54 @@ export function StatScanner({
             />
           </div>
 
-          {/* Instruction bar — top overlay */}
+          {/* Instruction bar */}
           <div className="absolute top-0 left-0 right-0 z-10">
-            {tabMismatchWarning ? (
-              <div
-                className="flex items-start gap-2 px-4 py-2.5"
-                style={{ background: "rgba(239,68,68,0.88)", backdropFilter: "blur(8px)" }}
-              >
-                <span className="text-base mt-0.5">⚠️</span>
-                <div className="flex-1">
-                  <p className="text-white text-xs font-semibold">{t.mismatchTitle}</p>
-                  <p className="text-white/80 text-xs mt-0.5">
-                    {t.mismatchDetail(tabMismatchWarning.detected, tabMismatchWarning.expected)}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setTabMismatchWarning(null)}
-                  className="text-white/60 hover:text-white text-lg leading-none mt-0.5"
-                >
-                  ×
-                </button>
-              </div>
-            ) : (
-              <div
-                className="flex items-center gap-2 px-4 py-2.5"
-                style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)" }}
-              >
-                <span className="text-base">{currentTab.icon}</span>
-                <p className="text-xs text-white/80 flex-1">{t.instruction(currentTab.label)}</p>
-              </div>
-            )}
+            <div
+              className="flex items-center gap-2 px-4 py-2.5"
+              style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)" }}
+            >
+              <span className="text-base">{currentTab.icon}</span>
+              <p className="text-xs text-white/80 flex-1">{t.instruction(currentTab.label)}</p>
+              {capturedImages[currentTab.id] && (
+                <span className="text-[10px] text-blue-400 font-semibold shrink-0">{t.captured}</span>
+              )}
+            </div>
           </div>
 
-          {/* Status badge — center top */}
+          {/* Status badge */}
           <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10">
             <div
               className="px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
               style={{
-                background: videoReady ? "rgba(var(--club-primary-rgb),0.25)" : "rgba(0,0,0,0.6)",
-                color: videoReady ? "var(--club-primary)" : "rgba(255,255,255,0.4)",
-                border: `1px solid ${videoReady ? "rgba(var(--club-primary-rgb),0.4)" : "rgba(255,255,255,0.1)"}`,
+                background: capturedImages[currentTab.id]
+                  ? "rgba(59,130,246,0.25)"
+                  : videoReady
+                    ? "rgba(var(--club-primary-rgb),0.25)"
+                    : "rgba(0,0,0,0.6)",
+                color: capturedImages[currentTab.id]
+                  ? "#60a5fa"
+                  : videoReady
+                    ? "var(--club-primary)"
+                    : "rgba(255,255,255,0.4)",
+                border: `1px solid ${
+                  capturedImages[currentTab.id]
+                    ? "rgba(59,130,246,0.4)"
+                    : videoReady
+                      ? "rgba(var(--club-primary-rgb),0.4)"
+                      : "rgba(255,255,255,0.1)"
+                }`,
                 backdropFilter: "blur(12px)",
               }}
             >
-              {videoReady ? (lang === "de" ? "📷 Bereit" : lang === "en" ? "📷 Ready" : "📷 Pronto") : t.waiting}
+              {capturedImages[currentTab.id]
+                ? t.captured
+                : videoReady
+                  ? t.captureReady
+                  : t.waiting}
             </div>
           </div>
 
-          {/* Camera error overlay — high contrast, always visible */}
+          {/* Camera / capture error overlay */}
           {cameraError && (
             <div
               className="absolute inset-0 flex flex-col items-center justify-center p-6 z-10"
@@ -677,18 +699,15 @@ export function StatScanner({
                 style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.4)" }}
               >
                 <div className="text-2xl mb-3">⚠️</div>
-                <p className="text-red-400 text-sm font-bold mb-1">Erro no scan</p>
+                <p className="text-red-400 text-sm font-bold mb-1">{t.errTitle}</p>
                 <p className="text-white/70 text-xs leading-relaxed mb-4 break-words">{cameraError}</p>
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={() => setCameraError(null)}
                     className="w-full px-4 py-2.5 rounded-xl text-sm font-semibold"
-                    style={{
-                      background: "var(--club-primary)",
-                      color: "#fff",
-                    }}
+                    style={{ background: "var(--club-primary)", color: "#fff" }}
                   >
-                    Tentar novamente
+                    {t.retryBtn}
                   </button>
                   <button
                     onClick={() => { setCameraError(null); handleUploadClick(); }}
@@ -706,7 +725,7 @@ export function StatScanner({
             </div>
           )}
 
-          {/* Action buttons — absolutely pinned to bottom, always visible */}
+          {/* Action buttons — pinned to bottom */}
           <div
             className="absolute bottom-0 left-0 right-0 z-20 flex flex-col gap-2 px-4"
             style={{
@@ -715,9 +734,25 @@ export function StatScanner({
               background: "linear-gradient(to top, rgba(0,0,0,0.97) 60%, rgba(0,0,0,0.0))",
             }}
           >
-            {/* Main AI scan button */}
+            {/* Primary CTA: Escanear X abas — appears once ≥1 image is captured */}
+            {capturedCount > 0 && (
+              <button
+                onClick={handleScanAll}
+                disabled={processing}
+                className="w-full py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-40 flex items-center justify-center gap-2"
+                style={{
+                  background: "linear-gradient(135deg, #16a34a, #15803d)",
+                  color: "#fff",
+                  boxShadow: "0 4px 24px rgba(22,163,74,0.4)",
+                }}
+              >
+                {t.scanAllBtn(capturedCount)}
+              </button>
+            )}
+
+            {/* Capture button */}
             <button
-              onClick={handleAiCapture}
+              onClick={handleCapture}
               disabled={!videoReady || processing}
               className="w-full py-4 rounded-2xl font-bold text-base transition-all disabled:opacity-40 flex items-center justify-center gap-2"
               style={{
@@ -726,7 +761,7 @@ export function StatScanner({
                 boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.5)",
               }}
             >
-              ✨ {t.scanBtn.replace("✨ ", "")}
+              {t.captureBtn}
             </button>
 
             {/* Secondary: skip + upload */}
@@ -758,7 +793,7 @@ export function StatScanner({
         </div>
       )}
 
-      {/* Phase: Processing */}
+      {/* ── Phase: Processing ── */}
       {phase === "processing" && (
         <div className="flex-1 flex flex-col items-center justify-center gap-6 px-6 text-center">
           <div className="relative w-16 h-16">
@@ -771,7 +806,7 @@ export function StatScanner({
           </div>
           <div>
             <p className="text-white font-bold text-lg mb-1">{t.processing}</p>
-            <p className="text-white/40 text-sm">{t.processingTab} {currentTab.label}</p>
+            <p className="text-white/40 text-sm">{t.scanAllBtn(capturedCount)}</p>
           </div>
           <div
             className="rounded-xl px-4 py-3 text-xs text-left w-full max-w-xs"
@@ -782,7 +817,7 @@ export function StatScanner({
         </div>
       )}
 
-      {/* Phase: Review */}
+      {/* ── Phase: Review ── */}
       {phase === "review" && (
         <div className="flex-1 flex flex-col overflow-hidden">
           <div
@@ -817,7 +852,10 @@ export function StatScanner({
                     >
                       <span className="text-white/50 text-xs flex-1">{sf.field.label}</span>
                       {sf.uncertain && <span className="text-yellow-400/70 text-[10px]">⚠</span>}
-                      <NumInput value={sf.value} onChange={(v) => updateFieldValue(result.tab.id, sf.field.key, v)} />
+                      <NumInput
+                        value={sf.value}
+                        onChange={(v) => updateFieldValue(result.tab.id, sf.field.key, v)}
+                      />
                     </div>
                   ))}
                 </div>
@@ -855,7 +893,7 @@ export function StatScanner({
                 className="w-full py-2.5 rounded-xl text-xs font-semibold"
                 style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
               >
-                {lang === "pt" ? "Próximo jogador →" : lang === "de" ? "Nächster Spieler →" : "Next player →"}
+                {t.nextPlayer}
               </button>
             )}
             <button

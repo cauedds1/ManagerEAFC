@@ -50,7 +50,7 @@ async function tryGeminiOwnKey(
   const { GoogleGenAI } = await import("@google/genai");
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
   const response = await ai.models.generateContent({
-    model: "gemini-2.0-flash",
+    model: "gemini-2.5-flash",
     contents: [{
       role: "user",
       parts: [
@@ -83,7 +83,7 @@ async function tryGeminiReplit(
   return response.text ?? "";
 }
 
-async function tryOpenAIVision(
+async function tryGPT41(
   base64Image: string,
   mimeType: string,
   prompt: string,
@@ -93,7 +93,7 @@ async function tryOpenAIVision(
 
   const client = new OpenAI({ apiKey: apiKey.trim() });
   const completion = await client.chat.completions.create({
-    model: "gpt-4o-mini",
+    model: "gpt-4.1",
     max_tokens: 1024,
     messages: [{
       role: "user",
@@ -102,7 +102,7 @@ async function tryOpenAIVision(
           type: "image_url",
           image_url: {
             url: `data:${mimeType};base64,${base64Image}`,
-            detail: "low",
+            detail: "auto",
           },
         },
         { type: "text", text: prompt },
@@ -119,11 +119,21 @@ async function callVisionWithFallback(
   mimeType: string,
   prompt: string,
 ): Promise<{ text: string; provider: string }> {
-  // 1. Own Gemini key (cheapest, fastest)
+  // 1. GPT-4.1 — primary (best instruction-following for structured OCR)
+  if (process.env.OPENAI_API_KEY) {
+    try {
+      const text = await tryGPT41(base64Image, mimeType, prompt);
+      return { text, provider: "gpt-4.1" };
+    } catch (err) {
+      console.warn("[scanStats] GPT-4.1 failed, trying Gemini fallback:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  // 2. Own Gemini key (gemini-2.5-flash) — fallback
   if (process.env.GEMINI_API_KEY) {
     try {
       const text = await tryGeminiOwnKey(base64Image, mimeType, prompt);
-      return { text, provider: "gemini-own" };
+      return { text, provider: "gemini-2.5-flash" };
     } catch (err) {
       if (isSoftGeminiError(err)) {
         console.warn("[scanStats] Own Gemini key failed (soft error), trying Replit Gemini:", err instanceof Error ? err.message : err);
@@ -133,28 +143,18 @@ async function callVisionWithFallback(
     }
   }
 
-  // 2. Replit Gemini integration
+  // 3. Replit Gemini integration (gemini-2.5-flash) — last resort
   if (process.env.AI_INTEGRATIONS_GEMINI_BASE_URL && process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
     try {
       const text = await tryGeminiReplit(base64Image, mimeType, prompt);
       return { text, provider: "gemini-replit" };
     } catch (err) {
-      console.warn("[scanStats] Replit Gemini failed, trying OpenAI fallback:", err instanceof Error ? err.message : err);
-    }
-  }
-
-  // 3. OpenAI GPT-4o-mini vision (fallback — low detail to keep cost minimal)
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      const text = await tryOpenAIVision(base64Image, mimeType, prompt);
-      return { text, provider: "gpt-4o-mini" };
-    } catch (err) {
-      console.warn("[scanStats] OpenAI vision fallback also failed:", err instanceof Error ? err.message : err);
+      console.warn("[scanStats] Replit Gemini also failed:", err instanceof Error ? err.message : err);
     }
   }
 
   throw new Error(
-    "Nenhum provedor de visão disponível. Configure GEMINI_API_KEY ou OPENAI_API_KEY.",
+    "Nenhum provedor de visão disponível. Configure OPENAI_API_KEY ou GEMINI_API_KEY.",
   );
 }
 
