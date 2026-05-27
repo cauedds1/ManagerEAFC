@@ -228,10 +228,11 @@ export function SeasonSelectModal({
                         {!isFinalized && (
                           <button
                             onClick={(e) => { e.stopPropagation(); setEditingId(season.id); }}
-                            className="w-6 h-6 flex items-center justify-center rounded text-white/50 hover:text-white/80 hover:bg-white/10 transition-all"
+                            className="flex items-center justify-center rounded-md transition-all active:scale-95"
+                            style={{ width: 28, height: 28, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.18)" }}
                             title={t.renameTitle}
                           >
-                            <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+                            <svg width="14" height="14" viewBox="0 0 11 11" fill="none" style={{ color: "rgba(255,255,255,0.8)" }}>
                               <path d="M7.5 1.5L9.5 3.5L3.5 9.5H1.5V7.5L7.5 1.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round"/>
                             </svg>
                           </button>
