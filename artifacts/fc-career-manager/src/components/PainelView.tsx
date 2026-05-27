@@ -676,6 +676,7 @@ export function PainelView({
           isReadOnly={isReadOnly}
           externalLeaguePosition={externalLeaguePosition}
           matches={matches}
+          lang={lang}
           onCurrentStandingChange={handleCarouselCompChange}
         />
         <TopPerformers

@@ -708,6 +708,7 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
         post={post}
         portalPhotos={portalPhotos}
         customPortals={customPortals}
+        lang={lang}
         onClose={() => setReelsOpen(false)}
       />
     )}

@@ -5,6 +5,7 @@ import type { PortalPhotos } from "@/lib/portalPhotosStorage";
 import { PORTAL_DEFAULT_PHOTOS } from "@/lib/portalPhotosStorage";
 import type { CustomPortal } from "@/lib/customPortalStorage";
 import { getCommentAvatarUrl } from "@/lib/commentAvatar";
+import type { Lang } from "@/lib/i18n";
 
 const SOURCE_CONFIG: Record<NewsSource, { color: string; bgColor: string; verified: boolean }> = {
   tnt:     { color: "#E8002D",  bgColor: "rgba(232,0,45,0.18)",   verified: true  },
@@ -13,10 +14,42 @@ const SOURCE_CONFIG: Record<NewsSource, { color: string; bgColor: string; verifi
   custom:  { color: "#a78bfa",  bgColor: "rgba(167,139,250,0.18)", verified: false },
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
-  resultado: "Resultado", lesao: "Lesão", transferencia: "Transferência",
-  renovacao: "Renovação", treino: "Treino", conquista: "Conquista", base_promotion: "Base", geral: "Geral",
+const REELS_T = {
+  pt: {
+    comments: "Comentários", noComments: "Nenhum comentário ainda",
+    hideReplies: "— ocultar respostas", reply: "resposta", replies: "respostas",
+    playVideo: "Reproduzir vídeo", unmute: "Ativar som", mute: "Silenciar", close: "Fechar",
+    catResultado: "Resultado", catLesao: "Lesão", catTransferencia: "Transferência",
+    catRenovacao: "Renovação", catTreino: "Treino", catConquista: "Conquista",
+    catBase: "Base", catGeral: "Geral", justNow: "agora",
+  },
+  en: {
+    comments: "Comments", noComments: "No comments yet",
+    hideReplies: "— hide replies", reply: "reply", replies: "replies",
+    playVideo: "Play video", unmute: "Unmute", mute: "Mute", close: "Close",
+    catResultado: "Result", catLesao: "Injury", catTransferencia: "Transfer",
+    catRenovacao: "Renewal", catTreino: "Training", catConquista: "Trophy",
+    catBase: "Academy", catGeral: "General", justNow: "now",
+  },
+  de: {
+    comments: "Kommentare", noComments: "Noch keine Kommentare",
+    hideReplies: "— Antworten ausblenden", reply: "Antwort", replies: "Antworten",
+    playVideo: "Video abspielen", unmute: "Ton ein", mute: "Stummschalten", close: "Schließen",
+    catResultado: "Ergebnis", catLesao: "Verletzung", catTransferencia: "Transfer",
+    catRenovacao: "Verlängerung", catTreino: "Training", catConquista: "Titel",
+    catBase: "Akademie", catGeral: "Allgemein", justNow: "jetzt",
+  },
 };
+
+function getCategoryLabel(lang: Lang, category: string): string {
+  const t = REELS_T[lang];
+  const map: Record<string, string> = {
+    resultado: t.catResultado, lesao: t.catLesao, transferencia: t.catTransferencia,
+    renovacao: t.catRenovacao, treino: t.catTreino, conquista: t.catConquista,
+    base_promotion: t.catBase, geral: t.catGeral,
+  };
+  return map[category] ?? t.catGeral;
+}
 const CATEGORY_COLOR: Record<string, { bg: string; color: string }> = {
   resultado:    { bg: "rgba(52,211,153,0.15)",   color: "#34d399" },
   lesao:        { bg: "rgba(248,113,113,0.15)",  color: "#f87171" },
@@ -33,13 +66,14 @@ function formatCount(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(".0", "")}k`;
   return String(n);
 }
-function formatTimeAgo(ts: number): string {
+function formatTimeAgo(ts: number, lang: Lang = "pt"): string {
   const diff = (Date.now() - ts) / 1000;
-  if (diff < 60) return "agora";
+  if (diff < 60) return REELS_T[lang].justNow;
   if (diff < 3600) return `${Math.floor(diff / 60)}min`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
   if (diff < 604800) return `${Math.floor(diff / 86400)}d`;
-  return new Date(ts).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const locale = lang === "de" ? "de-DE" : lang === "en" ? "en-US" : "pt-BR";
+  return new Date(ts).toLocaleDateString(locale, { day: "2-digit", month: "2-digit" });
 }
 
 function SourceAvatar({ source, sourceName, size, photoUrl }: { source: NewsSource; sourceName: string; size: number; photoUrl?: string }) {
@@ -68,7 +102,7 @@ function CommentAvatar({ username, displayName, size }: { username: string; disp
   return <img src={getCommentAvatarUrl(username)} alt={displayName || username} onError={() => setErr(true)} className="rounded-full flex-shrink-0 object-cover" style={{ width: size, height: size }} />;
 }
 
-function ReplyItem({ comment }: { comment: NewsComment }) {
+function ReplyItem({ comment, lang }: { comment: NewsComment; lang: Lang }) {
   const [liked, setLiked] = useState(false);
   return (
     <div className="flex gap-2 mt-2 ml-8">
@@ -77,7 +111,7 @@ function ReplyItem({ comment }: { comment: NewsComment }) {
         <span className="text-white/80 text-xs font-bold mr-1.5">{comment.username}</span>
         <span className="text-white/55 text-xs leading-relaxed">{comment.content}</span>
         <div className="flex items-center gap-3 mt-1">
-          <span className="text-white/25 text-[10px]">{formatTimeAgo(comment.createdAt)}</span>
+          <span className="text-white/25 text-[10px]">{formatTimeAgo(comment.createdAt, lang)}</span>
           {comment.likes > 0 && (
             <button onClick={() => setLiked(l => !l)} className="flex items-center gap-0.5 text-[10px] transition-colors" style={{ color: liked ? "#f87171" : "rgba(255,255,255,0.25)" }}>
               <span style={{ fontSize: 9 }}>{liked ? "❤️" : "🤍"}</span>
@@ -90,7 +124,8 @@ function ReplyItem({ comment }: { comment: NewsComment }) {
   );
 }
 
-function CommentRow({ comment }: { comment: NewsComment }) {
+function CommentRow({ comment, lang }: { comment: NewsComment; lang: Lang }) {
+  const t = REELS_T[lang];
   const [liked, setLiked] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const hasReplies = !!(comment.replies?.length);
@@ -101,18 +136,18 @@ function CommentRow({ comment }: { comment: NewsComment }) {
         <span className="text-white text-xs font-bold mr-1.5">{comment.username}</span>
         <span className="text-white/65 text-xs leading-relaxed">{comment.content}</span>
         <div className="flex items-center gap-3 mt-1.5">
-          <span className="text-white/25 text-xs">{formatTimeAgo(comment.createdAt)}</span>
+          <span className="text-white/25 text-xs">{formatTimeAgo(comment.createdAt, lang)}</span>
           <button onClick={() => setLiked(l => !l)} className="flex items-center gap-1 text-xs transition-colors" style={{ color: liked ? "#f87171" : "rgba(255,255,255,0.25)" }}>
             <span style={{ fontSize: 11 }}>{liked ? "❤️" : "🤍"}</span>
             {comment.likes > 0 && <span>{formatCount(comment.likes + (liked ? 1 : 0))}</span>}
           </button>
           {hasReplies && (
             <button onClick={() => setShowReplies(v => !v)} className="text-xs font-semibold transition-colors" style={{ color: "rgba(255,255,255,0.35)" }}>
-              {showReplies ? "— ocultar respostas" : `— ver ${comment.replies!.length} ${comment.replies!.length === 1 ? "resposta" : "respostas"}`}
+              {showReplies ? t.hideReplies : `— ${comment.replies!.length} ${comment.replies!.length === 1 ? t.reply : t.replies}`}
             </button>
           )}
         </div>
-        {hasReplies && showReplies && comment.replies!.map(r => <ReplyItem key={r.id} comment={r} />)}
+        {hasReplies && showReplies && comment.replies!.map(r => <ReplyItem key={r.id} comment={r} lang={lang} />)}
       </div>
     </div>
   );
@@ -122,10 +157,12 @@ interface ReelsModalProps {
   post: NewsPost;
   portalPhotos?: PortalPhotos;
   customPortals?: CustomPortal[];
+  lang?: Lang;
   onClose: () => void;
 }
 
-export function ReelsModal({ post, portalPhotos, customPortals, onClose }: ReelsModalProps) {
+export function ReelsModal({ post, portalPhotos, customPortals, lang = "pt", onClose }: ReelsModalProps) {
+  const t = REELS_T[lang];
   const videoRef = useRef<HTMLVideoElement>(null);
   const [liked, setLiked] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -266,7 +303,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
           {autoplayFailed && (
             <button
               onClick={handleManualPlay}
-              aria-label="Reproduzir vídeo"
+              aria-label={t.playVideo}
               className="absolute inset-0 flex items-center justify-center z-20 w-full border-0"
               style={{ background: "rgba(0,0,0,0.45)", cursor: "pointer" }}
             >
@@ -286,7 +323,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
             onClick={handleMuteToggle}
             className="absolute bottom-4 left-4 flex items-center justify-center rounded-full transition-all hover:bg-white/20 active:scale-90 z-10"
             style={{ width: 36, height: 36, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.15)" }}
-            aria-label={muted ? "Ativar som" : "Silenciar"}
+            aria-label={muted ? t.unmute : t.mute}
           >
             {muted ? (
               <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -391,7 +428,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
                   className="flex items-center justify-between px-4 py-3 flex-shrink-0"
                   style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}
                 >
-                  <span className="text-white text-sm font-bold">Comentários</span>
+                  <span className="text-white text-sm font-bold">{t.comments}</span>
                   <button
                     onClick={() => setShowComments(false)}
                     className="flex items-center justify-center rounded-full w-7 h-7 transition-colors hover:bg-white/10"
@@ -407,8 +444,8 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
                   style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}
                 >
                   {hasComments
-                    ? post.comments.map(c => <CommentRow key={c.id} comment={c} />)
-                    : <p className="text-white/30 text-xs text-center py-8">Nenhum comentário ainda</p>
+                    ? post.comments.map(c => <CommentRow key={c.id} comment={c} lang={lang} />)
+                    : <p className="text-white/30 text-xs text-center py-8">{t.noComments}</p>
                   }
                 </div>
               </div>
@@ -420,7 +457,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
           onClick={onClose}
           className="absolute top-4 left-4 flex items-center justify-center rounded-full transition-all hover:bg-white/20 active:scale-90 z-10"
           style={{ width: 38, height: 38, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.15)" }}
-          aria-label="Fechar"
+          aria-label={t.close}
         >
           <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -455,14 +492,14 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
             <div className="flex items-center gap-2 mt-0.5">
               <span className="text-xs font-medium" style={{ color: cfg.color }}>{post.sourceHandle}</span>
               <span className="text-white/20 text-xs">·</span>
-              <span className="text-white/40 text-xs">{formatTimeAgo(post.createdAt)}</span>
+              <span className="text-white/40 text-xs">{formatTimeAgo(post.createdAt, lang)}</span>
             </div>
           </div>
           <span
             className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
             style={{ background: catStyle.bg, color: catStyle.color }}
           >
-            {CATEGORY_LABEL[post.category] ?? "Geral"}
+            {getCategoryLabel(lang, post.category)}
           </span>
         </div>
 
@@ -476,7 +513,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
               <span className="text-white text-xs font-bold mr-1.5">{post.sourceName}</span>
               {post.title && <span className="text-white font-bold text-xs mr-1.5">{post.title}</span>}
               <span className="text-white/70 text-xs leading-relaxed whitespace-pre-line">{post.content}</span>
-              <p className="text-white/30 text-xs mt-2">{formatTimeAgo(post.createdAt)}</p>
+              <p className="text-white/30 text-xs mt-2">{formatTimeAgo(post.createdAt, lang)}</p>
             </div>
           </div>
         </div>
@@ -487,8 +524,8 @@ export function ReelsModal({ post, portalPhotos, customPortals, onClose }: Reels
             style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.1) transparent" }}
           >
             {hasComments
-              ? post.comments.map(c => <CommentRow key={c.id} comment={c} />)
-              : <p className="text-white/30 text-xs text-center py-8">Nenhum comentário ainda</p>
+              ? post.comments.map(c => <CommentRow key={c.id} comment={c} lang={lang} />)
+              : <p className="text-white/30 text-xs text-center py-8">{t.noComments}</p>
             }
           </div>
         ) : (
