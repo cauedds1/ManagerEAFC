@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense, Component } from "react";
+import type { ReactNode, ErrorInfo } from "react";
 import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
@@ -71,6 +72,46 @@ function ImpersonationBanner({ userName, onEnd }: { userName: string; onEnd: () 
       </button>
     </div>
   );
+}
+
+// ── Global Error Boundary ──────────────────────────────────────────────────────
+// Without this, any uncaught render error unmounts the whole React tree → black screen.
+// With it, the user sees the error message and a button to reload.
+
+interface EBState { error: Error | null }
+class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
+  state: EBState = { error: null };
+  static getDerivedStateFromError(error: Error): EBState { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[AppErrorBoundary] Uncaught render error:", error, info.componentStack);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="h-full flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "#0a0814" }}>
+          <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(248,113,113,0.15)", border: "1px solid rgba(248,113,113,0.3)" }}>
+            <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="#f87171" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </div>
+          <div>
+            <p className="text-white font-bold text-base mb-1">Algo deu errado</p>
+            <p className="text-white/40 text-xs font-mono leading-relaxed max-w-sm" style={{ wordBreak: "break-all" }}>
+              {this.state.error.message}
+            </p>
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-2 px-5 py-2 rounded-xl text-sm font-bold text-white"
+            style={{ background: "rgba(139,92,246,0.25)", border: "1px solid rgba(139,92,246,0.4)" }}
+          >
+            Recarregar
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 function DemoBanner({ lang, onSignup }: { lang: Lang; onSignup: () => void }) {
@@ -1031,6 +1072,7 @@ export default function App() {
   return (
     <>
       <AnimatedBackground />
+      <AppErrorBoundary>
       <Suspense fallback={
         <div className="h-full flex items-center justify-center">
           <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #8B5CF6)", borderTopColor: "transparent" }} />
@@ -1112,6 +1154,7 @@ export default function App() {
         </div>
       )}
       </Suspense>
+      </AppErrorBoundary>
       <PWAUpdatePrompt />
     </>
   );

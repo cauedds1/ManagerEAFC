@@ -24,12 +24,24 @@ async function applyMigrations() {
   if (!migrationsPath) {
     return;
   }
-  try {
-    await runMigrations(migrationsPath);
-    logger.info({ migrationsPath }, "Database migrations applied");
-  } catch (err) {
-    logger.error({ err }, "Database migration failed — aborting startup");
-    process.exit(1);
+  // Retry up to 3 times with 2s backoff before giving up non-fatally.
+  // Calling process.exit(1) here would cause a crash-loop (Railway restarts
+  // up to 10× then gives up), leaving the server permanently down even after
+  // the DB becomes available.  A non-fatal failure is safer: existing schema
+  // is usually already correct from the post-merge `db push` step.
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await runMigrations(migrationsPath);
+      logger.info({ migrationsPath }, "Database migrations applied");
+      return;
+    } catch (err) {
+      if (attempt < 3) {
+        logger.warn({ err, attempt }, "Database migration failed — retrying in 2s");
+        await new Promise((r) => setTimeout(r, 2000));
+      } else {
+        logger.error({ err }, "Database migration failed after 3 attempts — server will start anyway, schema may be stale");
+      }
+    }
   }
 }
 
