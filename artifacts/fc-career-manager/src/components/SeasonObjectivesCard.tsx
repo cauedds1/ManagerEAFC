@@ -113,8 +113,8 @@ export function SeasonObjectivesCard({ objectives, seasonLabel }: SeasonObjectiv
       {/* Compact objective list */}
       <div className="px-3 pb-3 flex flex-col gap-1.5">
         {objectives.map((obj) => {
-          const cfg      = STATUS_CONFIG[obj.status];
-          const typeInfo = TYPE_LABELS[obj.type];
+          const cfg      = STATUS_CONFIG[obj.status] ?? STATUS_CONFIG.pending;
+          const typeInfo = TYPE_LABELS[obj.type]   ?? TYPE_LABELS.custom;
           const sevInfo  = obj.failSeverity ? SEVERITY_LABELS[obj.failSeverity] : null;
           const typeLabel = lang === "de" ? typeInfo.de : lang === "en" ? typeInfo.en : typeInfo.pt;
 
