@@ -1803,7 +1803,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 {t.pricingUltraBtn}
               </button>
               <ul style={{ marginTop: 28, listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-                {[t.ultraFeat1, t.ultraFeat2, t.ultraFeat3, t.ultraFeat4, t.ultraFeat5, t.ultraFeat6].map(f => (
+                {[t.ultraFeat1, t.ultraFeat2, t.ultraFeat3, t.ultraFeat4, t.ultraFeat5, t.ultraFeat6, t.ultraFeat7].map(f => (
                   <li key={f} style={{ display: "flex", gap: 10, fontSize: 13, color: "#888899" }}>
                     <span style={{ color: "#f59e0b", marginTop: 2 }}>✓</span> {f}
                   </li>

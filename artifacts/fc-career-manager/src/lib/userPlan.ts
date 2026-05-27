@@ -11,6 +11,7 @@ export interface FrontendPlanLimits {
   maxVideoMomentos: number;
   maxVideoMomentoSizeMb: number;
   videoNewsEnabled: boolean;
+  scanEnabled: boolean;
 }
 
 const PLAN_LIMITS: Record<Plan, FrontendPlanLimits> = {
@@ -25,6 +26,7 @@ const PLAN_LIMITS: Record<Plan, FrontendPlanLimits> = {
     maxVideoMomentos: 0,
     maxVideoMomentoSizeMb: 0,
     videoNewsEnabled: false,
+    scanEnabled: false,
   },
   pro: {
     maxCareers: 5,
@@ -37,6 +39,7 @@ const PLAN_LIMITS: Record<Plan, FrontendPlanLimits> = {
     maxVideoMomentos: 25,
     maxVideoMomentoSizeMb: 200,
     videoNewsEnabled: false,
+    scanEnabled: false,
   },
   ultra: {
     maxCareers: Infinity,
@@ -49,6 +52,7 @@ const PLAN_LIMITS: Record<Plan, FrontendPlanLimits> = {
     maxVideoMomentos: 60,
     maxVideoMomentoSizeMb: 500,
     videoNewsEnabled: true,
+    scanEnabled: true,
   },
 };
 

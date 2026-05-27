@@ -5,6 +5,7 @@ import { StatScanner } from "./StatScanner";
 import { useLang } from "@/hooks/useLang";
 import type { Lang } from "@/hooks/useLang";
 import type { ScanTab } from "@/lib/statScannerConfig";
+import { getUserPlan, getPlanLimits } from "@/lib/userPlan";
 
 interface Props {
   playerName: string;
@@ -22,6 +23,7 @@ type DrawerTab = "resumo" | "posse" | "finalizacoes" | "passes" | "defesa" | "gl
 const DRAWER_UI: Record<Lang, {
   title: string;
   scan: string;
+  scanLocked: string;
   confirm: string;
   nextPlayer: string;
   // section titles
@@ -42,6 +44,7 @@ const DRAWER_UI: Record<Lang, {
   pt: {
     title: "Registro Completo",
     scan: "📷 Escanear",
+    scanLocked: "Disponível apenas no Ultra",
     confirm: "Confirmar",
     nextPlayer: "Próximo jogador →",
     general: "Geral",
@@ -61,6 +64,7 @@ const DRAWER_UI: Record<Lang, {
   en: {
     title: "Full Stats",
     scan: "📷 Scan",
+    scanLocked: "Available on Ultra only",
     confirm: "Confirm",
     nextPlayer: "Next player →",
     general: "General",
@@ -80,6 +84,7 @@ const DRAWER_UI: Record<Lang, {
   de: {
     title: "Vollständige Stats",
     scan: "📷 Scannen",
+    scanLocked: "Nur im Ultra-Plan verfügbar",
     confirm: "Bestätigen",
     nextPlayer: "Nächster Spieler →",
     general: "Allgemein",
@@ -610,6 +615,8 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
   const [activeTab, setActiveTab] = useState<DrawerTab>(tabDefs[0].id);
   const [showScanner, setShowScanner] = useState(false);
 
+  const scanEnabled = getPlanLimits(getUserPlan()).scanEnabled;
+
   return createPortal(
     <>
       <div
@@ -634,17 +641,38 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
               <p className="text-white/40 text-xs truncate max-w-[180px]">{playerName}</p>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); setShowScanner(true); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
-                style={{
-                  background: "rgba(var(--club-primary-rgb),0.12)",
-                  color: "var(--club-primary)",
-                  border: "1px solid rgba(var(--club-primary-rgb),0.2)",
-                }}
-              >
-                {t.scan}
-              </button>
+              {scanEnabled ? (
+                <button
+                  onClick={(e) => { e.stopPropagation(); setShowScanner(true); }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                  style={{
+                    background: "rgba(var(--club-primary-rgb),0.12)",
+                    color: "var(--club-primary)",
+                    border: "1px solid rgba(var(--club-primary-rgb),0.2)",
+                  }}
+                >
+                  {t.scan}
+                </button>
+              ) : (
+                <div
+                  title={t.scanLocked}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+                  style={{
+                    background: "rgba(255,255,255,0.04)",
+                    color: "rgba(255,255,255,0.25)",
+                    border: "1px solid rgba(255,255,255,0.08)",
+                    cursor: "not-allowed",
+                  }}
+                >
+                  🔒 {lang === "pt" ? "Escanear" : lang === "de" ? "Scannen" : "Scan"}
+                  <span
+                    className="ml-1 font-bold"
+                    style={{ color: "#f59e0b", fontSize: 10 }}
+                  >
+                    Ultra
+                  </span>
+                </div>
+              )}
               <button
                 onClick={onClose}
                 className="w-8 h-8 rounded-lg flex items-center justify-center text-white/35 hover:text-white transition-colors text-xl leading-none"
