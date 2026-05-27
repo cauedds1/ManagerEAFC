@@ -60,9 +60,6 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const codeExists = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.referralCode, referralCode)).limit(1);
     if (codeExists.length > 0) referralCode = generateReferralCode();
 
-    const verificationToken = generateCode(); // 6-digit code
-    const verificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24h
-
     const [user] = await db.insert(usersTable).values({
       email: email.toLowerCase().trim(),
       passwordHash,
@@ -73,21 +70,22 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       aiUsageResetDate: "",
       referralCode,
       lang,
-      emailVerified: false,
-      emailVerificationToken: verificationToken,
-      emailVerificationTokenExpiresAt: verificationTokenExpiresAt,
+      emailVerified: true,
     }).returning();
 
     await db.update(careersTable)
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
 
-    sendVerificationEmail(user.email, user.name, verificationToken, lang)
-      .catch((err) => console.error("[email] verification email failed:", err));
+    sendWelcomeEmail(user.email, user.name, lang as "pt" | "en" | "de")
+      .catch((err) => console.error("[email] welcome email failed:", err));
+    sendAdminAlertNewUser(user.name, user.email)
+      .catch((err) => console.error("[email] admin new user alert failed:", err));
 
+    const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(201).json({
-      requiresEmailVerification: true,
-      email: user.email,
+      token,
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
     });
   } catch (err) {
     console.error("POST /auth/register error:", err);
@@ -111,14 +109,6 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: "E-mail ou senha incorretos" });
-    }
-
-    if (!user.emailVerified) {
-      return res.status(403).json({
-        error: "E-mail não confirmado. Verifique sua caixa de entrada.",
-        code: "EMAIL_NOT_VERIFIED",
-        email: user.email,
-      });
     }
 
     db.update(usersTable).set({ lastLoginAt: Date.now() }).where(eq(usersTable.id, user.id)).catch((err) => {
