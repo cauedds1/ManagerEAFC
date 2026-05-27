@@ -112,10 +112,17 @@ Rules:
     // Allow very long multi-season histories; cap only at hard model context limits
     const userPrompt = description.trim().slice(0, 60000);
 
-    const [dbUser] = await db.select({ plan: usersTable.plan }).from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
+    const [dbUser] = await db.select({ plan: usersTable.plan, lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
     const plan = dbUser?.plan ?? "free";
+    const lang = dbUser?.lang ?? "pt";
 
-    const raw = await callDiretoriaWithPlan(plan, systemPrompt, userPrompt, 4096);
+    const langInstruction = lang === "en"
+      ? "\n\n⚠️ LANGUAGE: Write ALL human-readable string values in English. Do not use Portuguese anywhere in the output."
+      : lang === "de"
+      ? "\n\n⚠️ LANGUAGE: Schreibe alle lesbaren String-Werte auf Deutsch. Verwende kein Portugiesisch."
+      : "";
+
+    const raw = await callDiretoriaWithPlan(plan, systemPrompt + langInstruction, userPrompt, 4096);
 
     type ParsedRaw = Record<string, unknown> & {
       club?: Record<string, unknown>;
