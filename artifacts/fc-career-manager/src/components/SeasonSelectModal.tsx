@@ -228,7 +228,7 @@ export function SeasonSelectModal({
                         {!isFinalized && (
                           <button
                             onClick={(e) => { e.stopPropagation(); setEditingId(season.id); }}
-                            className="w-6 h-6 flex items-center justify-center rounded text-white/20 hover:text-white/70 hover:bg-white/10 transition-all opacity-0 group-hover:opacity-100"
+                            className="w-6 h-6 flex items-center justify-center rounded text-white/50 hover:text-white/80 hover:bg-white/10 transition-all"
                             title={t.renameTitle}
                           >
                             <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
