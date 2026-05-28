@@ -190,7 +190,7 @@ router.post("/scan-stats", async (req, res) => {
     const POSITIONAL_ROWS: Record<string, RowEntry[]> = {
       resumo: [
         // ⚠ RESUMO always has TWO numbers per row — take the LEFT (player) value, ignore right (team)
-        { skip:   "Gols / Goals / Tore — NOT in field list, skip entirely" },
+        { key: "goalsTotal",         hint: "Gols / Goals / Tore — integer, first row, LEFT value only" },
         { key: "assists",            hint: "Assistências / Assists / Torvorlagen" },
         { key: "shots",              hint: "Finalizações / Shots / Torschüsse" },
         { key: "shotsOnTargetPct",   hint: "Precisão nas finalizações (%) / Shot Accuracy / Schussgenauigkeit — % field" },

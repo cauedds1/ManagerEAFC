@@ -161,7 +161,7 @@ export function applyMatchToPlayerStats(
       }
     }
 
-    const goalsScored = pStats.goals.length;
+    const goalsScored = pStats.goals.length > 0 ? pStats.goals.length : (pStats.goalsTotal ?? 0);
 
     let assistsGiven = 0;
     for (const pId of allPlayerIds) {

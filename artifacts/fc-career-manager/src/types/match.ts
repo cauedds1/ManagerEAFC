@@ -70,6 +70,7 @@ export interface PlayerMatchStats {
   startedOnBench: boolean;
   rating: number;
   goals: GoalEntry[];
+  goalsTotal?: number;
   ownGoal: boolean;
   ownGoalMinute?: number;
   missedPenalty: boolean;

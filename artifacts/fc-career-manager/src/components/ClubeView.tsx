@@ -389,6 +389,7 @@ export function ClubeView({
                 season={career.season}
                 seasons={seasons}
                 allSeasonMatches={allSeasonMatches}
+                allPlayers={statsScope === "todas" && hasMultipleSeasons ? expandedStatsPlayers : statsPlayers}
               />
             )}
           </div>

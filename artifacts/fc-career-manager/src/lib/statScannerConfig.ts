@@ -45,9 +45,7 @@ interface TabConfigI18n {
 
 const SCAN_TABS_I18N: TabConfigI18n[] = [
   // ── Resumo / Summary / Zusammenfassung ─────────────────────────────────────
-  // NOTE: The game shows "Gols" as the FIRST row in this tab, but goals are
-  // managed via GoalEntry[] and are NOT scanned here. The AI prompt explicitly
-  // skips that row. "Faltas sofridas" does NOT appear on the Resumo tab —
+  // NOTE: "Faltas sofridas" does NOT appear on the Resumo tab —
   // it is replaced by "Posses de bola ganhas" (ballRecoveries).
   {
     id: "resumo",
@@ -57,6 +55,7 @@ const SCAN_TABS_I18N: TabConfigI18n[] = [
     icon: "📊",
     multiColumn: false,
     fields: [
+      { key: "goalsTotal",         pt: "Gols",                          en: "Goals",                    de: "Tore" },
       { key: "assists",            pt: "Assistências",                  en: "Assists",                  de: "Torvorlagen" },
       { key: "shots",              pt: "Finalizações",                  en: "Shots",                    de: "Torschüsse" },
       { key: "shotsOnTargetPct",   pt: "Precisão nas finalizações (%)", en: "Shot Accuracy (%)",        de: "Schussgenauigkeit (%)",   isPct: true },

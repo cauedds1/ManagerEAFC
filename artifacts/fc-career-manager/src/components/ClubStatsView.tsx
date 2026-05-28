@@ -3,6 +3,9 @@ import { getMatches } from "@/lib/matchStorage";
 import { getMatchResult } from "@/types/match";
 import type { MatchRecord } from "@/types/match";
 import type { Season } from "@/types/career";
+import type { PlayerSeasonStats } from "@/types/playerStats";
+import type { SquadPlayer } from "@/lib/squadCache";
+import { getAllPlayerStats, aggregatePlayerStats } from "@/lib/playerStatsStorage";
 import { useLang } from "@/hooks/useLang";
 import { SectionHelp } from "./SectionHelp";
 import { CLUBE, getResultChip } from "@/lib/i18n";
@@ -14,6 +17,7 @@ interface Props {
   seasons?: Season[];
   matchesOverride?: MatchRecord[];
   allSeasonMatches?: MatchRecord[];
+  allPlayers?: SquadPlayer[];
 }
 
 interface ClubStats {
@@ -265,6 +269,52 @@ function FilterDropdown({
   );
 }
 
+interface PosSectionProps {
+  label: string;
+  icon: string;
+  color: string;
+  colorBg: string;
+  colorBorder: string;
+  n: number;
+  cards: { label: string; value: number; accent?: string }[];
+}
+
+function PosSection({ label, icon, color, colorBg, colorBorder, n, cards }: PosSectionProps) {
+  const hasData = cards.some((c) => c.value > 0);
+  if (!hasData) return null;
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3 px-0.5">
+        <div
+          className="w-1.5 h-4 rounded-full flex-shrink-0"
+          style={{ background: color }}
+        />
+        <p className="text-[11px] font-bold tracking-widest uppercase" style={{ color }}>
+          {icon} {label}
+        </p>
+        <span
+          className="text-[10px] font-semibold px-2 py-0.5 rounded-full ml-1"
+          style={{ background: colorBg, color, border: `1px solid ${colorBorder}` }}
+        >
+          {n}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {cards.map((c) => (
+          c.value > 0 ? (
+            <StatCard
+              key={c.label}
+              label={c.label}
+              value={c.value}
+              accent={c.accent}
+            />
+          ) : null
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ClubStatsView({
   careerId: _careerId,
   seasonId,
@@ -272,6 +322,7 @@ export function ClubStatsView({
   seasons,
   matchesOverride,
   allSeasonMatches,
+  allPlayers,
 }: Props) {
   const [lang] = useLang();
   const t = CLUBE[lang];
@@ -305,6 +356,50 @@ export function ClubStatsView({
   }, [baseMatches, filterCompetition]);
 
   const stats = useMemo(() => computeStats(matches), [matches]);
+
+  const posGroups = useMemo(() => {
+    if (!allPlayers?.length) return null;
+    let allStats: Record<number, PlayerSeasonStats>;
+    if (filterSeasonId === "todas" && seasons?.length) {
+      allStats = aggregatePlayerStats(seasons.map((s) => s.id));
+    } else {
+      const sid = filterSeasonId === "todas" ? seasonId : filterSeasonId;
+      allStats = getAllPlayerStats(sid);
+    }
+    const buckets: Record<string, PlayerSeasonStats[]> = { ATA: [], MID: [], DEF: [], GOL: [] };
+    for (const player of allPlayers) {
+      const pos = player.positionPtBr;
+      const ps = allStats[player.id];
+      if (ps && pos in buckets) buckets[pos].push(ps);
+    }
+    function sum(arr: PlayerSeasonStats[], fn: (s: PlayerSeasonStats) => number): number {
+      return arr.reduce((acc, s) => acc + fn(s), 0);
+    }
+    function buildGroup(arr: PlayerSeasonStats[]) {
+      if (!arr.length) return null;
+      return {
+        n: arr.length,
+        goals:          sum(arr, (s) => s.goals),
+        assists:        sum(arr, (s) => s.assists),
+        shots:          sum(arr, (s) => s.totalShots ?? 0),
+        passes:         sum(arr, (s) => s.totalPasses ?? 0),
+        keyPasses:      sum(arr, (s) => s.totalKeyPasses ?? 0),
+        dribbles:       sum(arr, (s) => s.totalDribbles ?? 0),
+        recoveries:     sum(arr, (s) => s.totalRecoveries ?? 0),
+        losses:         sum(arr, (s) => s.totalLosses ?? 0),
+        interceptions:  sum(arr, (s) => s.totalInterceptions ?? 0),
+        slidingTackles: sum(arr, (s) => s.totalSlidingTackles ?? 0),
+        saves:          sum(arr, (s) => s.totalSaves ?? 0),
+        goalsConceded:  sum(arr, (s) => s.totalGoalsConceded ?? 0),
+      };
+    }
+    return {
+      ATA: buildGroup(buckets.ATA),
+      MID: buildGroup(buckets.MID),
+      DEF: buildGroup(buckets.DEF),
+      GOL: buildGroup(buckets.GOL),
+    };
+  }, [allPlayers, filterSeasonId, seasonId, seasons]);
 
   const seasonOptions = useMemo(() => {
     const opts: { value: string; label: string }[] = [];
@@ -727,6 +822,73 @@ export function ClubStatsView({
           </div>
         </div>
       </div>
+
+      {posGroups && (
+        <>
+          {posGroups.ATA && (
+            <PosSection
+              label={t.filterAttack}
+              icon="⚽"
+              color="#f87171"
+              colorBg="rgba(239,68,68,0.08)"
+              colorBorder="rgba(239,68,68,0.18)"
+              n={posGroups.ATA.n}
+              cards={[
+                { label: lang === "de" ? "Tore" : lang === "en" ? "Goals" : "Gols", value: posGroups.ATA.goals, accent: "#34d399" },
+                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : "Assistências", value: posGroups.ATA.assists, accent: "#60a5fa" },
+                { label: lang === "de" ? "Torschüsse" : lang === "en" ? "Shots" : "Finalizações", value: posGroups.ATA.shots },
+                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : "Dribles", value: posGroups.ATA.dribbles },
+              ]}
+            />
+          )}
+          {posGroups.MID && (
+            <PosSection
+              label={t.filterMid}
+              icon="🔄"
+              color="#34d399"
+              colorBg="rgba(16,185,129,0.08)"
+              colorBorder="rgba(16,185,129,0.18)"
+              n={posGroups.MID.n}
+              cards={[
+                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : "Assistências", value: posGroups.MID.assists, accent: "#60a5fa" },
+                { label: lang === "de" ? "Pässe" : lang === "en" ? "Passes" : "Passes", value: posGroups.MID.passes },
+                { label: lang === "de" ? "Schlüsselpässe" : lang === "en" ? "Key Passes" : "Passes Chave", value: posGroups.MID.keyPasses },
+                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : "Dribles", value: posGroups.MID.dribbles },
+              ]}
+            />
+          )}
+          {posGroups.DEF && (
+            <PosSection
+              label={t.filterDef}
+              icon="🛡️"
+              color="#60a5fa"
+              colorBg="rgba(59,130,246,0.08)"
+              colorBorder="rgba(59,130,246,0.18)"
+              n={posGroups.DEF.n}
+              cards={[
+                { label: lang === "de" ? "Ballgewinne" : lang === "en" ? "Recoveries" : "Recuperações", value: posGroups.DEF.recoveries, accent: "#34d399" },
+                { label: lang === "de" ? "Abfangaktionen" : lang === "en" ? "Interceptions" : "Interceptações", value: posGroups.DEF.interceptions },
+                { label: lang === "de" ? "Grätsche" : lang === "en" ? "Sliding Tackles" : "Carrinhos", value: posGroups.DEF.slidingTackles },
+                { label: lang === "de" ? "Ballverluste" : lang === "en" ? "Ball Losses" : "Perdas de Bola", value: posGroups.DEF.losses, accent: "#fb923c" },
+              ]}
+            />
+          )}
+          {posGroups.GOL && (
+            <PosSection
+              label={t.filterGK}
+              icon="🧤"
+              color="#f59e0b"
+              colorBg="rgba(245,158,11,0.08)"
+              colorBorder="rgba(245,158,11,0.18)"
+              n={posGroups.GOL.n}
+              cards={[
+                { label: lang === "de" ? "Paraden" : lang === "en" ? "Saves" : "Defesas", value: posGroups.GOL.saves, accent: "#34d399" },
+                { label: lang === "de" ? "Kassierte Tore" : lang === "en" ? "Goals Conceded" : "Gols Sofridos", value: posGroups.GOL.goalsConceded, accent: "#f87171" },
+              ]}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }
