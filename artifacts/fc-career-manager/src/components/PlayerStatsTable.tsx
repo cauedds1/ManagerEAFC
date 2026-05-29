@@ -449,72 +449,93 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
             totalShots += ps.shots;
             if (ps.shotsOnTargetPct != null) { shotAccSum += ps.shotsOnTargetPct; shotAccCount++; }
           }
-          if (ps.passes != null)           totalPasses    += ps.passes;
-          if (ps.passAccuracy != null)     { passAccSum += ps.passAccuracy; passAccCount++; }
-          if (ps.keyPasses != null)        totalKeyPasses += ps.keyPasses;
-          if (ps.dribblesCompleted != null) totalDrib     += ps.dribblesCompleted;
-          if (ps.ballRecoveries != null)   totalRecov    += ps.ballRecoveries;
-          if (ps.ballLosses != null)       totalLosses   += ps.ballLosses;
-          if (ps.penaltiesSaved != null)   totalPenSaved += ps.penaltiesSaved;
+          // Passes + precisão: só entra na média quando há passes na mesma partida
+          if (ps.passes != null && ps.passes > 0) {
+            totalPasses += ps.passes;
+            if (ps.passAccuracy != null) { passAccSum += ps.passAccuracy; passAccCount++; }
+          }
+          if (ps.keyPasses != null)         totalKeyPasses += ps.keyPasses;
+          if (ps.dribblesCompleted != null) totalDrib      += ps.dribblesCompleted;
+          if (ps.ballRecoveries != null)    totalRecov     += ps.ballRecoveries;
+          if (ps.ballLosses != null)        totalLosses    += ps.ballLosses;
+          if (ps.penaltiesSaved != null)    totalPenSaved  += ps.penaltiesSaved;
           // ⚽ Ataque — Finalizações
-          if (ps.xGNoPenalty != null)      totalXG             += ps.xGNoPenalty;
-          if (ps.goalsNoPenalty != null)   totalGoalsNoPenalty += ps.goalsNoPenalty;
-          if (ps.shotsErradas != null)     totalShotsErradas   += ps.shotsErradas;
-          if (ps.shotsBlocked != null)     totalShotsBlocked   += ps.shotsBlocked;
-          if (ps.shotTypeHeader != null)   totalHeaderGoals    += ps.shotTypeHeader;
+          if (ps.xGNoPenalty != null)    totalXG             += ps.xGNoPenalty;
+          if (ps.goalsNoPenalty != null) totalGoalsNoPenalty += ps.goalsNoPenalty;
+          if (ps.shotsErradas != null)   totalShotsErradas   += ps.shotsErradas;
+          if (ps.shotsBlocked != null)   totalShotsBlocked   += ps.shotsBlocked;
+          if (ps.shotTypeHeader != null) totalHeaderGoals    += ps.shotTypeHeader;
           // 🎯 Intermediário — Passes + Posse
-          if (ps.expectedAssists != null)  totalXA          += ps.expectedAssists;
-          if (ps.preAssists != null)       totalPreAssists  += ps.preAssists;
-          if (ps.crossAttempts != null)    totalCrosses     += ps.crossAttempts;
-          if (ps.crossAccuracyPct != null) { crossAccSum += ps.crossAccuracyPct; crossAccCount++; }
-          if (ps.possession != null)       { possessionSum += ps.possession; possessionCount++; }
+          if (ps.expectedAssists != null) totalXA         += ps.expectedAssists;
+          if (ps.preAssists != null)      totalPreAssists += ps.preAssists;
+          // Cruzamentos + precisão: emparelhados
+          if (ps.crossAttempts != null && ps.crossAttempts > 0) {
+            totalCrosses += ps.crossAttempts;
+            if (ps.crossAccuracyPct != null) { crossAccSum += ps.crossAccuracyPct; crossAccCount++; }
+          }
+          if (ps.possession != null) { possessionSum += ps.possession; possessionCount++; }
           // 🛡️ Defesa
-          if (ps.interceptions != null)           totalInterceptions          += ps.interceptions;
-          if (ps.slidingTackles != null)          totalSlidingTackles         += ps.slidingTackles;
-          if (ps.successfulSlidingTackles != null) totalSuccessfulSlidingTackles += ps.successfulSlidingTackles;
-          if (ps.standingTackles != null)         totalStandingTackles        += ps.standingTackles;
-          if (ps.standingTackleWonPct != null)    { standingTackleWonSum += ps.standingTackleWonPct; standingTackleWonCount++; }
-          if (ps.clearances != null)              totalClearances             += ps.clearances;
-          if (ps.defensiveBlocks != null)         totalDefensiveBlocks        += ps.defensiveBlocks;
+          if (ps.interceptions != null) totalInterceptions += ps.interceptions;
+          // Carrinhos + % ganhos: emparelhados
+          if (ps.slidingTackles != null && ps.slidingTackles > 0) {
+            totalSlidingTackles += ps.slidingTackles;
+            if (ps.successfulSlidingTackles != null) totalSuccessfulSlidingTackles += ps.successfulSlidingTackles;
+            if (ps.slidingTackleWonPct != null) { slidingTackleWonPctSum += ps.slidingTackleWonPct; slidingTackleWonPctCount++; }
+          }
+          // Disputas em pé + ganhos + %: emparelhados
+          if (ps.standingTackles != null && ps.standingTackles > 0) {
+            totalStandingTackles += ps.standingTackles;
+            if (ps.standingTacklesWon != null)  totalStandingTacklesWon += ps.standingTacklesWon;
+            if (ps.standingTackleWonPct != null) { standingTackleWonSum += ps.standingTackleWonPct; standingTackleWonCount++; }
+          }
+          if (ps.clearances != null)      totalClearances      += ps.clearances;
+          if (ps.defensiveBlocks != null) totalDefensiveBlocks += ps.defensiveBlocks;
           // 🧤 Goleiro
-          if (ps.saveRatePct != null)     { saveRateSum += ps.saveRatePct; saveRateCount++; }
-          if (ps.goalsConceded != null)   totalGoalsConceded    += ps.goalsConceded;
-          if (ps.shotsFaced != null)      totalShotsFaced       += ps.shotsFaced;
-          if (ps.shotsOnTargetFaced != null) totalShotsOnTargetFaced += ps.shotsOnTargetFaced;
-          if (ps.punchSaves != null)      totalPunchSaves       += ps.punchSaves;
-          if (ps.rushSaves != null)       totalRushSaves        += ps.rushSaves;
-          if (ps.crossesCaught != null)   totalCrossesCaught    += ps.crossesCaught;
+          if (ps.saveRatePct != null)          { saveRateSum += ps.saveRatePct; saveRateCount++; }
+          if (ps.goalsConceded != null)        totalGoalsConceded        += ps.goalsConceded;
+          if (ps.shotsFaced != null)           totalShotsFaced           += ps.shotsFaced;
+          if (ps.shotsOnTargetFaced != null)   totalShotsOnTargetFaced   += ps.shotsOnTargetFaced;
+          if (ps.punchSaves != null)           totalPunchSaves           += ps.punchSaves;
+          if (ps.rushSaves != null)            totalRushSaves            += ps.rushSaves;
+          if (ps.crossesCaught != null)        totalCrossesCaught        += ps.crossesCaught;
           if (ps.penaltyGoalsConceded != null) totalPenaltyGoalsConceded += ps.penaltyGoalsConceded;
-          if (ps.punchClearances != null) totalPunchClearances  += ps.punchClearances;
-          // 🧤 Goleiro — fix: prefer accurateSaves over saves
+          if (ps.punchClearances != null)      totalPunchClearances      += ps.punchClearances;
+          // Goleiro — prefer accurateSaves over legacy saves
           const savesVal = ps.accurateSaves ?? ps.saves;
           if (savesVal != null) totalSaves += savesVal;
           // ⚽ Ataque extras
-          if (ps.shotsOnTarget != null)   totalShotsOnTarget  += ps.shotsOnTarget;
-          if (ps.freeKickGoals != null)   totalFreeKickGoals  += ps.freeKickGoals;
-          if (ps.shotAssists != null)     totalShotAssists    += ps.shotAssists;
+          if (ps.shotsOnTarget != null) totalShotsOnTarget += ps.shotsOnTarget;
+          if (ps.freeKickGoals != null) totalFreeKickGoals += ps.freeKickGoals;
+          if (ps.shotAssists != null)   totalShotAssists   += ps.shotAssists;
           // 🎯 Passes extras
-          if (ps.successfulCrosses != null)            totalSuccessfulCrosses           += ps.successfulCrosses;
-          if (ps.passesWithDribbles != null)           totalPassesWithDribbles          += ps.passesWithDribbles;
-          if (ps.passesUnderPressure != null)          totalPassesUnderPressure         += ps.passesUnderPressure;
-          if (ps.accuratePassesUnderPressure != null)  totalAccuratePassesUnderPressure += ps.accuratePassesUnderPressure;
+          if (ps.successfulCrosses != null)           totalSuccessfulCrosses           += ps.successfulCrosses;
+          if (ps.passesWithDribbles != null)          totalPassesWithDribbles          += ps.passesWithDribbles;
+          if (ps.passesUnderPressure != null)         totalPassesUnderPressure         += ps.passesUnderPressure;
+          if (ps.accuratePassesUnderPressure != null) totalAccuratePassesUnderPressure += ps.accuratePassesUnderPressure;
           // 🛡️ Defesa extras
-          if (ps.standingTacklesWon != null)  totalStandingTacklesWon += ps.standingTacklesWon;
-          if (ps.slidingTackleWonPct != null) { slidingTackleWonPctSum += ps.slidingTackleWonPct; slidingTackleWonPctCount++; }
-          if (ps.forcedOffsides != null)      totalForcedOffsides     += ps.forcedOffsides;
-          if (ps.attackDuels != null)         totalAttackDuels        += ps.attackDuels;
-          if (ps.attackDuelsWon != null)      totalAttackDuelsWon     += ps.attackDuelsWon;
-          if (ps.attackDuelWonPct != null)    { attackDuelWonPctSum += ps.attackDuelWonPct; attackDuelWonPctCount++; }
-          if (ps.defenseDuels != null)        totalDefenseDuels       += ps.defenseDuels;
-          if (ps.defenseDuelsWon != null)     totalDefenseDuelsWon    += ps.defenseDuelsWon;
-          if (ps.defenseDuelWonPct != null)   { defenseDuelWonPctSum += ps.defenseDuelWonPct; defenseDuelWonPctCount++; }
+          if (ps.forcedOffsides != null) totalForcedOffsides += ps.forcedOffsides;
+          // Disputas de ataque + ganhos + %: emparelhados
+          if (ps.attackDuels != null && ps.attackDuels > 0) {
+            totalAttackDuels += ps.attackDuels;
+            if (ps.attackDuelsWon != null)   totalAttackDuelsWon += ps.attackDuelsWon;
+            if (ps.attackDuelWonPct != null) { attackDuelWonPctSum += ps.attackDuelWonPct; attackDuelWonPctCount++; }
+          }
+          // Disputas de defesa + ganhos + %: emparelhados
+          if (ps.defenseDuels != null && ps.defenseDuels > 0) {
+            totalDefenseDuels += ps.defenseDuels;
+            if (ps.defenseDuelsWon != null)   totalDefenseDuelsWon += ps.defenseDuelsWon;
+            if (ps.defenseDuelWonPct != null) { defenseDuelWonPctSum += ps.defenseDuelWonPct; defenseDuelWonPctCount++; }
+          }
           // 📋 Geral
-          if (ps.foulsCommitted != null)      totalFoulsCommitted     += ps.foulsCommitted;
-          if (ps.foulsSuffered != null)       totalFoulsSuffered      += ps.foulsSuffered;
-          if (ps.offsides != null)            totalOffsides           += ps.offsides;
-          if (ps.dividasTotal != null)        totalDividasTotal       += ps.dividasTotal;
-          if (ps.dividasTotalWonPct != null)  { dividasTotalWonPctSum += ps.dividasTotalWonPct; dividasTotalWonPctCount++; }
-          if (ps.cornersWon != null)          totalCornersWon         += ps.cornersWon;
+          if (ps.foulsCommitted != null) totalFoulsCommitted += ps.foulsCommitted;
+          if (ps.foulsSuffered != null)  totalFoulsSuffered  += ps.foulsSuffered;
+          if (ps.offsides != null)       totalOffsides       += ps.offsides;
+          // Divididas totais + %: emparelhados
+          if (ps.dividasTotal != null && ps.dividasTotal > 0) {
+            totalDividasTotal += ps.dividasTotal;
+            if (ps.dividasTotalWonPct != null) { dividasTotalWonPctSum += ps.dividasTotalWonPct; dividasTotalWonPctCount++; }
+          }
+          if (ps.cornersWon != null) totalCornersWon += ps.cornersWon;
         }
         const ov = overrides[p.id];
         const effectivePos = ov?.positionOverride ?? p.positionPtBr;
