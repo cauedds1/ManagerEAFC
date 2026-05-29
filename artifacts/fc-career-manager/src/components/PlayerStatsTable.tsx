@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import React, { useMemo, useState, useRef, useEffect } from "react";
 import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { getMatches } from "@/lib/matchStorage";
 import type { SquadPlayer } from "@/lib/squadCache";
@@ -260,16 +260,28 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
     ],
   };
   const legendRef = useRef<HTMLDivElement>(null);
+  const legendBtnRef = useRef<HTMLButtonElement>(null);
+  const [legendStyle, setLegendStyle] = useState<{
+    top?: number; bottom?: number; left: number; maxHeight: number;
+  }>({ left: 0, maxHeight: 400 });
 
   useEffect(() => {
     if (!showLegend) return;
-    function handleClickOutside(e: MouseEvent) {
-      if (legendRef.current && !legendRef.current.contains(e.target as Node)) {
+    function handleClickOutside(e: MouseEvent | TouchEvent) {
+      const target = e.target as Node;
+      if (
+        legendRef.current && !legendRef.current.contains(target) &&
+        legendBtnRef.current && !legendBtnRef.current.contains(target)
+      ) {
         setShowLegend(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
   }, [showLegend]);
 
   const rawStats = useMemo(() => statsOverride ?? getAllPlayerStats(seasonId), [statsOverride, seasonId]);
@@ -651,9 +663,27 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           <span>{full ? "Completas" : "Básicas"}</span>
         </button>
 
-        <div className="relative" ref={legendRef}>
+        <div className="relative">
           <button
-            onClick={() => setShowLegend((v) => !v)}
+            ref={legendBtnRef}
+            onClick={() => {
+              if (!showLegend && legendBtnRef.current) {
+                const rect = legendBtnRef.current.getBoundingClientRect();
+                const vw = window.innerWidth;
+                const vh = window.innerHeight;
+                const boxW = 270;
+                const spaceBelow = vh - rect.bottom - 16;
+                const spaceAbove = rect.top - 16;
+                const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+                const maxH = Math.max(Math.min(openUp ? spaceAbove : spaceBelow, 500), 180);
+                setLegendStyle({
+                  ...(openUp ? { bottom: vh - rect.top + 8 } : { top: rect.bottom + 8 }),
+                  left: Math.max(8, Math.min(rect.left, vw - boxW - 8)),
+                  maxHeight: maxH,
+                });
+              }
+              setShowLegend((v) => !v);
+            }}
             title={t.legendTitle}
             className="flex items-center justify-center w-6 h-6 rounded-md transition-all duration-200"
             style={{
@@ -671,11 +701,19 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
 
           {showLegend && (
             <div
-              className="absolute left-0 top-8 z-30 rounded-xl shadow-2xl py-3 px-4 min-w-[230px]"
+              ref={legendRef}
+              className="z-50 rounded-xl shadow-2xl py-3 px-4 overflow-y-auto"
               style={{
+                position: "fixed",
+                minWidth: 230,
+                maxWidth: "min(280px, calc(100vw - 16px))",
                 background: "#141024",
                 border: "1px solid rgba(255,255,255,0.1)",
-              }}
+                scrollbarWidth: "thin",
+                scrollbarColor: "rgba(255,255,255,0.15) transparent",
+                WebkitOverflowScrolling: "touch",
+                ...legendStyle,
+              } as React.CSSProperties}
             >
               <p className="text-white/30 text-[10px] font-bold uppercase tracking-widest mb-2">
                 {t.legendSiglas} {currentFilterLabel}
