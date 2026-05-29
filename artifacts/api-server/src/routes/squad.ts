@@ -183,7 +183,11 @@ router.get("/squad/:teamId", async (req, res) => {
 
     if (!stale) return res.json(rowsToResponse(rows));
 
-    if (!process.env.API_FOOTBALL_KEY) return res.status(204).end();
+    // No API key — serve stale DB data if available (never discard what we have)
+    if (!process.env.API_FOOTBALL_KEY) {
+      if (rows.length > 0) return res.json(rowsToResponse(rows));
+      return res.status(204).end();
+    }
 
     const players = await buildAndSaveSquad(teamId);
     if (!players || players.length === 0) {
