@@ -36,27 +36,53 @@ interface DerivedStats {
   totalShotsErradas: number;
   totalShotsBlocked: number;
   totalHeaderGoals: number;
+  totalShotsOnTarget: number;
+  totalFreeKickGoals: number;
+  totalShotAssists: number;
   // 🎯 Intermediário — Passes + Posse
   totalXA: number;
   totalPreAssists: number;
   totalCrosses: number;
   crossAccuracyAvg: number | null;
   possessionAvg: number | null;
+  totalSuccessfulCrosses: number;
+  totalPassesWithDribbles: number;
+  totalPassesUnderPressure: number;
+  totalAccuratePassesUnderPressure: number;
   // 🛡️ Defesa
   totalInterceptions: number;
   totalSlidingTackles: number;
   totalSuccessfulSlidingTackles: number;
+  slidingTackleWonPctAvg: number | null;
   totalStandingTackles: number;
+  totalStandingTacklesWon: number;
   standingTackleWonPctAvg: number | null;
   totalClearances: number;
   totalDefensiveBlocks: number;
+  totalForcedOffsides: number;
+  totalAttackDuels: number;
+  totalAttackDuelsWon: number;
+  attackDuelWonPctAvg: number | null;
+  totalDefenseDuels: number;
+  totalDefenseDuelsWon: number;
+  defenseDuelWonPctAvg: number | null;
+  // 📋 Geral (Resumo)
+  totalFoulsCommitted: number;
+  totalFoulsSuffered: number;
+  totalOffsides: number;
+  totalDividasTotal: number;
+  dividasTotalWonPctAvg: number | null;
+  totalCornersWon: number;
   // 🧤 Goleiro
   totalGoalsConceded: number;
   saveRateAvg: number | null;
   totalShotsFaced: number;
+  totalShotsOnTargetFaced: number;
   totalPunchSaves: number;
   totalRushSaves: number;
   totalCrossesCaught: number;
+  totalPenaltyGoalsConceded: number;
+  totalPunchClearances: number;
 }
 
 interface Row {
@@ -74,10 +100,18 @@ type SortCol =
   | "name" | "number" | "pos" | "total" | "starter" | "rating" | "motm"
   | "goals" | "assists" | "ga" | "hat" | "penScored" | "penMissed"
   | "shots" | "shotAcc" | "xg" | "goalsNoPen" | "shotsErradas" | "shotsBlocked" | "headers"
+  | "shotsOnTarget" | "freeKickGoals" | "shotAssists"
   | "passes" | "passAcc" | "keyPasses" | "dribbles" | "xa" | "preAssists" | "crosses" | "crossAcc" | "possession"
+  | "successfulCrosses" | "passesWithDribbles" | "passesUnderPressure" | "accuratePassesUnderPressure"
   | "recoveries" | "losses" | "yellow" | "red"
-  | "interceptions" | "slidingTackles" | "slidingTackleWon" | "standingTackles" | "clearances" | "blocks"
-  | "saves" | "goalsAgainst" | "penSaved" | "saveRate" | "goalsConcededRC" | "shotsFaced" | "punchSaves" | "rushSaves" | "crossesCaught"
+  | "foulsCommitted" | "foulsSuffered" | "offsides" | "dividasTotal" | "dividasTotalWonPct" | "cornersWon"
+  | "interceptions" | "slidingTackles" | "slidingTackleWon" | "slidingTackleWonPct"
+  | "standingTackles" | "standingTacklesWon" | "standingTackleWonPct" | "clearances" | "blocks"
+  | "forcedOffsides" | "attackDuels" | "attackDuelsWon" | "attackDuelWonPct"
+  | "defenseDuels" | "defenseDuelsWon" | "defenseDuelWonPct"
+  | "saves" | "goalsAgainst" | "penSaved" | "saveRate" | "goalsConcededRC" | "shotsFaced"
+  | "shotsOnTargetFaced" | "punchSaves" | "rushSaves" | "crossesCaught"
+  | "penaltyGoalsConceded" | "punchClearances"
   | "overall";
 
 function PlayerPhoto({ src, name }: { src: string; name: string }) {
@@ -212,6 +246,9 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         { sigla: "Cab",  desc: "Gols/fin. de cabeça" },
         { sigla: "Err",  desc: "Finalizações erradas" },
         { sigla: "Bloq", desc: "Finalizações bloqueadas" },
+        { sigla: "Cert", desc: "Finalizações certas (no alvo)" },
+        { sigla: "FltS", desc: "Faltas sofridas" },
+        { sigla: "Imp",  desc: "Impedimentos" },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -225,8 +262,10 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         { sigla: "xA",    desc: "Assistências esperadas (xA)" },
         { sigla: "Pré",   desc: "Pré-assistências" },
         { sigla: "Crz",   desc: "Cruzamentos tentados" },
+        { sigla: "CrzC",  desc: "Cruzamentos certos" },
         { sigla: "Crz%",  desc: "Precisão de cruzamentos (%)" },
         { sigla: "Poss%", desc: "Posse de bola média (%)" },
+        { sigla: "FltS",  desc: "Faltas sofridas" },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -236,12 +275,20 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: "CA",  desc: t.legendYellow },
       { sigla: "CV",  desc: t.legendRed },
       ...(full ? [
+        { sigla: "Div",  desc: "Disputas totais (divididas)" },
+        { sigla: "Div%", desc: "Taxa de disputas ganhas (%)" },
         { sigla: "Int",  desc: "Interceptações" },
-        { sigla: "Tcr",  desc: "Disputas no chão tentadas" },
-        { sigla: "Tcr✓", desc: "Disputas no chão ganhas" },
+        { sigla: "Tcr",  desc: "Carrinhos tentados" },
+        { sigla: "Tcr%", desc: "Taxa de carrinhos certos (%)" },
         { sigla: "Dpé",  desc: "Disputas em pé tentadas" },
+        { sigla: "Dpé%", desc: "Taxa de disputas em pé (%)" },
         { sigla: "Bloq", desc: "Bloqueios defensivos" },
         { sigla: "Afst", desc: "Afastamentos / cortes" },
+        { sigla: "ImpP", desc: "Impedimentos provocados" },
+        { sigla: "FltC", desc: "Faltas cometidas" },
+        { sigla: "FltS", desc: "Faltas sofridas" },
+        { sigla: "DA%",  desc: "Taxa de disputas no ataque (%)" },
+        { sigla: "DD%",  desc: "Taxa de disputas na defesa (%)" },
       ] : []),
       { sigla: "OVR", desc: t.legendOVR },
     ],
@@ -251,10 +298,12 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: t.siglaPenSaved,  desc: t.legendPenSaved },
       ...(full ? [
         { sigla: "Fin",   desc: "Finalizações sofridas" },
+        { sigla: "FinC",  desc: "Finalizações certas contra" },
         { sigla: "Def%",  desc: "Taxa de defesas (%)" },
         { sigla: "Soco",  desc: "Defesas com soco" },
         { sigla: "Avan",  desc: "Defesas avançadas (rush)" },
         { sigla: "CrzP",  desc: "Cruzamentos pegados" },
+        { sigla: "PênGS", desc: "Gols sofridos de pênalti" },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -366,9 +415,26 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       let totalInterceptions = 0, totalSlidingTackles = 0, totalSuccessfulSlidingTackles = 0;
       let totalStandingTackles = 0, standingTackleWonSum = 0, standingTackleWonCount = 0;
       let totalClearances = 0, totalDefensiveBlocks = 0;
+      // ⚽ Ataque extras
+      let totalShotsOnTarget = 0, totalFreeKickGoals = 0, totalShotAssists = 0;
+      // 🎯 Passes extras
+      let totalSuccessfulCrosses = 0, totalPassesWithDribbles = 0;
+      let totalPassesUnderPressure = 0, totalAccuratePassesUnderPressure = 0;
+      // 🛡️ Defesa extras
+      let totalStandingTacklesWon = 0;
+      let slidingTackleWonPctSum = 0, slidingTackleWonPctCount = 0;
+      let totalForcedOffsides = 0;
+      let totalAttackDuels = 0, totalAttackDuelsWon = 0, attackDuelWonPctSum = 0, attackDuelWonPctCount = 0;
+      let totalDefenseDuels = 0, totalDefenseDuelsWon = 0, defenseDuelWonPctSum = 0, defenseDuelWonPctCount = 0;
+      // 📋 Geral
+      let totalFoulsCommitted = 0, totalFoulsSuffered = 0, totalOffsides = 0;
+      let totalDividasTotal = 0, dividasTotalWonPctSum = 0, dividasTotalWonPctCount = 0;
+      let totalCornersWon = 0;
       // 🧤 Goleiro
       let saveRateSum = 0, saveRateCount = 0, totalGoalsConceded = 0;
-      let totalShotsFaced = 0, totalPunchSaves = 0, totalRushSaves = 0, totalCrossesCaught = 0;
+      let totalShotsFaced = 0, totalShotsOnTargetFaced = 0;
+      let totalPunchSaves = 0, totalRushSaves = 0, totalCrossesCaught = 0;
+      let totalPenaltyGoalsConceded = 0, totalPunchClearances = 0;
 
       for (const m of matchList) {
         const ps = m.playerStats[p.id];
@@ -387,10 +453,9 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           if (ps.passAccuracy != null)     { passAccSum += ps.passAccuracy; passAccCount++; }
           if (ps.keyPasses != null)        totalKeyPasses += ps.keyPasses;
           if (ps.dribblesCompleted != null) totalDrib     += ps.dribblesCompleted;
-          if (ps.ballRecoveries != null)   totalRecov     += ps.ballRecoveries;
-          if (ps.ballLosses != null)       totalLosses    += ps.ballLosses;
-          if (ps.saves != null)            totalSaves     += ps.saves;
-          if (ps.penaltiesSaved != null)   totalPenSaved  += ps.penaltiesSaved;
+          if (ps.ballRecoveries != null)   totalRecov    += ps.ballRecoveries;
+          if (ps.ballLosses != null)       totalLosses   += ps.ballLosses;
+          if (ps.penaltiesSaved != null)   totalPenSaved += ps.penaltiesSaved;
           // ⚽ Ataque — Finalizações
           if (ps.xGNoPenalty != null)      totalXG             += ps.xGNoPenalty;
           if (ps.goalsNoPenalty != null)   totalGoalsNoPenalty += ps.goalsNoPenalty;
@@ -413,11 +478,43 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           if (ps.defensiveBlocks != null)         totalDefensiveBlocks        += ps.defensiveBlocks;
           // 🧤 Goleiro
           if (ps.saveRatePct != null)     { saveRateSum += ps.saveRatePct; saveRateCount++; }
-          if (ps.goalsConceded != null)   totalGoalsConceded += ps.goalsConceded;
-          if (ps.shotsFaced != null)      totalShotsFaced    += ps.shotsFaced;
-          if (ps.punchSaves != null)      totalPunchSaves    += ps.punchSaves;
-          if (ps.rushSaves != null)       totalRushSaves     += ps.rushSaves;
-          if (ps.crossesCaught != null)   totalCrossesCaught += ps.crossesCaught;
+          if (ps.goalsConceded != null)   totalGoalsConceded    += ps.goalsConceded;
+          if (ps.shotsFaced != null)      totalShotsFaced       += ps.shotsFaced;
+          if (ps.shotsOnTargetFaced != null) totalShotsOnTargetFaced += ps.shotsOnTargetFaced;
+          if (ps.punchSaves != null)      totalPunchSaves       += ps.punchSaves;
+          if (ps.rushSaves != null)       totalRushSaves        += ps.rushSaves;
+          if (ps.crossesCaught != null)   totalCrossesCaught    += ps.crossesCaught;
+          if (ps.penaltyGoalsConceded != null) totalPenaltyGoalsConceded += ps.penaltyGoalsConceded;
+          if (ps.punchClearances != null) totalPunchClearances  += ps.punchClearances;
+          // 🧤 Goleiro — fix: prefer accurateSaves over saves
+          const savesVal = ps.accurateSaves ?? ps.saves;
+          if (savesVal != null) totalSaves += savesVal;
+          // ⚽ Ataque extras
+          if (ps.shotsOnTarget != null)   totalShotsOnTarget  += ps.shotsOnTarget;
+          if (ps.freeKickGoals != null)   totalFreeKickGoals  += ps.freeKickGoals;
+          if (ps.shotAssists != null)     totalShotAssists    += ps.shotAssists;
+          // 🎯 Passes extras
+          if (ps.successfulCrosses != null)            totalSuccessfulCrosses           += ps.successfulCrosses;
+          if (ps.passesWithDribbles != null)           totalPassesWithDribbles          += ps.passesWithDribbles;
+          if (ps.passesUnderPressure != null)          totalPassesUnderPressure         += ps.passesUnderPressure;
+          if (ps.accuratePassesUnderPressure != null)  totalAccuratePassesUnderPressure += ps.accuratePassesUnderPressure;
+          // 🛡️ Defesa extras
+          if (ps.standingTacklesWon != null)  totalStandingTacklesWon += ps.standingTacklesWon;
+          if (ps.slidingTackleWonPct != null) { slidingTackleWonPctSum += ps.slidingTackleWonPct; slidingTackleWonPctCount++; }
+          if (ps.forcedOffsides != null)      totalForcedOffsides     += ps.forcedOffsides;
+          if (ps.attackDuels != null)         totalAttackDuels        += ps.attackDuels;
+          if (ps.attackDuelsWon != null)      totalAttackDuelsWon     += ps.attackDuelsWon;
+          if (ps.attackDuelWonPct != null)    { attackDuelWonPctSum += ps.attackDuelWonPct; attackDuelWonPctCount++; }
+          if (ps.defenseDuels != null)        totalDefenseDuels       += ps.defenseDuels;
+          if (ps.defenseDuelsWon != null)     totalDefenseDuelsWon    += ps.defenseDuelsWon;
+          if (ps.defenseDuelWonPct != null)   { defenseDuelWonPctSum += ps.defenseDuelWonPct; defenseDuelWonPctCount++; }
+          // 📋 Geral
+          if (ps.foulsCommitted != null)      totalFoulsCommitted     += ps.foulsCommitted;
+          if (ps.foulsSuffered != null)       totalFoulsSuffered      += ps.foulsSuffered;
+          if (ps.offsides != null)            totalOffsides           += ps.offsides;
+          if (ps.dividasTotal != null)        totalDividasTotal       += ps.dividasTotal;
+          if (ps.dividasTotalWonPct != null)  { dividasTotalWonPctSum += ps.dividasTotalWonPct; dividasTotalWonPctCount++; }
+          if (ps.cornersWon != null)          totalCornersWon         += ps.cornersWon;
         }
         const ov = overrides[p.id];
         const effectivePos = ov?.positionOverride ?? p.positionPtBr;
@@ -433,18 +530,32 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         totalSaves, totalPenaltiesSaved: totalPenSaved, totalGoalsAgainst,
         // ⚽ Ataque
         totalXG, totalGoalsNoPenalty, totalShotsErradas, totalShotsBlocked, totalHeaderGoals,
+        totalShotsOnTarget, totalFreeKickGoals, totalShotAssists,
         // 🎯 Intermediário
         totalXA, totalPreAssists, totalCrosses,
         crossAccuracyAvg: crossAccCount > 0 ? crossAccSum / crossAccCount : null,
         possessionAvg: possessionCount > 0 ? possessionSum / possessionCount : null,
+        totalSuccessfulCrosses, totalPassesWithDribbles,
+        totalPassesUnderPressure, totalAccuratePassesUnderPressure,
         // 🛡️ Defesa
         totalInterceptions, totalSlidingTackles, totalSuccessfulSlidingTackles,
-        totalStandingTackles,
+        slidingTackleWonPctAvg: slidingTackleWonPctCount > 0 ? slidingTackleWonPctSum / slidingTackleWonPctCount : null,
+        totalStandingTackles, totalStandingTacklesWon,
         standingTackleWonPctAvg: standingTackleWonCount > 0 ? standingTackleWonSum / standingTackleWonCount : null,
-        totalClearances, totalDefensiveBlocks,
+        totalClearances, totalDefensiveBlocks, totalForcedOffsides,
+        totalAttackDuels, totalAttackDuelsWon,
+        attackDuelWonPctAvg: attackDuelWonPctCount > 0 ? attackDuelWonPctSum / attackDuelWonPctCount : null,
+        totalDefenseDuels, totalDefenseDuelsWon,
+        defenseDuelWonPctAvg: defenseDuelWonPctCount > 0 ? defenseDuelWonPctSum / defenseDuelWonPctCount : null,
+        // 📋 Geral
+        totalFoulsCommitted, totalFoulsSuffered, totalOffsides, totalDividasTotal,
+        dividasTotalWonPctAvg: dividasTotalWonPctCount > 0 ? dividasTotalWonPctSum / dividasTotalWonPctCount : null,
+        totalCornersWon,
         // 🧤 Goleiro
         totalGoalsConceded, saveRateAvg: saveRateCount > 0 ? saveRateSum / saveRateCount : null,
-        totalShotsFaced, totalPunchSaves, totalRushSaves, totalCrossesCaught,
+        totalShotsFaced, totalShotsOnTargetFaced,
+        totalPunchSaves, totalRushSaves, totalCrossesCaught,
+        totalPenaltyGoalsConceded, totalPunchClearances,
       };
     }
     return map;
@@ -475,11 +586,21 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
             totalKeyPasses: 0, totalDribblesCompleted: 0, totalBallRecoveries: 0,
             totalBallLosses: 0, totalSaves: 0, totalPenaltiesSaved: 0, totalGoalsAgainst: 0,
             totalXG: 0, totalGoalsNoPenalty: 0, totalShotsErradas: 0, totalShotsBlocked: 0, totalHeaderGoals: 0,
+            totalShotsOnTarget: 0, totalFreeKickGoals: 0, totalShotAssists: 0,
             totalXA: 0, totalPreAssists: 0, totalCrosses: 0, crossAccuracyAvg: null, possessionAvg: null,
+            totalSuccessfulCrosses: 0, totalPassesWithDribbles: 0,
+            totalPassesUnderPressure: 0, totalAccuratePassesUnderPressure: 0,
             totalInterceptions: 0, totalSlidingTackles: 0, totalSuccessfulSlidingTackles: 0,
-            totalStandingTackles: 0, standingTackleWonPctAvg: null, totalClearances: 0, totalDefensiveBlocks: 0,
-            totalGoalsConceded: 0, saveRateAvg: null, totalShotsFaced: 0,
+            slidingTackleWonPctAvg: null,
+            totalStandingTackles: 0, totalStandingTacklesWon: 0, standingTackleWonPctAvg: null,
+            totalClearances: 0, totalDefensiveBlocks: 0, totalForcedOffsides: 0,
+            totalAttackDuels: 0, totalAttackDuelsWon: 0, attackDuelWonPctAvg: null,
+            totalDefenseDuels: 0, totalDefenseDuelsWon: 0, defenseDuelWonPctAvg: null,
+            totalFoulsCommitted: 0, totalFoulsSuffered: 0, totalOffsides: 0,
+            totalDividasTotal: 0, dividasTotalWonPctAvg: null, totalCornersWon: 0,
+            totalGoalsConceded: 0, saveRateAvg: null, totalShotsFaced: 0, totalShotsOnTargetFaced: 0,
             totalPunchSaves: 0, totalRushSaves: 0, totalCrossesCaught: 0,
+            totalPenaltyGoalsConceded: 0, totalPunchClearances: 0,
           },
           shirtNumber: ov?.shirtNumber ?? p.number,
           overall: ov?.overall,
@@ -534,6 +655,9 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         case "shotsErradas":   diff = a.derived.totalShotsErradas - b.derived.totalShotsErradas; break;
         case "shotsBlocked":   diff = a.derived.totalShotsBlocked - b.derived.totalShotsBlocked; break;
         case "headers":        diff = a.derived.totalHeaderGoals - b.derived.totalHeaderGoals; break;
+        case "shotsOnTarget":  diff = a.derived.totalShotsOnTarget - b.derived.totalShotsOnTarget; break;
+        case "freeKickGoals":  diff = a.derived.totalFreeKickGoals - b.derived.totalFreeKickGoals; break;
+        case "shotAssists":    diff = a.derived.totalShotAssists - b.derived.totalShotAssists; break;
         // 🎯 Intermediário
         case "passes":         diff = a.derived.totalPasses - b.derived.totalPasses; break;
         case "passAcc":        diff = (a.derived.passAccuracy ?? 0) - (b.derived.passAccuracy ?? 0); break;
@@ -544,28 +668,51 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         case "crosses":        diff = a.derived.totalCrosses - b.derived.totalCrosses; break;
         case "crossAcc":       diff = (a.derived.crossAccuracyAvg ?? 0) - (b.derived.crossAccuracyAvg ?? 0); break;
         case "possession":     diff = (a.derived.possessionAvg ?? 0) - (b.derived.possessionAvg ?? 0); break;
+        case "successfulCrosses":           diff = a.derived.totalSuccessfulCrosses - b.derived.totalSuccessfulCrosses; break;
+        case "passesWithDribbles":          diff = a.derived.totalPassesWithDribbles - b.derived.totalPassesWithDribbles; break;
+        case "passesUnderPressure":         diff = a.derived.totalPassesUnderPressure - b.derived.totalPassesUnderPressure; break;
+        case "accuratePassesUnderPressure": diff = a.derived.totalAccuratePassesUnderPressure - b.derived.totalAccuratePassesUnderPressure; break;
         // 🛡️ Defesa
-        case "recoveries":        diff = a.derived.totalBallRecoveries - b.derived.totalBallRecoveries; break;
-        case "losses":            diff = a.derived.totalBallLosses - b.derived.totalBallLosses; break;
-        case "yellow":            diff = a.stats.yellowCards - b.stats.yellowCards; break;
-        case "red":               diff = a.stats.redCards - b.stats.redCards; break;
-        case "interceptions":     diff = a.derived.totalInterceptions - b.derived.totalInterceptions; break;
-        case "slidingTackles":    diff = a.derived.totalSlidingTackles - b.derived.totalSlidingTackles; break;
-        case "slidingTackleWon":  diff = a.derived.totalSuccessfulSlidingTackles - b.derived.totalSuccessfulSlidingTackles; break;
-        case "standingTackles":   diff = a.derived.totalStandingTackles - b.derived.totalStandingTackles; break;
-        case "clearances":        diff = a.derived.totalClearances - b.derived.totalClearances; break;
-        case "blocks":            diff = a.derived.totalDefensiveBlocks - b.derived.totalDefensiveBlocks; break;
+        case "recoveries":           diff = a.derived.totalBallRecoveries - b.derived.totalBallRecoveries; break;
+        case "losses":               diff = a.derived.totalBallLosses - b.derived.totalBallLosses; break;
+        case "yellow":               diff = a.stats.yellowCards - b.stats.yellowCards; break;
+        case "red":                  diff = a.stats.redCards - b.stats.redCards; break;
+        case "foulsCommitted":       diff = a.derived.totalFoulsCommitted - b.derived.totalFoulsCommitted; break;
+        case "foulsSuffered":        diff = a.derived.totalFoulsSuffered - b.derived.totalFoulsSuffered; break;
+        case "offsides":             diff = a.derived.totalOffsides - b.derived.totalOffsides; break;
+        case "dividasTotal":         diff = a.derived.totalDividasTotal - b.derived.totalDividasTotal; break;
+        case "dividasTotalWonPct":   diff = (a.derived.dividasTotalWonPctAvg ?? 0) - (b.derived.dividasTotalWonPctAvg ?? 0); break;
+        case "cornersWon":           diff = a.derived.totalCornersWon - b.derived.totalCornersWon; break;
+        case "interceptions":        diff = a.derived.totalInterceptions - b.derived.totalInterceptions; break;
+        case "slidingTackles":       diff = a.derived.totalSlidingTackles - b.derived.totalSlidingTackles; break;
+        case "slidingTackleWon":     diff = a.derived.totalSuccessfulSlidingTackles - b.derived.totalSuccessfulSlidingTackles; break;
+        case "slidingTackleWonPct":  diff = (a.derived.slidingTackleWonPctAvg ?? 0) - (b.derived.slidingTackleWonPctAvg ?? 0); break;
+        case "standingTackles":      diff = a.derived.totalStandingTackles - b.derived.totalStandingTackles; break;
+        case "standingTacklesWon":   diff = a.derived.totalStandingTacklesWon - b.derived.totalStandingTacklesWon; break;
+        case "standingTackleWonPct": diff = (a.derived.standingTackleWonPctAvg ?? 0) - (b.derived.standingTackleWonPctAvg ?? 0); break;
+        case "clearances":           diff = a.derived.totalClearances - b.derived.totalClearances; break;
+        case "blocks":               diff = a.derived.totalDefensiveBlocks - b.derived.totalDefensiveBlocks; break;
+        case "forcedOffsides":       diff = a.derived.totalForcedOffsides - b.derived.totalForcedOffsides; break;
+        case "attackDuels":          diff = a.derived.totalAttackDuels - b.derived.totalAttackDuels; break;
+        case "attackDuelsWon":       diff = a.derived.totalAttackDuelsWon - b.derived.totalAttackDuelsWon; break;
+        case "attackDuelWonPct":     diff = (a.derived.attackDuelWonPctAvg ?? 0) - (b.derived.attackDuelWonPctAvg ?? 0); break;
+        case "defenseDuels":         diff = a.derived.totalDefenseDuels - b.derived.totalDefenseDuels; break;
+        case "defenseDuelsWon":      diff = a.derived.totalDefenseDuelsWon - b.derived.totalDefenseDuelsWon; break;
+        case "defenseDuelWonPct":    diff = (a.derived.defenseDuelWonPctAvg ?? 0) - (b.derived.defenseDuelWonPctAvg ?? 0); break;
         // 🧤 Goleiro
-        case "saves":          diff = a.derived.totalSaves - b.derived.totalSaves; break;
-        case "goalsAgainst":   diff = a.derived.totalGoalsAgainst - b.derived.totalGoalsAgainst; break;
-        case "penSaved":       diff = a.derived.totalPenaltiesSaved - b.derived.totalPenaltiesSaved; break;
-        case "saveRate":       diff = (a.derived.saveRateAvg ?? 0) - (b.derived.saveRateAvg ?? 0); break;
-        case "goalsConcededRC": diff = a.derived.totalGoalsConceded - b.derived.totalGoalsConceded; break;
-        case "shotsFaced":     diff = a.derived.totalShotsFaced - b.derived.totalShotsFaced; break;
-        case "punchSaves":     diff = a.derived.totalPunchSaves - b.derived.totalPunchSaves; break;
-        case "rushSaves":      diff = a.derived.totalRushSaves - b.derived.totalRushSaves; break;
-        case "crossesCaught":  diff = a.derived.totalCrossesCaught - b.derived.totalCrossesCaught; break;
-        case "overall":        diff = (a.overall ?? 0) - (b.overall ?? 0); break;
+        case "saves":                diff = a.derived.totalSaves - b.derived.totalSaves; break;
+        case "goalsAgainst":         diff = a.derived.totalGoalsAgainst - b.derived.totalGoalsAgainst; break;
+        case "penSaved":             diff = a.derived.totalPenaltiesSaved - b.derived.totalPenaltiesSaved; break;
+        case "saveRate":             diff = (a.derived.saveRateAvg ?? 0) - (b.derived.saveRateAvg ?? 0); break;
+        case "goalsConcededRC":      diff = a.derived.totalGoalsConceded - b.derived.totalGoalsConceded; break;
+        case "shotsFaced":           diff = a.derived.totalShotsFaced - b.derived.totalShotsFaced; break;
+        case "shotsOnTargetFaced":   diff = a.derived.totalShotsOnTargetFaced - b.derived.totalShotsOnTargetFaced; break;
+        case "punchSaves":           diff = a.derived.totalPunchSaves - b.derived.totalPunchSaves; break;
+        case "rushSaves":            diff = a.derived.totalRushSaves - b.derived.totalRushSaves; break;
+        case "crossesCaught":        diff = a.derived.totalCrossesCaught - b.derived.totalCrossesCaught; break;
+        case "penaltyGoalsConceded": diff = a.derived.totalPenaltyGoalsConceded - b.derived.totalPenaltyGoalsConceded; break;
+        case "punchClearances":      diff = a.derived.totalPunchClearances - b.derived.totalPunchClearances; break;
+        case "overall":              diff = (a.overall ?? 0) - (b.overall ?? 0); break;
       }
       return diff * factor;
     });
@@ -772,7 +919,10 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 {full && <Th label="G-P"  col="goalsNoPen"  {...th} title="Gols sem pênalti"           accent="#34d399" />}
                 {full && <Th label="Cab"  col="headers"      {...th} title="Cabeçadas"                  accent="#818cf8" />}
                 {full && <Th label="Err"  col="shotsErradas" {...th} title="Finalizações erradas"       accent="#f87171" />}
-                {full && <Th label="Bloq" col="shotsBlocked" {...th} title="Finalizações bloqueadas"    accent="#fb923c" />}
+                {full && <Th label="Bloq" col="shotsBlocked"  {...th} title="Finalizações bloqueadas"    accent="#fb923c" />}
+                {full && <Th label="Cert" col="shotsOnTarget" {...th} title="Finalizações certas (no alvo)" accent="#34d399" />}
+                {full && <Th label="FltS" col="foulsSuffered" {...th} title="Faltas sofridas"               accent="#60a5fa" />}
+                {full && <Th label="Imp"  col="offsides"      {...th} title="Impedimentos"                  accent="#f87171" />}
                 <Th label="OVR"  col="overall"  {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -788,24 +938,34 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 {full && <Th label="Pré"   col="preAssists" {...th} title="Pré-assistências"             accent="#a78bfa" />}
                 {full && <Th label="Crz"   col="crosses"    {...th} title="Cruzamentos tentados"         />}
                 {full && <Th label="Crz%"  col="crossAcc"   {...th} title="Precisão de cruzamentos"      accent="#a3e635" />}
-                {full && <Th label="Poss%" col="possession" {...th} title="Posse de bola média (%)"      accent="#60a5fa" />}
+                {full && <Th label="Poss%" col="possession"        {...th} title="Posse de bola média (%)"      accent="#60a5fa" />}
+                {full && <Th label="CrzC"  col="successfulCrosses" {...th} title="Cruzamentos certos"           accent="#34d399" />}
+                {full && <Th label="FltS"  col="foulsSuffered"     {...th} title="Faltas sofridas"               accent="#60a5fa" />}
                 <Th label="OVR"    col="overall"   {...th} title={t.legendOVR} />
               </tr>
             )}
             {filter === "defesa" && (
               <tr style={THEAD_BG}>
                 {ALWAYS_HEADER}
-                <Th label="Rec"  col="recoveries" {...th} title={t.legendRecoveries} accent="#34d399" />
-                <Th label="Per"  col="losses"      {...th} title={t.legendLosses}     accent="#f87171" />
-                <Th label="CA"   col="yellow"      {...th} title={t.legendYellow}     accent="#fbbf24" />
-                <Th label="CV"   col="red"         {...th} title={t.legendRed}        accent="#f87171" />
-                {full && <Th label="Int"  col="interceptions"   {...th} title="Interceptações"               accent="#60a5fa" />}
-                {full && <Th label="Tcr"  col="slidingTackles"  {...th} title="Disputas no chão tentadas"    accent="#a78bfa" />}
-                {full && <Th label="Tcr✓" col="slidingTackleWon" {...th} title="Disputas no chão ganhas"    accent="#34d399" />}
-                {full && <Th label="Dpé"  col="standingTackles" {...th} title="Disputas em pé tentadas"      />}
-                {full && <Th label="Bloq" col="blocks"          {...th} title="Bloqueios defensivos"         accent="#818cf8" />}
-                {full && <Th label="Afst" col="clearances"      {...th} title="Afastamentos / cortes"        accent="#fb923c" />}
-                <Th label="OVR"  col="overall"     {...th} title={t.legendOVR} />
+                <Th label="Rec"  col="recoveries"        {...th} title={t.legendRecoveries}               accent="#34d399" />
+                <Th label="Per"  col="losses"            {...th} title={t.legendLosses}                   accent="#f87171" />
+                <Th label="CA"   col="yellow"            {...th} title={t.legendYellow}                   accent="#fbbf24" />
+                <Th label="CV"   col="red"               {...th} title={t.legendRed}                      accent="#f87171" />
+                {full && <Th label="Div"  col="dividasTotal"         {...th} title="Disputas totais (divididas)"       accent="#60a5fa" />}
+                {full && <Th label="Div%" col="dividasTotalWonPct"   {...th} title="Taxa de disputas ganhas (%)"       accent="#a3e635" />}
+                {full && <Th label="Int"  col="interceptions"        {...th} title="Interceptações"                    accent="#60a5fa" />}
+                {full && <Th label="Tcr"  col="slidingTackles"       {...th} title="Disputas no chão tentadas"         accent="#a78bfa" />}
+                {full && <Th label="Tcr%" col="slidingTackleWonPct"  {...th} title="Taxa de carrinhos certos (%)"      accent="#34d399" />}
+                {full && <Th label="Dpé"  col="standingTackles"      {...th} title="Disputas em pé tentadas"           />}
+                {full && <Th label="Dpé%" col="standingTackleWonPct" {...th} title="Taxa de disputas em pé (%)"        accent="#a3e635" />}
+                {full && <Th label="Bloq" col="blocks"               {...th} title="Bloqueios defensivos"              accent="#818cf8" />}
+                {full && <Th label="Afst" col="clearances"           {...th} title="Afastamentos / cortes"             accent="#fb923c" />}
+                {full && <Th label="ImpP" col="forcedOffsides"       {...th} title="Impedimentos provocados"           accent="#f87171" />}
+                {full && <Th label="FltC" col="foulsCommitted"       {...th} title="Faltas cometidas"                  accent="#fbbf24" />}
+                {full && <Th label="FltS" col="foulsSuffered"        {...th} title="Faltas sofridas"                   accent="#60a5fa" />}
+                {full && <Th label="DA%"  col="attackDuelWonPct"     {...th} title="Taxa de disputas no ataque (%)"    accent="#fb923c" />}
+                {full && <Th label="DD%"  col="defenseDuelWonPct"    {...th} title="Taxa de disputas na defesa (%)"    accent="#60a5fa" />}
+                <Th label="OVR"  col="overall"           {...th} title={t.legendOVR} />
               </tr>
             )}
             {filter === "goleiro" && (
@@ -814,12 +974,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label="Def"           col="saves"       {...th} title={t.legendSaves}   accent="#34d399" />
                 <Th label="GS"            col="goalsAgainst" {...th} title={t.legendGA2}    accent="#f87171" />
                 <Th label={t.siglaPenSaved} col="penSaved"  {...th} title={t.legendPenSaved} accent="#60a5fa" />
-                {full && <Th label="Fin"   col="shotsFaced"   {...th} title="Finalizações sofridas"       />}
-                {full && <Th label="Def%"  col="saveRate"     {...th} title="Taxa de defesas (%)"         accent="#a3e635" />}
-                {full && <Th label="Soco"  col="punchSaves"   {...th} title="Defesas com soco"            accent="#818cf8" />}
-                {full && <Th label="Avan"  col="rushSaves"    {...th} title="Defesas avançadas (rush)"    accent="#a78bfa" />}
-                {full && <Th label="CrzP"  col="crossesCaught" {...th} title="Cruzamentos pegados"        accent="#60a5fa" />}
-                <Th label="OVR"           col="overall"      {...th} title={t.legendOVR} />
+                {full && <Th label="Fin"   col="shotsFaced"          {...th} title="Finalizações sofridas"          />}
+                {full && <Th label="FinC"  col="shotsOnTargetFaced"  {...th} title="Finalizações certas contra"      accent="#f87171" />}
+                {full && <Th label="Def%"  col="saveRate"            {...th} title="Taxa de defesas (%)"            accent="#a3e635" />}
+                {full && <Th label="Soco"  col="punchSaves"          {...th} title="Defesas com soco"               accent="#818cf8" />}
+                {full && <Th label="Avan"  col="rushSaves"           {...th} title="Defesas avançadas (rush)"       accent="#a78bfa" />}
+                {full && <Th label="CrzP"  col="crossesCaught"       {...th} title="Cruzamentos pegados"            accent="#60a5fa" />}
+                {full && <Th label="PênGS" col="penaltyGoalsConceded" {...th} title="Gols sofridos de pênalti"      accent="#f87171" />}
+                <Th label="OVR"           col="overall"             {...th} title={t.legendOVR} />
               </tr>
             )}
           </thead>
@@ -926,7 +1088,10 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                       {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalGoalsNoPenalty} accent="#34d399" /></td>}
                       {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalHeaderGoals} accent="#818cf8" /></td>}
                       {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsErradas} accent="#f87171" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsBlocked} accent="#fb923c" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsBlocked}  accent="#fb923c" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsOnTarget} accent="#34d399" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalFoulsSuffered} accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalOffsides}      accent="#f87171" /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span> : <Dash />}
                       </td>
@@ -945,6 +1110,8 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                       {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalCrosses} /></td>}
                       {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.crossAccuracyAvg} /></td>}
                       {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.possessionAvg} /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSuccessfulCrosses} accent="#34d399" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalFoulsSuffered}     accent="#60a5fa" /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span> : <Dash />}
                       </td>
@@ -954,7 +1121,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                     <>
                       {AlwaysCells}
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalBallRecoveries} accent="#34d399" /></td>
-                      <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalBallLosses} accent="#f87171" /></td>
+                      <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalBallLosses}     accent="#f87171" /></td>
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {stats.yellowCards > 0 ? (
                           <span className="inline-flex items-center gap-1 justify-center" style={{ color: "#fbbf24" }}>
@@ -971,12 +1138,20 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                           </span>
                         ) : <Dash />}
                       </td>
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalInterceptions} accent="#60a5fa" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSlidingTackles} accent="#a78bfa" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSuccessfulSlidingTackles} accent="#34d399" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalStandingTackles} /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalDefensiveBlocks} accent="#818cf8" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalClearances} accent="#fb923c" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalDividasTotal}      accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.dividasTotalWonPctAvg}  /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalInterceptions}     accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSlidingTackles}    accent="#a78bfa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.slidingTackleWonPctAvg} /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalStandingTackles}   /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.standingTackleWonPctAvg}/></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalDefensiveBlocks}   accent="#818cf8" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalClearances}        accent="#fb923c" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalForcedOffsides}    accent="#f87171" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalFoulsCommitted}    accent="#fbbf24" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalFoulsSuffered}     accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.attackDuelWonPctAvg}    /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><PctCell value={derived.defenseDuelWonPctAvg}   /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span> : <Dash />}
                       </td>
@@ -988,11 +1163,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalSaves} accent="#34d399" /></td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalGoalsAgainst} accent="#f87171" /></td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPenaltiesSaved} accent="#60a5fa" /></td>
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsFaced} /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsFaced}           /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalShotsOnTargetFaced}    accent="#f87171" /></td>}
                       {full && <td className="px-2 py-2.5 text-center">{derived.saveRateAvg != null ? <PctCell value={derived.saveRateAvg} /> : <Dash />}</td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPunchSaves} accent="#818cf8" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalRushSaves} accent="#a78bfa" /></td>}
-                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalCrossesCaught} accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPunchSaves}            accent="#818cf8" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalRushSaves}             accent="#a78bfa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalCrossesCaught}         accent="#60a5fa" /></td>}
+                      {full && <td className="px-2 py-2.5 text-center"><NumCell value={derived.totalPenaltyGoalsConceded}  accent="#f87171" /></td>}
                       <td className="px-2 py-2.5 text-center text-xs tabular-nums">
                         {overall != null ? <span className="font-bold" style={{ color: overall >= 80 ? "#34d399" : overall >= 70 ? "#fbbf24" : "#94a3b8" }}>{overall}</span> : <Dash />}
                       </td>
