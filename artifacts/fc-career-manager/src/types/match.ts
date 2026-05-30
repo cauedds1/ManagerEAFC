@@ -197,6 +197,20 @@ export interface MatchStats {
   opponentShots: number;
   possessionPct: number;
   penaltyGoals?: number;
+  myShotsOnTarget?: number;
+  opponentShotsOnTarget?: number;
+  myPassAttempts?: number;
+  opponentPassAttempts?: number;
+  myPassAccuracy?: number;
+  opponentPassAccuracy?: number;
+  myDuels?: number;
+  opponentDuels?: number;
+  myCorners?: number;
+  opponentCorners?: number;
+  myFouls?: number;
+  opponentFouls?: number;
+  myOffsides?: number;
+  opponentOffsides?: number;
 }
 
 export interface PenaltyKick {

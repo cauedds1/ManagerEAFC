@@ -19,6 +19,7 @@ import leaguesRouter from "./leagues";
 import communityRouter from "./community";
 import communityAdminRouter from "./communityAdmin";
 import scanStatsRouter from "./scanStats";
+import scanMatchStatsRouter from "./scanMatchStats";
 import sofifaRouter from "./sofifa";
 import regionRouter from "./region";
 
@@ -45,6 +46,7 @@ router.use(leaguesRouter);
 router.use(communityRouter);
 router.use(communityAdminRouter);
 router.use(scanStatsRouter);
+router.use(scanMatchStatsRouter);
 router.use(sofifaRouter);
 router.use(regionRouter);
 
