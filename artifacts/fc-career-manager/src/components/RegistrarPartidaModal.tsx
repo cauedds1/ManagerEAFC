@@ -152,7 +152,7 @@ function mkDefault(startedOnBench = false): PlayerMatchStats {
     passes: undefined,
     passAccuracy: undefined,
     keyPasses: undefined,
-    dribblesShort: undefined,
+    dribbles: undefined,
     dribblesShortPct: undefined,
     ballRecoveries: undefined,
     ballLosses: undefined,
@@ -1245,7 +1245,7 @@ function PlayerLineupRow({
                     label: t.statDribbles, icon: "🔄",
                     node: (
                       <div className="flex items-center gap-1">
-                        <NumericInput emptyAsZero value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
+                        <NumericInput emptyAsZero value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
                         <NumericInput emptyAsZero value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
                         <span className="text-white/30 text-xs">%</span>
                       </div>
