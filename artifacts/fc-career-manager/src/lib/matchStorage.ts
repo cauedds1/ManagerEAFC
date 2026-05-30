@@ -193,9 +193,18 @@ export function applyMatchToPlayerStats(
       recentRatings: newRatings,
       motmCount: (current.motmCount ?? 0) + (isMotm ? 1 : 0),
       // Registro Completo accumulators
-      totalShots:          (current.totalShots ?? 0) + (pStats.shots ?? 0),
+      totalShots: (current.totalShots ?? 0) + (
+        pStats.shots != null ? pStats.shots :
+        Math.max(
+          (pStats.shotsOnTarget ?? 0) + (pStats.shotsErradas ?? 0) + (pStats.shotsBlocked ?? 0),
+          (pStats.shotTypeNormal ?? 0) + (pStats.shotTypeColocada ?? 0) + (pStats.shotTypeHeader ?? 0),
+        )
+      ),
       totalShotsOnTarget:  (current.totalShotsOnTarget ?? 0) + (pStats.accurateSaves ?? 0),
-      totalPasses:         (current.totalPasses ?? 0) + (pStats.passes ?? 0),
+      totalPasses: (current.totalPasses ?? 0) + (
+        pStats.passes != null ? pStats.passes :
+        (pStats.shortPasses ?? 0) + (pStats.interceptedPasses ?? 0) + (pStats.forwardPasses ?? 0)
+      ),
       totalKeyPasses:      (current.totalKeyPasses ?? 0) + (pStats.keyPasses ?? 0),
       totalDribbles:       (current.totalDribbles ?? 0) + (pStats.dribbles ?? 0),
       totalDribblesSuccess:(current.totalDribblesSuccess ?? 0) + (pStats.dribblesCompleted ?? 0),
@@ -205,7 +214,10 @@ export function applyMatchToPlayerStats(
       totalGoalsConceded:  (current.totalGoalsConceded ?? 0) + (pStats.goalsConceded ?? 0),
       totalInterceptions:  (current.totalInterceptions ?? 0) + (pStats.interceptions ?? 0),
       totalSlidingTackles: (current.totalSlidingTackles ?? 0) + (pStats.slidingTackles ?? 0),
-      totalCrosses:        (current.totalCrosses ?? 0) + (pStats.crossAttempts ?? 0),
+      totalCrosses: (current.totalCrosses ?? 0) + (
+        pStats.crossAttempts != null ? pStats.crossAttempts :
+        (pStats.successfulCrosses ?? 0) + (pStats.blockedCrosses ?? 0)
+      ),
     };
 
     setPlayerStats(seasonId, playerId, updated, false);
