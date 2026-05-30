@@ -136,11 +136,11 @@ function mkDefault(startedOnBench = false): PlayerMatchStats {
     passes: undefined,
     passAccuracy: undefined,
     keyPasses: undefined,
-    dribblesCompleted: undefined,
-    dribblesSuccessRate: undefined,
+    dribblesShort: undefined,
+    dribblesShortPct: undefined,
     ballRecoveries: undefined,
     ballLosses: undefined,
-    saves: undefined,
+    accurateSaves: undefined,
     penaltiesSaved: undefined,
   };
 }
@@ -1228,8 +1228,8 @@ function PlayerLineupRow({
                     label: t.statDribbles, icon: "🔄",
                     node: (
                       <div className="flex items-center gap-1">
-                        <NumericInput emptyAsZero value={stats.dribblesCompleted} onChange={(v) => onUpdate({ dribblesCompleted: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
-                        <NumericInput emptyAsZero value={stats.dribblesSuccessRate} onChange={(v) => onUpdate({ dribblesSuccessRate: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
+                        <NumericInput emptyAsZero value={stats.dribblesShort} onChange={(v) => onUpdate({ dribblesShort: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
+                        <NumericInput emptyAsZero value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
                         <span className="text-white/30 text-xs">%</span>
                       </div>
                     ),
@@ -1246,7 +1246,7 @@ function PlayerLineupRow({
                   },
                 ] : []),
                 ...(isGK ? [
-                  { label: t.statSaves, icon: "🧤", node: <NumericInput emptyAsZero value={stats.saves} onChange={(v) => onUpdate({ saves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
+                  { label: t.statSaves, icon: "🧤", node: <NumericInput emptyAsZero value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
                   { label: t.statPenSaved, icon: "🥅", node: <NumericInput emptyAsZero value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} placeholder="—" className="w-16 text-right" /> },
                 ] : []),
               ].map(({ label, icon, node }) => (

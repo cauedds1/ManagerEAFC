@@ -385,10 +385,10 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           }
           if (ps.passAccuracy != null)     { passAccSum += ps.passAccuracy; passAccCount++; }
           if (ps.keyPasses != null)        totalKeyPasses += ps.keyPasses;
-          if (ps.dribblesCompleted != null) totalDrib     += ps.dribblesCompleted;
+          { const d = ps.dribblesShort ?? ps.dribblesCompleted; if (d != null) totalDrib += d; }
           if (ps.ballRecoveries != null)   totalRecov     += ps.ballRecoveries;
           if (ps.ballLosses != null)       totalLosses    += ps.ballLosses;
-          if (ps.saves != null)            totalSaves     += ps.saves;
+          { const s = ps.accurateSaves ?? ps.saves; if (s != null) totalSaves += s; }
           if (ps.penaltiesSaved != null)   totalPenSaved  += ps.penaltiesSaved;
           // ⚽ Ataque — Finalizações
           if (ps.xGNoPenalty != null)      totalXG             += ps.xGNoPenalty;
