@@ -445,20 +445,34 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           if (ps.rating > 0) { ratingSum += ps.rating; ratingCount++; }
           if (ps.goals.length >= 3) hatTricks++;
           totalPenScored += ps.goals.filter((g) => g.goalType === "penalti").length;
-          if (ps.shots != null && ps.shots > 0) {
-            totalShots += ps.shots;
-            if (ps.shotsOnTargetPct != null) { shotAccSum += ps.shotsOnTargetPct; shotAccCount++; }
+          {
+            const effShots = ps.shots != null ? ps.shots :
+              Math.max(
+                (ps.shotsOnTarget ?? 0) + (ps.shotsErradas ?? 0) + (ps.shotsBlocked ?? 0),
+                (ps.shotTypeNormal ?? 0) + (ps.shotTypeColocada ?? 0) + (ps.shotTypeHeader ?? 0),
+              );
+            if (effShots > 0) {
+              totalShots += effShots;
+              if (ps.shotsOnTargetPct != null) { shotAccSum += ps.shotsOnTargetPct; shotAccCount++; }
+            }
           }
-          // Passes + precisão: só entra na média quando há passes na mesma partida
-          if (ps.passes != null && ps.passes > 0) {
-            totalPasses += ps.passes;
-            if (ps.passAccuracy != null) { passAccSum += ps.passAccuracy; passAccCount++; }
+          {
+            const effPasses = ps.passes != null ? ps.passes :
+              (ps.shortPasses ?? 0) + (ps.interceptedPasses ?? 0) + (ps.forwardPasses ?? 0);
+            if (effPasses > 0) totalPasses += effPasses;
           }
-          if (ps.keyPasses != null)         totalKeyPasses += ps.keyPasses;
-          if (ps.dribblesCompleted != null) totalDrib      += ps.dribblesCompleted;
-          if (ps.ballRecoveries != null)    totalRecov     += ps.ballRecoveries;
-          if (ps.ballLosses != null)        totalLosses    += ps.ballLosses;
-          if (ps.penaltiesSaved != null)    totalPenSaved  += ps.penaltiesSaved;
+          // Precisão de passe: emparelhada com passes efetivos da mesma partida
+          {
+            const effP = ps.passes != null ? ps.passes :
+              (ps.shortPasses ?? 0) + (ps.interceptedPasses ?? 0) + (ps.forwardPasses ?? 0);
+            if (effP > 0 && ps.passAccuracy != null) { passAccSum += ps.passAccuracy; passAccCount++; }
+          }
+          if (ps.keyPasses != null) totalKeyPasses += ps.keyPasses;
+          // Dribles: cascata de fallback (dribbles → dribblesShort → dribblesCompleted)
+          { const d = ps.dribbles ?? ps.dribblesShort ?? ps.dribblesCompleted; if (d != null) totalDrib += d; }
+          if (ps.ballRecoveries != null) totalRecov    += ps.ballRecoveries;
+          if (ps.ballLosses != null)     totalLosses   += ps.ballLosses;
+          if (ps.penaltiesSaved != null) totalPenSaved += ps.penaltiesSaved;
           // ⚽ Ataque — Finalizações
           if (ps.xGNoPenalty != null)    totalXG             += ps.xGNoPenalty;
           if (ps.goalsNoPenalty != null) totalGoalsNoPenalty += ps.goalsNoPenalty;
@@ -468,10 +482,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           // 🎯 Intermediário — Passes + Posse
           if (ps.expectedAssists != null) totalXA         += ps.expectedAssists;
           if (ps.preAssists != null)      totalPreAssists += ps.preAssists;
-          // Cruzamentos + precisão: emparelhados
-          if (ps.crossAttempts != null && ps.crossAttempts > 0) {
-            totalCrosses += ps.crossAttempts;
-            if (ps.crossAccuracyPct != null) { crossAccSum += ps.crossAccuracyPct; crossAccCount++; }
+          // Cruzamentos + precisão: fallback + emparelhados
+          {
+            const effCrosses = ps.crossAttempts != null ? ps.crossAttempts :
+              (ps.successfulCrosses ?? 0) + (ps.blockedCrosses ?? 0);
+            if (effCrosses > 0) {
+              totalCrosses += effCrosses;
+              if (ps.crossAccuracyPct != null) { crossAccSum += ps.crossAccuracyPct; crossAccCount++; }
+            }
           }
           if (ps.possession != null) { possessionSum += ps.possession; possessionCount++; }
           // 🛡️ Defesa

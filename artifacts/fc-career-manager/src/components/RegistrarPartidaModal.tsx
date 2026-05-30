@@ -6,8 +6,10 @@ import { getAllCachedPlayers } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
+import { TeamStatsScanner } from "./TeamStatsScanner";
 import type {
   MatchRecord,
+  MatchStats,
   PlayerMatchStats,
   PlayerSnapshotEntry,
   MatchLocation,
@@ -88,6 +90,20 @@ interface MatchDraft {
   opponentShots: number;
   possessionPct: number;
   penaltyGoals: number;
+  myShotsOnTarget?: number;
+  opponentShotsOnTarget?: number;
+  myPassAttempts?: number;
+  opponentPassAttempts?: number;
+  myPassAccuracy?: number;
+  opponentPassAccuracy?: number;
+  myDuels?: number;
+  opponentDuels?: number;
+  myCorners?: number;
+  opponentCorners?: number;
+  myFouls?: number;
+  opponentFouls?: number;
+  myOffsides?: number;
+  opponentOffsides?: number;
   observations: string;
   hasExtraTime: boolean;
   penaltyShootout: PenaltyShootout | null;
@@ -136,11 +152,11 @@ function mkDefault(startedOnBench = false): PlayerMatchStats {
     passes: undefined,
     passAccuracy: undefined,
     keyPasses: undefined,
-    dribblesCompleted: undefined,
-    dribblesSuccessRate: undefined,
+    dribbles: undefined,
+    dribblesShortPct: undefined,
     ballRecoveries: undefined,
     ballLosses: undefined,
-    saves: undefined,
+    accurateSaves: undefined,
     penaltiesSaved: undefined,
   };
 }
@@ -1065,6 +1081,7 @@ function PlayerLineupRow({
   const [expanded, setExpanded] = useState(false);
   const [showStatsHelp, setShowStatsHelp] = useState(false);
   const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
+  const [showTeamScanner, setShowTeamScanner] = useState(false);
   const isGK = player.positionPtBr === "GOL";
   const rc = getRatingColor(stats.rating ?? 7);
   const safeGoals = stats.goals ?? [];
@@ -1228,8 +1245,8 @@ function PlayerLineupRow({
                     label: t.statDribbles, icon: "🔄",
                     node: (
                       <div className="flex items-center gap-1">
-                        <NumericInput emptyAsZero value={stats.dribblesCompleted} onChange={(v) => onUpdate({ dribblesCompleted: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
-                        <NumericInput emptyAsZero value={stats.dribblesSuccessRate} onChange={(v) => onUpdate({ dribblesSuccessRate: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
+                        <NumericInput emptyAsZero value={stats.dribbles} onChange={(v) => onUpdate({ dribbles: v })} placeholder={t.dribblesPH} className="w-16 text-right" />
+                        <NumericInput emptyAsZero value={stats.dribblesShortPct} onChange={(v) => onUpdate({ dribblesShortPct: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
                         <span className="text-white/30 text-xs">%</span>
                       </div>
                     ),
@@ -1246,7 +1263,7 @@ function PlayerLineupRow({
                   },
                 ] : []),
                 ...(isGK ? [
-                  { label: t.statSaves, icon: "🧤", node: <NumericInput emptyAsZero value={stats.saves} onChange={(v) => onUpdate({ saves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
+                  { label: t.statSaves, icon: "🧤", node: <NumericInput emptyAsZero value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
                   { label: t.statPenSaved, icon: "🥅", node: <NumericInput emptyAsZero value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} placeholder="—" className="w-16 text-right" /> },
                 ] : []),
               ].map(({ label, icon, node }) => (
@@ -1542,6 +1559,20 @@ export function RegistrarPartidaModal({
         opponentShots: editMatch.matchStats?.opponentShots ?? 0,
         possessionPct: editMatch.matchStats?.possessionPct ?? 50,
         penaltyGoals: editMatch.matchStats?.penaltyGoals ?? 0,
+        myShotsOnTarget: editMatch.matchStats?.myShotsOnTarget,
+        opponentShotsOnTarget: editMatch.matchStats?.opponentShotsOnTarget,
+        myPassAttempts: editMatch.matchStats?.myPassAttempts,
+        opponentPassAttempts: editMatch.matchStats?.opponentPassAttempts,
+        myPassAccuracy: editMatch.matchStats?.myPassAccuracy,
+        opponentPassAccuracy: editMatch.matchStats?.opponentPassAccuracy,
+        myDuels: editMatch.matchStats?.myDuels,
+        opponentDuels: editMatch.matchStats?.opponentDuels,
+        myCorners: editMatch.matchStats?.myCorners,
+        opponentCorners: editMatch.matchStats?.opponentCorners,
+        myFouls: editMatch.matchStats?.myFouls,
+        opponentFouls: editMatch.matchStats?.opponentFouls,
+        myOffsides: editMatch.matchStats?.myOffsides,
+        opponentOffsides: editMatch.matchStats?.opponentOffsides,
         observations: editMatch.observations ?? "",
         hasExtraTime: editMatch.hasExtraTime ?? false,
         penaltyShootout: editMatch.penaltyShootout ?? null,
@@ -2167,6 +2198,20 @@ export function RegistrarPartidaModal({
           opponentShots: draft.opponentShots,
           possessionPct: draft.possessionPct,
           penaltyGoals: draft.penaltyGoals || undefined,
+          myShotsOnTarget: draft.myShotsOnTarget,
+          opponentShotsOnTarget: draft.opponentShotsOnTarget,
+          myPassAttempts: draft.myPassAttempts,
+          opponentPassAttempts: draft.opponentPassAttempts,
+          myPassAccuracy: draft.myPassAccuracy,
+          opponentPassAccuracy: draft.opponentPassAccuracy,
+          myDuels: draft.myDuels,
+          opponentDuels: draft.opponentDuels,
+          myCorners: draft.myCorners,
+          opponentCorners: draft.opponentCorners,
+          myFouls: draft.myFouls,
+          opponentFouls: draft.opponentFouls,
+          myOffsides: draft.myOffsides,
+          opponentOffsides: draft.opponentOffsides,
         },
         motmPlayerId: draft.motmPlayerId ?? undefined,
         motmPlayerName: draft.motmPlayerName.trim() || undefined,
@@ -2204,6 +2249,20 @@ export function RegistrarPartidaModal({
           opponentShots: draft.opponentShots,
           possessionPct: draft.possessionPct,
           penaltyGoals: draft.penaltyGoals || undefined,
+          myShotsOnTarget: draft.myShotsOnTarget,
+          opponentShotsOnTarget: draft.opponentShotsOnTarget,
+          myPassAttempts: draft.myPassAttempts,
+          opponentPassAttempts: draft.opponentPassAttempts,
+          myPassAccuracy: draft.myPassAccuracy,
+          opponentPassAccuracy: draft.opponentPassAccuracy,
+          myDuels: draft.myDuels,
+          opponentDuels: draft.opponentDuels,
+          myCorners: draft.myCorners,
+          opponentCorners: draft.opponentCorners,
+          myFouls: draft.myFouls,
+          opponentFouls: draft.opponentFouls,
+          myOffsides: draft.myOffsides,
+          opponentOffsides: draft.opponentOffsides,
         },
         motmPlayerId: draft.motmPlayerId ?? undefined,
         motmPlayerName: draft.motmPlayerName.trim() || undefined,
@@ -3179,57 +3238,157 @@ export function RegistrarPartidaModal({
 
           {/* Estatísticas da partida */}
           <div className="space-y-3">
-            <p className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.matchStatsSection}</p>
+            <div className="flex items-center justify-between">
+              <p className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.matchStatsSection}</p>
+              <button
+                type="button"
+                onClick={() => setShowTeamScanner(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px solid rgba(var(--club-primary-rgb),0.25)", color: "var(--club-primary)" }}
+              >
+                📸 Escanear
+              </button>
+            </div>
             <div
               className="rounded-2xl p-4 space-y-4"
               style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}
             >
-              <div className="flex items-center gap-4">
-                <div className="flex-1 space-y-1">
-                  <p className="text-white/40 text-xs text-center">{t.shotsFor} {clubName}</p>
-                  <div className="flex items-center justify-center">
-                    <NumericInput value={draft.myShots} onChange={(v) => onChange({ myShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
-                  </div>
+              {/* Column headers */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <p className="text-center text-xs font-semibold truncate" style={{ color: "var(--club-primary)" }}>{clubName}</p>
+                <span className="w-20" />
+                <p className="text-center text-xs font-semibold text-white/35 truncate">{draft.opponent || t.opponent}</p>
+              </div>
+              {/* Finalizações */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myShots} onChange={(v) => onChange({ myShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
                 </div>
-                <span className="text-white/15 text-xs flex-shrink-0">{t.vsLabel}</span>
-                <div className="flex-1 space-y-1">
-                  <p className="text-white/40 text-xs text-center">{t.shotsFor} {draft.opponent || t.opponent}</p>
-                  <div className="flex items-center justify-center">
-                    <NumericInput value={draft.opponentShots} onChange={(v) => onChange({ opponentShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
-                  </div>
+                <span className="text-white/25 text-xs text-center w-20">Finalizações</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentShots} onChange={(v) => onChange({ opponentShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-1 border-t" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
-                <span className="text-white/40 text-xs">{t.penaltyGoalsLabel}</span>
-                <NumericInput value={draft.penaltyGoals} onChange={(v) => onChange({ penaltyGoals: v ?? 0 })} placeholder="0" className="w-16 text-center" />
+              {/* Fin. no alvo */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myShotsOnTarget} onChange={(v) => onChange({ myShotsOnTarget: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20">Fin. no alvo</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentShotsOnTarget} onChange={(v) => onChange({ opponentShotsOnTarget: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
               </div>
-              <div className="space-y-2">
+              {/* Tentativas de passe */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myPassAttempts} onChange={(v) => onChange({ myPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20 leading-tight">Tent. passe</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentPassAttempts} onChange={(v) => onChange({ opponentPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+              </div>
+              {/* Precisão passe % */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex items-center justify-center gap-0.5">
+                  <NumericInput value={draft.myPassAccuracy} onChange={(v) => onChange({ myPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
+                  <span className="text-white/25 text-xs">%</span>
+                </div>
+                <span className="text-white/25 text-xs text-center w-20 leading-tight">Precisão passe</span>
+                <div className="flex items-center justify-center gap-0.5">
+                  <NumericInput value={draft.opponentPassAccuracy} onChange={(v) => onChange({ opponentPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
+                  <span className="text-white/25 text-xs">%</span>
+                </div>
+              </div>
+              {/* Divididas */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myDuels} onChange={(v) => onChange({ myDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20">Divididas</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentDuels} onChange={(v) => onChange({ opponentDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+              </div>
+              {/* Escanteios */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myCorners} onChange={(v) => onChange({ myCorners: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20">Escanteios</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentCorners} onChange={(v) => onChange({ opponentCorners: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+              </div>
+              {/* Faltas */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myFouls} onChange={(v) => onChange({ myFouls: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20">Faltas</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentFouls} onChange={(v) => onChange({ opponentFouls: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+              </div>
+              {/* Impedimentos */}
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                <div className="flex justify-center">
+                  <NumericInput value={draft.myOffsides} onChange={(v) => onChange({ myOffsides: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+                <span className="text-white/25 text-xs text-center w-20">Impedimentos</span>
+                <div className="flex justify-center">
+                  <NumericInput value={draft.opponentOffsides} onChange={(v) => onChange({ opponentOffsides: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                </div>
+              </div>
+              {/* Separador */}
+              <div className="border-t pt-3 space-y-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
+                {/* Gols de pênalti */}
                 <div className="flex items-center justify-between">
-                  <span className="text-white/40 text-xs">{t.possessionSection}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-white/60 text-xs font-bold tabular-nums" style={{ color: "var(--club-primary)" }}>{draft.possessionPct}%</span>
-                    <span className="text-white/25 text-xs">— {100 - draft.possessionPct}%</span>
+                  <span className="text-white/40 text-xs">{t.penaltyGoalsLabel}</span>
+                  <NumericInput value={draft.penaltyGoals} onChange={(v) => onChange({ penaltyGoals: v ?? 0 })} placeholder="0" className="w-16 text-center" />
+                </div>
+                {/* Posse de bola */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/40 text-xs">{t.possessionSection}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-white/60 text-xs font-bold tabular-nums" style={{ color: "var(--club-primary)" }}>{draft.possessionPct}%</span>
+                      <span className="text-white/25 text-xs">— {100 - draft.possessionPct}%</span>
+                    </div>
                   </div>
-                </div>
-                <div className="relative h-4 rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full"
-                    style={{ width: `${draft.possessionPct}%`, background: "var(--club-primary)", opacity: 0.8 }}
-                  />
-                  <input
-                    type="range" min={0} max={100} step={1}
-                    value={draft.possessionPct}
-                    onChange={(e) => onChange({ possessionPct: Number(e.target.value) })}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </div>
-                <div className="flex justify-between text-xs text-white/20">
-                  <span>{clubName}</span>
-                  <span>{draft.opponent || t.opponent}</span>
+                  <div className="relative h-4 rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
+                    <div
+                      className="absolute inset-y-0 left-0 rounded-full"
+                      style={{ width: `${draft.possessionPct}%`, background: "var(--club-primary)", opacity: 0.8 }}
+                    />
+                    <input
+                      type="range" min={0} max={100} step={1}
+                      value={draft.possessionPct}
+                      onChange={(e) => onChange({ possessionPct: Number(e.target.value) })}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                  <div className="flex justify-between text-xs text-white/20">
+                    <span>{clubName}</span>
+                    <span>{draft.opponent || t.opponent}</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+          {showTeamScanner && (
+            <TeamStatsScanner
+              isHome={draft.location === "casa"}
+              clubName={clubName}
+              opponentName={draft.opponent}
+              onConfirm={(patch) => {
+                onChange(patch as Partial<MatchDraft>);
+                setShowTeamScanner(false);
+              }}
+              onClose={() => setShowTeamScanner(false)}
+            />
+          )}
 
           {/* Observações */}
           <div className="space-y-2">

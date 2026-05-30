@@ -227,6 +227,16 @@ function MatchCard({
   const leftShots  = isHome ? myShots  : oppShots;
   const rightShots = isHome ? oppShots : myShots;
 
+  const myPassAttempts  = match.matchStats.myPassAttempts;
+  const oppPassAttempts = match.matchStats.opponentPassAttempts;
+  const leftPassAttempts  = isHome ? myPassAttempts  : oppPassAttempts;
+  const rightPassAttempts = isHome ? oppPassAttempts : myPassAttempts;
+
+  const myDuels  = match.matchStats.myDuels;
+  const oppDuels = match.matchStats.opponentDuels;
+  const leftDuels  = isHome ? myDuels  : oppDuels;
+  const rightDuels = isHome ? oppDuels : myDuels;
+
   const allParticipantIds = [...match.starterIds, ...match.subIds];
   const myScorers: { name: string; minute: number }[] = [];
   for (const pid of allParticipantIds) {
@@ -521,7 +531,7 @@ function MatchCard({
           )}
 
           {/* Three-column stats row */}
-          {(leftShots > 0 || rightShots > 0 || !!motmDisplayName) && (
+          {(leftShots > 0 || rightShots > 0 || !!motmDisplayName || leftPassAttempts != null || leftDuels != null) && (
             <div className="grid grid-cols-3 px-4 pb-3 pt-2 gap-x-2">
 
               {/* Left team stats */}
@@ -530,6 +540,18 @@ function MatchCard({
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] text-white/50 font-bold tabular-nums">{leftShots}</span>
                     <span className="text-[10px] text-white/25">{t.shotsLabel}</span>
+                  </div>
+                )}
+                {leftPassAttempts != null && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-white/50 font-bold tabular-nums">{leftPassAttempts}</span>
+                    <span className="text-[10px] text-white/25">passes</span>
+                  </div>
+                )}
+                {leftDuels != null && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-white/50 font-bold tabular-nums">{leftDuels}</span>
+                    <span className="text-[10px] text-white/25">div.</span>
                   </div>
                 )}
               </div>
@@ -552,6 +574,18 @@ function MatchCard({
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] text-white/25">{t.shotsLabel}</span>
                     <span className="text-[10px] text-white/50 font-bold tabular-nums">{rightShots}</span>
+                  </div>
+                )}
+                {rightPassAttempts != null && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-white/25">passes</span>
+                    <span className="text-[10px] text-white/50 font-bold tabular-nums">{rightPassAttempts}</span>
+                  </div>
+                )}
+                {rightDuels != null && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] text-white/25">div.</span>
+                    <span className="text-[10px] text-white/50 font-bold tabular-nums">{rightDuels}</span>
                   </div>
                 )}
               </div>
