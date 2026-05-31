@@ -27,7 +27,7 @@ import {
 } from "@/lib/clubListCache";
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
 import { sessionClear } from "@/lib/sessionStore";
-import { PLAN_PROMOTION, type Lang } from "@/lib/i18n";
+import { PLAN_PROMOTION, type Lang, isLang } from "@/lib/i18n";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -376,7 +376,7 @@ export default function App() {
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const s = localStorage.getItem("fc_lang");
-      if (s === "pt" || s === "en" || s === "de") return s;
+      if (isLang(s)) return s;
       return navigator.language?.startsWith("pt") ? "pt" : "en";
     } catch { return "pt"; }
   });

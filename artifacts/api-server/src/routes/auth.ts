@@ -39,7 +39,7 @@ function generateCode(): string {
 router.post("/auth/register", authRateLimit, async (req, res) => {
   try {
     const { email, password, name, lang: rawLang } = req.body as { email?: string; password?: string; name?: string; lang?: string };
-    const lang = (rawLang === "en" || rawLang === "de") ? rawLang : "pt";
+    const lang = (rawLang === "en" || rawLang === "de" || rawLang === "es") ? rawLang : "pt";
 
     if (!email?.trim() || !password || !name?.trim()) {
       return res.status(400).json({ error: "Email, senha e nome são obrigatórios" });
@@ -77,7 +77,7 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       .set({ userId: user.id })
       .where(isNull(careersTable.userId));
 
-    sendWelcomeEmail(user.email, user.name, lang as "pt" | "en" | "de")
+    sendWelcomeEmail(user.email, user.name, lang as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] welcome email failed:", err));
     sendAdminAlertNewUser(user.name, user.email)
       .catch((err) => console.error("[email] admin new user alert failed:", err));
@@ -147,8 +147,8 @@ router.get("/auth/me", requireAuth, async (req: AuthRequest, res) => {
 
 router.patch("/auth/lang", requireAuth, async (req: AuthRequest, res) => {
   const { lang } = req.body as { lang?: string };
-  if (lang !== "pt" && lang !== "en" && lang !== "de") {
-    return res.status(400).json({ error: "lang deve ser 'pt', 'en' ou 'de'" });
+  if (lang !== "pt" && lang !== "en" && lang !== "de" && lang !== "es") {
+    return res.status(400).json({ error: "lang deve ser 'pt', 'en', 'de' ou 'es'" });
   }
   try {
     await db.update(usersTable).set({ lang }).where(eq(usersTable.id, req.user!.id));
@@ -221,7 +221,7 @@ router.post("/auth/from-checkout", async (req, res) => {
     }
 
     // Send subscription activated email
-    sendSubscriptionActivatedEmail(user.email, user.name, validPlan, (user.lang ?? "pt") as "pt" | "en" | "de")
+    sendSubscriptionActivatedEmail(user.email, user.name, validPlan, (user.lang ?? "pt") as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] subscription activated email failed:", err));
     sendAdminAlertNewSubscription(user.name, user.email, validPlan)
       .catch((err) => console.error("[email] admin subscription alert failed:", err));
@@ -242,7 +242,7 @@ router.post("/auth/from-checkout", async (req, res) => {
             status: "pending",
             createdAt: Date.now(),
           });
-          sendReferralConvertedEmail(referrer.email, referrer.name, user.name, (referrer.lang ?? "pt") as "pt" | "en" | "de")
+          sendReferralConvertedEmail(referrer.email, referrer.name, user.name, (referrer.lang ?? "pt") as "pt" | "en" | "de" | "es")
             .catch((err) => console.error("[email] referral converted email failed:", err));
         }
       } catch (refErr) {
@@ -387,7 +387,7 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
       .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null, emailVerified: true })
       .where(eq(usersTable.id, user.id));
 
-    sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de")
+    sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] welcome email failed:", err));
     sendAdminAlertNewUser(user.name, user.email)
       .catch((err) => console.error("[email] admin new user alert failed:", err));
@@ -424,7 +424,7 @@ router.post("/auth/resend-verification", authRateLimit, async (req, res) => {
       .set({ emailVerificationToken: verificationToken, emailVerificationTokenExpiresAt: verificationTokenExpiresAt })
       .where(eq(usersTable.id, user.id));
 
-    sendVerificationEmail(user.email, user.name, verificationToken, (user.lang ?? "pt") as "pt" | "en" | "de")
+    sendVerificationEmail(user.email, user.name, verificationToken, (user.lang ?? "pt") as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] resend verification email failed:", err));
 
     return res.json({ ok: true });

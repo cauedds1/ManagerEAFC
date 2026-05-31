@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import type { Lang } from "@/lib/i18n";
+import { isLang } from "@/lib/i18n";
 import { getEffectiveToken } from "@/lib/authToken";
 
 export type { Lang };
@@ -9,8 +10,9 @@ const LANG_KEY = "fc_lang";
 function readLang(): Lang {
   try {
     const s = localStorage.getItem(LANG_KEY);
-    if (s === "pt" || s === "en" || s === "de") return s;
+    if (isLang(s)) return s;
     if (navigator.language?.startsWith("de")) return "de";
+    if (navigator.language?.startsWith("es")) return "es";
     return navigator.language?.startsWith("pt") ? "pt" : "en";
   } catch {
     return "pt";
@@ -37,7 +39,7 @@ async function syncLangToServer(lang: Lang): Promise<void> {
 }
 
 export function applyLangFromServer(lang: string | null | undefined): void {
-  if (lang !== "pt" && lang !== "en" && lang !== "de") return;
+  if (!isLang(lang)) return;
   try {
     localStorage.setItem(LANG_KEY, lang);
   } catch {}
@@ -60,7 +62,7 @@ export function useLang(): [Lang, (l: Lang) => void] {
     const handler = (e: StorageEvent) => {
       if (e.key === LANG_KEY) {
         const v = e.newValue;
-        if (v === "pt" || v === "en" || v === "de") setLangState(v);
+        if (isLang(v)) setLangState(v);
       }
     };
     window.addEventListener("storage", handler);
