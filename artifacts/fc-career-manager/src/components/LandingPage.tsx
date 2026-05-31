@@ -921,13 +921,13 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       )}
 
       {/* ════════════════ HERO ════════════════ */}
-      <section className="lp-hero-section" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", overflow: "hidden", padding: isMobile ? "80px 24px 60px" : "100px 60px 80px" }}>
+      <section className="lp-hero-section" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "flex-start", overflow: "hidden", padding: isMobile ? "56px 24px 48px" : "72px 60px 48px" }}>
         <div style={{ position: "absolute", top: "25%", right: "22%", width: 700, height: 700, background: "radial-gradient(circle, rgba(0,230,118,0.04) 0%, transparent 65%)", pointerEvents: "none" }} />
 
         <div className="lp-hero-split lp-hero-gap" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1300, margin: "0 auto", display: "flex", alignItems: "center", gap: 40 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* PWA pill */}
-            <div style={{ marginBottom: 28, animation: "landingFadeIn 0.6s ease both" }}>
+            <div style={{ marginBottom: 16, animation: "landingFadeIn 0.6s ease both" }}>
               <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(0,230,118,0.07)", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 100, padding: "5px 14px" }}>
                 <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00e676", boxShadow: "0 0 6px #00e676", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
                 <span style={{ color: "#00e676", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>
@@ -937,19 +937,19 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             </div>
 
             {/* Big stacked headline */}
-            <div className="font-bebas" style={{ lineHeight: 0.88, marginBottom: 32 }}>
-              <div style={{ fontSize: "clamp(4rem,8vw,9rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.1s both", letterSpacing: "-0.01em" }}>
+            <div className="font-bebas" style={{ lineHeight: 0.88, marginBottom: 20 }}>
+              <div style={{ fontSize: "clamp(3.5rem,7vw,8rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.1s both", letterSpacing: "-0.01em" }}>
                 {lang === "pt" ? "VOCÊ LEMBRA DO" : lang === "de" ? "DU ERINNERST DICH" : "YOU REMEMBER THE"}
               </div>
-              <div style={{ fontSize: "clamp(4rem,8vw,9rem)", color: "#00e676", animation: "landingSlideUp 0.9s ease 0.25s both", letterSpacing: "-0.01em" }}>
+              <div style={{ fontSize: "clamp(3.5rem,7vw,8rem)", color: "#00e676", animation: "landingSlideUp 0.9s ease 0.25s both", letterSpacing: "-0.01em" }}>
                 {lang === "pt" ? "TÍTULO." : lang === "de" ? "TITEL." : "TROPHY."}
               </div>
-              <div style={{ fontSize: "clamp(2.5rem,5vw,5.5rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.4s both", letterSpacing: "-0.01em" }}>
+              <div style={{ fontSize: "clamp(2rem,4.5vw,5rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.4s both", letterSpacing: "-0.01em" }}>
                 {lang === "pt" ? "A GENTE TAMBÉM." : lang === "de" ? "WIR AUCH." : "SO DO WE."}
               </div>
             </div>
 
-            <p style={{ color: "#6b7280", fontSize: 16, lineHeight: 1.75, maxWidth: 440, marginBottom: 36, animation: "landingFadeIn 1s ease 0.7s both" }}>{t.heroDesc}</p>
+            <p style={{ color: "#6b7280", fontSize: 15, lineHeight: 1.7, maxWidth: 440, marginBottom: 24, animation: "landingFadeIn 1s ease 0.7s both" }}>{t.heroDesc}</p>
 
             <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", animation: "landingFadeIn 1s ease 0.9s both" }}>
               <button onClick={onLogin}
