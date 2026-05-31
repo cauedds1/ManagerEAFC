@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense, Component } from "react";
 import type { ReactNode, ErrorInfo } from "react";
 import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
+import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
@@ -1161,6 +1162,7 @@ export default function App() {
       </Suspense>
       </AppErrorBoundary>
       <PWAUpdatePrompt />
+      <PWAInstallBanner />
     </>
   );
 }

@@ -7883,3 +7883,49 @@ export const BASE: Record<Lang, Record<string, string>> = {
     criaBadgeTooltip: "Akademie-Produkt · Befördert in {season}",
   },
 } satisfies Record<Lang, Record<string, string>>;
+
+export const INSTALL_BANNER: Record<Lang, {
+  title: string;
+  subtitle: string;
+  installBtn: string;
+  dismissBtn: string;
+  iosStep1: string;
+  iosStep2: string;
+  iosStep3: string;
+  iosNote: string;
+  androidManual: string;
+}> = {
+  pt: {
+    title: "Instale o App",
+    subtitle: "Acesso rápido ao FC Career Hub direto da tela inicial",
+    installBtn: "Instalar App",
+    dismissBtn: "Agora não",
+    iosStep1: "Toque no ícone ⬆ Compartilhar no Safari",
+    iosStep2: "Deslize e toque em \"Adicionar à Tela Inicial\"",
+    iosStep3: "Confirme tocando em \"Adicionar\"",
+    iosNote: "Para instalar, abra este link no Safari",
+    androidManual: "No menu do browser, toque em \"Instalar app\" ou \"Adicionar à tela inicial\"",
+  },
+  en: {
+    title: "Install the App",
+    subtitle: "Quick access to FC Career Hub from your home screen",
+    installBtn: "Install App",
+    dismissBtn: "Not now",
+    iosStep1: "Tap the ⬆ Share icon in Safari",
+    iosStep2: "Scroll down and tap \"Add to Home Screen\"",
+    iosStep3: "Confirm by tapping \"Add\"",
+    iosNote: "To install, open this link in Safari",
+    androidManual: "In your browser menu, tap \"Install app\" or \"Add to Home Screen\"",
+  },
+  de: {
+    title: "App installieren",
+    subtitle: "Schnellzugriff auf den FC Career Hub vom Home-Bildschirm",
+    installBtn: "App installieren",
+    dismissBtn: "Nicht jetzt",
+    iosStep1: "Tippe auf das ⬆ Teilen-Symbol im Safari",
+    iosStep2: "Nach unten scrollen und \"Zum Home-Bildschirm\" tippen",
+    iosStep3: "Mit \"Hinzufügen\" bestätigen",
+    iosNote: "Zum Installieren diesen Link in Safari öffnen",
+    androidManual: "Im Browser-Menü auf \"App installieren\" oder \"Zum Startbildschirm hinzufügen\" tippen",
+  },
+};
