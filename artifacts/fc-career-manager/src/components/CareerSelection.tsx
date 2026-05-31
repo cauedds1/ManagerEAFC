@@ -10,8 +10,9 @@ import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { useLang } from "@/hooks/useLang";
 import { CAREER_SEL } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
-import { getAllCareersAgg } from "@/lib/careerAggregateStats";
+import { getAllCareersAgg, recomputeCareerAgg } from "@/lib/careerAggregateStats";
 import { getSeasons } from "@/lib/seasonStorage";
+import { getMatches } from "@/lib/matchStorage";
 import { getPreviewPosts } from "@/lib/community";
 import type { CommunityPost, ReactionType } from "@/types/community";
 import { REACTION_EMOJI } from "@/types/community";
@@ -431,7 +432,30 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
   const careerLabel = localCareers.length === 1 ? t.statCareer : t.statCareers;
   const leagueLabel = leagueCount === 1 ? t.statLeague : t.statLeagues;
 
-  const totalAgg = useMemo(() => getAllCareersAgg(localCareers.map(c => c.id)), [localCareers]);
+  const [aggVersion, setAggVersion] = useState(0);
+  const totalAgg = useMemo(() => getAllCareersAgg(localCareers.map(c => c.id)), [localCareers, aggVersion]);
+
+  // Recompute aggregate stats from real match data (fixes zeros after backend sync)
+  useEffect(() => {
+    if (localCareers.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      for (const career of localCareers) {
+        if (cancelled) break;
+        const seasons = await getSeasons(career.id);
+        const allMatches: { myScore: number; opponentScore: number }[] = [];
+        for (const season of seasons) {
+          const matches = getMatches(season.id);
+          for (const m of matches) {
+            allMatches.push({ myScore: m.myScore, opponentScore: m.opponentScore });
+          }
+        }
+        recomputeCareerAgg(career.id, allMatches);
+      }
+      if (!cancelled) setAggVersion(v => v + 1);
+    })();
+    return () => { cancelled = true; };
+  }, [localCareers]);
 
   useEffect(() => {
     if (localCareers.length === 0) { setSeasonCount(0); return; }
