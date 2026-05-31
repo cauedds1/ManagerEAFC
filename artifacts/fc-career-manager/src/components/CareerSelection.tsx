@@ -476,6 +476,135 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     { value: seasonCount ?? 0, label: t.statSeasons, color: G },
   ];
 
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 640);
+    window.addEventListener("resize", handler);
+    return () => { window.removeEventListener("resize", handler); };
+  }, []);
+
+  /* ─────────────────────────────────────────────────────────────────
+     MOBILE layout — compact sticky header + immediate career cards
+  ───────────────────────────────────────────────────────────────── */
+  if (isMobile) return (
+    <>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", background: BG, overflow: "hidden" }}>
+
+      {/* ── Compact mobile header ── */}
+      <div style={{ background: BG_SIDE, padding: "12px 16px 10px", flexShrink: 0, borderBottom: `1px solid ${DIV}` }}>
+
+        {/* Row 1: brand + controls */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+          <div>
+            <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: G }}>FC CAREER HUB</p>
+            <p style={{ fontSize: 8, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.2)" }}>EA FC 26 · Career Mode</p>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+            <LangToggle lang={lang} setLang={setLang} />
+            {onLogout && (
+              <button onClick={onLogout} aria-label={t.logout}
+                style={{ width: 30, height: 30, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.3)" }}>
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 9V5.25A2.25 2.25 0 0 1 10.5 3h6a2.25 2.25 0 0 1 2.25 2.25v13.5A2.25 2.25 0 0 1 16.5 21h-6a2.25 2.25 0 0 1-2.25-2.25V15M12 9l3 3m0 0-3 3m3-3H2.25" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Row 2: title + New Career button */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: "white", lineHeight: 1.1 }}>
+            {hasCareer ? t.headingExisting : t.headingNew}
+          </h1>
+          {!atCareerLimit && (
+            <button onClick={onCreateNew}
+              style={{ background: G, color: BG, borderRadius: 8, padding: "8px 14px", fontWeight: 700, fontSize: 12, border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 5, flexShrink: 0, boxShadow: "0 3px 10px rgba(0,230,118,0.25)" }}>
+              <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              {t.newCareer}
+            </button>
+          )}
+        </div>
+
+        {/* Row 3: plan badge + quick counts */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <PlanBadge plan={resolvedPlan} label={t.planBadgeLabel} upgradeLabel={t.planUpgradeLink} onUpgrade={onUpgrade} />
+          {hasCareer && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: 4 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "white" }}>{localCareers.length} <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400, fontSize: 10 }}>{careerLabel}</span></span>
+              <span style={{ color: DIV, fontSize: 12 }}>·</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "white" }}>{leagueCount} <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400, fontSize: 10 }}>{leagueLabel}</span></span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── Scrollable content ── */}
+      <div style={{ flex: 1, overflowY: "auto", padding: "14px 14px 0" }}>
+
+        {!hasCareer ? (
+          /* Empty state mobile */
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 16, textAlign: "center", padding: "0 16px" }}>
+            <div style={{ width: 60, height: 60, borderRadius: 18, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,230,118,0.08)", border: "1px solid rgba(0,230,118,0.18)" }} className="animate-float">
+              <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke={G} strokeWidth={1.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c-.317-.159-.69-.159-1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+              </svg>
+            </div>
+            <div>
+              <h3 style={{ color: "white", fontWeight: 900, fontSize: 19, marginBottom: 8 }}>{t.startJourney}</h3>
+              <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 13, lineHeight: 1.6 }}>{t.descEmpty}</p>
+            </div>
+            <button onClick={onCreateNew}
+              style={{ background: G, color: BG, borderRadius: 12, padding: "13px 32px", fontWeight: 700, fontSize: 14, border: "none", cursor: "pointer", boxShadow: "0 4px 20px rgba(0,230,118,0.28)", marginTop: 8 }}>
+              {t.createFirst}
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Career cards — full width on mobile */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 0 }}>
+              {localCareers.map((career, i) => (
+                <CareerCard key={career.id} career={career} onSelect={() => onSelectCareer(career)} onRequestDelete={() => setPendingDeleteCareer(career)} index={i} t={t} />
+              ))}
+              {!atCareerLimit && <NewCareerCard onClick={onCreateNew} index={localCareers.length} label={t.newCareer} />}
+            </div>
+
+            {/* Trajectory stats — compact horizontal pills after cards */}
+            {hasCareer && (
+              <div style={{ padding: "14px 0 0" }}>
+                <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: "0.15em", textTransform: "uppercase", color: "rgba(255,255,255,0.2)", marginBottom: 8 }}>{t.sectionTrajectory}</p>
+                <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", paddingBottom: 2 }}>
+                  {trajStats.map(s => (
+                    <div key={s.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "7px 12px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", flexShrink: 0 }}>
+                      <span style={{ fontSize: 15, fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</span>
+                      <span style={{ fontSize: 8, color: "rgba(255,255,255,0.25)", marginTop: 3 }}>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Community panel */}
+        <CommunityPreviewPanel
+          lang={lang}
+          onAccess={hasCareer ? () => onSelectCareer(localCareers[0], "comunidade") : onCreateNew}
+        />
+      </div>
+    </div>
+
+    {pendingDeleteCareer && (
+      <DeleteConfirmModal career={pendingDeleteCareer} t={t} onConfirm={handleConfirmDelete} onCancel={() => setPendingDeleteCareer(null)} />
+    )}
+    </>
+  );
+
+  /* ─────────────────────────────────────────────────────────────────
+     DESKTOP layout — unchanged
+  ───────────────────────────────────────────────────────────────── */
   return (
     <>
     <div className="h-full flex flex-col sm:flex-row overflow-hidden" style={{ background: BG }}>
