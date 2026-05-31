@@ -26,28 +26,28 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
   return (
     <section style={{
       padding: "88px 0 80px",
-      background: "linear-gradient(180deg, #060610 0%, #09090f 100%)",
-      borderTop: "1px solid rgba(124,92,252,0.14)",
+      background: "linear-gradient(180deg, #0a0f0a 0%, #0b0d0b 100%)",
+      borderTop: "1px solid rgba(0,230,118,0.1)",
       position: "relative",
       overflow: "hidden",
     }}>
       {/* Subtle radial glow */}
-      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 800px 400px at 50% 0%, rgba(124,92,252,0.05) 0%, transparent 70%)", pointerEvents: "none" }} />
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 800px 400px at 50% 0%, rgba(0,230,118,0.04) 0%, transparent 70%)", pointerEvents: "none" }} />
 
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 40px", position: "relative" }}>
 
         {/* Header */}
         <div style={{ textAlign: "center", marginBottom: 48 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(124,92,252,0.08)", border: "1px solid rgba(124,92,252,0.18)", borderRadius: 100, padding: "5px 14px", marginBottom: 18 }}>
-            <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#7c5cfc", boxShadow: "0 0 6px #7c5cfc", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
-            <span style={{ color: "#7c5cfc", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase" }}>{copy.eyebrow}</span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(0,230,118,0.07)", border: "1px solid rgba(0,230,118,0.18)", borderRadius: 100, padding: "5px 14px", marginBottom: 18 }}>
+            <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00e676", boxShadow: "0 0 6px #00e676", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
+            <span style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase" }}>{copy.eyebrow}</span>
           </div>
           <h2 className="font-bebas" style={{ fontSize: "clamp(2.2rem,4.5vw,3.6rem)", color: "#f0f0ff", lineHeight: 1, marginBottom: 12 }}>{copy.title}</h2>
           <p style={{ color: "#555577", fontSize: 14, maxWidth: 480, margin: "0 auto" }}>{copy.sub}</p>
         </div>
 
         {/* Ticker */}
-        <div style={{ overflow: "hidden", marginBottom: 36, borderRadius: 10, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(124,92,252,0.1)", padding: "11px 0" }}>
+        <div style={{ overflow: "hidden", marginBottom: 36, borderRadius: 10, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(0,230,118,0.08)", padding: "11px 0" }}>
           <div style={{ display: "inline-flex", whiteSpace: "nowrap", animation: "marqueeScroll 45s linear infinite" }}>
             {[tickerText, "   ◆   ", tickerText, "   ◆   ", tickerText].map((seg, i) => (
               <span key={i} style={{ color: "#444466", fontSize: 11.5, fontWeight: 500, letterSpacing: "0.03em" }}>{seg}</span>
@@ -58,7 +58,7 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
         {/* Cards grid */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 40 }}>
           {posts.slice(0, 5).map((p) => {
-            const accent = p.clubPrimary ?? "#7c5cfc";
+            const accent = p.clubPrimary ?? "#00e676";
             const accentR = parseInt(accent.slice(1, 3), 16) || 124;
             const accentG = parseInt(accent.slice(3, 5), 16) || 92;
             const accentB = parseInt(accent.slice(5, 7), 16) || 252;
@@ -127,9 +127,9 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
         {/* CTA row */}
         <div style={{ textAlign: "center" }}>
           <button
-            style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(124,92,252,0.1)", border: "1px solid rgba(124,92,252,0.22)", borderRadius: 12, padding: "12px 26px", fontSize: 13, fontWeight: 600, color: "#c4b5fd", cursor: "pointer", transition: "all 0.2s" }}
-            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(124,92,252,0.18)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(124,92,252,0.4)"; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(124,92,252,0.1)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(124,92,252,0.22)"; }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(0,230,118,0.07)", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 12, padding: "12px 26px", fontSize: 13, fontWeight: 600, color: "#4ade80", cursor: "pointer", transition: "all 0.2s" }}
+            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(0,230,118,0.14)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.4)"; }}
+            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(0,230,118,0.07)"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.2)"; }}
           >
             <svg viewBox="0 0 16 16" fill="none" style={{ width: 14, height: 14 }}>
               <circle cx="8" cy="8" r="7" stroke="#c4b5fd" strokeWidth={1.2} />
@@ -311,7 +311,7 @@ function ParticleCanvas() {
 
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.gold ? "rgba(245,158,11,0.65)" : "rgba(124,92,252,0.55)";
+        ctx.fillStyle = p.gold ? "rgba(245,158,11,0.65)" : "rgba(0,230,118,0.55)";
         ctx.fill();
       });
 
@@ -328,7 +328,7 @@ function ParticleCanvas() {
             const bothGold = particles[i].gold && particles[j].gold;
             ctx.strokeStyle = bothGold
               ? `rgba(245,158,11,${alpha})`
-              : `rgba(124,92,252,${alpha})`;
+              : `rgba(0,230,118,${alpha})`;
             ctx.lineWidth = 0.8;
             ctx.stroke();
           }
@@ -440,7 +440,7 @@ function HeroReelsMockup({ lang }: { lang: Lang }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, animation: "floatMockup 6s ease-in-out infinite" }}>
       <div style={{ textAlign: "center" }}>
-        <p style={{ color: "#7c5cfc", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 6 }}>
+        <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 6 }}>
           {t.heroReelsLabel}
         </p>
         <p style={{ color: "#555577", fontSize: 12, lineHeight: 1.5 }}>
@@ -1051,7 +1051,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       </section>
 
       {/* ════════════════ CLUB THEME ════════════════ */}
-      <section id="clube" className="lp-section-v" style={{ position: "relative", overflow: "hidden", padding: "80px 0 64px", transition: "background 0.8s ease", background: `radial-gradient(ellipse 120% 100% at 50% 60%, rgba(${club.accentRgb},0.09) 0%, #09090f 55%)` }}>
+      <section id="clube" className="lp-section-v" style={{ position: "relative", overflow: "hidden", padding: "80px 0 64px", transition: "background 0.8s ease", background: `radial-gradient(ellipse 120% 100% at 50% 60%, rgba(${club.accentRgb},0.09) 0%, #0b0d0b 55%)` }}>
         <div className="lp-section-inner" style={{ maxWidth: 1200, margin: "0 auto", padding: "0 40px" }}>
           <div className="text-center lp-reveal" style={{ marginBottom: 32 }}>
             <p style={{ color: club.accent, fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 12, transition: "color 0.5s" }}>{t.customizationLabel}</p>
@@ -1155,7 +1155,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {[
                 { label: "Free", desc: lang === "pt" ? "3 gerações · Gemini Flash" : lang === "de" ? "3 Generierungen · Gemini Flash" : "3 generations · Gemini Flash", color: "#444466", rgb: "68,68,102" },
-                { label: "Pro", desc: lang === "pt" ? "20 gerações · Gemini Flash" : lang === "de" ? "20 Generierungen · Gemini Flash" : "20 generations · Gemini Flash", color: "#7c5cfc", rgb: "124,92,252" },
+                { label: "Pro", desc: lang === "pt" ? "20 gerações · Gemini Flash" : lang === "de" ? "20 Generierungen · Gemini Flash" : "20 generations · Gemini Flash", color: "#00e676", rgb: "0,230,118" },
                 { label: "Ultra", desc: lang === "pt" ? "Ilimitado · GPT-4.1 · Auto-news" : lang === "de" ? "Unbegrenzt · GPT-4.1 · Auto-News" : "Unlimited · GPT-4.1 · Auto-news", color: "#f59e0b", rgb: "245,158,11" },
               ].map(plan => (
                 <div key={plan.label} style={{ display: "flex", alignItems: "center", gap: 12, background: `rgba(${plan.rgb},0.06)`, border: `1px solid rgba(${plan.rgb},0.15)`, borderRadius: 10, padding: "10px 16px" }}>
@@ -1287,7 +1287,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       </section>
 
       {/* ════════════════ FAQ ════════════════ */}
-      <section className="lp-section" style={{ padding: "100px 40px", background: "#09090f" }}>
+      <section className="lp-section" style={{ padding: "100px 40px", background: "#0b0d0b" }}>
         <div style={{ maxWidth: 780, margin: "0 auto" }}>
           <div className="text-center lp-reveal" style={{ marginBottom: 56 }}>
             <p style={{ color: "#00e676", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>{t.faqLabel}</p>
@@ -1346,7 +1346,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       </section>
 
       {/* ════════════════ FOOTER ════════════════ */}
-      <footer className="lp-footer" style={{ background: "#09090f", borderTop: "1px solid rgba(255,255,255,0.05)", padding: "32px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+      <footer className="lp-footer" style={{ background: "#0b0d0b", borderTop: "1px solid rgba(255,255,255,0.05)", padding: "32px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <img src="/logo.png" alt="FC Career Hub" style={{ width: 22, height: 22, objectFit: "contain", opacity: 0.7 }} />
           <span style={{ color: "#444466", fontSize: 13, fontWeight: 600 }}>FC Career Hub</span>
