@@ -1042,7 +1042,7 @@ export default function App() {
           allClubs={allClubs}
           onComplete={handleWizardComplete}
           onCancel={activeCareer ? async () => { await resolveTheme({ name: activeCareer.clubName, apiFootballId: activeCareer.clubId > 0 ? activeCareer.clubId : undefined, logo: activeCareer.clubLogo || undefined, savedPrimary: activeCareer.clubPrimary, savedSecondary: activeCareer.clubSecondary }); setView("dashboard"); } : handleGoToCareers}
-          initialStep={wizardMode === "change-club" ? 1 : 0}
+          initialStep={0}
           initialCoach={wizardMode === "change-club" ? activeCareer?.coach : null}
         />
       );
