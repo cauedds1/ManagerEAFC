@@ -517,7 +517,7 @@ export function CreateCareerWizard({
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 }}>
                   <div style={{ width: 46, height: 46, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, background: "rgba(0,230,118,0.13)", border: "1px solid rgba(0,230,118,0.24)" }}>✨</div>
                   <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#00e676", background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.2)", padding: "3px 8px", borderRadius: 4 }}>
-                    {lang === "pt" ? "NOVO" : lang === "de" ? "NEU" : "NEW"}
+                    {lang === "pt" ? "NOVO" : lang === "de" ? "NEU" : lang === "es" ? "NUEVO" : "NEW"}
                   </span>
                 </div>
                 <div>
@@ -534,16 +534,18 @@ export function CreateCareerWizard({
               {/* "Already playing" info panel */}
               <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "22px 22px", borderRadius: 14, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
                 <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(255,255,255,0.22)", marginBottom: 10 }}>
-                  {lang === "pt" ? "JÁ ESTÁ JOGANDO?" : lang === "de" ? "SCHON AM SPIELEN?" : "ALREADY PLAYING?"}
+                  {lang === "pt" ? "JÁ ESTÁ JOGANDO?" : lang === "de" ? "SCHON AM SPIELEN?" : lang === "es" ? "¿YA ESTÁS JUGANDO?" : "ALREADY PLAYING?"}
                 </p>
                 <p style={{ color: "white", fontWeight: 700, fontSize: 15, marginBottom: 6, lineHeight: 1.3 }}>
-                  {lang === "pt" ? "Continue de onde parou." : lang === "de" ? "Mach weiter wo du aufgehört hast." : "Pick up where you left off."}
+                  {lang === "pt" ? "Continue de onde parou." : lang === "de" ? "Mach weiter wo du aufgehört hast." : lang === "es" ? "Continúa desde donde lo dejaste." : "Pick up where you left off."}
                 </p>
                 <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, lineHeight: 1.6 }}>
                   {lang === "pt"
                     ? "Descreva sua carreira atual e a IA configura tudo — humor, posição, elenco, transferências."
                     : lang === "de"
                     ? "Beschreib deine aktuelle Karriere und die KI richtet alles ein."
+                    : lang === "es"
+                    ? "Describe tu carrera actual y la IA lo configura todo — estado de ánimo, posición, plantilla, transferencias."
                     : "Describe your current career and the AI sets everything up — mood, position, squad, transfers."}
                 </p>
               </div>

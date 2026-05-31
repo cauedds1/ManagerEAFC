@@ -64,3 +64,4 @@ credentials.json
 # Railway build output (generated during deploy)
 artifacts/api-server/public/
 artifacts/fc-career-manager/dist/
+.claude/

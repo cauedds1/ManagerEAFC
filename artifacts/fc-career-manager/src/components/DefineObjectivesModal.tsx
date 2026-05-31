@@ -28,6 +28,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
   const t = NEW_SEASON_WIZARD[lang];
   const isEn = lang === "en";
   const isDe = lang === "de";
+  const isEs = lang === "es";
 
   const initialDrafts: DraftObjective[] = currentCompetitions && currentCompetitions.length > 0
     ? currentCompetitions.slice(0, 3).map((comp) => makeDraft("cup_round", comp))
@@ -73,7 +74,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
           <div className="flex items-center gap-2 mb-1">
             <span className="text-2xl">🎯</span>
             <h2 className="text-white font-black text-lg">
-              {isDe ? "Saisonziele definieren" : isEn ? "Define Season Objectives" : "Definir Objetivos da Temporada"}
+              {isDe ? "Saisonziele definieren" : isEn ? "Define Season Objectives" : isEs ? "Definir Objetivos de la Temporada" : "Definir Objetivos da Temporada"}
             </h2>
           </div>
           <p className="text-white/40 text-sm mb-4">
@@ -81,6 +82,8 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
               ? `Setze bis zu 3 Ziele für ${seasonLabel}. Der Vorstand wird deinen Fortschritt verfolgen.`
               : isEn
               ? `Set up to 3 objectives for ${seasonLabel}. The board will monitor your progress.`
+              : isEs
+              ? `Define hasta 3 objetivos para ${seasonLabel}. La directiva seguirá tu progreso.`
               : `Defina até 3 objetivos para ${seasonLabel}. A diretoria vai acompanhar seu progresso.`}
           </p>
 
@@ -197,7 +200,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
             className="flex-1 py-3 rounded-xl font-bold text-sm text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
             style={{ background: "var(--club-gradient)" }}
           >
-            {isDe ? "Ziele speichern" : isEn ? "Save Objectives" : "Salvar Objetivos"}
+            {isDe ? "Ziele speichern" : isEn ? "Save Objectives" : isEs ? "Guardar Objetivos" : "Salvar Objetivos"}
           </button>
         </div>
       </div>

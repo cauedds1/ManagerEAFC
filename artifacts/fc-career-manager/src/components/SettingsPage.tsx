@@ -1236,7 +1236,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                         {subscription.cancel_at_period_end ? t.cancelAt : t.renewAt}
                       </span>
                       <span className={`text-xs font-semibold ${subscription.cancel_at_period_end ? "text-amber-400" : "text-white/80"}`}>
-                        {new Date(subscription.current_period_end).toLocaleDateString(lang === "pt" ? "pt-BR" : lang === "de" ? "de-DE" : "en-US")}
+                        {new Date(subscription.current_period_end).toLocaleDateString(lang === "pt" ? "pt-BR" : lang === "de" ? "de-DE" : lang === "es" ? "es-ES" : "en-US")}
                       </span>
                     </div>
                   )}

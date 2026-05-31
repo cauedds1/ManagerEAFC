@@ -11,7 +11,7 @@ export function LangToggle({ lang, setLang }: LangToggleProps) {
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      {(["pt", "en", "de"] as Lang[]).map(l => {
+      {(["pt", "en", "de", "es"] as Lang[]).map(l => {
         const isActive = lang === l;
         const isHovered = hovered === l;
         const opacity = isActive ? 0.75 : isHovered ? 0.55 : 0.22;

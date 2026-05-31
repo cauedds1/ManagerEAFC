@@ -65,12 +65,17 @@ interface GenerateNoticiaBody {
 }
 
 function langInstruction(lang?: string): string {
-  if (lang !== "en") return "";
-  return `\n\nCRITICAL LANGUAGE INSTRUCTION — ABSOLUTE PRIORITY: You MUST write EVERYTHING in English. This includes the title, the caption/content, ALL comments, ALL replies, and ALL displayNames. Use English football vocabulary and natural English phrasing throughout. Do NOT write a single word in Portuguese. Keep JSON keys and internal tags exactly as shown.`;
+  if (lang === "en") return `\n\nCRITICAL LANGUAGE INSTRUCTION — ABSOLUTE PRIORITY: You MUST write EVERYTHING in English. This includes the title, the caption/content, ALL comments, ALL replies, and ALL displayNames. Use English football vocabulary and natural English phrasing throughout. Do NOT write a single word in Portuguese. Keep JSON keys and internal tags exactly as shown.`;
+  if (lang === "es") return `\n\nINSTRUCCIÓN DE IDIOMA CRÍTICA — PRIORIDAD ABSOLUTA: DEBES escribir TODO en español. Esto incluye el título, el contenido, TODOS los comentarios, TODAS las respuestas y TODOS los displayNames. Usa vocabulario futbolístico en español y frases naturales en español. No escribas ni una sola palabra en portugués ni en inglés. Mantén las claves JSON y las etiquetas internas exactamente como se muestran.`;
+  return "";
 }
 
 function isEnglish(lang?: string): boolean {
   return lang === "en";
+}
+
+function isSpanish(lang?: string): boolean {
+  return lang === "es";
 }
 
 function leagueTierLabel(league: string): string {
@@ -357,7 +362,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
     if (!dbUser.emailNotificationSentAt || dbUser.emailNotificationSentAt < oneDayAgo) {
       db.update(usersTable).set({ emailNotificationSentAt: Date.now() }).where(eq(usersTable.id, userId)).catch(() => {});
-      sendAiLimitReachedEmail(dbUser.email, dbUser.name, limits.aiGenerationsPerDay, dbUser.plan, (dbUser.lang ?? "pt") as "pt" | "en" | "de")
+      sendAiLimitReachedEmail(dbUser.email, dbUser.name, limits.aiGenerationsPerDay, dbUser.plan, (dbUser.lang ?? "pt") as "pt" | "en" | "de" | "es")
         .catch((err) => console.error("[email] AI limit reached email failed:", err));
     }
     res.status(403).json({ error: `Limite de ${limits.aiGenerationsPerDay} gerações por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: dbUser.plan, limit: limits.aiGenerationsPerDay });
@@ -384,7 +389,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
 
   const standardSourceOptions = {
     tnt:     { name: "TNT Sports",        handle: "@tntsports" },
-    espn:    { name: isEnglish(lang) ? "ESPN" : "ESPN Brasil", handle: isEnglish(lang) ? "@espn" : "@espnbrasil" },
+    espn:    { name: isEnglish(lang) ? "ESPN" : isSpanish(lang) ? "ESPN Deportes" : "ESPN Brasil", handle: isEnglish(lang) ? "@espn" : isSpanish(lang) ? "@espndeportes" : "@espnbrasil" },
     fanpage: { name: `${shortClub} Oficial`, handle: `@${slug}oficial` },
   } as const;
 
@@ -522,10 +527,10 @@ REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças 
 
   const commentPersonalitiesRule = isGlobalPortal
     ? `AUDIÊNCIA DOS COMENTÁRIOS — portal global com seguidores de TODO o mundo e de VÁRIOS clubes:
-- Inclua obrigatoriamente comentários de DIFERENTES perfis: torcedores do ${clubName} (celebrando ou cobrando), torcedores de clubes RIVAIS (alfinetando, zoando, provocando), fãs neutros/analistas (comentando o aspecto tático ou estatístico), fãs internacionais (revelam no texto que acompanham de outro país, mas escrevem ${isEnglish(lang) ? "em inglês" : "em português"}).
+- Inclua obrigatoriamente comentários de DIFERENTES perfis: torcedores do ${clubName} (celebrando ou cobrando), torcedores de clubes RIVAIS (alfinetando, zoando, provocando), fãs neutros/analistas (comentando o aspecto tático ou estatístico), fãs internacionais (revelam no texto que acompanham de outro país, mas escrevem ${isEnglish(lang) ? "em inglês" : isSpanish(lang) ? "en español" : "em português"}).
 - A PROPORÇÃO varia com o contexto da notícia: derrota ou eliminação → mais rivais zombando e menos celebração; vitória expressiva sobre rival histórico → mistura de fãs eufóricos e rivais provocando; conquista de título → mistura épica; lesão de jogador → mais neutros/analistas e menos provocação.
 - Personalidade "rival": torcedor de outro clube a alfinetar, zoar ou provocar de forma realista — como acontece nos comentários da TNT Sports ou ESPN reais. Pode ser debochado, irônico ou simplesmente provocador.
-- Personalidade "internacional": escreve ${isEnglish(lang) ? "em inglês" : "em português"}, mas deixa claro no conteúdo que é de outro país (${isEnglish(lang) ? '"I\'m following from Portugal...", "Watching from Argentina...", "From Mozambique..."' : '"Aqui de Portugal...", "Acompanho da Argentina...", "Sou de Moçambique e..."'}).`
+- Personalidade "internacional": escreve ${isEnglish(lang) ? "em inglês" : isSpanish(lang) ? "en español" : "em português"}, mas deixa claro no conteúdo que é de outro país (${isEnglish(lang) ? '"I\'m following from Portugal...", "Watching from Argentina...", "From Mozambique..."' : isSpanish(lang) ? '"Siguiendo desde Portugal...", "Viendo desde Argentina...", "Desde México..."' : '"Aqui de Portugal...", "Acompanho da Argentina...", "Sou de Moçambique e..."'}).`
     : `Os comentários devem ter personalidades DISTINTAS e realistas: torcedor apaixonado, crítico, irônico, estrangeiro, saudosista, criança de 14 anos.`;
 
   const userPrompt = `Crie um post de notícia com base nessa descrição: "${description.trim()}"
@@ -538,9 +543,9 @@ REGRAS DE CRIATIVIDADE:
 - Emojis e hashtags devem ser contextuais, não aleatórios
 
 REGRAS OBRIGATÓRIAS PARA COMENTARISTAS:
-- TODOS os comentários e replies DEVEM estar escritos ${isEnglish(lang) ? "em inglês (en-GB/en-US)" : "em português (pt-BR)"}, sem exceção — incluindo perfis "internacional" e "rival"
-- displayName DEVE ser um nome de pessoa real e comum ${isEnglish(lang) ? '(ex: "James Wilson", "Sarah Mitchell", "Carlos Rivera", "Emma Thompson")' : '(ex: "Lucas Ferreira", "Ana Souza", "Pedro Mendes", "Carla Lima", "João Carlos", "Thiago Rocha")'}
-- username DEVE ser derivado do nome da pessoa, curto e simples, como uma pessoa real usaria ${isEnglish(lang) ? "(ex: @jameswilson, @sarahmitchell22, @carlosrivera_fc)" : "(ex: @lucasferreira, @anasouza22, @pedromendes_fc, @carlamlima, @joaocarlos17)"}
+- TODOS os comentários e replies DEVEM estar escritos ${isEnglish(lang) ? "em inglês (en-GB/en-US)" : isSpanish(lang) ? "en español (es-ES/es-MX)" : "em português (pt-BR)"}, sem exceção — incluindo perfis "internacional" e "rival"
+- displayName DEVE ser um nome de pessoa real e comum ${isEnglish(lang) ? '(ex: "James Wilson", "Sarah Mitchell", "Carlos Rivera", "Emma Thompson")' : isSpanish(lang) ? '(ej: "Alejandro García", "Carlos Martínez", "Laura Jiménez", "Diego Romero")' : '(ex: "Lucas Ferreira", "Ana Souza", "Pedro Mendes", "Carla Lima", "João Carlos", "Thiago Rocha")'}
+- username DEVE ser derivado do nome da pessoa, curto e simples, como uma pessoa real usaria ${isEnglish(lang) ? "(ex: @jameswilson, @sarahmitchell22, @carlosrivera_fc)" : isSpanish(lang) ? "(ej: @alejandroga, @carlosmtz22, @laurajimenez_fc)" : "(ex: @lucasferreira, @anasouza22, @pedromendes_fc, @carlamlima, @joaocarlos17)"}
 - NUNCA use nomes de fanpage, coletivos ou conceitos abstratos
 - Quando a torcida estiver insatisfeita/revoltada e o resultado for ruim, não gere comentários todos moderados com "precisa melhorar"; inclua cobrança forte, concreta e emocional em parte dos comentários, mantendo variedade.
 
@@ -559,14 +564,14 @@ Responda APENAS com JSON puro (sem markdown, sem code block):
     {
       "username": "@<nome_da_pessoa_em_formato_handle>",
       "displayName": "<Nome Sobrenome de pessoa real>",
-      "content": "<comentário único e com personalidade${isEnglish(lang) ? ", ALWAYS in English" : ", SEMPRE em português"}>",
+      "content": "<comentário único e com personalidade${isEnglish(lang) ? ", ALWAYS in English" : isSpanish(lang) ? ", SIEMPRE en español" : ", SEMPRE em português"}>",
       "likes": <1 a 3000>,
       "personality": "${isGlobalPortal ? "do_clube|rival|neutro|internacional|zoeiro|saudosista" : "otimista|chato|corneteiro|zoeiro|saudosista|neutro|internacional"}",
       "replies": [
         {
           "username": "@<nome_da_pessoa_em_formato_handle>",
           "displayName": "<Nome Sobrenome de pessoa real>",
-          "content": "<reply curto${isEnglish(lang) ? ", ALWAYS in English" : ", SEMPRE em português"}>",
+          "content": "<reply curto${isEnglish(lang) ? ", ALWAYS in English" : isSpanish(lang) ? ", SIEMPRE en español" : ", SEMPRE em português"}>",
           "likes": <1 a 500>,
           "personality": "<personalidade>",
           "replies": []
@@ -687,8 +692,8 @@ router.post("/noticias/generate-welcome", async (req, res) => {
   const projectInfo = projeto?.trim() ? `\nProjeto da temporada: "${projeto.trim()}"` : "";
   const backstoryInfo = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 400)}"` : "";
 
-  const espnName   = isEnglish(lang) ? "ESPN"        : "ESPN Brasil";
-  const espnHandle = isEnglish(lang) ? "@espn"       : "@espnbrasil";
+  const espnName   = isEnglish(lang) ? "ESPN"        : isSpanish(lang) ? "ESPN Deportes" : "ESPN Brasil";
+  const espnHandle = isEnglish(lang) ? "@espn"       : isSpanish(lang) ? "@espndeportes" : "@espnbrasil";
 
   const systemPrompt = `Você é um jornalista esportivo especializado em cobertura de futebol para portais esportivos como ${espnName} e TNT Sports.
 Você escreve posts no estilo de redes sociais (Instagram/Twitter) — legendas com impacto, emocionais, com emojis e hashtags.
@@ -697,6 +702,8 @@ Semente de unicidade: ${uniqueSeed}${langInstruction(lang)}`;
 
   const displayNameExample = isEnglish(lang)
     ? '"James Wilson", "Sarah Mitchell", "Carlos Rivera"'
+    : isSpanish(lang)
+    ? '"Alejandro García", "Carlos Martínez", "Laura Jiménez"'
     : '"Lucas Ferreira", "Ana Souza", "Pedro Mendes"';
 
   const userPrompt = `Um novo técnico foi anunciado no ${clubName}: **${coachName}**${coachDetails ? ` (${coachDetails})` : ""}.
@@ -832,8 +839,8 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
   const shortClub = clubName.split(" ").slice(0, 2).join(" ");
   const uniqueSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-  const rumorEspnName   = isEnglish(lang) ? "ESPN"    : "ESPN Brasil";
-  const rumorEspnHandle = isEnglish(lang) ? "@espn"  : "@espnbrasil";
+  const rumorEspnName   = isEnglish(lang) ? "ESPN"    : isSpanish(lang) ? "ESPN Deportes" : "ESPN Brasil";
+  const rumorEspnHandle = isEnglish(lang) ? "@espn"  : isSpanish(lang) ? "@espndeportes" : "@espnbrasil";
 
   const isCustomPortal = !!customPortal;
   const stdPortalName = Math.random() < 0.5 ? "TNT Sports" : rumorEspnName;
@@ -888,6 +895,8 @@ Semente de unicidade: ${uniqueSeed}${rumorLoanSection}${playersSection}${needsSe
 
   const rumorCommentLangRule = isEnglish(lang)
     ? `- TODOS os comentários em inglês (en-GB/en-US)\n- displayName = real person name (e.g. "James Wilson", "Sarah Mitchell")\n- username = derived from name (@jameswilson, @sarahmitchell22)`
+    : isSpanish(lang)
+    ? `- TODOS los comentarios en español (es-ES/es-MX)\n- displayName = nombre real de persona (ej: "Alejandro García", "Laura Jiménez")\n- username = derivado del nombre (@alejandroga, @laurajimenez22)`
     : `- TODOS os comentários em português (pt-BR)\n- displayName = nome real de pessoa (ex: "Rafael Cunha", "Beatriz Moura")\n- username = derivado do nome (@rafaelcunha, @biamoura22)`;
 
   const userPrompt = `Crie um post de RUMOR de mercado com o tema: "${chosenType}".
@@ -1020,6 +1029,8 @@ Semente de unicidade: ${uniqueSeed}${langInstruction(lang)}`;
 
   const leakCommentLangRule = isEnglish(lang)
     ? `- ALL comments in English (en-GB/en-US)\n- displayName = real person name (e.g. "James Wilson", "Sarah Mitchell")\n- username = derived from name, short and simple`
+    : isSpanish(lang)
+    ? `- TODOS los comentarios en español (es-ES/es-MX)\n- displayName = nombre real de persona (ej: "Alejandro García", "Laura Jiménez")\n- username = derivado del nombre, corto y simple`
     : `- TODOS em português (pt-BR)\n- displayName = nome real de pessoa\n- username = derivado do nome, simples`;
 
   const userPrompt = `Uma reunião interna da diretoria do ${clubName} vazou para a imprensa.

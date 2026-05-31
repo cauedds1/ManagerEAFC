@@ -15,12 +15,13 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
   const tickerText = tickerItems.join("   ◆   ");
 
   const copy = {
-    eyebrow: lang === "en" ? "LIVE" : lang === "de" ? "LIVE" : "AO VIVO",
-    title:   lang === "en" ? "Live Community" : lang === "de" ? "Live-Community" : "Comunidade ao Vivo",
+    eyebrow: lang === "en" ? "LIVE" : lang === "de" ? "LIVE" : lang === "es" ? "EN VIVO" : "AO VIVO",
+    title:   lang === "en" ? "Live Community" : lang === "de" ? "Live-Community" : lang === "es" ? "Comunidad en Vivo" : "Comunidade ao Vivo",
     sub:     lang === "en" ? "Real coaches, real careers, real moments shared every day."
            : lang === "de" ? "Echte Trainer, echte Karrieren, echte Momente täglich geteilt."
+           : lang === "es" ? "Entrenadores reales, carreras reales, momentos reales compartidos cada día."
            : "Treinadores reais, carreiras reais, momentos reais compartilhados todo dia.",
-    cta:     lang === "en" ? "Join the community" : lang === "de" ? "Community beitreten" : "Entrar na comunidade",
+    cta:     lang === "en" ? "Join the community" : lang === "de" ? "Community beitreten" : lang === "es" ? "Unirse a la comunidad" : "Entrar na comunidade",
   };
 
   return (
@@ -580,29 +581,35 @@ function getWhyItems(lang: Lang) {
   return [
     {
       num: "01",
-      title: lang === "pt" ? "CHEGA DE ANOTAÇÃO NO PAPEL" : lang === "de" ? "SCHLUSS MIT TABELLEN" : "NO MORE SPREADSHEETS",
+      title: lang === "pt" ? "CHEGA DE ANOTAÇÃO NO PAPEL" : lang === "de" ? "SCHLUSS MIT TABELLEN" : lang === "es" ? "ADIÓS A LAS HOJAS DE CÁLCULO" : "NO MORE SPREADSHEETS",
       desc: lang === "pt"
         ? "Partidas, elenco, finanças, troféus, rivalidades e recordes — tudo num painel único. Sua carreira, organizada do jeito que merece."
         : lang === "de"
         ? "Spiele, Kader, Finanzen, Trophäen, Rivalitäten und Rekorde — alles in einem Dashboard. Deine Karriere, wie sie es verdient."
+        : lang === "es"
+        ? "Partidos, plantilla, finanzas, trofeos, rivalidades y récords — todo en un panel. Tu carrera, organizada como se merece."
         : "Matches, squad, finances, trophies, rivalries and records — all in one dashboard. Your career, organized the way it deserves.",
     },
     {
       num: "02",
-      title: lang === "pt" ? "IA QUE ENTENDE FUTEBOL" : lang === "de" ? "KI, DIE FUSSBALL VERSTEHT" : "AI THAT UNDERSTANDS FOOTBALL",
+      title: lang === "pt" ? "IA QUE ENTENDE FUTEBOL" : lang === "de" ? "KI, DIE FUSSBALL VERSTEHT" : lang === "es" ? "IA QUE ENTIENDE EL FÚTBOL" : "AI THAT UNDERSTANDS FOOTBALL",
       desc: lang === "pt"
         ? "Notícias geradas automaticamente após cada jogo. Scanner IA de stats por foto. GPT-4.1 para histórias épicas no Ultra."
         : lang === "de"
         ? "Automatisch generierte Nachrichten nach jedem Spiel. KI-Stat-Scanner per Foto. GPT-4.1 für epische Stories im Ultra-Plan."
+        : lang === "es"
+        ? "Noticias generadas automáticamente tras cada partido. Escáner IA de estadísticas por foto. GPT-4.1 para historias épicas en Ultra."
         : "Automatically generated news after every match. AI stats scanner from photos. GPT-4.1 for epic stories in the Ultra plan.",
     },
     {
       num: "03",
-      title: lang === "pt" ? "COMUNIDADE GLOBAL DE COACHES" : lang === "de" ? "GLOBALE TRAINER-COMMUNITY" : "GLOBAL COACH COMMUNITY",
+      title: lang === "pt" ? "COMUNIDADE GLOBAL DE COACHES" : lang === "de" ? "GLOBALE TRAINER-COMMUNITY" : lang === "es" ? "COMUNIDAD GLOBAL DE ENTRENADORES" : "GLOBAL COACH COMMUNITY",
       desc: lang === "pt"
         ? "Siga coaches do mundo todo, compartilhe momentos da sua carreira e veja o que outros managers estão vivendo — em tempo real."
         : lang === "de"
         ? "Folge Trainern aus aller Welt, teile Karriere-Momente und sieh, was andere Manager erleben — in Echtzeit."
+        : lang === "es"
+        ? "Sigue entrenadores de todo el mundo, comparte momentos de tu carrera y ve lo que otros managers están viviendo — en tiempo real."
         : "Follow coaches worldwide, share career moments and see what other managers are experiencing — in real time.",
     },
   ];
@@ -612,29 +619,35 @@ function get3Cols(lang: Lang) {
   return [
     {
       num: "01",
-      title: lang === "pt" ? "CARREIRA & PARTIDAS" : lang === "de" ? "KARRIERE & SPIELE" : "CAREER & MATCHES",
+      title: lang === "pt" ? "CARREIRA & PARTIDAS" : lang === "de" ? "KARRIERE & SPIELE" : lang === "es" ? "CARRERA & PARTIDOS" : "CAREER & MATCHES",
       items: lang === "pt"
         ? ["Registre partidas e resultados", "Forma e sequências do time", "Rivalidades e recordes históricos", "Finanças, orçamento e salários", "Troféus e conquistas da carreira", "Objetivos e pressão da diretoria", "Momentos especiais com fotos", "Histórico completo de partidas"]
         : lang === "de"
         ? ["Spiele und Ergebnisse eintragen", "Form und Serien des Teams", "Rivalitäten und historische Rekorde", "Finanzen, Budget und Gehälter", "Trophäen und Karriere-Errungenschaften", "Ziele und Vorstandsdruck", "Besondere Momente mit Fotos", "Vollständige Spielhistorie"]
+        : lang === "es"
+        ? ["Registra partidos y resultados", "Forma y rachas del equipo", "Rivalidades y récords históricos", "Finanzas, presupuesto y salarios", "Trofeos y logros de la carrera", "Objetivos y presión de la directiva", "Momentos especiales con fotos", "Historial completo de partidos"]
         : ["Log matches and results", "Team form and streaks", "Rivalries and historical records", "Finances, budget and salaries", "Career trophies and achievements", "Objectives and board pressure", "Special moments with photos", "Full match history"],
     },
     {
       num: "02",
-      title: lang === "pt" ? "ELENCO & SCANNER IA" : lang === "de" ? "KADER & KI-SCANNER" : "SQUAD & AI SCANNER",
+      title: lang === "pt" ? "ELENCO & SCANNER IA" : lang === "de" ? "KADER & KI-SCANNER" : lang === "es" ? "PLANTILLA & ESCÁNER IA" : "SQUAD & AI SCANNER",
       items: lang === "pt"
         ? ["Elenco completo com fotos reais", "📷 Scanner IA de stats por foto", "Número de camisa e posição", "Busca em 50+ ligas globais", "Importação automática via API", "Atualização semanal do elenco", "Foto HD e dados completos", "Transferências rastreadas"]
         : lang === "de"
         ? ["Vollständiger Kader mit echten Fotos", "📷 KI-Stat-Scanner per Foto", "Trikotnummer und Position", "Suche in 50+ globalen Ligen", "Automatischer API-Import", "Wöchentliche Kaderaktualisierung", "HD-Foto und vollständige Daten", "Transfers verfolgt"]
+        : lang === "es"
+        ? ["Plantilla completa con fotos reales", "📷 Escáner IA de estadísticas por foto", "Número de camiseta y posición", "Búsqueda en 50+ ligas globales", "Importación automática via API", "Actualización semanal de la plantilla", "Foto HD y datos completos", "Transferencias rastreadas"]
         : ["Full squad with real photos", "📷 AI stats scanner from photos", "Shirt number and position", "Search across 50+ global leagues", "Auto API import", "Weekly squad updates", "HD photo and full data", "Transfers tracked"],
     },
     {
       num: "03",
-      title: lang === "pt" ? "IA & COMUNIDADE" : lang === "de" ? "KI & COMMUNITY" : "AI & COMMUNITY",
+      title: lang === "pt" ? "IA & COMUNIDADE" : lang === "de" ? "KI & COMMUNITY" : lang === "es" ? "IA & COMUNIDAD" : "AI & COMMUNITY",
       items: lang === "pt"
         ? ["Notícias IA após cada partida", "Gemini Flash (Free e Pro)", "GPT-4.1 dramático e detalhado (Ultra)", "Auto-news sem precisar pedir (Ultra)", "Boatos do vestiário (Ultra)", "Feed ao vivo de coaches", "Seguir outros managers", "PWA · iOS & Android · sem App Store"]
         : lang === "de"
         ? ["KI-Nachrichten nach jedem Spiel", "Gemini Flash (Free und Pro)", "GPT-4.1 dramatisch und detailliert (Ultra)", "Auto-News ohne Anfrage (Ultra)", "Kabinen-Gerüchte (Ultra)", "Live-Coach-Feed", "Anderen Managern folgen", "PWA · iOS & Android · kein App Store"]
+        : lang === "es"
+        ? ["Noticias IA tras cada partido", "Gemini Flash (Free y Pro)", "GPT-4.1 dramático y detallado (Ultra)", "Auto-noticias sin pedirlo (Ultra)", "Rumores del vestuario (Ultra)", "Feed en vivo de entrenadores", "Seguir otros managers", "PWA · iOS & Android · sin App Store"]
         : ["AI news after every match", "Gemini Flash (Free & Pro)", "GPT-4.1 dramatic & detailed (Ultra)", "Auto news without asking (Ultra)", "Locker room rumours (Ultra)", "Live coach feed", "Follow other managers", "PWA · iOS & Android · no App Store"],
     },
   ];
@@ -863,7 +876,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             { label: t.navFeatures, id: "funcionalidades" },
             { label: t.navAI,       id: "ia"              },
             { label: t.navClub,     id: "clube"           },
-            { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : "Pricing", id: "planos" },
+            { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : lang === "es" ? "Planes" : "Pricing", id: "planos" },
           ].map(({ label, id }) => (
             <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }}
               style={{ color: "#6b7280", fontSize: 13, textDecoration: "none", transition: "color 0.2s" }}
@@ -886,13 +899,13 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 style={{ background: "transparent", color: "#00e676", border: "1px solid rgba(0,230,118,0.35)", borderRadius: 6, padding: "8px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "#00e676"; (e.currentTarget as HTMLButtonElement).style.background = "rgba(0,230,118,0.08)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}>
-                {lang === "pt" ? "Entrar" : lang === "de" ? "Anmelden" : "Sign in"}
+                {lang === "pt" ? "Entrar" : lang === "de" ? "Anmelden" : lang === "es" ? "Entrar" : "Sign in"}
               </button>
               <button onClick={onStart}
                 style={{ background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "background 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; }}>
-                {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : "Get started free"}
+                {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : lang === "es" ? "Empezar gratis" : "Get started free"}
               </button>
             </>
           )}
@@ -906,7 +919,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             { label: t.navFeatures, id: "funcionalidades" },
             { label: t.navAI,       id: "ia"              },
             { label: t.navClub,     id: "clube"           },
-            { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : "Pricing", id: "planos" },
+            { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : lang === "es" ? "Planes" : "Pricing", id: "planos" },
           ].map(({ label, id }) => (
             <button key={id} onClick={() => scrollTo(id)}
               style={{ background: "transparent", border: "none", textAlign: "left", color: "#c0c0c0", fontSize: 16, padding: "12px 0", cursor: "pointer", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
@@ -915,7 +928,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
           ))}
           <button onClick={() => { setMenuOpen(false); onStart(); }}
             style={{ marginTop: 8, background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "13px 0", fontSize: 15, fontWeight: 700, cursor: "pointer", width: "100%" }}>
-            {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : "Get started free"}
+            {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : lang === "es" ? "Empezar gratis" : "Get started free"}
           </button>
         </div>
       )}
@@ -929,13 +942,13 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             {/* Big stacked headline */}
             <div className="font-bebas" style={{ lineHeight: 0.88, marginBottom: 20 }}>
               <div style={{ fontSize: "clamp(3.5rem,7vw,8rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.1s both", letterSpacing: "-0.01em" }}>
-                {lang === "pt" ? "VOCÊ LEMBRA DO" : lang === "de" ? "DU ERINNERST DICH" : "YOU REMEMBER THE"}
+                {lang === "pt" ? "VOCÊ LEMBRA DO" : lang === "de" ? "DU ERINNERST DICH" : lang === "es" ? "RECUERDAS EL" : "YOU REMEMBER THE"}
               </div>
               <div style={{ fontSize: "clamp(3.5rem,7vw,8rem)", color: "#00e676", animation: "landingSlideUp 0.9s ease 0.25s both", letterSpacing: "-0.01em" }}>
-                {lang === "pt" ? "TÍTULO." : lang === "de" ? "TITEL." : "TROPHY."}
+                {lang === "pt" ? "TÍTULO." : lang === "de" ? "TITEL." : lang === "es" ? "TÍTULO." : "TROPHY."}
               </div>
               <div style={{ fontSize: "clamp(2rem,4.5vw,5rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.4s both", letterSpacing: "-0.01em" }}>
-                {lang === "pt" ? "A GENTE TAMBÉM." : lang === "de" ? "WIR AUCH." : "SO DO WE."}
+                {lang === "pt" ? "A GENTE TAMBÉM." : lang === "de" ? "WIR AUCH." : lang === "es" ? "NOSOTROS TAMBIÉN." : "SO DO WE."}
               </div>
             </div>
 
@@ -946,13 +959,13 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 style={{ background: "#00e676", color: "#0b0d0b", border: "none", borderRadius: 6, padding: "14px 32px", fontSize: 15, fontWeight: 700, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.01em" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
-                {lang === "pt" ? "Iniciar carreira →" : lang === "de" ? "Karriere starten →" : "Start career →"}
+                {lang === "pt" ? "Iniciar carreira →" : lang === "de" ? "Karriere starten →" : lang === "es" ? "Iniciar carrera →" : "Start career →"}
               </button>
               <button onClick={() => scrollTo("planos")}
                 style={{ background: "transparent", color: "#6b7280", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6, padding: "14px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.color = "#00e676"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
-                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : "View plans"}
+                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : lang === "es" ? "Ver planes" : "View plans"}
               </button>
             </div>
 
@@ -984,10 +997,10 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       <div style={{ background: "#111311", borderTop: "1px solid rgba(255,255,255,0.06)", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "32px 60px" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: isMobile ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 24 }}>
           {[
-            { value: "2.4K+", label: lang === "pt" ? "Coaches ativos" : lang === "de" ? "Aktive Coaches" : "Active coaches" },
-            { value: "12K+",  label: lang === "pt" ? "Partidas registradas" : lang === "de" ? "Spiele registriert" : "Matches logged" },
-            { value: "50+",   label: lang === "pt" ? "Ligas suportadas" : lang === "de" ? "Ligen unterstützt" : "Leagues supported" },
-            { value: "3",     label: lang === "pt" ? "Idiomas" : lang === "de" ? "Sprachen" : "Languages" },
+            { value: "2.4K+", label: lang === "pt" ? "Coaches ativos" : lang === "de" ? "Aktive Coaches" : lang === "es" ? "Entrenadores activos" : "Active coaches" },
+            { value: "12K+",  label: lang === "pt" ? "Partidas registradas" : lang === "de" ? "Spiele registriert" : lang === "es" ? "Partidos registrados" : "Matches logged" },
+            { value: "50+",   label: lang === "pt" ? "Ligas suportadas" : lang === "de" ? "Ligen unterstützt" : lang === "es" ? "Ligas disponibles" : "Leagues supported" },
+            { value: "4",     label: lang === "pt" ? "Idiomas" : lang === "de" ? "Sprachen" : lang === "es" ? "Idiomas" : "Languages" },
           ].map(({ value, label }) => (
             <div key={label} style={{ textAlign: "center" }}>
               <div className="font-bebas" style={{ fontSize: "clamp(2rem,3.5vw,3rem)", color: "#00e676", lineHeight: 1 }}>{value}</div>
@@ -1013,7 +1026,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       <section style={{ padding: isMobile ? "72px 24px" : "100px 60px", background: "#0b0d0b" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <p className="lp-reveal" style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 64 }}>
-            {lang === "pt" ? "POR QUE O FC CAREER HUB" : lang === "de" ? "WARUM FC CAREER HUB" : "WHY FC CAREER HUB"}
+            {lang === "pt" ? "POR QUE O FC CAREER HUB" : lang === "de" ? "WARUM FC CAREER HUB" : lang === "es" ? "POR QUÉ FC CAREER HUB" : "WHY FC CAREER HUB"}
           </p>
           {whyItems.map((item, i) => (
             <div key={i} className="lp-reveal">
@@ -1161,9 +1174,9 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             {/* Plan callout */}
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {[
-                { label: "Free", desc: lang === "pt" ? "3 gerações · Gemini Flash" : lang === "de" ? "3 Generierungen · Gemini Flash" : "3 generations · Gemini Flash", color: "#444466", rgb: "68,68,102" },
-                { label: "Pro", desc: lang === "pt" ? "20 gerações · Gemini Flash" : lang === "de" ? "20 Generierungen · Gemini Flash" : "20 generations · Gemini Flash", color: "#00e676", rgb: "0,230,118" },
-                { label: "Ultra", desc: lang === "pt" ? "Ilimitado · GPT-4.1 · Auto-news" : lang === "de" ? "Unbegrenzt · GPT-4.1 · Auto-News" : "Unlimited · GPT-4.1 · Auto-news", color: "#f59e0b", rgb: "245,158,11" },
+                { label: "Free", desc: lang === "pt" ? "3 gerações · Gemini Flash" : lang === "de" ? "3 Generierungen · Gemini Flash" : lang === "es" ? "3 generaciones · Gemini Flash" : "3 generations · Gemini Flash", color: "#444466", rgb: "68,68,102" },
+                { label: "Pro", desc: lang === "pt" ? "20 gerações · Gemini Flash" : lang === "de" ? "20 Generierungen · Gemini Flash" : lang === "es" ? "20 generaciones · Gemini Flash" : "20 generations · Gemini Flash", color: "#00e676", rgb: "0,230,118" },
+                { label: "Ultra", desc: lang === "pt" ? "Ilimitado · GPT-4.1 · Auto-news" : lang === "de" ? "Unbegrenzt · GPT-4.1 · Auto-News" : lang === "es" ? "Ilimitado · GPT-4.1 · Auto-noticias" : "Unlimited · GPT-4.1 · Auto-news", color: "#f59e0b", rgb: "245,158,11" },
               ].map(plan => (
                 <div key={plan.label} style={{ display: "flex", alignItems: "center", gap: 12, background: `rgba(${plan.rgb},0.06)`, border: `1px solid rgba(${plan.rgb},0.15)`, borderRadius: 10, padding: "10px 16px" }}>
                   <span style={{ color: plan.color, fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", minWidth: 36 }}>{plan.label}</span>
@@ -1211,7 +1224,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
           <div className="lp-reveal" style={{ marginBottom: 56 }}>
             <p style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 16 }}>{t.pricingLabel}</p>
             <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,6vw,5rem)", color: "#ffffff", lineHeight: 0.95 }}>
-              {lang === "pt" ? "SIMPLES E DIRETO." : lang === "de" ? "EINFACH UND DIREKT." : "SIMPLE AND DIRECT."}
+              {lang === "pt" ? "SIMPLES E DIRETO." : lang === "de" ? "EINFACH UND DIREKT." : lang === "es" ? "SIMPLE Y DIRECTO." : "SIMPLE AND DIRECT."}
             </h2>
           </div>
           <div className="lp-pricing-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 20 }}>
@@ -1342,11 +1355,11 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 style={{ background: "transparent", color: "#6b7280", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6, padding: "16px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.color = "#00e676"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
-                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : "View plans"}
+                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : lang === "es" ? "Ver planes" : "View plans"}
               </button>
             </div>
             <p style={{ color: "#3a3a52", fontSize: 12 }}>
-              {lang === "pt" ? "✓ Grátis para começar · Sem cartão de crédito" : lang === "de" ? "✓ Kostenlos starten · Keine Kreditkarte erforderlich" : "✓ Free to start · No credit card required"}
+              {lang === "pt" ? "✓ Grátis para começar · Sem cartão de crédito" : lang === "de" ? "✓ Kostenlos starten · Keine Kreditkarte erforderlich" : lang === "es" ? "✓ Gratis para empezar · Sin tarjeta de crédito" : "✓ Free to start · No credit card required"}
             </p>
           </div>
         </div>
@@ -1375,7 +1388,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
               <div style={{ position: "absolute", bottom: "calc(100% + 10px)", left: "50%", transform: "translateX(-50%)", background: "#13111f", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "12px 16px", whiteSpace: "nowrap", boxShadow: "0 8px 32px rgba(0,0,0,0.5)", zIndex: 100 }}>
                 <div style={{ position: "absolute", bottom: -6, left: "50%", transform: "translateX(-50%)", width: 10, height: 10, background: "#13111f", border: "1px solid rgba(255,255,255,0.1)", borderTop: "none", borderLeft: "none", rotate: "45deg" }} />
                 <p style={{ color: "#666688", fontSize: 10, margin: "0 0 6px", textTransform: "uppercase", letterSpacing: "0.1em" }}>
-                  {lang === "pt" ? "Entre em contato" : "Contact us"}
+                  {lang === "pt" ? "Entre em contato" : lang === "es" ? "Contáctanos" : "Contact us"}
                 </p>
                 <a
                   href="https://mail.google.com/mail/?view=cm&to=fccareermanager1@gmail.com"

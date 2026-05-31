@@ -351,7 +351,7 @@ ${calibratingSection}
 
 ${isAngry || isInsulted ? "⚡ ATENÇÃO: a mensagem atual é desrespeitosa ou o humor está ruim — aplique OBRIGATORIAMENTE a regra 3. NÃO use frases proibidas. Reaja com dureza." : ""}
 
-Ao final: NOVO_HUMOR: <excelente|bom|neutro|tenso|irritado|furioso>${lang === "en" ? "\n\n⚠️ LANGUAGE: Write your ENTIRE reply in English. Keep the NOVO_HUMOR: tag exactly as shown (values remain in Portuguese: excelente|bom|neutro|tenso|irritado|furioso). Do NOT write any other text in Portuguese." : ""}`;
+Ao final: NOVO_HUMOR: <excelente|bom|neutro|tenso|irritado|furioso>${lang === "en" ? "\n\n⚠️ LANGUAGE: Write your ENTIRE reply in English. Keep the NOVO_HUMOR: tag exactly as shown (values remain in Portuguese: excelente|bom|neutro|tenso|irritado|furioso). Do NOT write any other text in Portuguese." : lang === "es" ? "\n\n⚠️ IDIOMA: Escribe TODA tu respuesta en español. Mantén la etiqueta NOVO_HUMOR: exactamente como se muestra (los valores permanecen en portugués: excelente|bom|neutro|tenso|irritado|furioso). No escribas ningún otro texto en portugués." : ""}`;
 
   const msgs: OpenAI.Chat.ChatCompletionMessageParam[] = [
     { role: "system", content: systemPrompt },
@@ -472,7 +472,7 @@ ${meetingCalibratingSection}
 11. ⚠️ CONQUISTAS E FATOS VERIFICÁVEIS: Se o técnico mencionar conquistas confirmadas no contexto (promoção de divisão, Europa, sequência invicta), reconheça-as com honestidade — cobrar crescimento é diferente de negar o que foi construído. Se o contexto mostrar "✅ DESTAQUE", o NOVO_HUMOR deve ser pelo menos "neutro".
 
 Ao final: NOVO_HUMOR: <excelente|bom|neutro|tenso|irritado|furioso>
-Ao final: SUGERIR_ENCERRAMENTO: <sim|nao> (sim somente se a pauta foi concluída naturalmente)${lang === "en" ? "\n\n⚠️ LANGUAGE: Write your ENTIRE reply in English. Keep NOVO_HUMOR: and SUGERIR_ENCERRAMENTO: tags exactly as shown (tag values remain in Portuguese). Do NOT write any other text in Portuguese." : ""}`;
+Ao final: SUGERIR_ENCERRAMENTO: <sim|nao> (sim somente se a pauta foi concluída naturalmente)${lang === "en" ? "\n\n⚠️ LANGUAGE: Write your ENTIRE reply in English. Keep NOVO_HUMOR: and SUGERIR_ENCERRAMENTO: tags exactly as shown (tag values remain in Portuguese). Do NOT write any other text in Portuguese." : lang === "es" ? "\n\n⚠️ IDIOMA: Escribe TODA tu respuesta en español. Mantén las etiquetas NOVO_HUMOR: y SUGERIR_ENCERRAMENTO: exactamente como se muestran (los valores permanecen en portugués). No escribas ningún otro texto en portugués." : ""}`;
 
   const histStr = history
     .slice(-20)
@@ -563,6 +563,8 @@ Personalidade define o ESTILO de cada membro — não contradiz o clima coletivo
 
   const langInstruction = lang === "en"
     ? "\n\n⚠️ LANGUAGE: Write ALL RESPOSTA fields entirely in English. Keep all tag names and values (MEMBRO_ID, MEMBRO_NOME, NOVO_HUMOR, SUGERIR_ENCERRAMENTO, sim, nao) exactly as shown — do NOT translate them."
+    : lang === "es"
+    ? "\n\n⚠️ IDIOMA: Escribe todos los campos RESPOSTA completamente en español. Mantén todos los nombres de etiquetas y valores (MEMBRO_ID, MEMBRO_NOME, NOVO_HUMOR, SUGERIR_ENCERRAMENTO, sim, nao) exactamente como se muestran — NO los traduzcas."
     : "";
 
   const systemPrompt = `Você é o NARRADOR de uma Reunião de Diretoria do ${context.clubName}. Você controla todos os personagens da diretoria e decide quem fala, quando fala e o que fala.
@@ -695,6 +697,8 @@ router.post("/diretoria/generate-member", requireAuth, async (req: AuthRequest, 
 
   const memberLangInstruction = memberLang === "en"
     ? "\n\nCRITICAL: Write the description field entirely in English. The name must still follow the nationality style above. Do NOT write the description in Portuguese."
+    : memberLang === "es"
+    ? "\n\nCRÍTICO: Escribe el campo description completamente en español. El nombre debe seguir el estilo de nacionalidad indicado arriba. No escribas la descripción en portugués."
     : "";
 
   const systemPrompt = `Você é um criador de personagens para simuladores de futebol. Crie personagens realistas, complexos e coerentes com o contexto do clube.${memberLangInstruction}`;
@@ -764,6 +768,7 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
   };
 
   const isEn = lang === "en";
+  const isEs = lang === "es";
 
   const recentMatches = context.recentMatches.slice(0, 8);
   const notifications: { memberId: string; preview: string }[] = [];
@@ -821,6 +826,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `Derby defeat against ${rivalName}. This hurts more than any regular result — we need an immediate response.`
+            : isEs
+            ? `Derrota en el clásico contra ${rivalName}. Esto duele más que cualquier resultado normal — necesitamos una respuesta inmediata.`
             : `Derrota no clássico contra o ${rivalName}. Isso dói mais do que qualquer resultado normal — precisamos de uma resposta imediata.`,
         });
       }
@@ -828,6 +835,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         meetingTrigger = {
           reason: isEn
             ? `Derby loss against ${rivalName} with ${lossStreak} consecutive defeats — fans are furious and demanding answers`
+            : isEs
+            ? `Derrota en el clásico contra ${rivalName} con ${lossStreak} derrotas consecutivas — la afición está furiosa y exige explicaciones`
             : `Derrota no clássico contra o ${rivalName} com ${lossStreak} derrotas consecutivas — a torcida está revoltada e exige posicionamento`,
           severity: "high",
         };
@@ -839,6 +848,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         meetingTrigger = {
           reason: isEn
             ? `Fan mood: ${fanMoodLabel} (${fanMoodScore}/100) — public pressure has reached a critical level. The board must make a public statement`
+            : isEs
+            ? `Afición ${fanMoodLabel} (${fanMoodScore}/100) — la presión pública ha alcanzado un nivel crítico. La directiva debe pronunciarse públicamente`
             : `Torcida ${fanMoodLabel} (${fanMoodScore}/100) — a pressão popular atingiu nível crítico. A diretoria precisa se posicionar publicamente`,
           severity: "high",
         };
@@ -847,6 +858,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `The fans are ${fanMoodLabel.toLowerCase()}. We need to act before things spiral out of control.`
+            : isEs
+            ? `La afición está ${fanMoodLabel.toLowerCase()}. Necesitamos actuar antes de que la situación se descontrole.`
             : `A torcida está ${fanMoodLabel.toLowerCase()}. Precisamos agir antes que a situação saia de controle.`,
         });
       }
@@ -854,11 +867,13 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
 
     const crisisStreak = typeof boardCrisisStreak === "number" ? boardCrisisStreak : 0;
     if (typeof boardMoodScore === "number" && boardMoodScore < 20 && crisisStreak >= 4) {
-      const bLabel = boardMoodLabel ?? (isEn ? "In Crisis" : "Em Crise");
+      const bLabel = boardMoodLabel ?? (isEn ? "In Crisis" : isEs ? "En Crisis" : "Em Crise");
       if (!meetingTrigger) {
         meetingTrigger = {
           reason: isEn
             ? `DISMISSAL RISK — Board mood: ${bLabel} (${boardMoodScore}/100) for ${crisisStreak} consecutive matches. The directors have lost confidence in the coaching staff and demand immediate results.`
+            : isEs
+            ? `RIESGO DE DESTITUCIÓN — Ánimo de la directiva: ${bLabel} (${boardMoodScore}/100) durante ${crisisStreak} partidos consecutivos. Los directivos han perdido la confianza en el cuerpo técnico y exigen resultados inmediatos.`
             : `RISCO DE DEMISSÃO — Humor da diretoria: ${bLabel} (${boardMoodScore}/100) por ${crisisStreak} partidas consecutivas. Os diretores perderam a confiança na comissão técnica e exigem resultados imediatos.`,
           severity: "high",
         };
@@ -867,16 +882,20 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `The board's patience is exhausted. ${bLabel} for ${crisisStreak} matches — your position is under serious threat.`
+            : isEs
+            ? `La paciencia de la directiva se ha agotado. ${bLabel} durante ${crisisStreak} partidos — tu cargo está en serio peligro.`
             : `A paciência da diretoria se esgotou. ${bLabel} por ${crisisStreak} partidas — seu cargo está sob sério risco.`,
         });
       }
     } else if (typeof boardMoodScore === "number" && boardMoodScore < 20 && crisisStreak > 0) {
       if (presidente && !notifications.find((n) => n.memberId === presidente.id)) {
-        const bLabel = boardMoodLabel ?? (isEn ? "In Crisis" : "Em Crise");
+        const bLabel = boardMoodLabel ?? (isEn ? "In Crisis" : isEs ? "En Crisis" : "Em Crise");
         notifications.push({
           memberId: presidente.id,
           preview: isEn
             ? `Board mood is ${bLabel} (${boardMoodScore}/100). ${4 - crisisStreak} more matches like this and we will be forced to act.`
+            : isEs
+            ? `Ánimo de la directiva en ${bLabel} (${boardMoodScore}/100). ${4 - crisisStreak} partido(s) más así y nos veremos obligados a actuar.`
             : `Humor da diretoria em ${bLabel} (${boardMoodScore}/100). Mais ${4 - crisisStreak} partida(s) assim e seremos forçados a agir.`,
         });
       }
@@ -888,6 +907,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
       meetingTrigger = {
         reason: isEn
           ? `${lossStreak} consecutive defeats${opponentNote} — assess the quality of opposition${ovrPart}`
+          : isEs
+          ? `${lossStreak} derrotas consecutivas${opponentNote} — evalúa la dificultad de los rivales${ovrPart}`
           : `${lossStreak} derrotas consecutivas${opponentNote} — avalie a dificuldade dos adversários${ovrPart}`,
         severity: "high",
       };
@@ -898,6 +919,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `${lossStreak} losses in a row${opponentNote}. We need to talk...`
+            : isEs
+            ? `${lossStreak} derrotas seguidas${opponentNote}. Necesitamos hablar...`
             : `${lossStreak} derrotas seguidas${opponentNote}. Precisamos conversar...`,
         });
       }
@@ -906,6 +929,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: auxTecnico.id,
           preview: isEn
             ? `I have tactical analysis on these ${lossStreak} games${opponentNote} I'd like to discuss.`
+            : isEs
+            ? `Tengo análisis táctico de estos ${lossStreak} partidos${opponentNote} que me gustaría comentar.`
             : `Tenho análises táticas sobre essas ${lossStreak} partidas${opponentNote} para discutir.`,
         });
       }
@@ -916,6 +941,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         memberId: presidente.id,
         preview: isEn
           ? `${winStreak} wins in a row! What an incredible run!`
+          : isEs
+          ? `¡${winStreak} victorias consecutivas! ¡Qué racha increíble!`
           : `${winStreak} vitórias consecutivas! Que sequência incrível!`,
       });
     }
@@ -928,6 +955,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         meetingTrigger = meetingTrigger ?? {
           reason: isEn
             ? `${leaguePos.position}th place — relegation zone with ${lossStreak} losses in a row${relegOpponents}${relegOvrPart}`
+            : isEs
+            ? `${leaguePos.position}º lugar — zona de descenso con ${lossStreak} derrotas seguidas${relegOpponents}${relegOvrPart}`
             : `${leaguePos.position}º lugar — zona de rebaixamento com ${lossStreak} derrotas seguidas${relegOpponents}${relegOvrPart}`,
           severity: "high",
         };
@@ -936,6 +965,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `${leaguePos.position}th place! We're in contention for promotion/title!`
+            : isEs
+            ? `¡${leaguePos.position}º lugar! ¡Estamos en la pelea por el ascenso/título!`
             : `${leaguePos.position}º lugar! Estamos na briga pelo acesso/título!`,
         });
       }
@@ -957,6 +988,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         memberId: gestor.id,
         preview: isEn
           ? "I need to go over the budget with you — the signings are adding up."
+          : isEs
+          ? "Necesito revisar el presupuesto contigo — los fichajes están pesando."
           : "Preciso revisar o orçamento com você — as contratações estão pesando.",
       });
     }
@@ -978,12 +1011,14 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
       if (worstPlayers.length >= 2 && auxTecnico && !notifications.find((n) => n.memberId === auxTecnico.id)) {
         const names = worstPlayers.map((p) => playerLabel(p)).join(", ");
         const seqNote = lossStreakOpponents
-          ? isEn ? ` We need to look at this in the context of the recent run.` : ` Precisamos ver isso no contexto da sequência recente.`
+          ? isEn ? ` We need to look at this in the context of the recent run.` : isEs ? ` Hay que ver esto en el contexto de la racha reciente.` : ` Precisamos ver isso no contexto da sequência recente.`
           : "";
         notifications.push({
           memberId: auxTecnico.id,
           preview: isEn
             ? `We need to talk about ${names} — their performances are a concern.${seqNote}`
+            : isEs
+            ? `Necesitamos hablar de ${names} — su rendimiento preocupa.${seqNote}`
             : `Precisamos conversar sobre ${names} — o desempenho preocupa.${seqNote}`,
         });
       }
@@ -993,6 +1028,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `${playerLabel(vaiados[0])} is being booed by the fans. They're not happy.`
+            : isEs
+            ? `${playerLabel(vaiados[0])} está siendo abucheado por la afición. No están contentos.`
             : `${playerLabel(vaiados[0])} está sendo vaiado. A torcida está insatisfeita.`,
         });
       }
@@ -1004,6 +1041,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
             memberId: presidente.id,
             preview: isEn
               ? `${playerLabel(topScorer)} is shining but the team is struggling — do we need reinforcements?`
+              : isEs
+              ? `${playerLabel(topScorer)} está brillando pero el equipo va mal — ¿necesitamos refuerzos?`
               : `${playerLabel(topScorer)} está brilhando mas o time vai mal — precisamos de reforços?`,
           });
         }
@@ -1022,6 +1061,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: gestor.id,
           preview: isEn
             ? `We have gaps at ${positionsUnderperforming.join(", ")} — should I look into reinforcements?`
+            : isEs
+            ? `Tenemos carencias en ${positionsUnderperforming.join(", ")} — ¿busco refuerzos?`
             : `Temos lacunas em ${positionsUnderperforming.join(", ")} — devo pesquisar reforços?`,
         });
       }
@@ -1042,12 +1083,14 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         );
         if (auxTecnico && !notifications.find((n) => n.memberId === auxTecnico.id)) {
           const subNote = substitute
-            ? isEn ? ` ${playerLabel(substitute)} is in good form and could step in.` : ` ${playerLabel(substitute)} está bem e pode assumir a vaga.`
+            ? isEn ? ` ${playerLabel(substitute)} is in good form and could step in.` : isEs ? ` ${playerLabel(substitute)} está en buena forma y podría entrar.` : ` ${playerLabel(substitute)} está bem e pode assumir a vaga.`
             : "";
           notifications.push({
             memberId: auxTecnico.id,
             preview: isEn
               ? `${playerLabel(poor)} has had ${poor.consecutivePoorRatings} straight poor performances as a starter.${subNote}`
+              : isEs
+              ? `${playerLabel(poor)} lleva ${poor.consecutivePoorRatings} partidos seguidos rindiendo mal como titular.${subNote}`
               : `${playerLabel(poor)} leva ${poor.consecutivePoorRatings} jogos seguidos em baixo rendimento como titular.${subNote}`,
           });
         }
@@ -1065,11 +1108,15 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         if (member && !notifications.find((n) => n.memberId === member.id)) {
           const starLabel = isEn
             ? (p: typeof star) => (p.overall ?? 0) >= 80 ? `squad star` : `one of the best in the squad`
+            : isEs
+            ? (p: typeof star) => (p.overall ?? 0) >= 80 ? `estrella de la plantilla` : `uno de los mejores de la plantilla`
             : (p: typeof star) => (p.overall ?? 0) >= 80 ? `estrela do elenco` : `um dos melhores do elenco`;
           notifications.push({
             memberId: member.id,
             preview: isEn
               ? `${playerLabel(star)} (${starLabel(star)}) is almost always on the bench — why isn't a player like this starting?`
+              : isEs
+              ? `${playerLabel(star)} (${starLabel(star)}) está casi siempre en el banquillo — ¿por qué un jugador así no es titular?`
               : `${playerLabel(star)} (${starLabel(star)}) está quase sempre no banco — por que um jogador assim não é titular?`,
           });
         }
@@ -1089,6 +1136,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
             memberId: member.id,
             preview: isEn
               ? `${playerLabel(star)}, a squad star, has had ${star.consecutivePoorRatings} straight poor games as a starter — the fans are running out of patience.`
+              : isEs
+              ? `${playerLabel(star)}, estrella de la plantilla, lleva ${star.consecutivePoorRatings} partidos seguidos mal como titular — la afición está perdiendo la paciencia.`
               : `${playerLabel(star)}, estrela do elenco, vai mal há ${star.consecutivePoorRatings} jogos seguidos como titular — a torcida está impaciente.`,
           });
         }
@@ -1107,6 +1156,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
             memberId: member.id,
             preview: isEn
               ? `${playerLabel(v)} is being booed but keeps starting. After ${v.appearances} games the situation hasn't changed.`
+              : isEs
+              ? `${playerLabel(v)} es abucheado por la afición pero sigue siendo titular. En ${v.appearances} partidos la situación no ha cambiado.`
               : `${playerLabel(v)} é vaiado pela torcida mas segue sendo titular. Em ${v.appearances} jogos a situação não mudou.`,
           });
         }
@@ -1127,6 +1178,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
             memberId: member.id,
             preview: isEn
               ? `${playerLabel(prom)} has ${prom.appearances} games with a ${prom.avgRating} avg but spends almost all the time on the bench — this u21 prospect could be wasted.`
+              : isEs
+              ? `${playerLabel(prom)} tiene ${prom.appearances} partidos con media ${prom.avgRating} pero pasa casi todo el tiempo en el banquillo — esta joven promesa sub-21 podría perderse.`
               : `${playerLabel(prom)} tem ${prom.appearances} jogos com média ${prom.avgRating} mas passa quase tudo no banco — é uma promessa sub-21 que pode se perder.`,
           });
         }
@@ -1150,6 +1203,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `${leaguePos.position}th place with ${leaguePos.losses} defeats in ${totalGames} games — the title race looks seriously in doubt.`
+            : isEs
+            ? `${leaguePos.position}º lugar con ${leaguePos.losses} derrotas en ${totalGames} partidos — la lucha por el título está seriamente comprometida.`
             : `${leaguePos.position}º lugar com ${leaguePos.losses} derrotas em ${totalGames} jogos — a disputa pelo título está seriamente comprometida.`,
         });
       }
@@ -1159,6 +1214,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: presidente.id,
           preview: isEn
             ? `${leaguePos.position}th place and ${lossStreak} losses in a row — promotion is slipping away. We need a reaction.`
+            : isEs
+            ? `${leaguePos.position}º lugar y ${lossStreak} derrotas seguidas — el ascenso se escapa. Necesitamos una reacción.`
             : `${leaguePos.position}º lugar e ${lossStreak} derrotas seguidas — o acesso está escorregando. Precisamos de uma reação.`,
         });
       }
@@ -1168,6 +1225,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
       meetingTrigger = {
         reason: isEn
           ? `${leaguePos.position}th place — relegation zone with ${leaguePos.losses} defeats. Survival objective is seriously at risk!`
+          : isEs
+          ? `${leaguePos.position}º lugar — zona de descenso con ${leaguePos.losses} derrotas. ¡El objetivo de permanencia está seriamente en riesgo!`
           : `${leaguePos.position}º lugar — zona de rebaixamento com ${leaguePos.losses} derrotas. O objetivo de permanência está seriamente em risco!`,
         severity: "high",
       };
@@ -1180,14 +1239,16 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
       notifications.push({
         memberId: gestor.id,
         preview: context.remainingTransferBudget < 0
-          ? (isEn ? "We've exceeded the transfer budget! We need to talk urgently." : "Ultrapassamos o orçamento de transferências! Precisamos conversar urgente.")
-          : (isEn ? `We've used ${Math.round(pct)}% of the budget. Very little room for more signings.` : `Já usamos ${Math.round(pct)}% do orçamento. Temos margem mínima para mais reforços.`),
+          ? (isEn ? "We've exceeded the transfer budget! We need to talk urgently." : isEs ? "¡Hemos superado el presupuesto de traspasos! Necesitamos hablar urgentemente." : "Ultrapassamos o orçamento de transferências! Precisamos conversar urgente.")
+          : (isEn ? `We've used ${Math.round(pct)}% of the budget. Very little room for more signings.` : isEs ? `Hemos usado el ${Math.round(pct)}% del presupuesto. Muy poco margen para más fichajes.` : `Já usamos ${Math.round(pct)}% do orçamento. Temos margem mínima para mais reforços.`),
       });
     }
     if (context.remainingTransferBudget < 0 && !meetingTrigger && presidente) {
       meetingTrigger = {
         reason: isEn
           ? "Transfer budget exceeded — critical financial situation"
+          : isEs
+          ? "Presupuesto de traspasos superado — situación financiera crítica"
           : "Orçamento de transferências excedido — situação financeira crítica",
         severity: "high",
       };
@@ -1202,6 +1263,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
           memberId: gestor.id,
           preview: isEn
             ? "The wage bill has exceeded the club's limit. We need to act!"
+            : isEs
+            ? "La masa salarial ha superado el límite del club. ¡Hay que actuar!"
             : "A folha salarial excedeu o limite do clube. Precisamos agir!",
         });
       }
@@ -1210,6 +1273,8 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
         memberId: gestor.id,
         preview: isEn
           ? `Wage bill at ${Math.round(wagePct)}% of capacity — very little room for new contracts.`
+          : isEs
+          ? `Masa salarial al ${Math.round(wagePct)}% de la capacidad — poco margen para nuevos contratos.`
           : `Folha salarial em ${Math.round(wagePct)}% da capacidade — pouca margem para novos contratos.`,
       });
     }
@@ -1253,6 +1318,8 @@ router.post("/diretoria/suggest-transfer", requireAuth, async (req: AuthRequest,
 
   const transferLangInstruction = transferLang === "en"
     ? "\n\nCRITICAL: Write all text fields (especially the 'reasoning' field) entirely in English. Do NOT write in Portuguese."
+    : transferLang === "es"
+    ? "\n\nCRÍTICO: Escribe todos los campos de texto (especialmente el campo 'reasoning') completamente en español. No escribas en portugués."
     : "";
   const systemPrompt = `Você é um diretor de futebol experiente especializado em mercado da bola. Você conhece profundamente o futebol mundial e faz indicações realistas de reforços baseadas no perfil financeiro e competitivo do clube.${transferLangInstruction}`;
 
@@ -1442,9 +1509,13 @@ router.post("/club-info", requireAuth, async (req: AuthRequest, res) => {
     // ── Cache miss — call AI ───────────────────────────────────────────────
     const clubInfoDescLang = lang === "en"
       ? "English. Mention city of origin, founding year and identity."
+      : lang === "es"
+      ? "español. Menciona ciudad de origen, año de fundación e identidad."
       : "português brasileiro. Mencione cidade de origem, fundação e identidade.";
     const clubInfoTitleLang = lang === "en"
       ? `Use English names where common (e.g. "Champions League", "FA Cup")`
+      : lang === "es"
+      ? `Usa nombres en español cuando sea posible (ej: "Champions League", "Copa del Rey")`
       : `Use nomes em português quando possível (ex: "Liga dos Campeões", "Copa da FA")`;
 
     const userPrompt = `Forneça informações sobre o clube: ${clubName}${clubLeague ? ` (${clubLeague})` : ""}${clubCountry ? `, ${clubCountry}` : ""}.
@@ -1463,7 +1534,7 @@ REGRAS:
 - Seja factual e preciso — se não souber com certeza, omita
 - description: 2-3 frases curtas e informativas`;
 
-    const systemPromptClubInfo = `Você é especialista em futebol mundial. Responda SOMENTE com JSON válido, sem markdown.${lang === "en" ? " CRITICAL: write the description field in English only." : ""}`;
+    const systemPromptClubInfo = `Você é especialista em futebol mundial. Responda SOMENTE com JSON válido, sem markdown.${lang === "en" ? " CRITICAL: write the description field in English only." : lang === "es" ? " CRÍTICO: escribe el campo description solo en español." : ""}`;
 
     const raw = await callDiretoriaWithPlan(plan, systemPromptClubInfo, userPrompt, 400);
     const jsonStr = raw

@@ -28,7 +28,7 @@ import {
 } from "@/lib/clubListCache";
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
 import { sessionClear } from "@/lib/sessionStore";
-import { PLAN_PROMOTION, type Lang } from "@/lib/i18n";
+import { PLAN_PROMOTION, type Lang, isLang } from "@/lib/i18n";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -120,8 +120,10 @@ function DemoBanner({ lang, onSignup }: { lang: Lang; onSignup: () => void }) {
     ? "Interactive Demo — Watford FC · Championship"
     : lang === "de"
     ? "Interaktive Demo — Watford FC · Championship"
+    : lang === "es"
+    ? "Demo Interactiva — Watford FC · Championship"
     : "Demo Interativa — Watford FC · Championship";
-  const signupBtn = lang === "en" ? "Create free account" : lang === "de" ? "Kostenloses Konto erstellen" : "Criar conta grátis";
+  const signupBtn = lang === "en" ? "Create free account" : lang === "de" ? "Kostenloses Konto erstellen" : lang === "es" ? "Crear cuenta gratis" : "Criar conta grátis";
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"
@@ -377,7 +379,7 @@ export default function App() {
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const s = localStorage.getItem("fc_lang");
-      if (s === "pt" || s === "en" || s === "de") return s;
+      if (isLang(s)) return s;
       return navigator.language?.startsWith("pt") ? "pt" : "en";
     } catch { return "pt"; }
   });
