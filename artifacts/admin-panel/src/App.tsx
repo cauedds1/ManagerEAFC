@@ -1811,6 +1811,15 @@ function ReferralsTab() {
 }
 
 // ─── SoFIFA Tab ───────────────────────────────────────────────────────────────
+interface SquadRefreshJob {
+  running: boolean;
+  total: number;
+  done: number;
+  failed: number;
+  startedAt: number;
+  finishedAt: number | null;
+}
+
 function SofifaTab() {
   const qc = useQueryClient();
   const token = getToken();
@@ -1818,6 +1827,8 @@ function SofifaTab() {
   const [uploadResult, setUploadResult] = useState<{ ok?: boolean; inserted?: number; error?: string } | null>(null);
   const [fileRef, setFileRef] = useState<File | null>(null);
   const [clearConfirm, setClearConfirm] = useState<null | "maps" | "all">(null);
+  const [refreshConfirm, setRefreshConfirm] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<{
     totalPlayers: number;
@@ -1826,6 +1837,41 @@ function SofifaTab() {
     queryKey: ["sofifa-stats"],
     queryFn: () => apiFetch("/admin-panel/sofifa/stats"),
   });
+
+  // Squad refresh status — polls every 3s while job is running
+  const { data: refreshStatus, refetch: refetchRefreshStatus } = useQuery<{
+    job: SquadRefreshJob | null;
+    cachedTeams: number;
+  }>({
+    queryKey: ["squad-refresh-status"],
+    queryFn: () => apiFetch("/admin-panel/squad/refresh-status"),
+    refetchInterval: (query) => {
+      const job = (query.state.data as { job: SquadRefreshJob | null } | undefined)?.job;
+      return job?.running ? 3000 : false;
+    },
+  });
+
+  const refreshJob = refreshStatus?.job ?? null;
+  const isRefreshing = refreshJob?.running ?? false;
+
+  const handleStartRefresh = async () => {
+    setRefreshConfirm(false);
+    setRefreshError(null);
+    try {
+      const res = await fetch("/api/admin-panel/squad/refresh-all", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token ?? ""}` },
+      });
+      const body = await res.json() as { error?: string; job?: SquadRefreshJob };
+      if (!res.ok) {
+        setRefreshError(body.error ?? "Erro ao iniciar atualização");
+        return;
+      }
+      refetchRefreshStatus();
+    } catch (e) {
+      setRefreshError(String(e));
+    }
+  };
 
   const handleUpload = async () => {
     if (!fileRef) return;
@@ -1861,8 +1907,115 @@ function SofifaTab() {
     qc.invalidateQueries({ queryKey: ["sofifa-stats"] });
   };
 
+  const pct = refreshJob && refreshJob.total > 0
+    ? Math.round(((refreshJob.done + refreshJob.failed) / refreshJob.total) * 100)
+    : 0;
+
+  const refreshDuration = refreshJob?.finishedAt && refreshJob?.startedAt
+    ? Math.round((refreshJob.finishedAt - refreshJob.startedAt) / 1000)
+    : null;
+
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
+
+      {/* ── ATUALIZAR ELENCOS ─────────────────────────────────────────── */}
+      <div className="flex flex-col gap-4 p-5 rounded-xl" style={{ background: "rgba(0,230,118,0.04)", border: "1px solid rgba(0,230,118,0.18)" }}>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-white font-bold text-base flex items-center gap-2">
+              <span>⚽</span> Atualizar Elencos
+            </h2>
+            <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">
+              Busca os dados mais recentes da API Football e sobrescreve <strong className="text-white/60">todos</strong> os elencos cacheados.
+              Esta é a única forma de atualizar os elencos — eles ficam permanentes até este botão ser acionado novamente.
+            </p>
+          </div>
+          <div className="flex-shrink-0 text-right">
+            <p className="text-white/25 text-xs">Times cacheados</p>
+            <p className="text-white font-black text-2xl tabular-nums">{refreshStatus?.cachedTeams ?? "—"}</p>
+          </div>
+        </div>
+
+        {/* Progress bar when running */}
+        {isRefreshing && refreshJob && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-white/60 font-semibold animate-pulse">Atualizando elencos…</span>
+              <span className="text-white/40 tabular-nums">{refreshJob.done + refreshJob.failed} / {refreshJob.total} ({pct}%)</span>
+            </div>
+            <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{ width: `${pct}%`, background: "linear-gradient(90deg, #00e676, #00c853)" }}
+              />
+            </div>
+            {refreshJob.failed > 0 && (
+              <p className="text-amber-400 text-xs">{refreshJob.failed} falha(s) — continuando…</p>
+            )}
+          </div>
+        )}
+
+        {/* Finished state */}
+        {!isRefreshing && refreshJob?.finishedAt && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm" style={{ background: "rgba(0,230,118,0.08)", border: "1px solid rgba(0,230,118,0.2)" }}>
+            <span className="text-green-400 text-lg">✓</span>
+            <div>
+              <p className="text-green-400 font-semibold">
+                {refreshJob.done} elencos atualizados
+                {refreshJob.failed > 0 && <span className="text-amber-400"> · {refreshJob.failed} falhas</span>}
+              </p>
+              <p className="text-white/35 text-xs">
+                Concluído em {refreshDuration}s · {new Date(refreshJob.finishedAt).toLocaleString("pt-BR")}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Error */}
+        {refreshError && (
+          <p className="text-red-400 text-sm px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)" }}>
+            {refreshError}
+          </p>
+        )}
+
+        {/* Confirm dialog */}
+        {refreshConfirm ? (
+          <div className="flex flex-col gap-3 p-4 rounded-xl" style={{ background: "rgba(255,200,0,0.06)", border: "1px solid rgba(255,200,0,0.2)" }}>
+            <p className="text-amber-300 text-sm font-semibold">⚠️ Confirmar atualização de todos os elencos?</p>
+            <p className="text-white/40 text-xs leading-relaxed">
+              Isso vai chamar a API Football para <strong className="text-white/60">cada um dos {refreshStatus?.cachedTeams ?? "?"} times</strong> cacheados.
+              O processo roda em background a ~2,5 req/s — pode levar alguns minutos.
+              Os elencos serão permanentemente substituídos pelos dados do dia de hoje.
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={handleStartRefresh}
+                className="flex-1 py-2 rounded-xl text-sm font-bold transition-all hover:opacity-90"
+                style={{ background: "#00e676", color: "#0b0d0b" }}
+              >
+                Confirmar — Atualizar agora
+              </button>
+              <button
+                onClick={() => setRefreshConfirm(false)}
+                className="px-4 py-2 rounded-xl text-sm font-semibold text-white/50 hover:text-white/80 transition-colors"
+                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setRefreshConfirm(true)}
+            disabled={isRefreshing}
+            className="self-start px-5 py-2.5 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ background: "#00e676", color: "#0b0d0b" }}
+          >
+            {isRefreshing ? "⏳ Atualizando…" : "⚽ Atualizar Elencos"}
+          </button>
+        )}
+      </div>
+
       <div>
         <h2 className="text-white font-bold text-base">SoFIFA / EA FC 26 — Dados de Jogadores</h2>
         <p className="text-white/40 text-xs mt-0.5">

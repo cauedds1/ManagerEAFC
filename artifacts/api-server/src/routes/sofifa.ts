@@ -1,9 +1,10 @@
 import { Router } from "express";
 import multer from "multer";
-import { db, sofifaPlayersTable, sofifaPlayerMapTable } from "@workspace/db";
+import { db, sofifaPlayersTable, sofifaPlayerMapTable, squadPlayersTable } from "@workspace/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
+import { buildAndSaveSquad } from "./squad";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
@@ -220,6 +221,89 @@ router.delete("/admin-panel/sofifa/clear-maps", async (req: Request, res: Respon
   if (!validateAdminToken(req, res)) return;
   await db.delete(sofifaPlayerMapTable);
   return res.json({ ok: true });
+});
+
+// ─── Squad refresh job (in-memory — admin only) ───────────────────────────────
+interface SquadRefreshJob {
+  running: boolean;
+  total: number;
+  done: number;
+  failed: number;
+  startedAt: number;
+  finishedAt: number | null;
+}
+let squadRefreshJob: SquadRefreshJob | null = null;
+
+// POST /api/admin-panel/squad/refresh-all
+// Starts a background job that force-refreshes every cached team from API Football.
+// Responds with 202 immediately; poll /refresh-status for progress.
+router.post("/admin-panel/squad/refresh-all", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+
+  if (squadRefreshJob?.running) {
+    return res.status(409).json({ error: "Atualização já em andamento", job: squadRefreshJob });
+  }
+
+  if (!process.env.API_FOOTBALL_KEY) {
+    return res.status(503).json({ error: "API_FOOTBALL_KEY não configurada no servidor" });
+  }
+
+  // Collect all distinct team IDs already cached in the DB
+  const rows = await db
+    .selectDistinct({ teamId: squadPlayersTable.teamId })
+    .from(squadPlayersTable);
+
+  const teamIds = rows.map((r: { teamId: number }) => r.teamId).filter((id: number) => id > 0);
+  if (teamIds.length === 0) {
+    return res.status(400).json({ error: "Nenhum elenco cacheado para atualizar. Abra alguns times primeiro." });
+  }
+
+  squadRefreshJob = {
+    running: true,
+    total: teamIds.length,
+    done: 0,
+    failed: 0,
+    startedAt: Date.now(),
+    finishedAt: null,
+  };
+
+  // Respond immediately so the admin doesn't wait
+  res.status(202).json({ queued: teamIds.length, job: squadRefreshJob });
+
+  // Run in background — ~400 ms between calls ≈ 2.5 req/s (safe for API Football)
+  void (async (): Promise<void> => {
+    const DELAY_MS = 400;
+    for (let i = 0; i < teamIds.length; i++) {
+      const teamId = teamIds[i]!;
+      try {
+        await buildAndSaveSquad(teamId);
+        squadRefreshJob!.done++;
+      } catch {
+        squadRefreshJob!.failed++;
+      }
+      if (i < teamIds.length - 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, DELAY_MS));
+      }
+    }
+    squadRefreshJob!.running = false;
+    squadRefreshJob!.finishedAt = Date.now();
+  })();
+  return;
+});
+
+// GET /api/admin-panel/squad/refresh-status
+// Returns current job progress + total cached teams count.
+router.get("/admin-panel/squad/refresh-status", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+
+  const [countRow] = await db
+    .select({ count: sql<number>`count(distinct team_id)::int` })
+    .from(squadPlayersTable);
+
+  return res.json({
+    job: squadRefreshJob,
+    cachedTeams: countRow?.count ?? 0,
+  });
 });
 
 // ─── Admin: clear all SoFIFA data ────────────────────────────────────────────
