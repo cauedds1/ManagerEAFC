@@ -160,13 +160,13 @@ function UpdateScreen({ lang }: { lang: Lang }) {
 
   // Particle positions (deterministic, no random)
   const particles = [
-    { x: -32, delay: 0,    size: 6,  color: "var(--club-primary)" },
+    { x: -32, delay: 0,    size: 6,  color: "#00e676" },
     { x:  28, delay: 0.3,  size: 4,  color: "rgba(255,255,255,0.7)" },
-    { x: -10, delay: 0.6,  size: 5,  color: "var(--club-primary)" },
+    { x: -10, delay: 0.6,  size: 5,  color: "#00e676" },
     { x:  48, delay: 0.1,  size: 3,  color: "rgba(255,255,255,0.5)" },
-    { x: -52, delay: 0.45, size: 4,  color: "var(--club-primary)" },
+    { x: -52, delay: 0.45, size: 4,  color: "#00e676" },
     { x:  18, delay: 0.8,  size: 5,  color: "rgba(255,255,255,0.6)" },
-    { x: -24, delay: 0.9,  size: 3,  color: "var(--club-primary)" },
+    { x: -24, delay: 0.9,  size: 3,  color: "#00e676" },
     { x:  60, delay: 0.2,  size: 6,  color: "rgba(255,255,255,0.4)" },
   ];
 
@@ -179,7 +179,7 @@ function UpdateScreen({ lang }: { lang: Lang }) {
         position: "fixed",
         inset: 0,
         zIndex: 9999,
-        background: "radial-gradient(ellipse 80% 60% at 50% 30%, rgba(var(--club-primary-rgb),0.22) 0%, #06040f 65%)",
+        background: "radial-gradient(ellipse 80% 60% at 50% 30%, rgba(0,230,118,0.22) 0%, #06040f 65%)",
         backgroundColor: "#06040f",
         display: "flex",
         flexDirection: "column",
@@ -199,7 +199,7 @@ function UpdateScreen({ lang }: { lang: Lang }) {
           width: 340,
           height: 340,
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(var(--club-primary-rgb),0.18) 0%, transparent 70%)",
+          background: "radial-gradient(circle, rgba(0,230,118,0.18) 0%, transparent 70%)",
           animation: "fcUpGlowPulse 2.4s ease-in-out infinite",
           pointerEvents: "none",
         }}
@@ -224,7 +224,7 @@ function UpdateScreen({ lang }: { lang: Lang }) {
             fontSize: 10,
             fontWeight: 800,
             letterSpacing: "0.18em",
-            color: "var(--club-primary)",
+            color: "#00e676",
             marginBottom: 28,
             opacity: 0.85,
           }}
@@ -242,8 +242,8 @@ function UpdateScreen({ lang }: { lang: Lang }) {
                 inset: -14,
                 borderRadius: "50%",
                 border: "2px solid transparent",
-                borderTopColor: "var(--club-primary)",
-                borderRightColor: "rgba(var(--club-primary-rgb),0.3)",
+                borderTopColor: "#00e676",
+                borderRightColor: "rgba(0,230,118,0.3)",
                 animation: "fcUpSpin 1.1s linear infinite",
               }}
             />
@@ -256,8 +256,8 @@ function UpdateScreen({ lang }: { lang: Lang }) {
                 position: "absolute",
                 inset: -8,
                 borderRadius: "50%",
-                border: "1px solid rgba(var(--club-primary-rgb),0.2)",
-                borderBottomColor: "rgba(var(--club-primary-rgb),0.6)",
+                border: "1px solid rgba(0,230,118,0.2)",
+                borderBottomColor: "rgba(0,230,118,0.6)",
                 animation: "fcUpSpin 1.8s linear infinite reverse",
               }}
             />
@@ -269,7 +269,7 @@ function UpdateScreen({ lang }: { lang: Lang }) {
               position: "absolute",
               inset: -4,
               borderRadius: "50%",
-              background: "radial-gradient(circle, rgba(var(--club-primary-rgb),0.35) 0%, transparent 70%)",
+              background: "radial-gradient(circle, rgba(0,230,118,0.35) 0%, transparent 70%)",
               animation: isDone ? "fcUpGlowPulse 1s ease-in-out 3" : "fcUpGlowPulse 2s ease-in-out infinite",
             }}
           />
@@ -280,8 +280,8 @@ function UpdateScreen({ lang }: { lang: Lang }) {
               width: 76,
               height: 76,
               borderRadius: "50%",
-              background: "rgba(var(--club-primary-rgb),0.15)",
-              border: `2px solid ${isDone ? "var(--club-primary)" : "rgba(var(--club-primary-rgb),0.4)"}`,
+              background: "rgba(0,230,118,0.15)",
+              border: `2px solid ${isDone ? "#00e676" : "rgba(0,230,118,0.4)"}`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -361,7 +361,7 @@ function UpdateScreen({ lang }: { lang: Lang }) {
             key={phaseKey}
             style={{
               fontSize: 13,
-              color: isDone ? "var(--club-primary)" : "rgba(255,255,255,0.55)",
+              color: isDone ? "#00e676" : "rgba(255,255,255,0.55)",
               fontWeight: isDone ? 700 : 400,
               display: "block",
               animation: "fcUpFadePhase 0.6s ease both",
@@ -391,8 +391,8 @@ function UpdateScreen({ lang }: { lang: Lang }) {
               width: `${progress}%`,
               borderRadius: 2,
               background: isDone
-                ? "linear-gradient(90deg, var(--club-primary), #fff)"
-                : "linear-gradient(90deg, rgba(var(--club-primary-rgb),0.7), var(--club-primary))",
+                ? "linear-gradient(90deg, #00e676, #fff)"
+                : "linear-gradient(90deg, rgba(0,230,118,0.7), #00e676)",
               transition: "width 0.12s linear, background 0.5s ease",
               overflow: "hidden",
             }}
@@ -565,7 +565,7 @@ export function PWAUpdatePrompt() {
               overflow: "hidden",
               background: "rgba(12,9,22,0.97)",
               border: "1px solid rgba(255,255,255,0.1)",
-              boxShadow: "0 -2px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(var(--club-primary-rgb),0.12)",
+              boxShadow: "0 -2px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(0,230,118,0.12)",
               backdropFilter: "blur(24px)",
               pointerEvents: "auto",
               animation: "fcUpPopupIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both",
@@ -576,7 +576,7 @@ export function PWAUpdatePrompt() {
             <div
               style={{
                 height: 3,
-                background: "linear-gradient(90deg, var(--club-primary), rgba(var(--club-primary-rgb),0.3))",
+                background: "linear-gradient(90deg, #00e676, rgba(0,230,118,0.3))",
               }}
             />
 
@@ -590,8 +590,8 @@ export function PWAUpdatePrompt() {
                     width: 42,
                     height: 42,
                     borderRadius: 12,
-                    background: "rgba(var(--club-primary-rgb),0.15)",
-                    border: "1px solid rgba(var(--club-primary-rgb),0.25)",
+                    background: "rgba(0,230,118,0.15)",
+                    border: "1px solid rgba(0,230,118,0.25)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -654,12 +654,12 @@ export function PWAUpdatePrompt() {
                     padding: "11px 0",
                     borderRadius: 12,
                     border: "none",
-                    background: "var(--club-primary)",
+                    background: "#00e676",
                     color: "#fff",
                     fontSize: 13,
                     fontWeight: 700,
                     cursor: "pointer",
-                    boxShadow: "0 4px 20px rgba(var(--club-primary-rgb),0.4)",
+                    boxShadow: "0 4px 20px rgba(0,230,118,0.4)",
                     transition: "transform 0.12s, opacity 0.15s",
                   }}
                   onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.97)")}
