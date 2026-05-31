@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense, Component } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense, Component } from "react";
 import type { ReactNode, ErrorInfo } from "react";
 import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { ClubEntry } from "@/types/club";
@@ -365,6 +365,7 @@ export default function App() {
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [checkoutConfirmed, setCheckoutConfirmed] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [impersonatedUserName, setImpersonatedUserName] = useState("");
@@ -450,6 +451,8 @@ export default function App() {
   }, [doFetchClubs, resolveViewAfterClubs]);
 
   const handleLandingStart = useCallback(() => {
+    if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+    setIsExiting(false);
     const loadedCareers = listCareers();
     const hasCareers = loadedCareers.length > 0;
     const localCached = getCachedClubList();
@@ -464,18 +467,23 @@ export default function App() {
   }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch]);
 
   const handleLandingLogin = useCallback(() => {
+    if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+    setIsExiting(false);
     setAuthInitialPlan("free");
     setView("auth");
   }, []);
 
   const handleLandingStartWithPlan = useCallback((plan: "pro" | "ultra") => {
+    if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+    setIsExiting(false);
     setAuthInitialPlan(plan);
     setView("auth");
   }, []);
 
   const handleAuthBack = useCallback(() => {
     setIsExiting(true);
-    setTimeout(() => {
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
       setView("landing");
       requestAnimationFrame(() => requestAnimationFrame(() => setIsExiting(false)));
     }, 360);
