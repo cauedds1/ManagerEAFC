@@ -391,6 +391,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     setDbSynced(false);
     backfillDoneRef.current = false;
     (async () => {
+      try {
       const initialSeasonId = await ensureCareerAndSeason1(career);
 
       // Seed initial board/fan moods from AI-parsed ongoing career context (once per career, persisted in localStorage)
@@ -469,8 +470,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       if (activeSeason?.finalized) {
         setActiveTab("resumo");
       }
-
-      setDbSynced(true);
+      } catch (err) {
+        console.error("[Dashboard] Career init error:", err);
+      } finally {
+        setDbSynced(true);
+      }
     })();
   }, [career.id]);
 
@@ -2160,12 +2164,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
   if (!dbSynced) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-3" style={{ color: "var(--club-primary)" }}>
+      <div className="flex flex-col items-center justify-center h-full gap-3" style={{ color: "var(--club-primary, #00e676)" }}>
         <svg className="animate-spin w-8 h-8" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
-        <span className="text-sm opacity-60">{t.loadingCareer}</span>
+        <span className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>{t.loadingCareer}</span>
       </div>
     );
   }

@@ -878,19 +878,23 @@ export default function App() {
   const enterCareer = useCallback(async (career: Career, initialTab?: "comunidade") => {
     setPendingInitialTab(initialTab);
     setActiveCareer(career);
-    const colors = await resolveTheme({
-      name: career.clubName,
-      apiFootballId: career.clubId > 0 ? career.clubId : undefined,
-      logo: career.clubLogo || undefined,
-      savedPrimary: career.clubPrimary,
-      savedSecondary: career.clubSecondary,
-    });
-    if (!career.clubPrimary || !career.clubSecondary) {
-      const updated = { ...career, clubPrimary: colors.primary, clubSecondary: colors.secondary, updatedAt: Date.now() };
-      saveCareer(updated);
-      setActiveCareer(updated);
-      const latest = listCareers();
-      setCareers(latest);
+    try {
+      const colors = await resolveTheme({
+        name: career.clubName,
+        apiFootballId: career.clubId > 0 ? career.clubId : undefined,
+        logo: career.clubLogo || undefined,
+        savedPrimary: career.clubPrimary,
+        savedSecondary: career.clubSecondary,
+      });
+      if (!career.clubPrimary || !career.clubSecondary) {
+        const updated = { ...career, clubPrimary: colors.primary, clubSecondary: colors.secondary, updatedAt: Date.now() };
+        saveCareer(updated);
+        setActiveCareer(updated);
+        const latest = listCareers();
+        setCareers(latest);
+      }
+    } catch (err) {
+      console.error("[enterCareer] resolveTheme failed:", err);
     }
     setView("dashboard");
   }, []);
