@@ -6,7 +6,8 @@ import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { buildAndSaveSquad } from "./squad";
 import { ALL_LEAGUE_IDS } from "./leagues";
-import { LEAGUE_MAP, currentSeason } from "./admin";
+import { LEAGUE_MAP } from "./admin";
+import { seasonForLeague } from "./clubs";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
@@ -371,18 +372,20 @@ router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Respo
     return res.status(400).json({ error: "Liga não suportada pelo app" });
   }
 
-  // Step 1 (sync, fast): fetch clubs from API Football and upsert into clubs table
+  // Step 1 (sync): fetch clubs from API Football using the correct season for this league,
+  // clean-replace existing league entries (removes stale/wrong IDs), then refresh squads.
   let teamIds: number[] = [];
   try {
+    const season = seasonForLeague(leagueId);
     const apiRes = await fetch(
-      `https://v3.football.api-sports.io/teams?league=${leagueId}&season=${currentSeason()}`,
+      `https://v3.football.api-sports.io/teams?league=${leagueId}&season=${season}`,
       { headers: { "x-apisports-key": apiKey }, signal: AbortSignal.timeout(12000) },
     );
     if (apiRes.ok) {
       const data = await apiRes.json() as {
         response?: Array<{ team: { id: number; name: string; logo: string; country: string } }>;
       };
-      const clubs = (data.response ?? []).map((item) => ({
+      const freshClubs = (data.response ?? []).map((item) => ({
         id: item.team.id,
         name: item.team.name,
         logoUrl: item.team.logo ?? "",
@@ -391,19 +394,28 @@ router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Respo
         country: item.team.country ?? null,
         cachedAt: Date.now(),
       }));
-      if (clubs.length > 0) {
-        await db.insert(clubsTable).values(clubs).onConflictDoUpdate({
-          target: clubsTable.id,
-          set: {
-            name: sql`excluded.name`,
-            logoUrl: sql`excluded.logo_url`,
-            league: sql`excluded.league`,
-            leagueId: sql`excluded.league_id`,
-            country: sql`excluded.country`,
-            cachedAt: sql`excluded.cached_at`,
-          },
+
+      if (freshClubs.length > 0) {
+        // Get old club IDs for this league so we can clean orphaned squad data
+        const oldRows = await db
+          .select({ id: clubsTable.id })
+          .from(clubsTable)
+          .where(eq(clubsTable.leagueId, leagueId));
+        const oldIds = oldRows.map((r) => r.id);
+
+        await db.transaction(async (tx) => {
+          // Remove orphaned squad data for old IDs that won't exist in fresh list
+          if (oldIds.length > 0) {
+            await tx.delete(squadPlayersTable).where(inArray(squadPlayersTable.teamId, oldIds));
+            await tx.delete(clubsTable).where(eq(clubsTable.leagueId, leagueId));
+          }
+          const CHUNK = 200;
+          for (let i = 0; i < freshClubs.length; i += CHUNK) {
+            await tx.insert(clubsTable).values(freshClubs.slice(i, i + CHUNK));
+          }
         });
-        teamIds = clubs.map((c) => c.id);
+
+        teamIds = freshClubs.map((c) => c.id);
       }
     }
   } catch { /* fall through to DB lookup */ }

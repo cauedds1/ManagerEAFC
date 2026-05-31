@@ -114,7 +114,7 @@ const LEAGUE_SEASON_MAP: Record<number, number> = {
   2: 2025, 3: 2025, 848: 2025,
 };
 
-function seasonForLeague(leagueId: number): number {
+export function seasonForLeague(leagueId: number): number {
   return LEAGUE_SEASON_MAP[leagueId] ?? currentSeason();
 }
 
