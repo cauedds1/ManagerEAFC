@@ -876,8 +876,14 @@ export default function App() {
 
   const [pendingInitialTab, setPendingInitialTab] = useState<"comunidade" | undefined>(undefined);
   const enterCareer = useCallback(async (career: Career, initialTab?: "comunidade") => {
+    // Cancel any in-flight exit animation — prevents opacity:0 black screen
+    if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
+    setIsExiting(false);
+
     setPendingInitialTab(initialTab);
     setActiveCareer(career);
+    // Show loading indicator immediately so the user gets feedback
+    setView("squad-loading");
     try {
       const colors = await resolveTheme({
         name: career.clubName,
@@ -1016,8 +1022,8 @@ export default function App() {
     if (view === "squad-loading") {
       return (
         <div className="h-full flex flex-col items-center justify-center gap-4">
-          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary)", borderTopColor: "transparent" }} />
-          <p className="text-white/40 text-sm">Carregando elenco...</p>
+          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #00e676)", borderTopColor: "transparent" }} />
+          <p className="text-white/60 text-sm">{activeCareer ? `Abrindo ${activeCareer.clubName}…` : "Carregando…"}</p>
         </div>
       );
     }
