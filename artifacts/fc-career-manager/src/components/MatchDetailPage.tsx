@@ -1140,7 +1140,7 @@ export function MatchDetailPage({
     .map((id) => resolvedPlayers.find((p) => p.id === id))
     .filter((p): p is SquadPlayer => !!p);
 
-  const myPoss = match.matchStats.possessionPct;
+  const myPoss = match.matchStats?.possessionPct ?? 0;
   const oppPoss = myPoss > 0 ? 100 - myPoss : 0;
 
   const goalsByPlayer: { player: SquadPlayer; goals: GoalEntry[] }[] = [];
@@ -1923,7 +1923,7 @@ export function MatchDetailPage({
           <div className="flex flex-col gap-4">
 
           {/* Match stats */}
-          {(myPoss > 0 || match.matchStats.myShots > 0 || match.matchStats.opponentShots > 0) && (
+          {(myPoss > 0 || (match.matchStats?.myShots ?? 0) > 0 || (match.matchStats?.opponentShots ?? 0) > 0) && (
             <div
               className="rounded-2xl p-4 space-y-3"
               style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}
@@ -1959,15 +1959,15 @@ export function MatchDetailPage({
                 </div>
               )}
 
-              {(match.matchStats.myShots > 0 || match.matchStats.opponentShots > 0) && (
+              {((match.matchStats?.myShots ?? 0) > 0 || (match.matchStats?.opponentShots ?? 0) > 0) && (
                 <StatRow
                   label={t.shotsStat}
-                  leftVal={match.matchStats.myShots}
-                  rightVal={match.matchStats.opponentShots}
+                  leftVal={match.matchStats?.myShots ?? 0}
+                  rightVal={match.matchStats?.opponentShots ?? 0}
                   leftHigher={
-                    match.matchStats.myShots > match.matchStats.opponentShots
+                    (match.matchStats?.myShots ?? 0) > (match.matchStats?.opponentShots ?? 0)
                       ? true
-                      : match.matchStats.myShots < match.matchStats.opponentShots
+                      : (match.matchStats?.myShots ?? 0) < (match.matchStats?.opponentShots ?? 0)
                       ? false
                       : undefined
                   }

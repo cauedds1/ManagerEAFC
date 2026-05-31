@@ -217,23 +217,23 @@ function MatchCard({
   const rightScore  = isHome ? match.opponentScore : match.myScore;
   const rightThemed = !isHome;
 
-  const myPoss   = match.matchStats.possessionPct;
+  const myPoss   = match.matchStats?.possessionPct ?? 0;
   const oppPoss  = myPoss > 0 ? 100 - myPoss : 0;
   const leftPoss  = isHome ? myPoss  : oppPoss;
   const rightPoss = isHome ? oppPoss : myPoss;
 
-  const myShots  = match.matchStats.myShots;
-  const oppShots = match.matchStats.opponentShots;
+  const myShots  = match.matchStats?.myShots ?? 0;
+  const oppShots = match.matchStats?.opponentShots ?? 0;
   const leftShots  = isHome ? myShots  : oppShots;
   const rightShots = isHome ? oppShots : myShots;
 
-  const myPassAttempts  = match.matchStats.myPassAttempts;
-  const oppPassAttempts = match.matchStats.opponentPassAttempts;
+  const myPassAttempts  = match.matchStats?.myPassAttempts ?? 0;
+  const oppPassAttempts = match.matchStats?.opponentPassAttempts ?? 0;
   const leftPassAttempts  = isHome ? myPassAttempts  : oppPassAttempts;
   const rightPassAttempts = isHome ? oppPassAttempts : myPassAttempts;
 
-  const myDuels  = match.matchStats.myDuels;
-  const oppDuels = match.matchStats.opponentDuels;
+  const myDuels  = match.matchStats?.myDuels ?? 0;
+  const oppDuels = match.matchStats?.opponentDuels ?? 0;
   const leftDuels  = isHome ? myDuels  : oppDuels;
   const rightDuels = isHome ? oppDuels : myDuels;
 
