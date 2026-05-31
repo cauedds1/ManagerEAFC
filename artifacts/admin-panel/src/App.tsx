@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 const queryClient = new QueryClient({
@@ -1840,6 +1840,9 @@ function SofifaTab() {
   const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(null);
   const [leagueRefreshConfirm, setLeagueRefreshConfirm] = useState(false);
   const [leagueRefreshError, setLeagueRefreshError] = useState<string | null>(null);
+  const [leagueDropdownOpen, setLeagueDropdownOpen] = useState(false);
+  const [leagueSearch, setLeagueSearch] = useState("");
+  const leagueDropdownRef = useRef<HTMLDivElement>(null);
 
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<{
     totalPlayers: number;
@@ -1891,6 +1894,18 @@ function SofifaTab() {
       setRefreshError(String(e));
     }
   };
+
+  useEffect(() => {
+    if (!leagueDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (leagueDropdownRef.current && !leagueDropdownRef.current.contains(e.target as Node)) {
+        setLeagueDropdownOpen(false);
+        setLeagueSearch("");
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [leagueDropdownOpen]);
 
   const handleStartLeagueRefresh = async () => {
     if (!selectedLeagueId) return;
@@ -2084,19 +2099,69 @@ function SofifaTab() {
         ) : (
           <div className="flex flex-col gap-2">
             <label className="text-white/40 text-xs font-semibold">Selecionar liga</label>
-            <select
-              value={selectedLeagueId ?? ""}
-              onChange={(e) => { setSelectedLeagueId(e.target.value ? Number(e.target.value) : null); setLeagueRefreshConfirm(false); setLeagueRefreshError(null); }}
-              className="text-white text-sm rounded-xl px-3 py-2 outline-none"
-              style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}
-            >
-              <option value="">— escolha uma liga —</option>
-              {leagues.map((l) => (
-                <option key={l.leagueId} value={l.leagueId}>
-                  {l.league} ({l.teamCount} time{l.teamCount !== 1 ? "s" : ""})
-                </option>
-              ))}
-            </select>
+            <div ref={leagueDropdownRef} className="relative">
+              {/* Trigger */}
+              <button
+                type="button"
+                onClick={() => { setLeagueDropdownOpen((v) => !v); setLeagueSearch(""); }}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm text-left transition-colors"
+                style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: selectedLeague ? "#fff" : "rgba(255,255,255,0.35)" }}
+              >
+                <span>{selectedLeague ? `${selectedLeague.league} (${selectedLeague.teamCount} time${selectedLeague.teamCount !== 1 ? "s" : ""})` : "— escolha uma liga —"}</span>
+                <span className="text-white/30 ml-2">{leagueDropdownOpen ? "▲" : "▼"}</span>
+              </button>
+
+              {/* Dropdown panel */}
+              {leagueDropdownOpen && (
+                <div
+                  className="absolute z-50 mt-1 w-full rounded-xl overflow-hidden flex flex-col"
+                  style={{ background: "#1a1d1a", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}
+                >
+                  {/* Search */}
+                  <div className="px-3 py-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="Buscar liga..."
+                      value={leagueSearch}
+                      onChange={(e) => setLeagueSearch(e.target.value)}
+                      className="w-full bg-transparent text-white text-sm outline-none placeholder:text-white/30"
+                    />
+                  </div>
+                  {/* Options */}
+                  <div className="overflow-y-auto" style={{ maxHeight: 220 }}>
+                    {leagues
+                      .filter((l) => l.league.toLowerCase().includes(leagueSearch.toLowerCase()))
+                      .map((l) => (
+                        <button
+                          key={l.leagueId}
+                          type="button"
+                          onClick={() => {
+                            setSelectedLeagueId(l.leagueId);
+                            setLeagueDropdownOpen(false);
+                            setLeagueSearch("");
+                            setLeagueRefreshConfirm(false);
+                            setLeagueRefreshError(null);
+                          }}
+                          className="w-full text-left px-3 py-2 text-sm transition-colors"
+                          style={{
+                            color: l.leagueId === selectedLeagueId ? "#00b4ff" : "rgba(255,255,255,0.8)",
+                            background: l.leagueId === selectedLeagueId ? "rgba(0,180,255,0.1)" : "transparent",
+                          }}
+                          onMouseEnter={(e) => { if (l.leagueId !== selectedLeagueId) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.06)"; }}
+                          onMouseLeave={(e) => { if (l.leagueId !== selectedLeagueId) (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                        >
+                          {l.league}
+                          <span className="text-white/30 text-xs ml-1">({l.teamCount} time{l.teamCount !== 1 ? "s" : ""})</span>
+                        </button>
+                      ))}
+                    {leagues.filter((l) => l.league.toLowerCase().includes(leagueSearch.toLowerCase())).length === 0 && (
+                      <p className="px-3 py-3 text-sm text-white/30">Nenhuma liga encontrada.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
