@@ -105,7 +105,7 @@ export function CommentsModal({ post, lang, viewerUserId, onClose }: Props) {
           />
           <button onClick={send} disabled={!text.trim() || sending}
             className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-40"
-            style={{ background: "var(--club-gradient, linear-gradient(135deg,#8b5cf6,#6366f1))" }}>
+            style={{ background: "var(--club-gradient, linear-gradient(135deg,#00e676,#00c853))" }}>
             {sending ? "…" : t.send}
           </button>
         </div>

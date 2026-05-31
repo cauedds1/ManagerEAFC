@@ -1,8 +1,8 @@
 import { ClubColors } from "./clubColors";
 
 export const SYSTEM_COLORS: ClubColors = {
-  primary: "#8B5CF6",
-  secondary: "#6366F1",
+  primary: "#00e676",
+  secondary: "#00c853",
 };
 
 let currentColors: ClubColors = SYSTEM_COLORS;

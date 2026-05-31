@@ -103,7 +103,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
           <button
             onClick={() => window.location.reload()}
             className="mt-2 px-5 py-2 rounded-xl text-sm font-bold text-white"
-            style={{ background: "rgba(139,92,246,0.25)", border: "1px solid rgba(139,92,246,0.4)" }}
+            style={{ background: "rgba(0,230,118,0.15)", border: "1px solid rgba(0,230,118,0.35)" }}
           >
             Recarregar
           </button>
@@ -205,7 +205,7 @@ async function resolveTheme(club: {
   }
 
   resetTheme();
-  return { primary: "#8B5CF6", secondary: "#6366F1" };
+  return { primary: "#00e676", secondary: "#00c853" };
 }
 
 function ClubListLoader({ progress }: { progress: LoadingProgress }) {
@@ -1080,7 +1080,7 @@ export default function App() {
       <AppErrorBoundary>
       <Suspense fallback={
         <div className="h-full flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #8B5CF6)", borderTopColor: "transparent" }} />
+          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #00e676)", borderTopColor: "transparent" }} />
         </div>
       }>
       {isImpersonating && (
@@ -1135,7 +1135,7 @@ export default function App() {
           <div className="text-center px-6 py-10 rounded-3xl max-w-xs w-full mx-4"
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
-              style={{ background: "rgba(139,92,246,0.15)", border: "1px solid rgba(139,92,246,0.3)" }}>
+              style={{ background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.25)" }}>
               <svg className="w-8 h-8 animate-spin" fill="none" viewBox="0 0 24 24"
                 style={{ color: "#a78bfa" }}>
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />

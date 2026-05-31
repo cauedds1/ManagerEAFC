@@ -86,8 +86,8 @@ export function CommunityPostCard({ post, lang, viewerUserId, compact, onOpenCom
     try { await unpublishPost(post.id); onDeleted?.(post.id); } catch (e) { window.alert((e as Error).message); }
   };
 
-  const accent = post.clubPrimary ?? "#8b5cf6";
-  const accentRgb = post.clubPrimary ? hexToRgb(post.clubPrimary) : "139,92,246";
+  const accent = post.clubPrimary ?? "#00e676";
+  const accentRgb = post.clubPrimary ? hexToRgb(post.clubPrimary) : "0,230,118";
 
   const clubLogoUrl = post.clubLogo || (post.clubId > 0 ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${post.clubId}.png`)}` : "");
   const avatarUrl = post.coachPhoto || clubLogoUrl;
