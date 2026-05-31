@@ -921,7 +921,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       )}
 
       {/* ════════════════ HERO ════════════════ */}
-      <section className="lp-hero-section" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "flex-start", overflow: "hidden", padding: isMobile ? "56px 24px 48px" : "72px 60px 48px" }}>
+      <section className="lp-hero-section" style={{ position: "relative", minHeight: isMobile ? "auto" : "100vh", display: "flex", alignItems: "flex-start", overflow: "hidden", padding: isMobile ? "56px 24px 40px" : "72px 60px 48px" }}>
         <div style={{ position: "absolute", top: "25%", right: "22%", width: 700, height: 700, background: "radial-gradient(circle, rgba(0,230,118,0.04) 0%, transparent 65%)", pointerEvents: "none" }} />
 
         <div className="lp-hero-split lp-hero-gap" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1300, margin: "0 auto", display: "flex", alignItems: "center", gap: 40 }}>
@@ -955,6 +955,23 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : "View plans"}
               </button>
             </div>
+
+            {/* ── Feature chips — mobile only ── */}
+            {isMobile && (
+              <div style={{ marginTop: 28, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, animation: "landingFadeIn 1s ease 1.1s both" }}>
+                {([
+                  { icon: "⚽", label: lang === "pt" ? "Registrar partidas" : lang === "de" ? "Spiele erfassen" : "Log matches" },
+                  { icon: "📊", label: lang === "pt" ? "Stats & histórico"  : lang === "de" ? "Stats & Verlauf"  : "Stats & history" },
+                  { icon: "🤖", label: lang === "pt" ? "Notícias por IA"    : lang === "de" ? "KI-Nachrichten"   : "AI-powered news" },
+                  { icon: "🏆", label: lang === "pt" ? "Troféus & legado"   : lang === "de" ? "Trophäen"         : "Trophies & legacy" },
+                ] as { icon: string; label: string }[]).map((chip) => (
+                  <div key={chip.label} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderRadius: 10, background: "rgba(0,230,118,0.05)", border: "1px solid rgba(0,230,118,0.12)" }}>
+                    <span style={{ fontSize: 16 }}>{chip.icon}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,0.55)", lineHeight: 1.3 }}>{chip.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="lg-mockup" style={{ width: 320, flexShrink: 0, display: "flex", justifyContent: "center" }}>
