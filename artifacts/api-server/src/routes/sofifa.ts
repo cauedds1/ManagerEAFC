@@ -6,7 +6,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { buildAndSaveSquad } from "./squad";
 import { ALL_LEAGUE_IDS } from "./leagues";
-import { LEAGUE_MAP } from "./admin";
+import { LEAGUE_MAP, currentSeason } from "./admin";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
@@ -344,8 +344,8 @@ router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => 
 });
 
 // POST /api/admin-panel/squad/refresh-league
-// Refreshes only the cached teams from the given leagueId.
-// Other leagues' cached data is untouched.
+// Seeds clubs for the given league (if missing) then refreshes all their squads.
+// Other leagues' data is never touched.
 router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Response) => {
   if (!validateAdminToken(req, res)) return;
 
@@ -355,7 +355,9 @@ router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Respo
   if (squadRefreshJob?.running) {
     return res.status(409).json({ error: "Atualização geral já em andamento" });
   }
-  if (!process.env.API_FOOTBALL_KEY) {
+
+  const apiKey = process.env.API_FOOTBALL_KEY;
+  if (!apiKey) {
     return res.status(503).json({ error: "API_FOOTBALL_KEY não configurada no servidor" });
   }
 
@@ -364,26 +366,59 @@ router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Respo
     return res.status(400).json({ error: "leagueId inválido" });
   }
 
-  const clubRows = await db
-    .select({ id: clubsTable.id, league: clubsTable.league })
-    .from(clubsTable)
-    .where(eq(clubsTable.leagueId, leagueId));
-
-  if (clubRows.length === 0) {
-    return res.status(404).json({ error: "Liga não encontrada ou sem clubes cadastrados" });
+  const leagueName = LEAGUE_MAP[leagueId];
+  if (!leagueName) {
+    return res.status(400).json({ error: "Liga não suportada pelo app" });
   }
 
-  const clubIds = clubRows.map((r) => r.id);
-  const leagueName = clubRows[0]?.league ?? "";
+  // Step 1 (sync, fast): fetch clubs from API Football and upsert into clubs table
+  let teamIds: number[] = [];
+  try {
+    const apiRes = await fetch(
+      `https://v3.football.api-sports.io/teams?league=${leagueId}&season=${currentSeason()}`,
+      { headers: { "x-apisports-key": apiKey }, signal: AbortSignal.timeout(12000) },
+    );
+    if (apiRes.ok) {
+      const data = await apiRes.json() as {
+        response?: Array<{ team: { id: number; name: string; logo: string; country: string } }>;
+      };
+      const clubs = (data.response ?? []).map((item) => ({
+        id: item.team.id,
+        name: item.team.name,
+        logoUrl: item.team.logo ?? "",
+        league: leagueName,
+        leagueId,
+        country: item.team.country ?? null,
+        cachedAt: Date.now(),
+      }));
+      if (clubs.length > 0) {
+        await db.insert(clubsTable).values(clubs).onConflictDoUpdate({
+          target: clubsTable.id,
+          set: {
+            name: sql`excluded.name`,
+            logoUrl: sql`excluded.logo_url`,
+            league: sql`excluded.league`,
+            leagueId: sql`excluded.league_id`,
+            country: sql`excluded.country`,
+            cachedAt: sql`excluded.cached_at`,
+          },
+        });
+        teamIds = clubs.map((c) => c.id);
+      }
+    }
+  } catch { /* fall through to DB lookup */ }
 
-  const cachedRows = await db
-    .selectDistinct({ teamId: squadPlayersTable.teamId })
-    .from(squadPlayersTable)
-    .where(inArray(squadPlayersTable.teamId, clubIds));
-
-  const teamIds = cachedRows.map((r) => r.teamId);
+  // Fallback: use whatever is already in the clubs table for this league
   if (teamIds.length === 0) {
-    return res.status(400).json({ error: "Nenhum elenco cacheado para esta liga." });
+    const rows = await db
+      .select({ id: clubsTable.id })
+      .from(clubsTable)
+      .where(eq(clubsTable.leagueId, leagueId));
+    teamIds = rows.map((r) => r.id);
+  }
+
+  if (teamIds.length === 0) {
+    return res.status(400).json({ error: "Não foi possível obter os times desta liga." });
   }
 
   leagueRefreshJob = {
@@ -399,6 +434,7 @@ router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Respo
 
   res.status(202).json({ queued: teamIds.length, job: leagueRefreshJob });
 
+  // Step 2 (background): refresh squads for all teams in the league
   void (async (): Promise<void> => {
     const DELAY_MS = 400;
     for (let i = 0; i < teamIds.length; i++) {

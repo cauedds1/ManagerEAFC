@@ -46,7 +46,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Retorna o season correto para ligas europeias (calendário Ago–Jun).
  *  Ex: abril/2026 → 2025; setembro/2026 → 2026 */
-function currentSeason(): number {
+export function currentSeason(): number {
   const now = new Date();
   return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
 }
