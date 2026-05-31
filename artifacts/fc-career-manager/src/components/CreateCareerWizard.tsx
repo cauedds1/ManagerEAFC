@@ -488,35 +488,50 @@ export function CreateCareerWizard({
       {/* Pre-step: Path Selection (3 paths) */}
       {prePhase === "path-select" && (
         <div className="flex-1 overflow-y-auto">
-          <div className="max-w-xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-6">
-            <div className="text-center">
-              <h2 className="text-2xl font-black text-white mb-2">{t.careerTypeTitle}</h2>
+          <div className="max-w-lg mx-auto px-4 sm:px-6 py-10 flex flex-col gap-5">
+
+            {/* Header */}
+            <div className="text-center mb-2">
+              <p className="text-[10px] font-bold tracking-widest uppercase mb-2" style={{ color: "#00e676" }}>
+                FC CAREER HUB
+              </p>
+              <h2 className="text-2xl font-black text-white mb-1.5">{t.careerTypeTitle}</h2>
               <p className="text-white/40 text-sm">{t.careerTypeSubtitle}</p>
             </div>
 
+            {/* New Career */}
             <button
               onClick={() => { isOngoing.current = false; setChosenPath(null); setPrePhase(null); }}
-              className="flex flex-col gap-2 p-5 rounded-2xl text-left transition-all hover:scale-[1.01] active:scale-[0.99]"
-              style={{ background: "rgba(var(--club-primary-rgb),0.08)", border: "1.5px solid rgba(var(--club-primary-rgb),0.2)" }}
+              className="flex flex-col gap-2.5 p-5 rounded-xl text-left transition-all duration-200 group"
+              style={{ background: "rgba(0,230,118,0.07)", border: "1.5px solid rgba(0,230,118,0.22)" }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "rgba(0,230,118,0.11)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(0,230,118,0.38)"; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "rgba(0,230,118,0.07)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(0,230,118,0.22)"; }}
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style={{ background: "rgba(var(--club-primary-rgb),0.15)" }}>✨</div>
-                <span className="text-white font-bold text-base">{t.careerTypeNew}</span>
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0" style={{ background: "rgba(0,230,118,0.12)", border: "1px solid rgba(0,230,118,0.2)" }}>✨</div>
+                <div>
+                  <span className="text-white font-bold text-base block leading-tight">{t.careerTypeNew}</span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "#00e676" }}>
+                    {lang === "pt" ? "Começa do zero" : lang === "de" ? "Von vorne" : "Start fresh"}
+                  </span>
+                </div>
               </div>
               <p className="text-white/45 text-sm leading-relaxed">{t.careerTypeNewDesc}</p>
             </button>
 
+            {/* Divider */}
             <div className="flex items-center gap-3">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest">{t.careerTypeOngoing}</span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
+              <span className="text-white/25 text-[10px] font-bold uppercase tracking-widest">{t.careerTypeOngoing}</span>
+              <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
             </div>
 
-            <div className="flex flex-col gap-3">
+            {/* Ongoing paths */}
+            <div className="flex flex-col gap-2.5">
               {([
-                { key: "detailed", title: t.pathDetailed, desc: t.pathDetailedDesc, icon: "📊", primary: true },
-                { key: "quick", title: t.pathQuick, desc: t.pathQuickDesc, icon: "⚡", primary: false },
-                { key: "manual", title: t.pathManual, desc: t.pathManualDesc, icon: "🎛️", primary: false },
+                { key: "detailed", title: t.pathDetailed, desc: t.pathDetailedDesc, icon: "📊", accent: true },
+                { key: "quick",    title: t.pathQuick,    desc: t.pathQuickDesc,    icon: "⚡", accent: false },
+                { key: "manual",   title: t.pathManual,   desc: t.pathManualDesc,   icon: "🎛️", accent: false },
               ] as const).map((p) => (
                 <button
                   key={p.key}
@@ -531,20 +546,35 @@ export function CreateCareerWizard({
                       setPrePhase("ongoing-input");
                     }
                   }}
-                  className="flex flex-col gap-2 p-4 rounded-2xl text-left transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  className="flex items-center gap-3.5 p-4 rounded-xl text-left transition-all duration-200"
                   style={{
-                    background: p.primary ? "rgba(var(--club-primary-rgb),0.06)" : "rgba(255,255,255,0.04)",
-                    border: p.primary ? "1.5px solid rgba(var(--club-primary-rgb),0.18)" : "1.5px solid rgba(255,255,255,0.08)",
+                    background: p.accent ? "rgba(0,230,118,0.05)" : "rgba(255,255,255,0.03)",
+                    border: p.accent ? "1px solid rgba(0,230,118,0.16)" : "1px solid rgba(255,255,255,0.07)",
+                  }}
+                  onMouseEnter={e => {
+                    (e.currentTarget as HTMLElement).style.background = p.accent ? "rgba(0,230,118,0.09)" : "rgba(255,255,255,0.06)";
+                    (e.currentTarget as HTMLElement).style.borderColor = p.accent ? "rgba(0,230,118,0.28)" : "rgba(255,255,255,0.12)";
+                  }}
+                  onMouseLeave={e => {
+                    (e.currentTarget as HTMLElement).style.background = p.accent ? "rgba(0,230,118,0.05)" : "rgba(255,255,255,0.03)";
+                    (e.currentTarget as HTMLElement).style.borderColor = p.accent ? "rgba(0,230,118,0.16)" : "rgba(255,255,255,0.07)";
                   }}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg" style={{ background: "rgba(255,255,255,0.06)" }}>{p.icon}</div>
-                    <span className="text-white font-bold text-sm">{p.title}</span>
+                  <div className="w-9 h-9 rounded-lg flex items-center justify-center text-lg flex-shrink-0"
+                    style={{ background: p.accent ? "rgba(0,230,118,0.1)" : "rgba(255,255,255,0.05)", border: p.accent ? "1px solid rgba(0,230,118,0.18)" : "1px solid rgba(255,255,255,0.07)" }}>
+                    {p.icon}
                   </div>
-                  <p className="text-white/45 text-xs leading-relaxed">{p.desc}</p>
+                  <div className="flex-1 min-w-0">
+                    <span className="text-white font-bold text-sm block">{p.title}</span>
+                    <p className="text-white/40 text-xs leading-relaxed mt-0.5">{p.desc}</p>
+                  </div>
+                  <svg className="w-4 h-4 text-white/20 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
                 </button>
               ))}
             </div>
+
           </div>
         </div>
       )}
