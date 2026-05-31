@@ -1907,6 +1907,17 @@ function SofifaTab() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [leagueDropdownOpen]);
 
+  // When a league refresh finishes, clear the main app's club list cache from localStorage
+  // so the next load fetches fresh club data (logos + IDs) from the DB instead of stale cache.
+  const prevLeagueFinishedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const finishedAt = leagueJob?.finishedAt ?? null;
+    if (finishedAt && finishedAt !== prevLeagueFinishedAt.current) {
+      prevLeagueFinishedAt.current = finishedAt;
+      try { localStorage.removeItem("fc-career-manager-clubs-v5"); } catch {}
+    }
+  }, [leagueJob?.finishedAt]);
+
   const handleStartLeagueRefresh = async () => {
     if (!selectedLeagueId) return;
     setLeagueRefreshConfirm(false);
