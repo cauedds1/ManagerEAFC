@@ -198,7 +198,7 @@
 
 .glass-hover:hover {
   background: var(--surface-hover, rgba(255,255,255,0.12));
-  border-color: rgba(var(--club-primary-rgb, 139,92,246), 0.25);
+  border-color: rgba(var(--club-primary-rgb, 0,230,118), 0.25);
 }
 
 .animate-slide-up { animation: slide-up 0.35s ease both; }

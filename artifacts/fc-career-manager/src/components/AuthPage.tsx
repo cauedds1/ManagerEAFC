@@ -60,7 +60,7 @@ function AiNewsCard({ stories, generatedLabel }: { stories: NewsStory[]; generat
 
   return (
     <div
-      style={{ borderRadius: 20, overflow: "hidden", background: "rgba(10,10,20,0.85)", border: "1px solid rgba(124,92,252,0.2)", boxShadow: "0 32px 80px rgba(0,0,0,0.7), 0 0 40px rgba(124,92,252,0.08)", backdropFilter: "blur(12px)" }}
+      style={{ borderRadius: 20, overflow: "hidden", background: "rgba(10,10,20,0.85)", border: "1px solid rgba(0,230,118,0.2)", boxShadow: "0 32px 80px rgba(0,0,0,0.7), 0 0 40px rgba(0,230,118,0.08)", backdropFilter: "blur(12px)" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -69,10 +69,10 @@ function AiNewsCard({ stories, generatedLabel }: { stories: NewsStory[]; generat
           <span style={{ fontFamily: "Bebas Neue, sans-serif", fontSize: 16, letterSpacing: "0.18em", color: "#f0f0ff" }}>FC PRESS</span>
           <span style={{ width: 1, height: 14, background: "rgba(255,255,255,0.12)", display: "inline-block" }} />
           <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <svg viewBox="0 0 16 16" fill="#7c5cfc" style={{ width: 11, height: 11 }}>
+            <svg viewBox="0 0 16 16" fill="#00e676" style={{ width: 11, height: 11 }}>
               <path d="M8 0l1.6 4.8H14l-3.6 2.6 1.4 4.6L8 9.4l-3.8 2.6 1.4-4.6L2 4.8h4.4z" />
             </svg>
-            <span style={{ fontSize: 10, color: "#7c5cfc", fontWeight: 700, letterSpacing: "0.1em" }}>AI</span>
+            <span style={{ fontSize: 10, color: "#00e676", fontWeight: 700, letterSpacing: "0.1em" }}>AI</span>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, background: "rgba(0,229,160,0.08)", border: "1px solid rgba(0,229,160,0.2)", borderRadius: 100, padding: "4px 10px" }}>
@@ -104,7 +104,7 @@ function AiNewsCard({ stories, generatedLabel }: { stories: NewsStory[]; generat
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <img src="/logo.png" alt="" style={{ width: 20, height: 20, objectFit: "contain", opacity: 0.6, flexShrink: 0 }} />
           <span style={{ color: "#444466", fontSize: 12 }}>
-            <span style={{ color: "#7c5cfc" }}>FC Career Manager</span> · {story.timeAgo}
+            <span style={{ color: "#00e676" }}>FC Career Manager</span> · {story.timeAgo}
           </span>
         </div>
         <div style={{ display: "flex", gap: 5 }}>
@@ -175,8 +175,8 @@ function PlanDetailPanel({ selectedPlan, planCards, planDetailData, notIncludedL
   return (
     <div className="auth-content-enter" style={{ width: "100%", maxWidth: 400, display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4 }}>
-        <img src="/logo.png" alt="FC Career Manager" style={{ width: 36, height: 36, objectFit: "contain", filter: "drop-shadow(0 2px 12px rgba(124,92,252,0.4))" }} />
-        <p style={{ color: "#7c5cfc", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", margin: 0 }}>FC Career Manager</p>
+        <img src="/logo.png" alt="FC Career Manager" style={{ width: 36, height: 36, objectFit: "contain", filter: "drop-shadow(0 2px 12px rgba(0,230,118,0.4))" }} />
+        <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", margin: 0 }}>FC Career Manager</p>
       </div>
 
       <div style={{ background: `rgba(${card.accentRgb},0.06)`, border: `1px solid rgba(${card.accentRgb},0.22)`, borderRadius: 20, padding: "24px 24px 20px", boxShadow: `0 8px 32px rgba(${card.accentRgb},0.07)` }}>
@@ -307,7 +307,7 @@ function AuthInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
     <input
       {...props}
       style={{ ...INPUT_STYLE, ...props.style }}
-      onFocus={e => { e.currentTarget.style.borderColor = "rgba(245,158,11,0.55)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(124,92,252,0.12), 0 0 0 1px rgba(245,158,11,0.18)"; props.onFocus?.(e); }}
+      onFocus={e => { e.currentTarget.style.borderColor = "rgba(245,158,11,0.55)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(0,230,118,0.12), 0 0 0 1px rgba(245,158,11,0.18)"; props.onFocus?.(e); }}
       onBlur={e => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; e.currentTarget.style.boxShadow = "none"; props.onBlur?.(e); }}
     />
   );
@@ -329,7 +329,7 @@ function FieldLines() {
         <circle cx="600" cy="155" r="45" />
         <circle cx="600" cy="545" r="45" />
       </svg>
-      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 80% 80% at 70% 50%, rgba(124,92,252,0.08) 0%, transparent 65%)" }} />
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 80% 80% at 70% 50%, rgba(0,230,118,0.08) 0%, transparent 65%)" }} />
     </div>
   );
 }
@@ -563,7 +563,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
 
   const FormHeader = ({ title, subtitle, compact }: { title: string; subtitle: string; compact?: boolean }) => (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: compact ? 14 : 32, textAlign: "center" }}>
-      <img src="/logo.png" alt="FC Career Manager" style={{ width: compact ? 44 : 60, height: compact ? 44 : 60, objectFit: "contain", marginBottom: compact ? 10 : 16, filter: "drop-shadow(0 0 16px rgba(124,92,252,0.35))" }} />
+      <img src="/logo.png" alt="FC Career Manager" style={{ width: compact ? 44 : 60, height: compact ? 44 : 60, objectFit: "contain", marginBottom: compact ? 10 : 16, filter: "drop-shadow(0 0 16px rgba(0,230,118,0.35))" }} />
       <h1 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: compact ? 19 : 22, margin: 0, fontFamily: "DM Sans, sans-serif" }}>{title}</h1>
       <p style={{ color: "#555577", fontSize: compact ? 13 : 14, margin: "5px 0 0", fontFamily: "DM Sans, sans-serif" }}>{subtitle}</p>
     </div>
@@ -578,9 +578,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
   const PrimaryBtn = ({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) => (
     <button
       onClick={onClick} disabled={disabled}
-      style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1, boxShadow: "0 4px 20px rgba(124,92,252,0.35)", transition: "all 0.2s", fontFamily: "DM Sans, sans-serif" }}
-      onMouseEnter={e => { if (!disabled) { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 32px rgba(124,92,252,0.6)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; } }}
-      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 20px rgba(124,92,252,0.35)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
+      style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#0b0d0b", background: "linear-gradient(135deg,#00e676,#00c853)", border: "none", cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.6 : 1, boxShadow: "0 4px 20px rgba(0,230,118,0.35)", transition: "all 0.2s", fontFamily: "DM Sans, sans-serif" }}
+      onMouseEnter={e => { if (!disabled) { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 32px rgba(0,230,118,0.6)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; } }}
+      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 20px rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
       {children}
     </button>
   );
@@ -592,14 +592,14 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
         <FieldLines />
         <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 400, padding: "0 24px" }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 28, textAlign: "center" }}>
-            <div style={{ width: 68, height: 68, borderRadius: "50%", background: "rgba(124,92,252,0.1)", border: "2px solid rgba(124,92,252,0.3)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#7c5cfc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <div style={{ width: 68, height: 68, borderRadius: "50%", background: "rgba(0,230,118,0.1)", border: "2px solid rgba(0,230,118,0.3)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20 }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#00e676" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" />
               </svg>
             </div>
             <h1 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 22, margin: "0 0 8px" }}>{t.emailSentTitle}</h1>
             <p style={{ color: "#555577", fontSize: 14, margin: "0 0 4px" }}>{t.emailSentSub}</p>
-            <p style={{ color: "#7c5cfc", fontWeight: 700, fontSize: 14, margin: "0 0 6px", wordBreak: "break-all" }}>{verifyEmailTarget}</p>
+            <p style={{ color: "#00e676", fontWeight: 700, fontSize: 14, margin: "0 0 6px", wordBreak: "break-all" }}>{verifyEmailTarget}</p>
             <p style={{ color: "#444466", fontSize: 12, margin: 0 }}>{t.emailSentNote}</p>
           </div>
 
@@ -628,7 +628,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               <span style={{ color: "#34d399" }}>{t.resendDone}</span>
             ) : (
               <button onClick={() => { handleResendVerification(verifyEmailTarget); }} disabled={resendLoading}
-                style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: resendLoading ? 0.6 : 1 }}>
+                style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: resendLoading ? 0.6 : 1 }}>
                 {resendLoading ? t.loading : t.resendVerification}
               </button>
             )}
@@ -650,8 +650,8 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
       <div style={{ position: "relative", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#09090f", fontFamily: "DM Sans, sans-serif", overflow: "hidden" }}>
         <FieldLines />
         <div style={{ position: "relative", zIndex: 1, textAlign: "center" }}>
-          <img src="/logo.png" alt="FC Career Manager" style={{ width: 64, height: 64, objectFit: "contain", marginBottom: 24, filter: "drop-shadow(0 0 20px rgba(124,92,252,0.5))" }} />
-          <div style={{ width: 40, height: 40, borderRadius: "50%", border: "3px solid rgba(124,92,252,0.2)", borderTopColor: "#7c5cfc", animation: "spin 0.8s linear infinite", margin: "0 auto 20px" }} />
+          <img src="/logo.png" alt="FC Career Manager" style={{ width: 64, height: 64, objectFit: "contain", marginBottom: 24, filter: "drop-shadow(0 0 20px rgba(0,230,118,0.5))" }} />
+          <div style={{ width: 40, height: 40, borderRadius: "50%", border: "3px solid rgba(0,230,118,0.2)", borderTopColor: "#00e676", animation: "spin 0.8s linear infinite", margin: "0 auto 20px" }} />
           <h2 style={{ color: "#f0f0ff", fontWeight: 700, fontSize: 18, margin: "0 0 8px" }}>{t.redirectingTitle}</h2>
           <p style={{ color: "#555577", fontSize: 14, margin: 0 }}>{t.redirectingSub}</p>
         </div>
@@ -704,7 +704,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
                 <div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                     <label style={{ color: "#555577", fontSize: 12, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>{t.labelPassword}</label>
-                    <button onClick={() => { setMode("forgot"); setError(""); setForgotStep("form"); }} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: 0, opacity: 0.8 }}
+                    <button onClick={() => { setMode("forgot"); setError(""); setForgotStep("form"); }} style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontSize: 11, fontWeight: 600, padding: 0, opacity: 0.8 }}
                       onMouseEnter={e => (e.currentTarget.style.opacity = "1")} onMouseLeave={e => (e.currentTarget.style.opacity = "0.8")}>
                       {t.forgotPasswordLink}
                     </button>
@@ -720,9 +720,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               </div>
               <p style={{ textAlign: "center", color: "#444466", fontSize: 13, marginTop: 20 }}>
                 {t.loginNewHere}{" "}
-                <button onClick={switchMode} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0, transition: "color 0.2s" }}
+                <button onClick={switchMode} style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0, transition: "color 0.2s" }}
                   onMouseEnter={e => (e.currentTarget.style.color = "#a78bfa")}
-                  onMouseLeave={e => (e.currentTarget.style.color = "#7c5cfc")}>
+                  onMouseLeave={e => (e.currentTarget.style.color = "#00e676")}>
                   {t.loginCreateAccount}
                 </button>
               </p>
@@ -756,12 +756,12 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               {forgotStep === "code" && (
                 <>
                   <div style={{ textAlign: "center", marginBottom: 24 }}>
-                    <div style={{ width: 64, height: 64, borderRadius: "50%", background: "rgba(124,92,252,0.1)", border: "2px solid rgba(124,92,252,0.25)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
-                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7c5cfc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
+                    <div style={{ width: 64, height: 64, borderRadius: "50%", background: "rgba(0,230,118,0.1)", border: "2px solid rgba(0,230,118,0.25)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+                      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00e676" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>
                     </div>
                     <h2 style={{ color: "#f0f0ff", fontWeight: 800, fontSize: 20, margin: "0 0 6px" }}>{t.forgotDoneTitle}</h2>
                     <p style={{ color: "#555577", fontSize: 13, margin: "0 0 2px" }}>{t.forgotDoneSub}</p>
-                    <p style={{ color: "#7c5cfc", fontWeight: 700, fontSize: 13, margin: "0 0 4px", wordBreak: "break-all" }}>{email}</p>
+                    <p style={{ color: "#00e676", fontWeight: 700, fontSize: 13, margin: "0 0 4px", wordBreak: "break-all" }}>{email}</p>
                     <p style={{ color: "#444466", fontSize: 12, margin: 0 }}>{t.forgotDoneNote}</p>
                   </div>
                   <div style={{ marginBottom: 4 }}>
@@ -787,7 +787,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
                       <span style={{ color: "#34d399" }}>{t.resendDone}</span>
                     ) : (
                       <button onClick={() => { handleForgotSubmit(); setResendDone(false); }} disabled={resendLoading}
-                        style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: resendLoading ? 0.6 : 1 }}>
+                        style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, opacity: resendLoading ? 0.6 : 1 }}>
                         {resendLoading ? t.loading : t.resendVerification}
                       </button>
                     )}
@@ -871,7 +871,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               </PrimaryBtn>
               <p style={{ textAlign: "center", color: "#444466", fontSize: 13, marginTop: 16 }}>
                 {t.planHasAccount}{" "}
-                <button onClick={switchMode} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0 }}>{t.planLogin}</button>
+                <button onClick={switchMode} style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0 }}>{t.planLogin}</button>
               </p>
             </div>
           )}
@@ -914,7 +914,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
               </div>
               <p style={{ textAlign: "center", color: "#444466", fontSize: 13, marginTop: 20 }}>
                 {t.signupHasAccount}{" "}
-                <button onClick={switchMode} style={{ color: "#7c5cfc", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0 }}>{t.signupLogin}</button>
+                <button onClick={switchMode} style={{ color: "#00e676", background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 13, padding: 0 }}>{t.signupLogin}</button>
               </p>
             </div>
           )}
@@ -924,7 +924,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
 
       {/* ════ RIGHT: SHOWCASE COLUMN ════ */}
       <div className="auth-showcase" style={{ flex: 1, position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "56px 64px", animation: "authShowcaseEnter 0.55s cubic-bezier(0.25,0.46,0.45,0.94) 0.1s both" }}>
-        <div style={{ background: "radial-gradient(ellipse 600px 500px at 50% 50%, rgba(124,92,252,0.09) 0%, transparent 65%)", position: "absolute", inset: 0, pointerEvents: "none" }} />
+        <div style={{ background: "radial-gradient(ellipse 600px 500px at 50% 50%, rgba(0,230,118,0.09) 0%, transparent 65%)", position: "absolute", inset: 0, pointerEvents: "none" }} />
 
         <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 420 }}>
           {!isLogin && signupStep === "plan" ? (
@@ -934,8 +934,8 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
           ) : (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 32 }}>
-                <img src="/logo.png" alt="FC Career Manager" style={{ width: 48, height: 48, objectFit: "contain", filter: "drop-shadow(0 2px 12px rgba(124,92,252,0.4))" }} />
-                <p style={{ color: "#7c5cfc", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", margin: 0 }}>FC Career Manager</p>
+                <img src="/logo.png" alt="FC Career Manager" style={{ width: 48, height: 48, objectFit: "contain", filter: "drop-shadow(0 2px 12px rgba(0,230,118,0.4))" }} />
+                <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", margin: 0 }}>FC Career Manager</p>
               </div>
               <AiNewsCard stories={newsStories} generatedLabel={t.generatedNowLabel} />
             </>
