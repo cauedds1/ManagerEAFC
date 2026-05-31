@@ -133,14 +133,14 @@ function PlanBadge({ plan, label, upgradeLabel, onUpgrade }: { plan: Plan; label
   const badgeBg = isUltra
     ? "rgba(245,158,11,0.08)"
     : isPro
-    ? "rgba(124,92,252,0.08)"
+    ? "rgba(0,230,118,0.08)"
     : "rgba(255,255,255,0.04)";
   const badgeBorder = isUltra
     ? "1px solid rgba(245,158,11,0.22)"
     : isPro
-    ? "1px solid rgba(124,92,252,0.22)"
+    ? "1px solid rgba(0,230,118,0.22)"
     : "1px solid rgba(255,255,255,0.07)";
-  const planColor = isUltra ? "#f59e0b" : isPro ? "#a78bfa" : "rgba(255,255,255,0.35)";
+  const planColor = isUltra ? "#f59e0b" : isPro ? "#00e676" : "rgba(255,255,255,0.35)";
   const planIcon = isUltra ? (
     <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
       <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.286 3.957a1 1 0 00.95.69h4.162c.969 0 1.371 1.24.588 1.81l-3.37 2.448a1 1 0 00-.364 1.118l1.287 3.957c.3.921-.755 1.688-1.54 1.118L10 15.347l-3.95 2.878c-.784.57-1.838-.197-1.539-1.118l1.287-3.957a1 1 0 00-.364-1.118L2.063 9.384c-.783-.57-.38-1.81.588-1.81h4.162a1 1 0 00.95-.69L9.05 2.927z" />
@@ -404,22 +404,22 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de"; o
 
   return (
     <div className="rounded-2xl p-5 sm:p-6 mt-4 sm:mt-6 flex flex-col gap-4"
-      style={{ background: "linear-gradient(180deg, rgba(124,92,252,0.06), rgba(255,255,255,0.02))", border: "1px solid rgba(124,92,252,0.18)" }}>
+      style={{ background: "linear-gradient(180deg, rgba(0,230,118,0.05), rgba(255,255,255,0.02))", border: "1px solid rgba(0,230,118,0.14)" }}>
 
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#7c5cfc", boxShadow: "0 0 12px #7c5cfc" }} />
-            <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "#a78bfa" }}>{t.live}</span>
+            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#00e676", boxShadow: "0 0 10px #00e676" }} />
+            <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "#00e676" }}>{t.live}</span>
           </div>
           <h3 className="text-white font-black text-lg sm:text-xl leading-tight">{t.title}</h3>
           <p className="text-white/45 text-xs sm:text-sm mt-0.5">{t.sub}</p>
         </div>
         <button onClick={onAccess}
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-white text-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] flex-shrink-0"
-          style={{ background: "linear-gradient(135deg,#8b5cf6,#6366f1)", boxShadow: "0 4px 18px rgba(124,92,252,0.35)" }}>
-          {t.access}
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          style={{ background: "#00e676", color: "#0b0d0b", boxShadow: "0 4px 18px rgba(0,230,118,0.3)" }}>
+          <span style={{ color: "#0b0d0b" }}>{t.access}</span>
+          <svg className="w-4 h-4" style={{ color: "#0b0d0b" }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
         </button>
@@ -432,7 +432,7 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de"; o
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {posts.slice(0, 6).map((p) => {
-            const accent = p.clubPrimary ?? "#7c5cfc";
+            const accent = p.clubPrimary ?? "#00e676";
             const clubLogoUrl = p.clubLogo || (p.clubId > 0 ? `/api/proxy/image?url=${encodeURIComponent(`https://media.api-sports.io/football/teams/${p.clubId}.png`)}` : "");
             const avatarUrl = p.coachPhoto || clubLogoUrl;
             const isCoachPhoto = !!p.coachPhoto;
