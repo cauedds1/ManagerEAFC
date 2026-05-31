@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { db, sofifaPlayersTable, sofifaPlayerMapTable, squadPlayersTable } from "@workspace/db";
+import { db, sofifaPlayersTable, sofifaPlayerMapTable, squadPlayersTable, clubsTable } from "@workspace/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
@@ -231,8 +231,11 @@ interface SquadRefreshJob {
   failed: number;
   startedAt: number;
   finishedAt: number | null;
+  leagueId?: number;
+  leagueName?: string;
 }
 let squadRefreshJob: SquadRefreshJob | null = null;
+let leagueRefreshJob: SquadRefreshJob | null = null;
 
 // POST /api/admin-panel/squad/refresh-all
 // Starts a background job that force-refreshes every cached team from API Football.
@@ -302,8 +305,104 @@ router.get("/admin-panel/squad/refresh-status", async (req: Request, res: Respon
 
   return res.json({
     job: squadRefreshJob,
+    leagueJob: leagueRefreshJob,
     cachedTeams: countRow?.count ?? 0,
   });
+});
+
+// GET /api/admin-panel/squad/leagues
+// Returns leagues that have at least one team cached in squad_players.
+router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+
+  const leagues = await db
+    .select({
+      leagueId: clubsTable.leagueId,
+      league: clubsTable.league,
+      teamCount: sql<number>`count(distinct ${clubsTable.id})::int`,
+    })
+    .from(clubsTable)
+    .innerJoin(squadPlayersTable, eq(clubsTable.id, squadPlayersTable.teamId))
+    .groupBy(clubsTable.leagueId, clubsTable.league)
+    .orderBy(clubsTable.league);
+
+  return res.json({ leagues });
+});
+
+// POST /api/admin-panel/squad/refresh-league
+// Refreshes only the cached teams from the given leagueId.
+// Other leagues' cached data is untouched.
+router.post("/admin-panel/squad/refresh-league", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+
+  if (leagueRefreshJob?.running) {
+    return res.status(409).json({ error: "Atualização de liga já em andamento", job: leagueRefreshJob });
+  }
+  if (squadRefreshJob?.running) {
+    return res.status(409).json({ error: "Atualização geral já em andamento" });
+  }
+  if (!process.env.API_FOOTBALL_KEY) {
+    return res.status(503).json({ error: "API_FOOTBALL_KEY não configurada no servidor" });
+  }
+
+  const { leagueId } = req.body as { leagueId?: unknown };
+  if (typeof leagueId !== "number" || leagueId <= 0) {
+    return res.status(400).json({ error: "leagueId inválido" });
+  }
+
+  const clubRows = await db
+    .select({ id: clubsTable.id, league: clubsTable.league })
+    .from(clubsTable)
+    .where(eq(clubsTable.leagueId, leagueId));
+
+  if (clubRows.length === 0) {
+    return res.status(404).json({ error: "Liga não encontrada ou sem clubes cadastrados" });
+  }
+
+  const clubIds = clubRows.map((r) => r.id);
+  const leagueName = clubRows[0]?.league ?? "";
+
+  const cachedRows = await db
+    .selectDistinct({ teamId: squadPlayersTable.teamId })
+    .from(squadPlayersTable)
+    .where(inArray(squadPlayersTable.teamId, clubIds));
+
+  const teamIds = cachedRows.map((r) => r.teamId);
+  if (teamIds.length === 0) {
+    return res.status(400).json({ error: "Nenhum elenco cacheado para esta liga." });
+  }
+
+  leagueRefreshJob = {
+    running: true,
+    total: teamIds.length,
+    done: 0,
+    failed: 0,
+    startedAt: Date.now(),
+    finishedAt: null,
+    leagueId,
+    leagueName,
+  };
+
+  res.status(202).json({ queued: teamIds.length, job: leagueRefreshJob });
+
+  void (async (): Promise<void> => {
+    const DELAY_MS = 400;
+    for (let i = 0; i < teamIds.length; i++) {
+      const teamId = teamIds[i]!;
+      try {
+        await buildAndSaveSquad(teamId);
+        leagueRefreshJob!.done++;
+      } catch {
+        leagueRefreshJob!.failed++;
+      }
+      if (i < teamIds.length - 1) {
+        await new Promise<void>((resolve) => setTimeout(resolve, DELAY_MS));
+      }
+    }
+    leagueRefreshJob!.running = false;
+    leagueRefreshJob!.finishedAt = Date.now();
+  })();
+  return;
 });
 
 // ─── Admin: clear all SoFIFA data ────────────────────────────────────────────

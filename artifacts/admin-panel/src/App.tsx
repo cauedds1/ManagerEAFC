@@ -1818,6 +1818,14 @@ interface SquadRefreshJob {
   failed: number;
   startedAt: number;
   finishedAt: number | null;
+  leagueId?: number;
+  leagueName?: string;
+}
+
+interface LeagueOption {
+  leagueId: number;
+  league: string;
+  teamCount: number;
 }
 
 function SofifaTab() {
@@ -1829,6 +1837,9 @@ function SofifaTab() {
   const [clearConfirm, setClearConfirm] = useState<null | "maps" | "all">(null);
   const [refreshConfirm, setRefreshConfirm] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [selectedLeagueId, setSelectedLeagueId] = useState<number | null>(null);
+  const [leagueRefreshConfirm, setLeagueRefreshConfirm] = useState(false);
+  const [leagueRefreshError, setLeagueRefreshError] = useState<string | null>(null);
 
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<{
     totalPlayers: number;
@@ -1838,21 +1849,29 @@ function SofifaTab() {
     queryFn: () => apiFetch("/admin-panel/sofifa/stats"),
   });
 
-  // Squad refresh status — polls every 3s while job is running
+  // Squad refresh status — polls every 3s while any job is running
   const { data: refreshStatus, refetch: refetchRefreshStatus } = useQuery<{
     job: SquadRefreshJob | null;
+    leagueJob: SquadRefreshJob | null;
     cachedTeams: number;
   }>({
     queryKey: ["squad-refresh-status"],
     queryFn: () => apiFetch("/admin-panel/squad/refresh-status"),
     refetchInterval: (query) => {
-      const job = (query.state.data as { job: SquadRefreshJob | null } | undefined)?.job;
-      return job?.running ? 3000 : false;
+      const d = query.state.data as { job: SquadRefreshJob | null; leagueJob: SquadRefreshJob | null } | undefined;
+      return (d?.job?.running || d?.leagueJob?.running) ? 3000 : false;
     },
   });
 
   const refreshJob = refreshStatus?.job ?? null;
   const isRefreshing = refreshJob?.running ?? false;
+  const leagueJob = refreshStatus?.leagueJob ?? null;
+  const isLeagueRefreshing = leagueJob?.running ?? false;
+
+  const { data: leaguesData } = useQuery<{ leagues: LeagueOption[] }>({
+    queryKey: ["squad-leagues"],
+    queryFn: () => apiFetch("/admin-panel/squad/leagues"),
+  });
 
   const handleStartRefresh = async () => {
     setRefreshConfirm(false);
@@ -1870,6 +1889,27 @@ function SofifaTab() {
       refetchRefreshStatus();
     } catch (e) {
       setRefreshError(String(e));
+    }
+  };
+
+  const handleStartLeagueRefresh = async () => {
+    if (!selectedLeagueId) return;
+    setLeagueRefreshConfirm(false);
+    setLeagueRefreshError(null);
+    try {
+      const res = await fetch("/api/admin-panel/squad/refresh-league", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token ?? ""}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ leagueId: selectedLeagueId }),
+      });
+      const body = await res.json() as { error?: string; job?: SquadRefreshJob };
+      if (!res.ok) {
+        setLeagueRefreshError(body.error ?? "Erro ao iniciar atualização");
+        return;
+      }
+      refetchRefreshStatus();
+    } catch (e) {
+      setLeagueRefreshError(String(e));
     }
   };
 
@@ -1914,6 +1954,17 @@ function SofifaTab() {
   const refreshDuration = refreshJob?.finishedAt && refreshJob?.startedAt
     ? Math.round((refreshJob.finishedAt - refreshJob.startedAt) / 1000)
     : null;
+
+  const leaguePct = leagueJob && leagueJob.total > 0
+    ? Math.round(((leagueJob.done + leagueJob.failed) / leagueJob.total) * 100)
+    : 0;
+
+  const leagueDuration = leagueJob?.finishedAt && leagueJob?.startedAt
+    ? Math.round((leagueJob.finishedAt - leagueJob.startedAt) / 1000)
+    : null;
+
+  const leagues = leaguesData?.leagues ?? [];
+  const selectedLeague = leagues.find((l) => l.leagueId === selectedLeagueId) ?? null;
 
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
@@ -2013,6 +2064,121 @@ function SofifaTab() {
           >
             {isRefreshing ? "⏳ Atualizando…" : "⚽ Atualizar Elencos"}
           </button>
+        )}
+      </div>
+
+      {/* ── ATUALIZAR LIGA ────────────────────────────────────────────────── */}
+      <div className="flex flex-col gap-4 p-5 rounded-xl" style={{ background: "rgba(0,180,255,0.04)", border: "1px solid rgba(0,180,255,0.18)" }}>
+        <div>
+          <h2 className="text-white font-bold text-base flex items-center gap-2">
+            <span>🏆</span> Atualizar Liga
+          </h2>
+          <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">
+            Atualiza apenas os elencos dos times de uma liga específica. Os times de outras ligas já cacheados <strong className="text-white/60">não são tocados</strong>.
+          </p>
+        </div>
+
+        {/* League selector */}
+        {leagues.length === 0 ? (
+          <p className="text-white/30 text-xs">Nenhuma liga com elencos cacheados encontrada.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label className="text-white/40 text-xs font-semibold">Selecionar liga</label>
+            <select
+              value={selectedLeagueId ?? ""}
+              onChange={(e) => { setSelectedLeagueId(e.target.value ? Number(e.target.value) : null); setLeagueRefreshConfirm(false); setLeagueRefreshError(null); }}
+              className="text-white text-sm rounded-xl px-3 py-2 outline-none"
+              style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}
+            >
+              <option value="">— escolha uma liga —</option>
+              {leagues.map((l) => (
+                <option key={l.leagueId} value={l.leagueId}>
+                  {l.league} ({l.teamCount} time{l.teamCount !== 1 ? "s" : ""})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Progress bar when running */}
+        {isLeagueRefreshing && leagueJob && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-sky-400/80 font-semibold animate-pulse">Atualizando {leagueJob.leagueName}…</span>
+              <span className="text-white/40 tabular-nums">{leagueJob.done + leagueJob.failed} / {leagueJob.total} ({leaguePct}%)</span>
+            </div>
+            <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{ width: `${leaguePct}%`, background: "linear-gradient(90deg, #00b4ff, #0077cc)" }}
+              />
+            </div>
+            {leagueJob.failed > 0 && (
+              <p className="text-amber-400 text-xs">{leagueJob.failed} falha(s) — continuando…</p>
+            )}
+          </div>
+        )}
+
+        {/* Finished state */}
+        {!isLeagueRefreshing && leagueJob?.finishedAt && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm" style={{ background: "rgba(0,180,255,0.07)", border: "1px solid rgba(0,180,255,0.2)" }}>
+            <span className="text-sky-400 text-lg">✓</span>
+            <div>
+              <p className="text-sky-400 font-semibold">
+                {leagueJob.done} elencos de <strong>{leagueJob.leagueName}</strong> atualizados
+                {leagueJob.failed > 0 && <span className="text-amber-400"> · {leagueJob.failed} falhas</span>}
+              </p>
+              <p className="text-white/35 text-xs">
+                Concluído em {leagueDuration}s · {new Date(leagueJob.finishedAt).toLocaleString("pt-BR")}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Error */}
+        {leagueRefreshError && (
+          <p className="text-red-400 text-sm px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)" }}>
+            {leagueRefreshError}
+          </p>
+        )}
+
+        {/* Confirm / button */}
+        {selectedLeagueId && (
+          leagueRefreshConfirm ? (
+            <div className="flex flex-col gap-3 p-4 rounded-xl" style={{ background: "rgba(255,200,0,0.06)", border: "1px solid rgba(255,200,0,0.2)" }}>
+              <p className="text-amber-300 text-sm font-semibold">⚠️ Confirmar atualização de {selectedLeague?.league}?</p>
+              <p className="text-white/40 text-xs leading-relaxed">
+                Vai chamar a API Football para os <strong className="text-white/60">{selectedLeague?.teamCount ?? "?"} times</strong> desta liga.
+                Outras ligas não são afetadas.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={handleStartLeagueRefresh}
+                  disabled={isLeagueRefreshing || isRefreshing}
+                  className="flex-1 py-2 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40"
+                  style={{ background: "#00b4ff", color: "#0b0d0b" }}
+                >
+                  Confirmar — Atualizar liga
+                </button>
+                <button
+                  onClick={() => setLeagueRefreshConfirm(false)}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-white/50 hover:text-white/80 transition-colors"
+                  style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setLeagueRefreshConfirm(true)}
+              disabled={isLeagueRefreshing || isRefreshing}
+              className="self-start px-5 py-2.5 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: "#00b4ff", color: "#0b0d0b" }}
+            >
+              {isLeagueRefreshing ? "⏳ Atualizando…" : "🏆 Atualizar Liga"}
+            </button>
+          )
         )}
       </div>
 
