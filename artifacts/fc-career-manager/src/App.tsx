@@ -119,8 +119,10 @@ function DemoBanner({ lang, onSignup }: { lang: Lang; onSignup: () => void }) {
     ? "Interactive Demo — Watford FC · Championship"
     : lang === "de"
     ? "Interaktive Demo — Watford FC · Championship"
+    : lang === "es"
+    ? "Demo Interactiva — Watford FC · Championship"
     : "Demo Interativa — Watford FC · Championship";
-  const signupBtn = lang === "en" ? "Create free account" : lang === "de" ? "Kostenloses Konto erstellen" : "Criar conta grátis";
+  const signupBtn = lang === "en" ? "Create free account" : lang === "de" ? "Kostenloses Konto erstellen" : lang === "es" ? "Crear cuenta gratis" : "Criar conta grátis";
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"

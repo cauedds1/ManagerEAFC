@@ -462,9 +462,9 @@ function AddPostModal({
   const shortClub = career.clubName.split(" ").slice(0, 2).join(" ");
 
   const manSourceHandle =
-    manSource === "tnt" ? "@tntsports" : manSource === "espn" ? (lang === "pt" ? "@espnbrasil" : "@espn") : `@${slug}oficial`;
+    manSource === "tnt" ? "@tntsports" : manSource === "espn" ? (lang === "pt" ? "@espnbrasil" : lang === "es" ? "@espndeportes" : "@espn") : `@${slug}oficial`;
   const manSourceName =
-    manSource === "tnt" ? "TNT Sports" : manSource === "espn" ? (lang === "pt" ? "ESPN Brasil" : "ESPN") : `${shortClub} Oficial`;
+    manSource === "tnt" ? "TNT Sports" : manSource === "espn" ? (lang === "pt" ? "ESPN Brasil" : lang === "es" ? "ESPN Deportes" : "ESPN") : `${shortClub} Oficial`;
 
   const selectedCustomPortal = aiSource !== "auto" && aiSource !== "tnt" && aiSource !== "espn" && aiSource !== "fanpage"
     ? customPortals?.find((p) => p.id === aiSource)
@@ -1485,7 +1485,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
 
   useEffect(() => {
     if (isDemo) {
-      if (lang === "en" || lang === "de") {
+      if (lang === "en" || lang === "de" || lang === "es") {
         const enPosts = getPostsEn(seasonId);
         if (enPosts.length > 0) {
           setPosts(enPosts);

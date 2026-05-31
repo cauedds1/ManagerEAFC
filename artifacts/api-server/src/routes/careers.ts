@@ -120,6 +120,8 @@ Rules:
       ? "\n\n⚠️ LANGUAGE: Write ALL human-readable string values in English. Do not use Portuguese anywhere in the output."
       : lang === "de"
       ? "\n\n⚠️ LANGUAGE: Schreibe alle lesbaren String-Werte auf Deutsch. Verwende kein Portugiesisch."
+      : lang === "es"
+      ? "\n\n⚠️ IDIOMA: Escribe TODOS los valores de texto legibles en español. No uses portugués ni inglés en ninguna parte de la respuesta."
       : "";
 
     const raw = await callDiretoriaWithPlan(plan, systemPrompt + langInstruction, userPrompt, 4096);

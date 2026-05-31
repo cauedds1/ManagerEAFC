@@ -265,7 +265,7 @@ router.post("/community/posts", requireAuth, async (req: AuthRequest, res) => {
           isHidden: false,
           hiddenReason: null,
           contentJson: JSON.stringify(body.content),
-          lang: body.lang === "en" ? "en" : "pt",
+          lang: body.lang === "en" ? "en" : body.lang === "de" ? "de" : body.lang === "es" ? "es" : "pt",
           publishedAt: now,
           isSpecial: body.isSpecial ?? null,
         }).where(eq(publicPostsTable.id, dupe.id));
@@ -408,7 +408,7 @@ router.get("/community/feed", requireAuth, async (req: AuthRequest, res) => {
     const userId = req.user!.id;
     const limit = Math.min(50, Math.max(1, Number(req.query.limit ?? 20)));
     const before = req.query.before ? Number(req.query.before) : null;
-    const lang = req.query.lang === "pt" || req.query.lang === "en" ? String(req.query.lang) : null;
+    const lang = ["pt", "en", "de", "es"].includes(String(req.query.lang)) ? String(req.query.lang) : null;
     const myClub = req.query.myClub === "1";
     const myLeague = req.query.myLeague === "1";
 

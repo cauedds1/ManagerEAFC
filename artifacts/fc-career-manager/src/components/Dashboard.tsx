@@ -277,7 +277,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     noticias: t.tabNoticias,
     diretoria: t.tabDiretoria,
     momentos: t.tabMomentos,
-    comunidade: lang === "de" ? "Community" : lang === "en" ? "Community" : "Comunidade",
+    comunidade: lang === "de" ? "Community" : lang === "en" ? "Community" : lang === "es" ? "Comunidad" : "Comunidade",
   };
   const userPlan = getUserPlan();
   const teamId = career.clubId > 0 ? career.clubId : 0;
@@ -341,7 +341,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   );
 
   const tickerPosts = useMemo(() => {
-    if (lang === "en" || lang === "de") {
+    if (lang === "en" || lang === "de" || lang === "es") {
       const enPosts = getNoticiaPostsEn(activeSeasonId);
       if (enPosts.length > 0) return enPosts;
     }
@@ -2541,7 +2541,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     border: "1px solid rgba(var(--club-primary-rgb),0.3)",
                     color: "var(--club-primary)",
                   }}
-                  title={lang === "de" ? "Missionen" : lang === "en" ? "Missions" : "Missões"}
+                  title={lang === "de" ? "Missionen" : lang === "en" ? "Missions" : lang === "es" ? "Misiones" : "Missões"}
                 >
                   ?
                 </button>
@@ -2978,7 +2978,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             return (
               <button
                 onClick={() => setShowMobileMore((v) => !v)}
-                aria-label={lang === "de" ? "Weitere Navigationsoptionen" : lang === "en" ? "More navigation options" : "Mais opções de navegação"}
+                aria-label={lang === "de" ? "Weitere Navigationsoptionen" : lang === "en" ? "More navigation options" : lang === "es" ? "Más opciones de navegación" : "Mais opções de navegação"}
                 aria-expanded={showMobileMore}
                 className="flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 relative"
                 style={{ color: moreActive ? "var(--club-primary)" : "rgba(255,255,255,0.4)" }}
@@ -3002,7 +3002,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     </span>
                   )}
                 </span>
-                <span className="text-[10px] font-medium leading-none">{lang === "de" ? "Mehr" : lang === "en" ? "More" : "Mais"}</span>
+                <span className="text-[10px] font-medium leading-none">{lang === "de" ? "Mehr" : lang === "en" ? "More" : lang === "es" ? "Más" : "Mais"}</span>
               </button>
             );
           })()}
@@ -3031,7 +3031,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 { id: "transferencias" as CareerTab, label: tabLabels["transferencias"] ?? "transferências", badge: transfers.length },
                 { id: "noticias" as CareerTab, label: tabLabels["noticias"] ?? "notícias", badge: noticiasUnread },
                 { id: "momentos" as CareerTab, label: tabLabels["momentos"] ?? "momentos", badge: 0 },
-                ...(!isDemo ? [{ id: "configuracoes" as CareerTab, label: lang === "de" ? "Einstellungen" : lang === "en" ? "Settings" : "Configurações", badge: 0 }] : []),
+                ...(!isDemo ? [{ id: "configuracoes" as CareerTab, label: lang === "de" ? "Einstellungen" : lang === "en" ? "Settings" : lang === "es" ? "Ajustes" : "Configurações", badge: 0 }] : []),
               ] as { id: CareerTab; label: string; badge: number }[]
             ).map(({ id, label, badge }) => {
               const active = activeTab === id;
@@ -3072,7 +3072,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     ? <span className="inline-block w-3.5 h-3.5 border border-white/30 border-t-white/60 rounded-full animate-spin" />
                     : <span>🔄</span>
                   }
-                  {lang === "de" ? "Daten aktualisieren" : lang === "en" ? "Sync data" : "Sincronizar dados"}
+                  {lang === "de" ? "Daten aktualisieren" : lang === "en" ? "Sync data" : lang === "es" ? "Sincronizar datos" : "Sincronizar dados"}
                 </span>
               </button>
             )}
