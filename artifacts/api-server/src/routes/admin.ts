@@ -11,7 +11,7 @@ const API_BASE = "https://v3.football.api-sports.io";
 const MSMC_BASE = "https://api.msmc.cc/api/eafc";
 const DELAY_MS = 150;
 
-const LEAGUE_MAP: Record<number, string> = {
+export const LEAGUE_MAP: Record<number, string> = {
   39: "Premier League", 40: "Championship", 41: "League One", 42: "League Two",
   78: "Bundesliga", 79: "2. Bundesliga",
   61: "Ligue 1",

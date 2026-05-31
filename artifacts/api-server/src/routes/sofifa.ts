@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { buildAndSaveSquad } from "./squad";
 import { ALL_LEAGUE_IDS } from "./leagues";
+import { LEAGUE_MAP } from "./admin";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
@@ -312,22 +313,32 @@ router.get("/admin-panel/squad/refresh-status", async (req: Request, res: Respon
 });
 
 // GET /api/admin-panel/squad/leagues
-// Returns all supported leagues that have clubs in the DB, with a count of
-// how many of those clubs already have squads cached (may be 0).
+// Returns ALL supported leagues (from LEAGUE_MAP), with a count of how many
+// teams are cached in squad_players for each league. Count may be 0.
 router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => {
   if (!validateAdminToken(req, res)) return;
 
-  const leagues = await db
+  // Count cached teams per league via clubs table
+  const rows = await db
     .select({
       leagueId: clubsTable.leagueId,
-      league: clubsTable.league,
       teamCount: sql<number>`count(distinct ${squadPlayersTable.teamId})::int`,
     })
     .from(clubsTable)
     .leftJoin(squadPlayersTable, eq(clubsTable.id, squadPlayersTable.teamId))
     .where(inArray(clubsTable.leagueId, ALL_LEAGUE_IDS))
-    .groupBy(clubsTable.leagueId, clubsTable.league)
-    .orderBy(clubsTable.league);
+    .groupBy(clubsTable.leagueId);
+
+  const countByLeague = new Map(rows.map((r) => [r.leagueId, r.teamCount]));
+
+  // Build full list from LEAGUE_MAP so every supported league always appears
+  const leagues = Object.entries(LEAGUE_MAP)
+    .map(([id, name]) => ({
+      leagueId: Number(id),
+      league: name,
+      teamCount: countByLeague.get(Number(id)) ?? 0,
+    }))
+    .sort((a, b) => a.league.localeCompare(b.league));
 
   return res.json({ leagues });
 });
