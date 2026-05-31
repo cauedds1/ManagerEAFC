@@ -466,7 +466,7 @@ export function CreateCareerWizard({
     <div className="relative h-full flex flex-col overflow-hidden">
       <div
         className="flex items-center justify-between px-4 sm:px-6 py-3 flex-shrink-0"
-        style={{ borderBottom: "1px solid var(--surface-border)" }}
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(11,13,11,0.95)", backdropFilter: "blur(16px)" }}
       >
         <button
           onClick={onCancel}
@@ -489,56 +489,76 @@ export function CreateCareerWizard({
       {prePhase === "path-select" && (
         <div className="flex-1 overflow-y-auto relative" style={{ background: "#0b0d0b" }}>
           {/* Radial green glow at top */}
-          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 700, height: 320, background: "radial-gradient(ellipse 80% 55% at 50% -5%, rgba(0,230,118,0.10), transparent)", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 900, height: 360, background: "radial-gradient(ellipse 75% 55% at 50% -10%, rgba(0,230,118,0.11), transparent)", pointerEvents: "none" }} />
 
-          <div className="relative max-w-xl mx-auto px-5 sm:px-8 py-10 flex flex-col gap-0">
+          <div className="relative mx-auto px-5 sm:px-8 py-8 flex flex-col" style={{ maxWidth: 780 }}>
 
             {/* Header */}
-            <div className="text-center mb-9">
-              <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", color: "#00e676", marginBottom: 14 }}>FC CAREER HUB</p>
-              <h2 style={{ fontSize: "clamp(1.9rem, 5vw, 2.8rem)", fontWeight: 900, color: "white", lineHeight: 1.1, marginBottom: 8 }}>{t.careerTypeTitle}</h2>
-              <p style={{ fontSize: 13, color: "rgba(255,255,255,0.38)", lineHeight: 1.55 }}>{t.careerTypeSubtitle}</p>
+            <div style={{ textAlign: "center", marginBottom: 36 }}>
+              <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", color: "#00e676", marginBottom: 12 }}>FC CAREER HUB</p>
+              <h2 style={{ fontSize: "clamp(1.7rem, 4vw, 2.4rem)", fontWeight: 900, color: "white", lineHeight: 1.1, marginBottom: 7 }}>{t.careerTypeTitle}</h2>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,0.35)", lineHeight: 1.5 }}>{t.careerTypeSubtitle}</p>
             </div>
 
-            {/* ─── NEW CAREER ─── */}
-            <button
-              onClick={() => { isOngoing.current = false; setChosenPath(null); setPrePhase(null); }}
-              style={{
-                display: "flex", alignItems: "center", gap: 16, padding: "20px 22px",
-                borderRadius: 14, width: "100%", textAlign: "left", cursor: "pointer",
-                background: "rgba(0,230,118,0.06)", border: "1.5px solid rgba(0,230,118,0.22)",
-                transition: "all 0.18s", marginBottom: 20,
-              }}
-              onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "rgba(0,230,118,0.11)"; el.style.borderColor = "rgba(0,230,118,0.42)"; el.style.boxShadow = "0 8px 28px rgba(0,230,118,0.12)"; }}
-              onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "rgba(0,230,118,0.06)"; el.style.borderColor = "rgba(0,230,118,0.22)"; el.style.boxShadow = "none"; }}
-            >
-              {/* Icon */}
-              <div style={{ width: 48, height: 48, borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0, background: "rgba(0,230,118,0.12)", border: "1px solid rgba(0,230,118,0.22)" }}>✨</div>
-              {/* Text */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-                  <span style={{ color: "white", fontWeight: 900, fontSize: 16 }}>{t.careerTypeNew}</span>
-                  <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#00e676", background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.2)", padding: "2px 7px", borderRadius: 4 }}>
+            {/* ─── TOP ROW: New Career (left, 60%) + mini info (right, 40%) ─── */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+
+              {/* New Career — primary card */}
+              <button
+                onClick={() => { isOngoing.current = false; setChosenPath(null); setPrePhase(null); }}
+                style={{
+                  display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "22px 22px",
+                  borderRadius: 14, textAlign: "left", cursor: "pointer", minHeight: 160,
+                  background: "rgba(0,230,118,0.07)", border: "1.5px solid rgba(0,230,118,0.25)",
+                  transition: "all 0.18s",
+                }}
+                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "rgba(0,230,118,0.12)"; el.style.borderColor = "rgba(0,230,118,0.45)"; el.style.boxShadow = "0 8px 28px rgba(0,230,118,0.13)"; }}
+                onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "rgba(0,230,118,0.07)"; el.style.borderColor = "rgba(0,230,118,0.25)"; el.style.boxShadow = "none"; }}
+              >
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 14 }}>
+                  <div style={{ width: 46, height: 46, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, background: "rgba(0,230,118,0.13)", border: "1px solid rgba(0,230,118,0.24)" }}>✨</div>
+                  <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "#00e676", background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.2)", padding: "3px 8px", borderRadius: 4 }}>
                     {lang === "pt" ? "NOVO" : lang === "de" ? "NEU" : "NEW"}
                   </span>
                 </div>
-                <p style={{ color: "rgba(255,255,255,0.42)", fontSize: 13, lineHeight: 1.5 }}>{t.careerTypeNewDesc}</p>
-              </div>
-              {/* Arrow */}
-              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(0,230,118,0.5)" strokeWidth={2.5} style={{ flexShrink: 0 }}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-              </svg>
-            </button>
+                <div>
+                  <p style={{ color: "white", fontWeight: 900, fontSize: 17, marginBottom: 5 }}>{t.careerTypeNew}</p>
+                  <p style={{ color: "rgba(255,255,255,0.42)", fontSize: 12, lineHeight: 1.55 }}>{t.careerTypeNewDesc}</p>
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}>
+                  <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(0,230,118,0.55)" strokeWidth={2.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </div>
+              </button>
 
-            {/* ─── ONGOING divider ─── */}
-            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 0 }}>
+              {/* "Already playing" info panel */}
+              <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", padding: "22px 22px", borderRadius: 14, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(255,255,255,0.22)", marginBottom: 10 }}>
+                  {lang === "pt" ? "JÁ ESTÁ JOGANDO?" : lang === "de" ? "SCHON AM SPIELEN?" : "ALREADY PLAYING?"}
+                </p>
+                <p style={{ color: "white", fontWeight: 700, fontSize: 15, marginBottom: 6, lineHeight: 1.3 }}>
+                  {lang === "pt" ? "Continue de onde parou." : lang === "de" ? "Mach weiter wo du aufgehört hast." : "Pick up where you left off."}
+                </p>
+                <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, lineHeight: 1.6 }}>
+                  {lang === "pt"
+                    ? "Descreva sua carreira atual e a IA configura tudo — humor, posição, elenco, transferências."
+                    : lang === "de"
+                    ? "Beschreib deine aktuelle Karriere und die KI richtet alles ein."
+                    : "Describe your current career and the AI sets everything up — mood, position, squad, transfers."}
+                </p>
+              </div>
+            </div>
+
+            {/* ─── ONGOING label ─── */}
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
               <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
               <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.22)" }}>{t.careerTypeOngoing}</span>
               <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.07)" }} />
             </div>
 
-            {/* ─── Ongoing paths — numbered VeloStock style ─── */}
-            <div style={{ display: "flex", flexDirection: "column" }}>
+            {/* ─── BOTTOM ROW: 3 ongoing cards ─── */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
               {([
                 { key: "detailed", title: t.pathDetailed, desc: t.pathDetailedDesc, icon: "📊", accent: true  },
                 { key: "quick",    title: t.pathQuick,    desc: t.pathQuickDesc,    icon: "⚡", accent: false },
@@ -558,33 +578,35 @@ export function CreateCareerWizard({
                     }
                   }}
                   style={{
-                    display: "flex", alignItems: "center", gap: 16, padding: "18px 6px",
-                    borderTop: "1px solid rgba(255,255,255,0.06)",
-                    borderBottom: idx === 2 ? "1px solid rgba(255,255,255,0.06)" : "none",
-                    borderLeft: "none", borderRight: "none",
-                    background: "transparent",
-                    cursor: "pointer", width: "100%", textAlign: "left", transition: "background 0.15s",
+                    display: "flex", flexDirection: "column", gap: 10, padding: "16px 16px",
+                    borderRadius: 12, textAlign: "left", cursor: "pointer",
+                    background: p.accent ? "rgba(0,230,118,0.05)" : "rgba(255,255,255,0.03)",
+                    border: p.accent ? "1px solid rgba(0,230,118,0.2)" : "1px solid rgba(255,255,255,0.08)",
+                    transition: "all 0.15s",
                   }}
-                  onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = p.accent ? "rgba(0,230,118,0.04)" : "rgba(255,255,255,0.03)"}
-                  onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = "transparent"}
+                  onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = p.accent ? "rgba(0,230,118,0.09)" : "rgba(255,255,255,0.06)"; el.style.borderColor = p.accent ? "rgba(0,230,118,0.35)" : "rgba(255,255,255,0.14)"; }}
+                  onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = p.accent ? "rgba(0,230,118,0.05)" : "rgba(255,255,255,0.03)"; el.style.borderColor = p.accent ? "rgba(0,230,118,0.2)" : "rgba(255,255,255,0.08)"; }}
                 >
-                  {/* Number */}
-                  <span style={{ fontSize: "clamp(1.4rem, 3.5vw, 2rem)", fontWeight: 900, lineHeight: 1, minWidth: 40, color: p.accent ? "#00e676" : "rgba(255,255,255,0.14)", flexShrink: 0 }}>
-                    0{idx + 1}
-                  </span>
-                  {/* Icon container */}
-                  <div style={{ width: 38, height: 38, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, flexShrink: 0, background: p.accent ? "rgba(0,230,118,0.09)" : "rgba(255,255,255,0.04)", border: p.accent ? "1px solid rgba(0,230,118,0.18)" : "1px solid rgba(255,255,255,0.07)" }}>
-                    {p.icon}
+                  {/* Top: number + icon */}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: "1.6rem", fontWeight: 900, lineHeight: 1, color: p.accent ? "#00e676" : "rgba(255,255,255,0.12)" }}>
+                      0{idx + 1}
+                    </span>
+                    <div style={{ width: 34, height: 34, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, background: p.accent ? "rgba(0,230,118,0.1)" : "rgba(255,255,255,0.05)", border: p.accent ? "1px solid rgba(0,230,118,0.2)" : "1px solid rgba(255,255,255,0.08)" }}>
+                      {p.icon}
+                    </div>
                   </div>
                   {/* Text */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ color: "white", fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{p.title}</p>
-                    <p style={{ color: "rgba(255,255,255,0.38)", fontSize: 12, lineHeight: 1.45 }}>{p.desc}</p>
+                  <div>
+                    <p style={{ color: "white", fontWeight: 700, fontSize: 13, marginBottom: 4 }}>{p.title}</p>
+                    <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, lineHeight: 1.5 }}>{p.desc}</p>
                   </div>
-                  {/* Chevron */}
-                  <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke={p.accent ? "rgba(0,230,118,0.45)" : "rgba(255,255,255,0.18)"} strokeWidth={2.5} style={{ flexShrink: 0 }}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
+                  {/* Arrow */}
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke={p.accent ? "rgba(0,230,118,0.5)" : "rgba(255,255,255,0.2)"} strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                  </div>
                 </button>
               ))}
             </div>
