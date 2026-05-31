@@ -35,7 +35,7 @@ type PrePhase = "path-select" | "ongoing-input" | "reveal-splash" | "reveal-reel
 type Path = "quick" | "detailed" | "manual";
 
 function ProgressBar({ step, t }: { step: number; t: typeof WIZARD["pt"] }) {
-  const steps = [t.stepClub, t.stepCoach, t.stepSetup];
+  const steps = [t.stepClub, t.stepPreview, t.stepCoach, t.stepSetup];
   return (
     <div className="flex items-center gap-1.5 mb-5">
       {steps.map((label, i) => {
@@ -338,7 +338,11 @@ export function CreateCareerWizard({
 
   const handleCoachNext = (coachData: CoachProfile) => {
     setCoach(coachData);
-    setStep(2); // coach → career setup
+    setStep(3); // coach → career setup
+  };
+
+  const handlePreviewNext = () => {
+    setStep(2); // preview → coach
   };
 
   const effectiveInitialCoach = coach ?? extractedCoach ?? initialCoach ?? null;
@@ -347,7 +351,7 @@ export function CreateCareerWizard({
     setSelectedLeague(league);
     setSelectedClub(club);
     setResolvedColors(null);
-    setStep(1); // club → coach
+    setStep(1); // club → team preview
 
     const directColors = getClubColors(club.name);
     if (directColors) { applyTheme(directColors); setResolvedColors(directColors); return; }
@@ -366,13 +370,13 @@ export function CreateCareerWizard({
     }
   };
 
-  // Continue from ongoing-preview into the wizard. If club auto-detected, fast-track to setup.
+  // Continue from ongoing-preview into the wizard. If club auto-detected, fast-track to coach.
   const handleOngoingPreviewContinue = () => {
     if (autoDetectedClub) {
       setSelectedClub(autoDetectedClub);
       setSelectedLeague(leagueForClub(autoDetectedClub));
       setPrePhase(null);
-      setStep(coach ? 2 : 1); // skip to setup or coach
+      setStep(coach ? 3 : 2); // skip to setup or coach
     } else {
       setPrePhase(null);
       setStep(0); // go to club picker
@@ -418,7 +422,7 @@ export function CreateCareerWizard({
   };
 
   const handleBack = () => {
-    if (step === 1) resetTheme(); // going back from coach to club picker
+    if (step === 1) resetTheme(); // going back from preview to club picker
     if (step > 0) setStep((s) => (s - 1) as 0 | 1 | 2 | 3);
   };
 
@@ -1025,10 +1029,11 @@ export function CreateCareerWizard({
         </div>
       )}
 
-      {/* Normal wizard steps (when prePhase is null) — 3 steps: Club → Coach → Setup */}
+      {/* Normal wizard steps: Club → TeamPreview → Coach → Setup */}
       {prePhase === null && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Step 0: Club picker (full-height, has its own scroll) */}
+
+          {/* Step 0: Club picker */}
           {step === 0 && (
             <div className="flex-1 overflow-y-auto flex flex-col">
               <div className="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-5 pb-2 flex-shrink-0">
@@ -1040,11 +1045,29 @@ export function CreateCareerWizard({
             </div>
           )}
 
-          {/* Step 1: Coach setup */}
-          {step === 1 && (
+          {/* Step 1: Team preview */}
+          {step === 1 && selectedClub && (
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-shrink-0 max-w-3xl w-full mx-auto px-4 sm:px-6 pt-4 pb-2">
+                <ProgressBar step={1} t={t} />
+              </div>
+              <div className="flex-1 min-h-0 overflow-y-auto px-3">
+                <TeamPreview
+                  club={selectedClub}
+                  season={season}
+                  onNext={handlePreviewNext}
+                  onBack={handleBack}
+                  onClubInfoLoaded={(info) => { clubInfoRef.current = info; }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Coach setup */}
+          {step === 2 && (
             <div className="flex-1 overflow-y-auto">
               <div className="max-w-3xl mx-auto px-4 sm:px-6 py-5">
-                <ProgressBar step={1} t={t} />
+                <ProgressBar step={2} t={t} />
                 <div key="coach">
                   <CoachSetup onNext={handleCoachNext} initial={effectiveInitialCoach} />
                 </div>
@@ -1052,11 +1075,11 @@ export function CreateCareerWizard({
             </div>
           )}
 
-          {/* Step 2: Career setup (final) */}
-          {step === 2 && selectedClub && (
+          {/* Step 3: Career setup */}
+          {step === 3 && selectedClub && (
             <div className="flex-1 overflow-y-auto">
               <div className="max-w-3xl mx-auto px-4 sm:px-6 py-5">
-                <ProgressBar step={2} t={t} />
+                <ProgressBar step={3} t={t} />
                 <div key="setup">
                   <CareerSetupStep
                     club={selectedClub}
@@ -1072,6 +1095,7 @@ export function CreateCareerWizard({
               </div>
             </div>
           )}
+
         </div>
       )}
     </div>
