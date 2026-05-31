@@ -453,7 +453,7 @@ function HeroReelsMockup({ lang }: { lang: Lang }) {
         background: "#0a0a14",
         borderRadius: 40,
         border: "1.5px solid rgba(255,255,255,0.12)",
-        boxShadow: "0 0 0 1px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.04), 0 40px 80px rgba(0,0,0,0.9), 0 0 40px rgba(124,92,252,0.12)",
+        boxShadow: "0 0 0 1px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.04), 0 40px 80px rgba(0,0,0,0.9), 0 0 40px rgba(0,230,118,0.07)",
         padding: "14px 8px 12px",
         position: "relative",
       }}>
@@ -521,7 +521,7 @@ function HeroReelsMockup({ lang }: { lang: Lang }) {
                     style={{
                       position: "absolute",
                       inset: 0,
-                      background: "linear-gradient(90deg, #7c5cfc, #a78bfa)",
+                      background: "linear-gradient(90deg, #00e676, #4ade80)",
                       transformOrigin: "left center",
                       transform: `scaleX(${progress})`,
                       transition: "transform 0.15s linear",
@@ -575,104 +575,70 @@ function ClipOverlay({ clip }: { clip: typeof REELS_CLIPS[number] }) {
   );
 }
 
-/* ─── Why / Features / Table helpers ────────────────────── */
+/* ─── Why / Features helpers ─── */
 function getWhyItems(lang: Lang) {
   return [
     {
       num: "01",
-      title: lang === "pt" ? "Controle Total da Carreira" : lang === "de" ? "Totale Karrierekontrolle" : "Total Career Control",
+      title: lang === "pt" ? "CHEGA DE ANOTAÇÃO NO PAPEL" : lang === "de" ? "SCHLUSS MIT TABELLEN" : "NO MORE SPREADSHEETS",
       desc: lang === "pt"
-        ? "Partidas, elenco, finanças, troféus, rivalidades e recordes — tudo num painel único e poderoso."
+        ? "Partidas, elenco, finanças, troféus, rivalidades e recordes — tudo num painel único. Sua carreira, organizada do jeito que merece."
         : lang === "de"
-        ? "Spiele, Kader, Finanzen, Trophäen, Rivalitäten und Rekorde — alles in einem starken Dashboard."
-        : "Matches, squad, finances, trophies, rivalries and records — all in one powerful dashboard.",
-      accent: "#7c5cfc", accentRgb: "124,92,252",
+        ? "Spiele, Kader, Finanzen, Trophäen, Rivalitäten und Rekorde — alles in einem Dashboard. Deine Karriere, wie sie es verdient."
+        : "Matches, squad, finances, trophies, rivalries and records — all in one dashboard. Your career, organized the way it deserves.",
     },
     {
       num: "02",
-      title: lang === "pt" ? "IA Que Entende Futebol" : lang === "de" ? "KI, Die Fußball Versteht" : "AI That Understands Football",
+      title: lang === "pt" ? "IA QUE ENTENDE FUTEBOL" : lang === "de" ? "KI, DIE FUSSBALL VERSTEHT" : "AI THAT UNDERSTANDS FOOTBALL",
       desc: lang === "pt"
-        ? "Notícias geradas automaticamente após cada jogo, Scanner IA de stats e GPT-4.1 para histórias épicas no Ultra."
+        ? "Notícias geradas automaticamente após cada jogo. Scanner IA de stats por foto. GPT-4.1 para histórias épicas no Ultra."
         : lang === "de"
-        ? "Automatisch generierte Nachrichten nach jedem Spiel, KI-Stat-Scanner und GPT-4.1 für epische Stories im Ultra."
-        : "Automatically generated news after every match, AI stats scanner and GPT-4.1 for epic stories in Ultra.",
-      accent: "#f59e0b", accentRgb: "245,158,11",
+        ? "Automatisch generierte Nachrichten nach jedem Spiel. KI-Stat-Scanner per Foto. GPT-4.1 für epische Stories im Ultra-Plan."
+        : "Automatically generated news after every match. AI stats scanner from photos. GPT-4.1 for epic stories in the Ultra plan.",
     },
     {
       num: "03",
-      title: lang === "pt" ? "Comunidade Global de Coaches" : lang === "de" ? "Globale Trainer-Community" : "Global Coach Community",
+      title: lang === "pt" ? "COMUNIDADE GLOBAL DE COACHES" : lang === "de" ? "GLOBALE TRAINER-COMMUNITY" : "GLOBAL COACH COMMUNITY",
       desc: lang === "pt"
-        ? "Siga coaches do mundo todo, compartilhe momentos da sua carreira e inspire outros managers."
+        ? "Siga coaches do mundo todo, compartilhe momentos da sua carreira e veja o que outros managers estão vivendo — em tempo real."
         : lang === "de"
-        ? "Folge Trainern aus aller Welt, teile Karriere-Momente und inspiriere andere Manager."
-        : "Follow coaches worldwide, share career moments and inspire other managers.",
-      accent: "#00e5a0", accentRgb: "0,229,160",
+        ? "Folge Trainern aus aller Welt, teile Karriere-Momente und sieh, was andere Manager erleben — in Echtzeit."
+        : "Follow coaches worldwide, share career moments and see what other managers are experiencing — in real time.",
     },
   ];
 }
 
-function get6Features(lang: Lang) {
-  return [
-    { num: "01", icon: "📊",
-      title: lang === "pt" ? "Dashboard & Partidas" : lang === "de" ? "Dashboard & Spiele" : "Dashboard & Matches",
-      desc: lang === "pt" ? "Forma, gols, vitórias, sequências e histórico completo de resultados." : lang === "de" ? "Form, Tore, Siege, Serien und vollständige Ergebnishistorie." : "Form, goals, wins, streaks and a complete results history.",
-      accent: "#7c5cfc", accentRgb: "124,92,252" },
-    { num: "02", icon: "👥",
-      title: lang === "pt" ? "Elenco & Scanner IA" : lang === "de" ? "Kader & KI-Scanner" : "Squad & AI Scanner",
-      desc: lang === "pt" ? "Importe o elenco real via API ou use o 📷 Scanner IA para capturar stats de screenshots." : lang === "de" ? "Importiere den echten Kader per API oder nutze den 📷 KI-Scanner für Screenshots." : "Import the real squad via API or use the 📷 AI Scanner to capture stats from screenshots.",
-      accent: "#3d9cf5", accentRgb: "61,156,245" },
-    { num: "03", icon: "💰",
-      title: lang === "pt" ? "Finanças & Troféus" : lang === "de" ? "Finanzen & Trophäen" : "Finances & Trophies",
-      desc: lang === "pt" ? "Orçamento, salários, receitas, transferências e vitrine completa de conquistas." : lang === "de" ? "Budget, Gehälter, Einnahmen, Transfers und vollständige Trophäenvitrine." : "Budget, salaries, revenue, transfers and a complete trophy cabinet.",
-      accent: "#f59e0b", accentRgb: "245,158,11" },
-    { num: "04", icon: "📰",
-      title: lang === "pt" ? "Notícias IA" : lang === "de" ? "KI-Nachrichten" : "AI News",
-      desc: lang === "pt" ? "Manchetes e reportagens geradas automaticamente em segundos após cada partida." : lang === "de" ? "Schlagzeilen und Berichte werden in Sekunden nach jedem Spiel automatisch generiert." : "Headlines and reports generated automatically in seconds after every match.",
-      accent: "#00e5a0", accentRgb: "0,229,160" },
-    { num: "05", icon: "🤝",
-      title: lang === "pt" ? "Diretoria & Objetivos" : lang === "de" ? "Vorstand & Ziele" : "Board & Objectives",
-      desc: lang === "pt" ? "Gerencie pressão da diretoria, objetivos da temporada e boatos do vestiário (Ultra)." : lang === "de" ? "Manage Vorstandsdruck, Saisonziele und Kabinen-Gerüchte (Ultra)." : "Manage board pressure, season objectives and locker room rumours (Ultra).",
-      accent: "#7c5cfc", accentRgb: "124,92,252" },
-    { num: "06", icon: "📸",
-      title: lang === "pt" ? "Momentos & Rivalidades" : lang === "de" ? "Momente & Rivalitäten" : "Moments & Rivalries",
-      desc: lang === "pt" ? "Registre fotos especiais, acompanhe rivais históricos, recordes e sequências inesquecíveis." : lang === "de" ? "Besondere Fotos festhalten, historische Rivalen, Rekorde und unvergessliche Serien verfolgen." : "Capture special photos, track historical rivals, records and unforgettable streaks.",
-      accent: "#f59e0b", accentRgb: "245,158,11" },
-  ];
-}
-
-function getFeatureTable(lang: Lang) {
+function get3Cols(lang: Lang) {
   return [
     {
-      title: lang === "pt" ? "Carreira & Gestão" : lang === "de" ? "Karriere & Management" : "Career & Management",
-      accent: "#7c5cfc", accentRgb: "124,92,252",
+      num: "01",
+      title: lang === "pt" ? "CARREIRA & PARTIDAS" : lang === "de" ? "KARRIERE & SPIELE" : "CAREER & MATCHES",
       items: lang === "pt"
-        ? ["Partidas & resultados", "Forma & sequências", "Elenco completo", "📷 Scanner IA de stats", "Transferências", "Finanças & orçamento", "Troféus & conquistas", "Rivalidades & recordes"]
+        ? ["Registre partidas e resultados", "Forma e sequências do time", "Rivalidades e recordes históricos", "Finanças, orçamento e salários", "Troféus e conquistas da carreira", "Objetivos e pressão da diretoria", "Momentos especiais com fotos", "Histórico completo de partidas"]
         : lang === "de"
-        ? ["Spiele & Ergebnisse", "Form & Serien", "Vollständiger Kader", "📷 KI-Statistik-Scanner", "Transfers", "Finanzen & Budget", "Trophäen & Errungenschaften", "Rivalitäten & Rekorde"]
-        : ["Matches & results", "Form & streaks", "Full squad", "📷 AI stats scanner", "Transfers", "Finances & budget", "Trophies & achievements", "Rivalries & records"],
+        ? ["Spiele und Ergebnisse eintragen", "Form und Serien des Teams", "Rivalitäten und historische Rekorde", "Finanzen, Budget und Gehälter", "Trophäen und Karriere-Errungenschaften", "Ziele und Vorstandsdruck", "Besondere Momente mit Fotos", "Vollständige Spielhistorie"]
+        : ["Log matches and results", "Team form and streaks", "Rivalries and historical records", "Finances, budget and salaries", "Career trophies and achievements", "Objectives and board pressure", "Special moments with photos", "Full match history"],
     },
     {
-      title: lang === "pt" ? "IA & Análise" : lang === "de" ? "KI & Analyse" : "AI & Analysis",
-      accent: "#f59e0b", accentRgb: "245,158,11",
+      num: "02",
+      title: lang === "pt" ? "ELENCO & SCANNER IA" : lang === "de" ? "KADER & KI-SCANNER" : "SQUAD & AI SCANNER",
       items: lang === "pt"
-        ? ["Notícias IA pós-jogo", "Gemini Flash (Free & Pro)", "GPT-4.1 detalhado (Ultra)", "Notícias automáticas (Ultra)", "Boatos do vestiário (Ultra)", "Até 3 portais de notícias (Ultra)"]
+        ? ["Elenco completo com fotos reais", "📷 Scanner IA de stats por foto", "Número de camisa e posição", "Busca em 50+ ligas globais", "Importação automática via API", "Atualização semanal do elenco", "Foto HD e dados completos", "Transferências rastreadas"]
         : lang === "de"
-        ? ["KI-Nachrichten nach dem Spiel", "Gemini Flash (Free & Pro)", "GPT-4.1 detailliert (Ultra)", "Automatische Nachrichten (Ultra)", "Kabinen-Gerüchte (Ultra)", "Bis zu 3 Nachrichtenportale (Ultra)"]
-        : ["AI news post-match", "Gemini Flash (Free & Pro)", "GPT-4.1 detailed (Ultra)", "Automatic news (Ultra)", "Locker room rumours (Ultra)", "Up to 3 news portals (Ultra)"],
+        ? ["Vollständiger Kader mit echten Fotos", "📷 KI-Stat-Scanner per Foto", "Trikotnummer und Position", "Suche in 50+ globalen Ligen", "Automatischer API-Import", "Wöchentliche Kaderaktualisierung", "HD-Foto und vollständige Daten", "Transfers verfolgt"]
+        : ["Full squad with real photos", "📷 AI stats scanner from photos", "Shirt number and position", "Search across 50+ global leagues", "Auto API import", "Weekly squad updates", "HD photo and full data", "Transfers tracked"],
     },
     {
-      title: lang === "pt" ? "Comunidade & PWA" : lang === "de" ? "Community & PWA" : "Community & PWA",
-      accent: "#00e5a0", accentRgb: "0,229,160",
+      num: "03",
+      title: lang === "pt" ? "IA & COMUNIDADE" : lang === "de" ? "KI & COMMUNITY" : "AI & COMMUNITY",
       items: lang === "pt"
-        ? ["Feed ao vivo de coaches", "Seguir outros managers", "Compartilhar momentos", "Diretoria colaborativa", "PWA nativo · sem App Store", "iOS & Android"]
+        ? ["Notícias IA após cada partida", "Gemini Flash (Free e Pro)", "GPT-4.1 dramático e detalhado (Ultra)", "Auto-news sem precisar pedir (Ultra)", "Boatos do vestiário (Ultra)", "Feed ao vivo de coaches", "Seguir outros managers", "PWA · iOS & Android · sem App Store"]
         : lang === "de"
-        ? ["Live-Coach-Feed", "Anderen Managern folgen", "Momente teilen", "Kollaborativer Vorstand", "Native PWA · kein App Store", "iOS & Android"]
-        : ["Live coach feed", "Follow other managers", "Share moments", "Collaborative board", "Native PWA · no App Store", "iOS & Android"],
+        ? ["KI-Nachrichten nach jedem Spiel", "Gemini Flash (Free und Pro)", "GPT-4.1 dramatisch und detailliert (Ultra)", "Auto-News ohne Anfrage (Ultra)", "Kabinen-Gerüchte (Ultra)", "Live-Coach-Feed", "Anderen Managern folgen", "PWA · iOS & Android · kein App Store"]
+        : ["AI news after every match", "Gemini Flash (Free & Pro)", "GPT-4.1 dramatic & detailed (Ultra)", "Auto news without asking (Ultra)", "Locker room rumours (Ultra)", "Live coach feed", "Follow other managers", "PWA · iOS & Android · no App Store"],
     },
   ];
 }
-
-
 
 /* ─── Magnetic CTA Button ────────────────────────────────── */
 function MagneticButton({ onClick, label, style }: { onClick: () => void; label: string; style?: CSSProperties }) {
@@ -715,8 +681,8 @@ function MagneticButton({ onClick, label, style }: { onClick: () => void; label:
         ...style,
         transform: `translate(${offset.x}px, ${offset.y}px)`,
         boxShadow: near
-          ? "0 0 50px rgba(124,92,252,0.75), 0 8px 32px rgba(124,92,252,0.55)"
-          : "0 8px 32px rgba(124,92,252,0.45)",
+          ? "0 0 40px rgba(0,230,118,0.45), 0 8px 28px rgba(0,230,118,0.3)"
+          : "0 8px 28px rgba(0,230,118,0.18)",
         transition: "transform 0.4s cubic-bezier(0.23,1,0.32,1), box-shadow 0.3s",
         willChange: "transform",
       }}
@@ -750,12 +716,9 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
   const AI_TEXTS_DATA = getAiTexts(lang);
   const faqItems = getFaqItems(lang);
   const whyItems = getWhyItems(lang);
-  const features6 = get6Features(lang);
-  const featureTable = getFeatureTable(lang);
+  const cols3 = get3Cols(lang);
 
   const containerRef  = useRef<HTMLDivElement>(null);
-  const cursor1Ref    = useRef<HTMLDivElement>(null);
-  const cursor2Ref    = useRef<HTMLDivElement>(null);
   const navbarRef     = useRef<HTMLDivElement>(null);
 
   const [activeClub, setActiveClub]           = useState(0);
@@ -805,27 +768,6 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
     };
     window.addEventListener("resize", onResize, { passive: true });
     return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  /* ── Context-aware cursor ─── */
-  useEffect(() => {
-    const m  = { x: 0, y: 0 };
-    const p1 = { x: 0, y: 0 };
-    const p2 = { x: 0, y: 0 };
-    const onMove = (e: MouseEvent) => { m.x = e.clientX; m.y = e.clientY; };
-    window.addEventListener("mousemove", onMove, { passive: true });
-
-    let raf: number;
-    const tick = () => {
-      p1.x += (m.x - p1.x) * 0.18; p1.y += (m.y - p1.y) * 0.18;
-      p2.x += (m.x - p2.x) * 0.08; p2.y += (m.y - p2.y) * 0.08;
-      if (cursor1Ref.current) cursor1Ref.current.style.transform = `translate(${p1.x - 8}px,${p1.y - 8}px)`;
-      if (cursor2Ref.current) cursor2Ref.current.style.transform = `translate(${p2.x - 22}px,${p2.y - 22}px)`;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-
-    return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
   }, []);
 
   /* ── Scroll-reveal intersection observer ─── */
@@ -908,205 +850,200 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
   };
 
   return (
-    <div ref={containerRef} className="font-dm" style={{ background: "#09090f", height: "100%", overflowY: "auto", overflowX: "hidden", scrollBehavior: "smooth", cursor: isMobile ? "auto" : "none" }}>
-
-      {/* ── Custom cursors (desktop only) ─── */}
-      {!isMobile && (
-        <>
-          <div ref={cursor1Ref} className="lp-cursor-dot" style={{ transform: "translate(-99px,-99px)" }}>
-            <span className="lp-ball-icon">⚽</span>
-            <span className="lp-ball-default" />
-          </div>
-          <div ref={cursor2Ref} className="lp-cursor-ring" style={{ transform: "translate(-99px,-99px)" }} />
-        </>
-      )}
+    <div ref={containerRef} className="font-dm" style={{ background: "#0b0d0b", height: "100%", overflowY: "auto", overflowX: "hidden", scrollBehavior: "smooth" }}>
 
       {/* ════════════════ NAVBAR ════════════════ */}
-      <nav ref={navbarRef} className="lp-navbar" style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 40px", borderBottom: "1px solid rgba(255,255,255,0.05)", backdropFilter: "blur(16px)", background: "rgba(9,9,15,0.85)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src="/logo.png" alt="FC Career Hub" style={{ width: 34, height: 34, objectFit: "contain" }} />
-          <span className="font-bebas" style={{ color: "#f0f0ff", fontWeight: 700, fontSize: 18, letterSpacing: "0.02em" }}>FC CAREER HUB</span>
+      <nav ref={navbarRef} className="lp-navbar" style={{ position: "sticky", top: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 48px", height: 62, borderBottom: "1px solid rgba(255,255,255,0.06)", backdropFilter: "blur(16px)", background: "rgba(11,13,11,0.93)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+          <img src="/logo.png" alt="FC Career Hub" style={{ width: 30, height: 30, objectFit: "contain" }} />
+          <span className="font-bebas" style={{ color: "#ffffff", fontSize: 17, letterSpacing: "0.03em" }}>FC CAREER HUB</span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 10 : 28 }}>
           {!isMobile && [
             { label: t.navFeatures, id: "funcionalidades" },
-            { label: t.navAI, id: "ia" },
-            { label: t.navClub, id: "clube" },
+            { label: t.navAI,       id: "ia"              },
+            { label: t.navClub,     id: "clube"           },
             { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : "Pricing", id: "planos" },
           ].map(({ label, id }) => (
-            <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }} style={{ color: "#666688", fontSize: 13, textDecoration: "none", transition: "color 0.2s" }} onMouseEnter={e => (e.currentTarget.style.color = "#f0f0ff")} onMouseLeave={e => (e.currentTarget.style.color = "#666688")}>{label}</a>
+            <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); scrollTo(id); }}
+              style={{ color: "#6b7280", fontSize: 13, textDecoration: "none", transition: "color 0.2s" }}
+              onMouseEnter={e => (e.currentTarget.style.color = "#fff")}
+              onMouseLeave={e => (e.currentTarget.style.color = "#6b7280")}>
+              {label}
+            </a>
           ))}
-
-          {/* ── Language toggle ─── */}
           <LangToggle lang={lang} setLang={setLang} />
-
-          {/* ── Hamburger (mobile only) ─── */}
-          {isMobile && (
-            <button
-              aria-label="Menu"
-              onClick={() => setMenuOpen(o => !o)}
-              style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 5, width: 44, height: 44, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}
-            >
-              <span style={{ display: "block", width: 22, height: 2, background: "#f0f0ff", borderRadius: 2, transition: "transform 0.25s, opacity 0.25s", transform: menuOpen ? "translateY(7px) rotate(45deg)" : "none" }} />
-              <span style={{ display: "block", width: 22, height: 2, background: "#f0f0ff", borderRadius: 2, transition: "opacity 0.25s", opacity: menuOpen ? 0 : 1 }} />
-              <span style={{ display: "block", width: 22, height: 2, background: "#f0f0ff", borderRadius: 2, transition: "transform 0.25s, opacity 0.25s", transform: menuOpen ? "translateY(-7px) rotate(-45deg)" : "none" }} />
+          {isMobile ? (
+            <button aria-label="Menu" onClick={() => setMenuOpen(o => !o)}
+              style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 5, width: 40, height: 40, background: "transparent", border: "none", cursor: "pointer", padding: 0 }}>
+              <span style={{ display: "block", width: 20, height: 2, background: "#fff", borderRadius: 1, transition: "transform 0.25s", transform: menuOpen ? "translateY(7px) rotate(45deg)" : "none" }} />
+              <span style={{ display: "block", width: 20, height: 2, background: "#fff", borderRadius: 1, transition: "opacity 0.25s", opacity: menuOpen ? 0 : 1 }} />
+              <span style={{ display: "block", width: 20, height: 2, background: "#fff", borderRadius: 1, transition: "transform 0.25s", transform: menuOpen ? "translateY(-7px) rotate(-45deg)" : "none" }} />
             </button>
-          )}
-
-          {/* ── Desktop login CTA ─── */}
-          {!isMobile && (
-            <button data-cursor="ball" onClick={onLogin} style={{ background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", color: "#fff", border: "none", borderRadius: 10, padding: "9px 20px", minHeight: 44, fontSize: 13, fontWeight: 600, cursor: isMobile ? "pointer" : "none", transition: "all 0.25s", boxShadow: "0 4px 20px rgba(124,92,252,0.3)" }} onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 30px rgba(124,92,252,0.6)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px) scale(1.03)"; }} onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 20px rgba(124,92,252,0.3)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
-              {t.navCta}
-            </button>
+          ) : (
+            <>
+              <button onClick={onLogin}
+                style={{ background: "transparent", color: "#00e676", border: "1px solid rgba(0,230,118,0.35)", borderRadius: 6, padding: "8px 18px", fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "#00e676"; (e.currentTarget as HTMLButtonElement).style.background = "rgba(0,230,118,0.08)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}>
+                {lang === "pt" ? "Entrar" : lang === "de" ? "Anmelden" : "Sign in"}
+              </button>
+              <button onClick={onLogin}
+                style={{ background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "background 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; }}>
+                {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : "Get started free"}
+              </button>
+            </>
           )}
         </div>
       </nav>
 
-      {/* ── Mobile drawer ─── */}
+      {/* Mobile drawer */}
       {isMobile && menuOpen && (
-        <div style={{ position: "sticky", top: 57, zIndex: 49, background: "rgba(9,9,15,0.97)", borderBottom: "1px solid rgba(255,255,255,0.08)", backdropFilter: "blur(16px)", padding: "12px 24px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ position: "sticky", top: 62, zIndex: 49, background: "rgba(11,13,11,0.98)", borderBottom: "1px solid rgba(255,255,255,0.06)", backdropFilter: "blur(16px)", padding: "12px 24px 20px", display: "flex", flexDirection: "column", gap: 4 }}>
           {[
             { label: t.navFeatures, id: "funcionalidades" },
-            { label: t.navAI, id: "ia" },
-            { label: t.navClub, id: "clube" },
+            { label: t.navAI,       id: "ia"              },
+            { label: t.navClub,     id: "clube"           },
             { label: lang === "pt" ? "Planos" : lang === "de" ? "Preise" : "Pricing", id: "planos" },
           ].map(({ label, id }) => (
-            <button key={id} onClick={() => scrollTo(id)} style={{ background: "transparent", border: "none", textAlign: "left", color: "#c0c0d8", fontSize: 16, padding: "12px 0", cursor: "pointer", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+            <button key={id} onClick={() => scrollTo(id)}
+              style={{ background: "transparent", border: "none", textAlign: "left", color: "#c0c0c0", fontSize: 16, padding: "12px 0", cursor: "pointer", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
               {label}
             </button>
           ))}
-          <button onClick={() => { setMenuOpen(false); onLogin(); }} style={{ marginTop: 8, background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", color: "#fff", border: "none", borderRadius: 10, padding: "13px 0", fontSize: 15, fontWeight: 700, cursor: "pointer", width: "100%" }}>
-            {t.navCta}
+          <button onClick={() => { setMenuOpen(false); onLogin(); }}
+            style={{ marginTop: 8, background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "13px 0", fontSize: 15, fontWeight: 700, cursor: "pointer", width: "100%" }}>
+            {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : "Get started free"}
           </button>
         </div>
       )}
 
       {/* ════════════════ HERO ════════════════ */}
-      <section className="lp-hero-section" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", overflow: "hidden", padding: "60px 40px" }}>
-        <div id="parallax-layer-1" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.035 }}>
-          <svg viewBox="0 0 1200 700" fill="none" stroke="white" strokeWidth={1} preserveAspectRatio="xMidYMid slice" style={{ width: "100%", height: "100%" }}>
-            <rect x="100" y="50" width="1000" height="600" />
-            <line x1="600" y1="50" x2="600" y2="650" />
-            <circle cx="600" cy="350" r="90" />
-            <circle cx="600" cy="350" r="4" fill="white" />
-            <rect x="100" y="230" width="160" height="240" />
-            <rect x="940" y="230" width="160" height="240" />
-          </svg>
-        </div>
-        <div id="parallax-layer-2" style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.028 }}>
-          <svg viewBox="0 0 1200 700" fill="none" stroke="rgba(245,158,11,1)" strokeWidth={1.5} preserveAspectRatio="xMidYMid slice" style={{ width: "100%", height: "100%" }}>
-            <line x1="600" y1="200" x2="600" y2="500" />
-            <circle cx="600" cy="350" r="60" />
-          </svg>
-        </div>
-        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 700px 550px at 65% 40%, rgba(124,92,252,0.09) 0%, transparent 70%), radial-gradient(ellipse 400px 300px at 22% 65%, rgba(245,158,11,0.04) 0%, transparent 60%)", pointerEvents: "none" }} />
-        <ParticleCanvas />
+      <section className="lp-hero-section" style={{ position: "relative", minHeight: "100vh", display: "flex", alignItems: "center", overflow: "hidden", padding: isMobile ? "80px 24px 60px" : "100px 60px 80px" }}>
+        <div style={{ position: "absolute", top: "25%", right: "22%", width: 700, height: 700, background: "radial-gradient(circle, rgba(0,230,118,0.04) 0%, transparent 65%)", pointerEvents: "none" }} />
 
-        <div className="lp-hero-split lp-hero-gap" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1200, margin: "0 auto", display: "flex", alignItems: "center", gap: 60 }}>
+        <div className="lp-hero-split lp-hero-gap" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1300, margin: "0 auto", display: "flex", alignItems: "center", gap: 40 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {/* PWA pill */}
-            <div style={{ marginBottom: 20, animation: "landingFadeIn 0.7s ease 0.05s both" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "rgba(0,229,160,0.07)", border: "1px solid rgba(0,229,160,0.18)", borderRadius: 100, padding: "6px 14px" }}>
-                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00e5a0", boxShadow: "0 0 6px #00e5a0", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
-                <span style={{ color: "#00e5a0", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>
+            <div style={{ marginBottom: 28, animation: "landingFadeIn 0.6s ease both" }}>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(0,230,118,0.07)", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 100, padding: "5px 14px" }}>
+                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00e676", boxShadow: "0 0 6px #00e676", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
+                <span style={{ color: "#00e676", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>
                   PWA · iOS & Android · {lang === "pt" ? "Sem App Store" : lang === "de" ? "Kein App Store" : "No App Store"}
                 </span>
               </div>
             </div>
 
-            <div className="font-bebas" style={{ lineHeight: 0.85, marginBottom: 32, animation: "heroGlitch 0.35s ease 0.4s 1 both" }}>
-              <div style={{ fontSize: "clamp(3.8rem,7.5vw,8rem)", color: "#f0f0ff", animation: "landingSlideUp 0.9s ease 0.1s both" }}>{t.heroLine1}</div>
-              <div style={{ fontSize: "clamp(3.8rem,7.5vw,8rem)", background: "linear-gradient(135deg,#7c5cfc 30%,#f59e0b 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", animation: "landingSlideUp 0.9s ease 0.35s both" }}>{t.heroLine2}</div>
+            {/* Big stacked headline */}
+            <div className="font-bebas" style={{ lineHeight: 0.88, marginBottom: 32 }}>
+              <div style={{ fontSize: "clamp(4rem,8vw,9rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.1s both", letterSpacing: "-0.01em" }}>
+                {lang === "pt" ? "VOCÊ LEMBRA DO" : lang === "de" ? "DU ERINNERST DICH" : "YOU REMEMBER THE"}
+              </div>
+              <div style={{ fontSize: "clamp(4rem,8vw,9rem)", color: "#00e676", animation: "landingSlideUp 0.9s ease 0.25s both", letterSpacing: "-0.01em" }}>
+                {lang === "pt" ? "TÍTULO." : lang === "de" ? "TITEL." : "TROPHY."}
+              </div>
+              <div style={{ fontSize: "clamp(2.5rem,5vw,5.5rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.4s both", letterSpacing: "-0.01em" }}>
+                {lang === "pt" ? "A GENTE TAMBÉM." : lang === "de" ? "WIR AUCH." : "SO DO WE."}
+              </div>
             </div>
 
-            <p style={{ color: "#7777a0", fontSize: 15, lineHeight: 1.8, maxWidth: 440, marginBottom: 36, animation: "landingFadeIn 1s ease 0.7s both" }}>
-              {t.heroDesc}
-            </p>
+            <p style={{ color: "#6b7280", fontSize: 16, lineHeight: 1.75, maxWidth: 440, marginBottom: 36, animation: "landingFadeIn 1s ease 0.7s both" }}>{t.heroDesc}</p>
 
-            <div className="lp-hero-ctas" style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 0, animation: "landingFadeIn 1s ease 0.9s both", flexWrap: "wrap" }}>
-              <MagneticButton
-                onClick={onLogin}
-                label={t.heroCta}
-                style={{ background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", color: "#fff", border: "none", borderRadius: 14, padding: "15px 36px", fontSize: 15, fontWeight: 700, cursor: isMobile ? "pointer" : "none", letterSpacing: "0.01em" }}
-              />
-              <button
-                onClick={() => scrollTo("planos")}
-                style={{ background: "transparent", color: "#666688", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: "15px 28px", fontSize: 14, fontWeight: 600, cursor: isMobile ? "pointer" : "none", transition: "all 0.2s" }}
-                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(124,92,252,0.4)"; (e.currentTarget as HTMLButtonElement).style.color = "#c4b5fd"; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.1)"; (e.currentTarget as HTMLButtonElement).style.color = "#666688"; }}
-              >
-                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne" : "View plans"}
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", animation: "landingFadeIn 1s ease 0.9s both" }}>
+              <button onClick={onLogin}
+                style={{ background: "#00e676", color: "#0b0d0b", border: "none", borderRadius: 6, padding: "14px 32px", fontSize: 15, fontWeight: 700, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.01em" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
+                {lang === "pt" ? "Iniciar carreira →" : lang === "de" ? "Karriere starten →" : "Start career →"}
+              </button>
+              <button onClick={() => scrollTo("planos")}
+                style={{ background: "transparent", color: "#6b7280", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6, padding: "14px 24px", fontSize: 14, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.color = "#00e676"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
+                {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : "View plans"}
               </button>
             </div>
           </div>
 
-          <div className="lg-mockup" style={{ width: 380, flexShrink: 0, display: "flex", justifyContent: "center" }}>
+          <div className="lg-mockup" style={{ width: 320, flexShrink: 0, display: "flex", justifyContent: "center" }}>
             <HeroReelsMockup lang={lang} />
           </div>
         </div>
       </section>
 
-      {/* ════════════════ FEATURES MARQUEE ════════════════ */}
-      <div style={{ background: "#0b0b18", borderTop: "1px solid rgba(124,92,252,0.12)", borderBottom: "1px solid rgba(124,92,252,0.12)", padding: "13px 0", overflow: "hidden", position: "relative" }}>
-        <div style={{ display: "flex", animation: "marqueeScroll 36s linear infinite", width: "max-content" }}>
-          {[...FEATURES_MARQUEE, ...FEATURES_MARQUEE, ...FEATURES_MARQUEE].map((feat, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 28px", whiteSpace: "nowrap" }}>
-              <span style={{ width: 3, height: 3, borderRadius: "50%", background: "rgba(124,92,252,0.5)", display: "inline-block" }} />
-              <span style={{ color: "#4a4a6a", fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>{feat}</span>
+      {/* ════════════════ COUNTER STRIP ════════════════ */}
+      <div style={{ background: "#111311", borderTop: "1px solid rgba(255,255,255,0.06)", borderBottom: "1px solid rgba(255,255,255,0.06)", padding: "32px 60px" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: isMobile ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 24 }}>
+          {[
+            { value: "2.4K+", label: lang === "pt" ? "Coaches ativos" : lang === "de" ? "Aktive Coaches" : "Active coaches" },
+            { value: "180K+", label: lang === "pt" ? "Partidas registradas" : lang === "de" ? "Spiele registriert" : "Matches logged" },
+            { value: "50+",   label: lang === "pt" ? "Ligas suportadas" : lang === "de" ? "Ligen unterstützt" : "Leagues supported" },
+            { value: "3",     label: lang === "pt" ? "Idiomas" : lang === "de" ? "Sprachen" : "Languages" },
+          ].map(({ value, label }) => (
+            <div key={label} style={{ textAlign: "center" }}>
+              <div className="font-bebas" style={{ fontSize: "clamp(2rem,3.5vw,3rem)", color: "#00e676", lineHeight: 1 }}>{value}</div>
+              <div style={{ fontSize: 12, color: "#6b7280", marginTop: 5, letterSpacing: "0.02em" }}>{label}</div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* ════════════════ WHY FC CAREER HUB ════════════════ */}
-      <section style={{ padding: "120px 0 80px", background: "#09090f", position: "relative", overflow: "hidden" }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 40px" }}>
-          <div className="lp-reveal" style={{ textAlign: "center", marginBottom: 80 }}>
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 0 }}>
-              {lang === "pt" ? "POR QUE FC CAREER HUB" : lang === "de" ? "WARUM FC CAREER HUB" : "WHY FC CAREER HUB"}
-            </p>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {whyItems.map((item, i) => (
-              <div key={i} className="lp-reveal" style={{ position: "relative", padding: "52px 0", borderTop: "1px solid rgba(255,255,255,0.05)", display: "flex", alignItems: "flex-start", gap: 48, overflow: "hidden" }}>
-                {/* Ghost number */}
-                <div className="font-bebas" style={{ position: "absolute", right: -10, top: "50%", transform: "translateY(-50%)", fontSize: "clamp(120px,16vw,220px)", color: `rgba(${item.accentRgb},0.04)`, lineHeight: 1, pointerEvents: "none", userSelect: "none", letterSpacing: "-0.04em" }}>{item.num}</div>
-                {/* Small number label */}
-                <div className="font-bebas" style={{ fontSize: 13, color: item.accent, letterSpacing: "0.12em", minWidth: 28, paddingTop: 6, fontWeight: 700 }}>{item.num}</div>
-                {/* Content */}
-                <div style={{ flex: 1, position: "relative" }}>
-                  <h3 className="font-bebas" style={{ fontSize: "clamp(2rem,4vw,3.5rem)", color: "#f0f0ff", lineHeight: 0.95, marginBottom: 18, letterSpacing: "-0.01em" }}>{item.title}</h3>
-                  <p style={{ color: "#55556a", fontSize: 15, lineHeight: 1.75, maxWidth: 580 }}>{item.desc}</p>
+      {/* ════════════════ MARQUEE ════════════════ */}
+      <div style={{ background: "#0b0d0b", borderBottom: "1px solid rgba(255,255,255,0.05)", padding: "12px 0", overflow: "hidden", position: "relative" }}>
+        <div style={{ display: "flex", animation: "marqueeScroll 36s linear infinite", width: "max-content" }}>
+          {[...FEATURES_MARQUEE, ...FEATURES_MARQUEE, ...FEATURES_MARQUEE].map((feat, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 24px", whiteSpace: "nowrap" }}>
+              <span style={{ width: 4, height: 4, borderRadius: "50%", background: "#00e676", display: "inline-block", opacity: 0.7 }} />
+              <span style={{ color: "rgba(255,255,255,0.18)", fontSize: 11, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase" }}>{feat}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ════════════════ WHY 01/02/03 ════════════════ */}
+      <section style={{ padding: isMobile ? "72px 24px" : "100px 60px", background: "#0b0d0b" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <p className="lp-reveal" style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 64 }}>
+            {lang === "pt" ? "POR QUE O FC CAREER HUB" : lang === "de" ? "WARUM FC CAREER HUB" : "WHY FC CAREER HUB"}
+          </p>
+          {whyItems.map((item, i) => (
+            <div key={i} className="lp-reveal">
+              <div style={{ height: 1, background: "rgba(255,255,255,0.07)", marginBottom: 36 }} />
+              <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "100px 1fr", gap: isMobile ? 10 : 48, alignItems: "flex-start", paddingBottom: 36 }}>
+                <div className="font-bebas" style={{ fontSize: "clamp(2.8rem,5vw,4.5rem)", color: "#00e676", lineHeight: 1 }}>{item.num}</div>
+                <div>
+                  <h3 className="font-bebas" style={{ fontSize: "clamp(1.6rem,2.8vw,2.6rem)", color: "#ffffff", lineHeight: 1, marginBottom: 14 }}>{item.title}</h3>
+                  <p style={{ color: "#6b7280", fontSize: 15, lineHeight: 1.8, maxWidth: 580 }}>{item.desc}</p>
                 </div>
-                {/* Accent line */}
-                <div style={{ width: 3, height: 60, background: `rgba(${item.accentRgb},0.35)`, borderRadius: 2, alignSelf: "center", flexShrink: 0 }} />
               </div>
-            ))}
-            <div style={{ height: 1, background: "rgba(255,255,255,0.05)" }} />
-          </div>
+            </div>
+          ))}
+          <div style={{ height: 1, background: "rgba(255,255,255,0.07)" }} />
         </div>
       </section>
 
-      {/* ════════════════ 6 FEATURES ════════════════ */}
-      <section id="funcionalidades" style={{ padding: "100px 0", background: "#0a0a12" }}>
-        <div style={{ maxWidth: 1200, margin: "0 auto", padding: "0 40px" }}>
-          <div className="lp-reveal" style={{ textAlign: "center", marginBottom: 64 }}>
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>{t.featuresLabel}</p>
-            <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,5vw,4.5rem)", color: "#f0f0ff", lineHeight: 1 }}>{t.featuresTitle}</h2>
+      {/* ════════════════ FEATURES 3-COL ════════════════ */}
+      <section id="funcionalidades" style={{ background: "#111311", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          <div className="lp-reveal" style={{ padding: isMobile ? "48px 24px 32px" : "56px 60px 40px" }}>
+            <p style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 14 }}>{t.featuresLabel}</p>
+            <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,5vw,4.5rem)", color: "#ffffff", lineHeight: 1 }}>{t.featuresTitle}</h2>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, 1fr)", gap: 20 }}>
-            {features6.map((f, i) => (
-              <div key={i} className="lp-reveal" style={{ background: "#0d0d1a", borderRadius: 20, padding: "32px 28px", border: "1px solid rgba(255,255,255,0.05)", borderTop: `2px solid rgba(${f.accentRgb},0.4)`, position: "relative", overflow: "hidden", transition: "transform 0.3s, border-color 0.3s", cursor: "default" }}
-                onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = "translateY(-4px)"; (e.currentTarget as HTMLDivElement).style.borderTopColor = `rgba(${f.accentRgb},0.8)`; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = "none"; (e.currentTarget as HTMLDivElement).style.borderTopColor = `rgba(${f.accentRgb},0.4)`; }}
-              >
-                <div style={{ position: "absolute", top: 0, right: 0, width: "60%", height: "100%", background: `radial-gradient(ellipse at 80% 10%, rgba(${f.accentRgb},0.04) 0%, transparent 60%)`, pointerEvents: "none" }} />
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 20 }}>
-                  <span style={{ fontSize: 32 }}>{f.icon}</span>
-                  <span className="font-bebas" style={{ fontSize: 13, color: `rgba(${f.accentRgb},0.5)`, letterSpacing: "0.1em" }}>{f.num}</span>
-                </div>
-                <h3 style={{ color: "#e8e8f8", fontWeight: 700, fontSize: 16, marginBottom: 10, lineHeight: 1.3 }}>{f.title}</h3>
-                <p style={{ color: "#555577", fontSize: 13, lineHeight: 1.7 }}>{f.desc}</p>
+          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)" }}>
+            {cols3.map((col, ci) => (
+              <div key={ci} className="lp-reveal" style={{ padding: isMobile ? "24px 24px 40px" : "40px 48px 56px", borderTop: "1px solid rgba(255,255,255,0.06)", borderRight: ci < 2 && !isMobile ? "1px solid rgba(255,255,255,0.06)" : "none" }}>
+                <p style={{ color: "#6b7280", fontSize: 10, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 14 }}>{col.num}</p>
+                <h3 className="font-bebas" style={{ fontSize: "clamp(1.4rem,2.2vw,2rem)", color: "#ffffff", marginBottom: 28, lineHeight: 1.05 }}>{col.title}</h3>
+                <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+                  {col.items.map((item: string, ii: number) => (
+                    <li key={ii} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#6b7280", lineHeight: 1.55 }}>
+                      <span style={{ color: "#00e676", fontWeight: 700, flexShrink: 0, marginTop: 1 }}>•</span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
@@ -1126,7 +1063,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
               const isActive = i === activeClub && !customClub;
               return (
                 <button key={c.id} onClick={() => { setActiveClub(i); setCustomClub(null); setCustomClubName(""); setCustomClubInput(""); }}
-                  style={{ padding: "10px 22px", borderRadius: 100, fontSize: 13, fontWeight: 600, cursor: isMobile ? "pointer" : "none", transition: "all 0.3s", background: isActive ? `rgba(${c.accentRgb},0.15)` : "rgba(255,255,255,0.05)", border: isActive ? `1px solid rgba(${c.accentRgb},0.5)` : "1px solid rgba(255,255,255,0.08)", color: isActive ? (c.textDark ? "#111" : c.accent) : "#666688", transform: isActive ? "scale(1.05)" : "scale(1)" }}>
+                  style={{ padding: "10px 22px", borderRadius: 100, fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 0.3s", background: isActive ? `rgba(${c.accentRgb},0.15)` : "rgba(255,255,255,0.05)", border: isActive ? `1px solid rgba(${c.accentRgb},0.5)` : "1px solid rgba(255,255,255,0.08)", color: isActive ? (c.textDark ? "#111" : c.accent) : "#666688", transform: isActive ? "scale(1.05)" : "scale(1)" }}>
                   <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: c.accent, marginRight: 7, verticalAlign: "middle" }} />
                   {c.name}
                 </button>
@@ -1179,13 +1116,14 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             <div style={{ display: "flex", justifyContent: "center", gap: 12, marginTop: 20 }}>
               {CLUBS.map((c, i) => (
                 <button key={c.id} onClick={() => { setActiveClub(i); setCustomClub(null); setCustomClubName(""); setCustomClubInput(""); }}
-                  style={{ width: 12, height: 12, borderRadius: "50%", background: c.accent, cursor: isMobile ? "pointer" : "none", border: i === activeClub && !customClub ? `2px solid ${c.accent}` : "2px solid transparent", outline: i === activeClub && !customClub ? `3px solid rgba(${c.accentRgb},0.35)` : "none", transform: i === activeClub && !customClub ? "scale(1.4)" : "scale(1)", transition: "all 0.3s" }}
+                  style={{ width: 12, height: 12, borderRadius: "50%", background: c.accent, cursor: "pointer", border: i === activeClub && !customClub ? `2px solid ${c.accent}` : "2px solid transparent", outline: i === activeClub && !customClub ? `3px solid rgba(${c.accentRgb},0.35)` : "none", transform: i === activeClub && !customClub ? "scale(1.4)" : "scale(1)", transition: "all 0.3s" }}
                   title={c.name} />
               ))}
             </div>
           </div>
         </div>
       </section>
+
 
       {/* ════════════════ AI SECTION ════════════════ */}
       <section id="ia" className="lp-section" style={{ position: "relative", overflow: "hidden", padding: "100px 40px", background: "#0f0e0a" }}>
@@ -1256,113 +1194,94 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
         </div>
       </section>
 
+
       {/* ════════════════ COMMUNITY ════════════════ */}
       <CommunityPreviewSection lang={lang} />
 
-      {/* ════════════════ FEATURE TABLE ════════════════ */}
-      <section style={{ padding: "100px 0", background: "#09090f" }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 40px" }}>
-          <div className="lp-reveal" style={{ textAlign: "center", marginBottom: 64 }}>
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>
-              {lang === "pt" ? "TUDO QUE ESTÁ INCLUÍDO" : lang === "de" ? "ALLES INKLUSIVE" : "EVERYTHING INCLUDED"}
-            </p>
-            <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,5vw,4rem)", color: "#f0f0ff" }}>
-              {lang === "pt" ? "Uma plataforma. Todas as ferramentas." : lang === "de" ? "Eine Plattform. Alle Werkzeuge." : "One platform. Every tool."}
+      {/* ════════════════ PRICING ════════════════ */}
+      <section id="planos" className="lp-section" style={{ padding: isMobile ? "72px 24px" : "100px 60px", background: "#0b0d0b" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          <div className="lp-reveal" style={{ marginBottom: 56 }}>
+            <p style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 16 }}>{t.pricingLabel}</p>
+            <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,6vw,5rem)", color: "#ffffff", lineHeight: 0.95 }}>
+              {lang === "pt" ? "SIMPLES E DIRETO." : lang === "de" ? "EINFACH UND DIREKT." : "SIMPLE AND DIRECT."}
             </h2>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 20 }}>
-            {featureTable.map((col, ci) => (
-              <div key={ci} className="lp-reveal" style={{ background: "#0d0d1a", borderRadius: 20, padding: "32px 28px", border: "1px solid rgba(255,255,255,0.05)", borderTop: `2px solid rgba(${col.accentRgb},0.4)` }}>
-                <h3 style={{ color: col.accent, fontSize: 13, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 24 }}>{col.title}</h3>
-                <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-                  {col.items.map((item, ii) => (
-                    <li key={ii} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#66667a", lineHeight: 1.5 }}>
-                      <svg viewBox="0 0 12 12" fill="none" style={{ width: 14, height: 14, marginTop: 1, flexShrink: 0 }}>
-                        <path d="M2 6l3 3 5-5" stroke={col.accent} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+          <div className="lp-pricing-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 20 }}>
 
-      {/* ════════════════ PRICING ════════════════ */}
-      <section id="planos" className="lp-section" style={{ padding: "100px 40px", background: "#09090f" }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <div className="text-center lp-reveal" style={{ marginBottom: 64 }}>
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>{t.pricingLabel}</p>
-            <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,5vw,4rem)", color: "#f0f0ff" }}>{t.pricingTitle}</h2>
-          </div>
-          <div className="lp-pricing-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 24 }}>
-
-            {/* Free */}
-            <div className="lp-reveal lp-delay-1 lp-pricing-card" style={{ background: "#0d0d1a", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 22, padding: "36px 30px" }}>
-              <p style={{ color: "#444466", fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 16 }}>{t.pricingFreeForever}</p>
-              <div className="font-bebas" style={{ fontSize: 52, color: "#f0f0ff", lineHeight: 1, marginBottom: 4 }}>{t.pricingFreePriceWhole}</div>
-              <p style={{ color: "#444466", fontSize: 13, marginBottom: 24 }}>{t.pricingFreeForWho}</p>
-              <button onClick={onLogin} style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14, color: "#888899", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.09)", cursor: isMobile ? "pointer" : "none", transition: "all 0.2s" }} onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.08)"; (e.currentTarget as HTMLButtonElement).style.color = "#f0f0ff"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.16)"; }} onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.04)"; (e.currentTarget as HTMLButtonElement).style.color = "#888899"; (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.09)"; }}>
+            {/* FREE */}
+            <div className="lp-reveal lp-delay-1 lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "32px 28px" }}>
+              <p style={{ color: "#6b7280", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingFreeForever}</p>
+              <div className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1, marginBottom: 4 }}>{t.pricingFreePriceWhole}</div>
+              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{t.pricingFreeForWho}</p>
+              <button onClick={onLogin}
+                style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: "#6b7280", background: "transparent", border: "1px solid rgba(255,255,255,0.12)", cursor: "pointer", transition: "all 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.28)"; (e.currentTarget as HTMLButtonElement).style.color = "#fff"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
                 {t.pricingFreeBtn}
               </button>
-              <div style={{ height: 1, background: "rgba(255,255,255,0.05)", margin: "28px 0" }} />
-              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+              <div style={{ height: 1, background: "rgba(255,255,255,0.07)", margin: "24px 0" }} />
+              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
                 {[t.freeFeat1, t.freeFeat2, t.freeFeat3, t.freeFeat4, t.freeFeat5, t.freeFeat6].map(f => (
-                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#66667a" }}>
-                    <svg viewBox="0 0 12 12" fill="none" style={{ width: 14, height: 14, marginTop: 1, flexShrink: 0 }}><path d="M2 6l3 3 5-5" stroke="#00e5a0" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#6b7280", lineHeight: 1.45 }}>
+                    <span style={{ color: "#00e676", fontWeight: 700, flexShrink: 0, fontSize: 14 }}>→</span>
                     {f}
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Pro — levitating */}
-            <div className="lp-reveal lp-delay-2 lp-pricing-card lp-pricing-pro" style={{ background: "#111120", border: "1px solid rgba(124,92,252,0.35)", borderRadius: 22, padding: "36px 30px", position: "relative", boxShadow: "0 32px 80px rgba(124,92,252,0.2), 0 0 0 1px rgba(124,92,252,0.12), inset 0 -2px 0 rgba(124,92,252,0.12)", transform: "translateY(-12px)" }}>
-              <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "55%", background: "linear-gradient(to top, rgba(124,92,252,0.09) 0%, transparent 100%)", borderRadius: "0 0 22px 22px", pointerEvents: "none" }} />
-              <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", borderRadius: 20, padding: "5px 18px", fontSize: 11, fontWeight: 800, color: "#fff", whiteSpace: "nowrap", letterSpacing: "0.04em", boxShadow: "0 4px 16px rgba(124,92,252,0.4)" }}>{t.pricingProBadge}</div>
-              <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 16 }}>{t.pricingProForWho}</p>
+            {/* PRO */}
+            <div className="lp-reveal lp-delay-2 lp-pricing-card" style={{ background: "#111311", border: "1px solid #00e676", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+              <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: "#00e676", borderRadius: 20, padding: "4px 16px", fontSize: 10, fontWeight: 800, color: "#000", whiteSpace: "nowrap", letterSpacing: "0.06em" }}>{t.pricingProBadge}</div>
+              <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingProForWho}</p>
               <div style={{ marginBottom: 4 }}>
-                <span className="font-bebas" style={{ fontSize: 52, color: "#f0f0ff", lineHeight: 1 }}>{t.pricingProPriceWhole}</span>
-                <span className="font-bebas" style={{ fontSize: 28, color: "#f0f0ff" }}>{t.pricingProPriceDec}</span>
+                <span className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1 }}>{t.pricingProPriceWhole}</span>
+                <span className="font-bebas" style={{ fontSize: 28, color: "#ffffff" }}>{t.pricingProPriceDec}</span>
               </div>
-              <p style={{ color: "#444466", fontSize: 13, marginBottom: 24 }}>{t.pricingPerMonth}</p>
-              <button data-cursor="ball" onClick={() => onStartWithPlan("pro")} style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 800, fontSize: 14, color: "#fff", background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", border: "none", cursor: isMobile ? "pointer" : "none", boxShadow: "0 4px 28px rgba(124,92,252,0.4)", transition: "all 0.2s", letterSpacing: "0.01em" }} onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 44px rgba(124,92,252,0.6), 0 4px 28px rgba(124,92,252,0.4)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; }} onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 28px rgba(124,92,252,0.4)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
+              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{t.pricingPerMonth}</p>
+              <button onClick={() => onStartWithPlan("pro")}
+                style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: "#000", background: "#00e676", border: "none", cursor: "pointer", transition: "background 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; }}>
                 {t.pricingProBtn}
               </button>
-              <div style={{ height: 1, background: "rgba(124,92,252,0.15)", margin: "28px 0" }} />
-              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 11, position: "relative" }}>
+              <div style={{ height: 1, background: "rgba(0,230,118,0.15)", margin: "24px 0" }} />
+              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
                 {[t.proFeat1, t.proFeat2, t.proFeat3, t.proFeat4, t.proFeat5, t.proFeat6].map(f => (
-                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#b0b0d0" }}>
-                    <svg viewBox="0 0 12 12" fill="none" style={{ width: 14, height: 14, marginTop: 1, flexShrink: 0 }}><path d="M2 6l3 3 5-5" stroke="#7c5cfc" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#c0c0c0", lineHeight: 1.45 }}>
+                    <span style={{ color: "#00e676", fontWeight: 700, flexShrink: 0, fontSize: 14 }}>→</span>
                     {f}
                   </li>
                 ))}
               </ul>
             </div>
 
-            {/* Ultra */}
-            <div className="lp-reveal lp-delay-3 lp-pricing-card" style={{ background: "#0e0d0a", border: "1px solid rgba(245,158,11,0.18)", borderRadius: 22, padding: "36px 30px", position: "relative" }}>
-              <p style={{ color: "#f59e0b", fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 16 }}>{t.pricingUltraForWho}</p>
+            {/* ULTRA */}
+            <div className="lp-reveal lp-delay-3 lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+              <p style={{ color: "#f59e0b", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingUltraForWho}</p>
               <div style={{ marginBottom: 4 }}>
-                <span className="font-bebas" style={{ fontSize: 52, color: "#f0f0ff", lineHeight: 1 }}>{t.pricingUltraPriceWhole}</span>
-                <span className="font-bebas" style={{ fontSize: 28, color: "#f0f0ff" }}>{t.pricingUltraPriceDec}</span>
+                <span className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1 }}>{t.pricingUltraPriceWhole}</span>
+                <span className="font-bebas" style={{ fontSize: 28, color: "#ffffff" }}>{t.pricingUltraPriceDec}</span>
               </div>
-              <p style={{ color: "#444466", fontSize: 13, marginBottom: 24 }}>{t.pricingPerMonth}</p>
-              <button data-cursor="ball" onClick={() => onStartWithPlan("ultra")} style={{ width: "100%", padding: "13px 0", borderRadius: 12, fontWeight: 800, fontSize: 14, color: "#0d0c08", background: "linear-gradient(135deg,#f59e0b,#d97706)", border: "none", cursor: isMobile ? "pointer" : "none", boxShadow: "0 4px 28px rgba(245,158,11,0.3)", transition: "all 0.2s", letterSpacing: "0.01em" }} onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 44px rgba(245,158,11,0.5), 0 4px 28px rgba(245,158,11,0.3)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; }} onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 28px rgba(245,158,11,0.3)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
+              <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{t.pricingPerMonth}</p>
+              <button onClick={() => onStartWithPlan("ultra")}
+                style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: "#0b0d0b", background: "linear-gradient(135deg,#f59e0b,#d97706)", border: "none", cursor: "pointer", transition: "opacity 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}>
                 {t.pricingUltraBtn}
               </button>
-              <div style={{ height: 1, background: "rgba(245,158,11,0.1)", margin: "28px 0" }} />
-              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
+              <div style={{ height: 1, background: "rgba(245,158,11,0.12)", margin: "24px 0" }} />
+              <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
                 {[t.ultraFeat1, t.ultraFeat2, t.ultraFeat3, t.ultraFeat4, t.ultraFeat5, t.ultraFeat6, t.ultraFeat7, t.ultraFeat8, t.ultraFeat9].map(f => (
-                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#88886a" }}>
-                    <svg viewBox="0 0 12 12" fill="none" style={{ width: 14, height: 14, marginTop: 1, flexShrink: 0 }}><path d="M2 6l3 3 5-5" stroke="#f59e0b" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#88886a", lineHeight: 1.45 }}>
+                    <span style={{ color: "#f59e0b", fontWeight: 700, flexShrink: 0, fontSize: 14 }}>→</span>
                     {f}
                   </li>
                 ))}
               </ul>
             </div>
+
           </div>
         </div>
       </section>
@@ -1371,19 +1290,19 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
       <section className="lp-section" style={{ padding: "100px 40px", background: "#09090f" }}>
         <div style={{ maxWidth: 780, margin: "0 auto" }}>
           <div className="text-center lp-reveal" style={{ marginBottom: 56 }}>
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>{t.faqLabel}</p>
+            <p style={{ color: "#00e676", fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", marginBottom: 14 }}>{t.faqLabel}</p>
             <h2 className="font-bebas" style={{ fontSize: "clamp(2.5rem,5vw,4rem)", color: "#f0f0ff" }}>{t.faqTitle}</h2>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {faqItems.map((item, i) => {
               const open = faqOpen === i;
               return (
-                <div key={i} className="lp-reveal" style={{ border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, overflow: "hidden", transition: "border-color 0.3s", borderColor: open ? "rgba(124,92,252,0.25)" : "rgba(255,255,255,0.07)" }}>
+                <div key={i} className="lp-reveal" style={{ border: "1px solid rgba(255,255,255,0.07)", borderRadius: 14, overflow: "hidden", transition: "border-color 0.3s", borderColor: open ? "rgba(0,230,118,0.25)" : "rgba(255,255,255,0.07)" }}>
                   <button
                     onClick={() => setFaqOpen(open ? null : i)}
-                    style={{ width: "100%", padding: "20px 24px", background: open ? "rgba(124,92,252,0.06)" : "transparent", border: "none", cursor: isMobile ? "pointer" : "none", display: "flex", justifyContent: "space-between", alignItems: "center", transition: "background 0.3s" }}>
+                    style={{ width: "100%", padding: "20px 24px", background: open ? "rgba(0,230,118,0.06)" : "transparent", border: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", transition: "background 0.3s" }}>
                     <span style={{ color: "#f0f0ff", fontSize: 14, fontWeight: 600, textAlign: "left" }}>{item.q}</span>
-                    <span style={{ color: "#7c5cfc", fontSize: 18, fontWeight: 300, transition: "transform 0.3s", transform: open ? "rotate(45deg)" : "none", flexShrink: 0, marginLeft: 16 }}>+</span>
+                    <span style={{ color: "#00e676", fontSize: 18, fontWeight: 300, transition: "transform 0.3s", transform: open ? "rotate(45deg)" : "none", flexShrink: 0, marginLeft: 16 }}>+</span>
                   </button>
                   <div style={{ maxHeight: open ? 200 : 0, overflow: "hidden", transition: "max-height 0.35s ease" }}>
                     <p style={{ padding: "0 24px 20px", color: "#777788", fontSize: 14, lineHeight: 1.75 }}>{item.a}</p>
@@ -1395,89 +1314,33 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
         </div>
       </section>
 
-      {/* ════════════════ CTA FINAL ════════════════ */}
-      <section className="lp-cta-section" style={{ position: "relative", overflow: "hidden", padding: "130px 40px 120px", textAlign: "center", background: "#09090f" }}>
-        {/* Stadium SVG background */}
-        <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-          <svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" style={{ width: "100%", height: "100%", animation: "stadiumZoom 22s ease-in-out infinite alternate", opacity: 0.14 }}>
-            <ellipse cx="600" cy="380" rx="560" ry="220" fill="none" stroke="rgba(124,92,252,0.4)" strokeWidth={2} />
-            <ellipse cx="600" cy="380" rx="420" ry="165" fill="none" stroke="rgba(124,92,252,0.3)" strokeWidth={1.5} />
-            <rect x="200" y="240" width="800" height="280" rx="20" fill="none" stroke="rgba(124,92,252,0.2)" strokeWidth={1} />
-            <rect x="260" y="280" width="680" height="200" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1} />
-            <line x1="600" y1="280" x2="600" y2="480" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
-            <circle cx="600" cy="380" r="55" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1} />
-            <circle cx="600" cy="380" r="3" fill="rgba(255,255,255,0.15)" />
-            {Array.from({ length: 18 }, (_, i) => (
-              <line key={i} x1={220 + i * 42} y1="240" x2={200 + i * 46} y2="180" stroke="rgba(124,92,252,0.1)" strokeWidth={0.8} />
-            ))}
-            {Array.from({ length: 18 }, (_, i) => (
-              <line key={i} x1={220 + i * 42} y1="520" x2={200 + i * 46} y2="560" stroke="rgba(124,92,252,0.1)" strokeWidth={0.8} />
-            ))}
-            <ellipse cx="600" cy="380" rx="450" ry="180" fill="url(#stadiumGlow2)" />
-            <defs>
-              <radialGradient id="stadiumGlow2" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="rgba(124,92,252,0.05)" />
-                <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-              </radialGradient>
-            </defs>
-          </svg>
-        </div>
-        <div style={{ position: "absolute", inset: 0, background: "rgba(9,9,15,0.82)", pointerEvents: "none" }} />
-        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 700px 500px at 50% 55%, rgba(124,92,252,0.1) 0%, transparent 65%)", pointerEvents: "none" }} />
 
+
+      {/* ════════════════ CTA FINAL ════════════════ */}
+      <section className="lp-cta-section" style={{ position: "relative", overflow: "hidden", padding: isMobile ? "80px 24px" : "120px 60px", textAlign: "center", background: "#0b0d0b" }}>
+        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 700px 500px at 50% 55%, rgba(0,230,118,0.04) 0%, transparent 65%)", pointerEvents: "none" }} />
         <div style={{ position: "relative", zIndex: 1 }}>
           <div className="lp-reveal">
-            {/* Eyebrow */}
-            <p style={{ color: "#7c5cfc", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 28 }}>{t.ctaLabel}</p>
-
-            {/* Headline */}
-            <h2 className="font-bebas" style={{ fontSize: "clamp(3.6rem,8vw,7.2rem)", color: "#f0f0ff", lineHeight: 0.9, marginBottom: 14 }}>
-              {t.ctaLine1}
-            </h2>
-            <h2 className="font-bebas" style={{ fontSize: "clamp(3.6rem,8vw,7.2rem)", background: "linear-gradient(135deg,#7c5cfc 30%,#f59e0b 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", lineHeight: 0.9, marginBottom: 48 }}>
-              {t.ctaLine2}
-            </h2>
-
-            {/* CTA buttons */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 28 }}>
-              <button
-                data-cursor="ball"
-                onClick={onLogin}
-                style={{ background: "linear-gradient(135deg,#7c5cfc,#5b3fd1)", color: "#fff", border: "none", borderRadius: 16, padding: "18px 52px", fontSize: 16, fontWeight: 700, cursor: isMobile ? "pointer" : "none", boxShadow: "0 12px 48px rgba(124,92,252,0.45)", transition: "all 0.25s", letterSpacing: "0.01em" }}
-                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 60px rgba(124,92,252,0.7), 0 12px 48px rgba(124,92,252,0.5)"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-4px) scale(1.04)"; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 12px 48px rgba(124,92,252,0.45)"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}
-              >
+            <p style={{ color: "#6b7280", fontSize: 11, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", marginBottom: 28 }}>{t.ctaLabel}</p>
+            <h2 className="font-bebas" style={{ fontSize: "clamp(3.5rem,8vw,7.5rem)", color: "#ffffff", lineHeight: 0.9, marginBottom: 12 }}>{t.ctaLine1}</h2>
+            <h2 className="font-bebas" style={{ fontSize: "clamp(3.5rem,8vw,7.5rem)", color: "#00e676", lineHeight: 0.9, marginBottom: 48 }}>{t.ctaLine2}</h2>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
+              <button onClick={onLogin}
+                style={{ background: "#00e676", color: "#0b0d0b", border: "none", borderRadius: 6, padding: "16px 48px", fontSize: 16, fontWeight: 700, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.01em" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px)"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
                 {t.ctaBtn}
               </button>
-              <button
-                onClick={() => scrollTo("planos")}
-                style={{ background: "transparent", color: "#888899", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 16, padding: "18px 36px", fontSize: 15, fontWeight: 600, cursor: isMobile ? "pointer" : "none", transition: "all 0.2s", letterSpacing: "0.01em" }}
-                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(124,92,252,0.4)"; (e.currentTarget as HTMLButtonElement).style.color = "#c4b5fd"; }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#888899"; }}
-              >
+              <button onClick={() => scrollTo("planos")}
+                style={{ background: "transparent", color: "#6b7280", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6, padding: "16px 32px", fontSize: 14, fontWeight: 600, cursor: "pointer", transition: "all 0.2s" }}
+                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.color = "#00e676"; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
                 {lang === "pt" ? "Ver planos" : lang === "de" ? "Pläne ansehen" : "View plans"}
               </button>
             </div>
-
-            {/* Free badge */}
-            <p style={{ color: "#444466", fontSize: 12, marginBottom: 56 }}>
-              {lang === "pt" ? "✓ Grátis para começar · Sem cartão de crédito" : lang === "de" ? "✓ Kostenlos starten · Keine Kreditkarte" : "✓ Free to start · No credit card required"}
+            <p style={{ color: "#3a3a52", fontSize: 12 }}>
+              {lang === "pt" ? "✓ Grátis para começar · Sem cartão de crédito" : lang === "de" ? "✓ Kostenlos starten · Keine Kreditkarte erforderlich" : "✓ Free to start · No credit card required"}
             </p>
-
-            {/* Stats strip */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 40, flexWrap: "wrap" }}>
-              {[
-                { value: "50+", label: lang === "pt" ? "Ligas" : lang === "de" ? "Ligen" : "Leagues" },
-                { value: "3",   label: lang === "pt" ? "Idiomas" : lang === "de" ? "Sprachen" : "Languages" },
-                { value: "PWA", label: lang === "pt" ? "iOS & Android" : "iOS & Android" },
-                { value: "AI",  label: lang === "pt" ? "Notícias automáticas" : lang === "de" ? "Auto-News" : "Auto news" },
-              ].map(({ value, label }) => (
-                <div key={label} style={{ textAlign: "center" }}>
-                  <div className="font-bebas" style={{ fontSize: 32, color: "rgba(124,92,252,0.55)", lineHeight: 1 }}>{value}</div>
-                  <div style={{ fontSize: 11, color: "#333355", letterSpacing: "0.06em", marginTop: 2 }}>{label}</div>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
       </section>
@@ -1512,9 +1375,9 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setSupportOpen(false)}
-                  style={{ display: "flex", alignItems: "center", gap: 8, color: "#c4b5fd", fontSize: 13, textDecoration: "none", fontWeight: 500, transition: "color 0.2s" }}
-                  onMouseEnter={e => (e.currentTarget.style.color = "#a78bfa")}
-                  onMouseLeave={e => (e.currentTarget.style.color = "#c4b5fd")}
+                  style={{ display: "flex", alignItems: "center", gap: 8, color: "#4ade80", fontSize: 13, textDecoration: "none", fontWeight: 500, transition: "color 0.2s" }}
+                  onMouseEnter={e => (e.currentTarget.style.color = "#22c55e")}
+                  onMouseLeave={e => (e.currentTarget.style.color = "#4ade80")}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                     <rect width="20" height="16" x="2" y="4" rx="2" />
@@ -1534,6 +1397,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
     </div>
   );
 }
+
 
 /* ─── Public export ─────────────────────────────────────────
    LandingPageDesktop handles all breakpoints internally via its
