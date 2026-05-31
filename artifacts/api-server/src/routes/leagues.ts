@@ -5,7 +5,7 @@ import { isR2Configured } from "../lib/r2Storage";
 
 const router = Router();
 
-const ALL_LEAGUE_IDS = [
+export const ALL_LEAGUE_IDS = [
   // England
   39, 40, 41, 42,
   // Germany

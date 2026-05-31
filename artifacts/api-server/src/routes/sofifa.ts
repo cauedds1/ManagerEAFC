@@ -5,6 +5,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 import type { Request, Response } from "express";
 import { buildAndSaveSquad } from "./squad";
+import { ALL_LEAGUE_IDS } from "./leagues";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024 } });
@@ -323,6 +324,7 @@ router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => 
     })
     .from(clubsTable)
     .innerJoin(squadPlayersTable, eq(clubsTable.id, squadPlayersTable.teamId))
+    .where(inArray(clubsTable.leagueId, ALL_LEAGUE_IDS))
     .groupBy(clubsTable.leagueId, clubsTable.league)
     .orderBy(clubsTable.league);
 
