@@ -18,6 +18,33 @@ export interface PortalPhotos {
 
 export const PORTAL_PHOTOS_EVENT = "fc-portal-photos-updated";
 
+const LS_KEY = "fc-portal-photos";
+
+export function getPortalPhotos(): PortalPhotos {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? (JSON.parse(raw) as PortalPhotos) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function setPortalPhoto(source: PortalSource, url: string): void {
+  try {
+    const current = getPortalPhotos();
+    localStorage.setItem(LS_KEY, JSON.stringify({ ...current, [source]: url }));
+  } catch {}
+}
+
+export function clearPortalPhoto(source: PortalSource): void {
+  try {
+    const current = getPortalPhotos();
+    const next = { ...current } as Partial<PortalPhotos>;
+    delete next[source];
+    localStorage.setItem(LS_KEY, JSON.stringify(next));
+  } catch {}
+}
+
 const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") ?? "";
 
 export const PORTAL_DEFAULT_PHOTOS: Partial<PortalPhotos> = {

@@ -149,7 +149,7 @@ function detectRival(opponentName: string, rivals?: string[]): string | null {
 }
 
 export function detectMatchEvents(input: EngineInput): DetectedEvent[] {
-  const { newMatch, allMatches, seasonPlayerStats, allPlayers, leaguePosition, clubName, season, rivals } = input;
+  const { newMatch, allMatches, seasonPlayerStats, allPlayers, allOverrides, leaguePosition, clubName, season, rivals } = input;
 
   const events: DetectedEvent[] = [];
   const sorted = sortedByDate(allMatches);
@@ -860,8 +860,8 @@ export function detectMatchEvents(input: EngineInput): DetectedEvent[] {
           : "um jogador que gerava polêmica entre os torcedores";
 
         const priority = isStarQuality && !poorForm ? 1 : 2;
-        const source: NewsSource = isStarQuality ? "lancenet" : "fanpage";
-        const category: NewsCategory = "polêmica";
+        const source: NewsSource = isStarQuality ? "tnt" : "fanpage";
+        const category: NewsCategory = "geral";
 
         events.push({
           key: `dropped-${p.id}-${newMatch.id}`,

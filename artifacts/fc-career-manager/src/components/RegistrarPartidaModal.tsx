@@ -1520,6 +1520,7 @@ export function RegistrarPartidaModal({
   const [swapSubMinuteEntry, setSwapSubMinuteEntry] = useState<number | undefined>(undefined);
   const [swapSubAskMinute, setSwapSubAskMinute] = useState(false);
   const [sectorMap, setSectorMap] = useState<Record<number, "GOL" | "DEF" | "MID" | "ATA">>({});
+  const [showTeamScanner, setShowTeamScanner] = useState(false);
 
   const getPlayerSector = useCallback((playerId: number): "GOL" | "DEF" | "MID" | "ATA" => {
     if (sectorMap[playerId]) return sectorMap[playerId];

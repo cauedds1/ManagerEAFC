@@ -519,6 +519,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
   const [draftUrls, setDraftUrls] = useState<Record<PortalSource, string>>({ tnt: "", espn: "", fanpage: "" });
   const [savingPortal, setSavingPortal] = useState<PortalSource | null>(null);
   const [savedPortal, setSavedPortal] = useState<PortalSource | null>(null);
+  const [photoUploading, setPhotoUploading] = useState<PortalSource | null>(null);
   const photoInputRef                         = useRef<HTMLInputElement>(null);
   const pendingSourceRef                      = useRef<PortalSource | null>(null);
 
