@@ -277,7 +277,7 @@ router.post("/community/posts", requireAuth, async (req: AuthRequest, res) => {
         id, careerId: body.careerId, userId,
         originalNewsPostId: body.originalNewsPostId,
         contentJson: JSON.stringify(body.content),
-        lang: body.lang === "en" ? "en" : "pt",
+        lang: body.lang === "en" ? "en" : body.lang === "de" ? "de" : body.lang === "es" ? "es" : "pt",
         publishedAt: now,
         isSpecial: body.isSpecial ?? null,
       });

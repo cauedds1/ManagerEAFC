@@ -461,20 +461,21 @@ export const LP: Record<Lang, Record<string, string>> = {
     // navbar
     navFeatures: "Funcionalidades",
     navAI: "IA",
-    navHow: "Cómo funciona",
-    navPricing: "Planes",
-    navFaq: "FAQ",
-    navLogin: "Iniciar sesión",
-    navStart: "Empezar gratis",
+    navClub: "Club",
+    navHowItWorks: "Cómo funciona",
+    navCta: "Empezar gratis",
+    soundOn: "Silenciar estadio",
+    soundOff: "Sonido del estadio",
     // hero
-    heroTitle1: "Tu carrera de",
-    heroTitle2: "FC, registrada",
-    heroTitle3: "como nunca antes.",
-    heroSub: "Partidos, plantilla, finanzas, IA y momentos épicos — todo en un solo lugar.",
-    heroCta: "Empezar gratis",
-    heroSecondary: "Ver funcionalidades",
-    heroTrustLine: "Más de 12.000 managers activos · Sin tarjeta de crédito",
-    // mockup tabs / stats
+    heroLine1: "Recuerdas el título",
+    heroLine2: "Nosotros también.",
+    heroDesc: "Registra partidos, sigue estadísticas, lee noticias generadas por IA y gestiona tu club con la inmersión que el modo carrera merece.",
+    heroCta: "Iniciar Carrera",
+    heroCoachesLabel: "técnicos",
+    heroCoachesSub: "jugando ahora mismo",
+    // hero mockup
+    heroMockupSeason: "La Liga · 2026/27",
+    heroMockupAnimated: "● Animada",
     heroMockupTabPainel: "Panel",
     heroMockupTabPartidas: "Partidos",
     heroMockupTabClube: "Club",
@@ -9814,9 +9815,7 @@ export const FAN_MORAL_LABELS_I18N: Record<Lang, Record<string, string>> = {
 export const POSITION_DISPLAY: Record<Lang, Record<string, string>> = {
   pt: { GOL: "GOL", DEF: "DEF", MID: "MID", ATA: "ATA" },
   en: { GOL: "GK",  DEF: "DEF", MID: "MID", ATA: "FWD" },
-  de: {
-    GOL: "TW",
-  },
+  de: { GOL: "TW", DEF: "DEF", MID: "MID", ATA: "STU" },
   es: { GOL: "POR", DEF: "DEF", MID: "MED", ATA: "DEL" },
 };
 

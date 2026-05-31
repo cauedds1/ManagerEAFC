@@ -46,9 +46,10 @@ async function sendTransactional(
   });
 }
 
-type Lang = "pt" | "en" | "de";
+type Lang = "pt" | "en" | "de" | "es";
 
-function t(lang: Lang, strings: { pt: string; en: string; de: string }): string {
+function t(lang: Lang, strings: { pt: string; en: string; de: string; es?: string }): string {
+  if (lang === "es") return strings.es ?? strings.en;
   return strings[lang] ?? strings.pt;
 }
 
@@ -161,6 +162,7 @@ export async function sendWelcomeEmail(email: string, name: string, lang: Lang =
     pt: ["📊 Registre partidas, elenco e estatísticas", "🤖 Gere notícias e interações com IA", "🏆 Documente títulos e conquistas", "🌐 Compartilhe sua carreira na comunidade"],
     en: ["📊 Track matches, squad and stats", "🤖 Generate AI-powered news and board interactions", "🏆 Document your titles and trophies", "🌐 Share your career with the community"],
     de: ["📊 Spiele, Kader und Stats verfolgen", "🤖 KI-generierte News und Vereinsinteraktionen", "🏆 Titel und Trophäen dokumentieren", "🌐 Karriere in der Community teilen"],
+    es: ["📊 Registra partidos, plantilla y estadísticas", "🤖 Genera noticias e interacciones con IA", "🏆 Documenta títulos y conquistas", "🌐 Comparte tu carrera con la comunidad"],
   };
 
   const listItems = features[lang].map((f) => `<li style="color:#94a3b8;font-size:14px;padding:4px 0;">${f}</li>`).join("");
@@ -218,11 +220,13 @@ export async function sendSubscriptionActivatedEmail(email: string, name: string
       pt: ["✅ Gerações de IA aumentadas", "✅ Acesso a recursos avançados de elenco", "✅ Publicações na comunidade sem limite diário"],
       en: ["✅ More AI generations per day", "✅ Advanced squad features", "✅ Unlimited community posts"],
       de: ["✅ Mehr KI-Generierungen pro Tag", "✅ Erweiterte Kader-Funktionen", "✅ Unbegrenzte Community-Posts"],
+      es: ["✅ Más generaciones de IA por día", "✅ Funciones avanzadas de plantilla", "✅ Posts ilimitados en la comunidad"],
     },
     ultra: {
       pt: ["✅ Gerações de IA ilimitadas", "✅ Acesso ao GPT-4 para notícias premium", "✅ Todos os recursos Pro incluídos", "✅ Suporte prioritário"],
       en: ["✅ Unlimited AI generations", "✅ GPT-4 for premium news", "✅ All Pro features included", "✅ Priority support"],
       de: ["✅ Unbegrenzte KI-Generierungen", "✅ GPT-4 für Premium-News", "✅ Alle Pro-Funktionen enthalten", "✅ Prioritätssupport"],
+      es: ["✅ Generaciones de IA ilimitadas", "✅ GPT-4 para noticias premium", "✅ Todas las funciones Pro incluidas", "✅ Soporte prioritario"],
     },
   };
 

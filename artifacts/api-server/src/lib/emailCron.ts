@@ -6,7 +6,7 @@ import {
   sendWeeklySummaryEmail,
 } from "./emailClient";
 
-type Lang = "pt" | "en" | "de";
+type Lang = "pt" | "en" | "de" | "es";
 
 function isMonday(): boolean {
   return new Date().getDay() === 1;
@@ -27,8 +27,8 @@ function langFromEmail(email: string): Lang {
 /** Resolve the best lang for a user: prefer the stored DB value unless it's "pt"
  *  and the email domain strongly suggests another language. */
 function resolveUserLang(storedLang: string | null | undefined, email: string): Lang {
-  const lang = (storedLang === "en" || storedLang === "de" || storedLang === "pt") ? storedLang as Lang : null;
-  if (lang && lang !== "pt") return lang; // explicitly set to en/de — trust it
+  const lang = (storedLang === "en" || storedLang === "de" || storedLang === "pt" || storedLang === "es") ? storedLang as Lang : null;
+  if (lang && lang !== "pt") return lang; // explicitly set to en/de/es — trust it
   const detected = langFromEmail(email);
   if (lang === "pt" && detected !== "pt") return detected; // stored "pt" but email domain says otherwise
   return lang ?? detected;
