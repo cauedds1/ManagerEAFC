@@ -90,7 +90,7 @@ async function refreshConsolidatedPhotos(
 const CACHE_VERSION = "v3";
 const BASE_CACHE_PREFIX = "fc-career-manager-squad-";
 const CACHE_PREFIX = `${BASE_CACHE_PREFIX}${CACHE_VERSION}-`;
-const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// No TTL — localStorage squad cache is permanent (consolidated squads always were; now raw too)
 
 function consolidatedSquadCareerKey(careerId: string): string {
   return `fc-career-manager-consolidated-squad-${careerId}`;
@@ -194,14 +194,12 @@ function reNormalizePlayers(players: SquadPlayer[]): SquadPlayer[] {
   });
 }
 
-function readLocalCache(teamId: number, clubName: string, ignoreTtl = false): SquadResult | null {
+function readLocalCache(teamId: number, clubName: string, _ignoreTtl = false): SquadResult | null {
   try {
     const raw = localStorage.getItem(getCacheKey(teamId, clubName));
     if (!raw) return null;
     const data = JSON.parse(raw) as SquadResult;
-    // Consolidated squads (saved at season transition) are never expired by TTL —
-    // they represent the user's career squad, not the real-world club squad.
-    if (!ignoreTtl && !data.consolidated && Date.now() - data.cachedAt >= CACHE_TTL_MS) return null;
+    // All squads are permanent — no TTL expiration.
     data.players = proxyPlayers(reNormalizePlayers(data.players));
     return data;
   } catch {

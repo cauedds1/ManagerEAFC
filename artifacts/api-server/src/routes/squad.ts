@@ -5,7 +5,7 @@ import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 
 const router = Router();
 
-const SQUAD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// No TTL — squad data is permanent once cached. Manual refresh via POST /fetch only.
 const API_FOOTBALL_BASE = "https://v3.football.api-sports.io";
 
 interface SquadPlayerBody {
@@ -178,10 +178,9 @@ router.get("/squad/:teamId", async (req, res) => {
       .from(squadPlayersTable)
       .where(eq(squadPlayersTable.teamId, teamId));
 
-    const cachedAt = rows.length > 0 ? Number(rows[0].cachedAt) : 0;
-    const stale = rows.length === 0 || Date.now() - cachedAt > SQUAD_TTL_MS;
-
-    if (!stale) return res.json(rowsToResponse(rows));
+    // Permanent cache — serve existing rows without TTL check.
+    // Only fetch from API Football if the team has never been cached.
+    if (rows.length > 0) return res.json(rowsToResponse(rows));
 
     // No API key — serve stale DB data if available (never discard what we have)
     if (!process.env.API_FOOTBALL_KEY) {
@@ -259,14 +258,13 @@ router.post("/squad/prefetch-all", async (req, res) => {
       const DELAY_MS = 300; // ~3 req/sec, well within API-Football rate limits
       for (const teamId of ids) {
         try {
-          // Check if DB already has a fresh squad for this team
+          // Permanent cache — skip if team already has any data in DB
           const rows = await db
-            .select({ cachedAt: squadPlayersTable.cachedAt })
+            .select({ teamId: squadPlayersTable.teamId })
             .from(squadPlayersTable)
             .where(eq(squadPlayersTable.teamId, teamId))
             .limit(1);
-          const cachedAt = rows.length > 0 ? Number(rows[0].cachedAt) : 0;
-          if (Date.now() - cachedAt < SQUAD_TTL_MS) continue; // already fresh — skip
+          if (rows.length > 0) continue; // already cached — skip forever
 
           await buildAndSaveSquad(teamId);
           // Only delay after an actual API call
