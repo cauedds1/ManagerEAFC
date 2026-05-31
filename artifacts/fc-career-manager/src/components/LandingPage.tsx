@@ -926,16 +926,6 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
 
         <div className="lp-hero-split lp-hero-gap" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 1300, margin: "0 auto", display: "flex", alignItems: "center", gap: 40 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            {/* PWA pill */}
-            <div style={{ marginBottom: 16, animation: "landingFadeIn 0.6s ease both" }}>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(0,230,118,0.07)", border: "1px solid rgba(0,230,118,0.2)", borderRadius: 100, padding: "5px 14px" }}>
-                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00e676", boxShadow: "0 0 6px #00e676", animation: "pulse 1.5s ease-in-out infinite", flexShrink: 0 }} />
-                <span style={{ color: "#00e676", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em" }}>
-                  PWA · iOS & Android · {lang === "pt" ? "Sem App Store" : lang === "de" ? "Kein App Store" : "No App Store"}
-                </span>
-              </div>
-            </div>
-
             {/* Big stacked headline */}
             <div className="font-bebas" style={{ lineHeight: 0.88, marginBottom: 20 }}>
               <div style={{ fontSize: "clamp(3.5rem,7vw,8rem)", color: "#ffffff", animation: "landingSlideUp 0.9s ease 0.1s both", letterSpacing: "-0.01em" }}>
@@ -978,7 +968,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
         <div style={{ maxWidth: 1100, margin: "0 auto", display: "grid", gridTemplateColumns: isMobile ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 24 }}>
           {[
             { value: "2.4K+", label: lang === "pt" ? "Coaches ativos" : lang === "de" ? "Aktive Coaches" : "Active coaches" },
-            { value: "180K+", label: lang === "pt" ? "Partidas registradas" : lang === "de" ? "Spiele registriert" : "Matches logged" },
+            { value: "12K+",  label: lang === "pt" ? "Partidas registradas" : lang === "de" ? "Spiele registriert" : "Matches logged" },
             { value: "50+",   label: lang === "pt" ? "Ligas suportadas" : lang === "de" ? "Ligen unterstützt" : "Leagues supported" },
             { value: "3",     label: lang === "pt" ? "Idiomas" : lang === "de" ? "Sprachen" : "Languages" },
           ].map(({ value, label }) => (
