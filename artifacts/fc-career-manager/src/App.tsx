@@ -361,6 +361,7 @@ export default function App() {
   const [progress, setProgress] = useState<LoadingProgress>({ loaded: 0, total: 0, leagueName: "" });
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authInitialPlan, setAuthInitialPlan] = useState<"free" | "pro" | "ultra">("free");
+  const [authInitialMode, setAuthInitialMode] = useState<"login" | "signup">("login");
   const [authCheckoutDraft, setAuthCheckoutDraft] = useState<{ name: string; email: string; plan: "pro" | "ultra" } | null>(null);
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [checkoutConfirmed, setCheckoutConfirmed] = useState(false);
@@ -450,26 +451,21 @@ export default function App() {
     doFetchClubs(() => resolveViewAfterClubs(hasCareers));
   }, [doFetchClubs, resolveViewAfterClubs]);
 
+  // "Começar grátis" → signup page
   const handleLandingStart = useCallback(() => {
     if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
     setIsExiting(false);
-    const loadedCareers = listCareers();
-    const hasCareers = loadedCareers.length > 0;
-    const localCached = getCachedClubList();
-    if (localCached && localCached.length > 0) {
-      const supplemented = supplementWithStaticFallback(localCached);
-      setAllClubs(supplemented);
-      resolveViewAfterClubs(hasCareers);
-      scheduleMissingFetch(supplemented);
-      return;
-    }
-    doFetchClubs(() => resolveViewAfterClubs(hasCareers));
-  }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch]);
+    setAuthInitialPlan("free");
+    setAuthInitialMode("signup");
+    setView("auth");
+  }, []);
 
+  // "Entrar" → login page
   const handleLandingLogin = useCallback(() => {
     if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
     setIsExiting(false);
     setAuthInitialPlan("free");
+    setAuthInitialMode("login");
     setView("auth");
   }, []);
 
@@ -477,6 +473,7 @@ export default function App() {
     if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
     setIsExiting(false);
     setAuthInitialPlan(plan);
+    setAuthInitialMode("signup");
     setView("auth");
   }, []);
 
@@ -1002,7 +999,7 @@ export default function App() {
     }
 
     if (view === "auth") {
-      return <AuthPage onBack={handleAuthBack} onAuthSuccess={handleAuthSuccess} initialPlan={authInitialPlan} checkoutDraft={authCheckoutDraft} onDraftConsumed={() => setAuthCheckoutDraft(null)} lang={lang} setLang={setLang} />;
+      return <AuthPage onBack={handleAuthBack} onAuthSuccess={handleAuthSuccess} initialPlan={authInitialPlan} initialMode={authInitialMode} checkoutDraft={authCheckoutDraft} onDraftConsumed={() => setAuthCheckoutDraft(null)} lang={lang} setLang={setLang} />;
     }
 
     if (view === "loading-clubs") {

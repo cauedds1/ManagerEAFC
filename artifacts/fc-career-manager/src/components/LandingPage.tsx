@@ -888,7 +888,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(0,230,118,0.35)"; (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}>
                 {lang === "pt" ? "Entrar" : lang === "de" ? "Anmelden" : "Sign in"}
               </button>
-              <button onClick={onLogin}
+              <button onClick={onStart}
                 style={{ background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer", transition: "background 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; }}>
@@ -913,7 +913,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
               {label}
             </button>
           ))}
-          <button onClick={() => { setMenuOpen(false); onLogin(); }}
+          <button onClick={() => { setMenuOpen(false); onStart(); }}
             style={{ marginTop: 8, background: "#00e676", color: "#000", border: "none", borderRadius: 6, padding: "13px 0", fontSize: 15, fontWeight: 700, cursor: "pointer", width: "100%" }}>
             {lang === "pt" ? "Começar grátis" : lang === "de" ? "Kostenlos starten" : "Get started free"}
           </button>
@@ -942,7 +942,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             <p style={{ color: "#6b7280", fontSize: 15, lineHeight: 1.7, maxWidth: 440, marginBottom: 24, animation: "landingFadeIn 1s ease 0.7s both" }}>{t.heroDesc}</p>
 
             <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", animation: "landingFadeIn 1s ease 0.9s both" }}>
-              <button onClick={onLogin}
+              <button onClick={onStart}
                 style={{ background: "#00e676", color: "#0b0d0b", border: "none", borderRadius: 6, padding: "14px 32px", fontSize: 15, fontWeight: 700, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.01em" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>
@@ -1204,7 +1204,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
               <p style={{ color: "#6b7280", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingFreeForever}</p>
               <div className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1, marginBottom: 4 }}>{t.pricingFreePriceWhole}</div>
               <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{t.pricingFreeForWho}</p>
-              <button onClick={onLogin}
+              <button onClick={onStart}
                 style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: "#6b7280", background: "transparent", border: "1px solid rgba(255,255,255,0.12)", cursor: "pointer", transition: "all 0.2s" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.28)"; (e.currentTarget as HTMLButtonElement).style.color = "#fff"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
@@ -1315,7 +1315,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             <h2 className="font-bebas" style={{ fontSize: "clamp(3.5rem,8vw,7.5rem)", color: "#ffffff", lineHeight: 0.9, marginBottom: 12 }}>{t.ctaLine1}</h2>
             <h2 className="font-bebas" style={{ fontSize: "clamp(3.5rem,8vw,7.5rem)", color: "#00e676", lineHeight: 0.9, marginBottom: 48 }}>{t.ctaLine2}</h2>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, flexWrap: "wrap", marginBottom: 24 }}>
-              <button onClick={onLogin}
+              <button onClick={onStart}
                 style={{ background: "#00e676", color: "#0b0d0b", border: "none", borderRadius: 6, padding: "16px 48px", fontSize: 16, fontWeight: 700, cursor: "pointer", transition: "all 0.2s", letterSpacing: "0.01em" }}
                 onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00c853"; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "#00e676"; (e.currentTarget as HTMLButtonElement).style.transform = "none"; }}>

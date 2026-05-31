@@ -9,6 +9,7 @@ interface AuthPageProps {
   onBack: () => void;
   onAuthSuccess: (token: string, user: { id: number; email: string; name: string; plan?: Plan }) => void;
   initialPlan?: Plan;
+  initialMode?: "login" | "signup";
   checkoutDraft?: { name: string; email: string; plan: "pro" | "ultra" } | null;
   onDraftConsumed?: () => void;
   lang: Lang;
@@ -335,7 +336,7 @@ function FieldLines() {
 }
 
 /* ── Main component ── */
-export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
+export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialMode, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
   const t = AUTH[lang];
   const { currency: regionCurrency } = useRegionCurrency(lang);
 
@@ -348,7 +349,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, checkoutDraft, on
 
   const hasDraft = !!checkoutDraft;
   const startsWithPlan = hasDraft || (!!initialPlan && initialPlan !== "free");
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">(startsWithPlan ? "signup" : "login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(
+    initialMode === "signup" || startsWithPlan ? "signup" : "login"
+  );
   const [signupStep, setSignupStep] = useState<"plan" | "form">(
     hasDraft || (initialPlan && initialPlan !== "free") ? "form" : "plan"
   );
