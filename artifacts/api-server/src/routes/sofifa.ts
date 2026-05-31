@@ -312,7 +312,8 @@ router.get("/admin-panel/squad/refresh-status", async (req: Request, res: Respon
 });
 
 // GET /api/admin-panel/squad/leagues
-// Returns leagues that have at least one team cached in squad_players.
+// Returns all supported leagues that have clubs in the DB, with a count of
+// how many of those clubs already have squads cached (may be 0).
 router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => {
   if (!validateAdminToken(req, res)) return;
 
@@ -320,10 +321,10 @@ router.get("/admin-panel/squad/leagues", async (req: Request, res: Response) => 
     .select({
       leagueId: clubsTable.leagueId,
       league: clubsTable.league,
-      teamCount: sql<number>`count(distinct ${clubsTable.id})::int`,
+      teamCount: sql<number>`count(distinct ${squadPlayersTable.teamId})::int`,
     })
     .from(clubsTable)
-    .innerJoin(squadPlayersTable, eq(clubsTable.id, squadPlayersTable.teamId))
+    .leftJoin(squadPlayersTable, eq(clubsTable.id, squadPlayersTable.teamId))
     .where(inArray(clubsTable.leagueId, ALL_LEAGUE_IDS))
     .groupBy(clubsTable.leagueId, clubsTable.league)
     .orderBy(clubsTable.league);
