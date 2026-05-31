@@ -17,7 +17,7 @@ export function PWAInstallBanner() {
   const isMobile = useIsMobile();
   const [visible, setVisible] = useState(false);
   const [animIn, setAnimIn] = useState(false);
-  const t = INSTALL_BANNER[lang ?? "pt"];
+  const t = INSTALL_BANNER[lang] ?? INSTALL_BANNER["pt"];
 
   useEffect(() => {
     if (!isMobile) return;

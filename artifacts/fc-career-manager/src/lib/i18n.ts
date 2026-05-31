@@ -10386,4 +10386,15 @@ export const INSTALL_BANNER: Record<Lang, {
     iosNote: "Zum Installieren diesen Link in Safari öffnen",
     androidManual: "Im Browser-Menü auf \"App installieren\" oder \"Zum Startbildschirm hinzufügen\" tippen",
   },
+  es: {
+    title: "Instalar la App",
+    subtitle: "Acceso rápido al FC Career Hub desde tu pantalla de inicio",
+    installBtn: "Instalar App",
+    dismissBtn: "Ahora no",
+    iosStep1: "Toca el icono ⬆ Compartir en Safari",
+    iosStep2: "Desliza y toca \"Añadir a pantalla de inicio\"",
+    iosStep3: "Confirma tocando \"Añadir\"",
+    iosNote: "Para instalar, abre este enlace en Safari",
+    androidManual: "En el menú del navegador, toca \"Instalar app\" o \"Añadir a pantalla de inicio\"",
+  },
 };
