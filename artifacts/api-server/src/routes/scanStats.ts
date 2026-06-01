@@ -83,17 +83,18 @@ async function tryGeminiReplit(
   return response.text ?? "";
 }
 
-async function tryGPT41(
+async function tryGPTVision(
   base64Image: string,
   mimeType: string,
   prompt: string,
+  model: "gpt-4.1" | "gpt-4.1-nano" = "gpt-4.1-nano",
 ): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim().startsWith("sk-")) throw new Error("No valid OPENAI_API_KEY");
 
   const client = new OpenAI({ apiKey: apiKey.trim() });
   const completion = await client.chat.completions.create({
-    model: "gpt-4.1-nano",
+    model,
     max_tokens: 1024,
     messages: [{
       role: "user",
@@ -102,7 +103,7 @@ async function tryGPT41(
           type: "image_url",
           image_url: {
             url: `data:${mimeType};base64,${base64Image}`,
-            detail: "auto",
+            detail: "high",
           },
         },
         { type: "text", text: prompt },
@@ -118,14 +119,15 @@ async function callVisionWithFallback(
   base64Image: string,
   mimeType: string,
   prompt: string,
+  preferredModel: "gpt-4.1" | "gpt-4.1-nano" = "gpt-4.1-nano",
 ): Promise<{ text: string; provider: string }> {
-  // 1. GPT-4.1 — primary (best instruction-following for structured OCR)
+  // 1. OpenAI — primary model (configurable per tab)
   if (process.env.OPENAI_API_KEY) {
     try {
-      const text = await tryGPT41(base64Image, mimeType, prompt);
-      return { text, provider: "gpt-4.1-nano" };
+      const text = await tryGPTVision(base64Image, mimeType, prompt, preferredModel);
+      return { text, provider: preferredModel };
     } catch (err) {
-      console.warn("[scanStats] GPT-4.1 failed, trying Gemini fallback:", err instanceof Error ? err.message : err);
+      console.warn("[scanStats] OpenAI failed, trying Gemini fallback:", err instanceof Error ? err.message : err);
     }
   }
 
@@ -374,10 +376,15 @@ Respond with ONLY valid JSON. No markdown, no explanation:
 Example with zero: {"key": "offsides", "value": 0}
 If a row is not visible or unreadable: omit that key entirely — do not guess.`;
 
+    // RESUMO tab has two columns and needs gpt-4.1 for reliable disambiguation.
+    // All other tabs are single-column — gpt-4.1-nano is sufficient and cheaper.
+    const visionModel = tabId === "resumo" ? "gpt-4.1" : "gpt-4.1-nano";
+
     const { text, provider } = await callVisionWithFallback(
       image,
       mimeType || "image/jpeg",
       prompt,
+      visionModel,
     );
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);
