@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, lazy, Suspense, Component } f
 import type { ReactNode, ErrorInfo } from "react";
 import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
+import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
@@ -1140,6 +1141,10 @@ export default function App() {
           lang={lang}
           onClose={() => setPlanPromotion(null)}
         />
+      )}
+
+      {!showWelcome && !planPromotion && !isDemo && !!authUser && view === "dashboard" && (
+        <WhatsNewModal />
       )}
 
       {checkoutPending && (

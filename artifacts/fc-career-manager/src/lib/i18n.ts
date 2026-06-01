@@ -10425,3 +10425,53 @@ export const INSTALL_BANNER: Record<Lang, {
     androidManual: "En el menú del navegador, toca \"Instalar app\" o \"Añadir a pantalla de inicio\"",
   },
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// What's New Modal
+// ─────────────────────────────────────────────────────────────────────────────
+export const WHATS_NEW: Record<Lang, { title: string; btn: string; items: Array<{ text: string; badge?: string }> }> = {
+  pt: {
+    title: "O que há de novo",
+    btn: "Entendido ✓",
+    items: [
+      { text: "📷 Scanner de estatísticas via câmera do celular", badge: "Ultra" },
+      { text: "🤖 Diretoria mais inteligente e compreensiva" },
+      { text: "🌍 Idioma espanhol adicionado" },
+      { text: "📊 Seção de confrontos diretos aprimorada" },
+      { text: "🐛 Diversas correções de bugs" },
+    ],
+  },
+  en: {
+    title: "What's new",
+    btn: "Got it ✓",
+    items: [
+      { text: "📷 Stats scanner via phone camera", badge: "Ultra" },
+      { text: "🤖 Smarter and more comprehensive board" },
+      { text: "🌍 Spanish language added" },
+      { text: "📊 Improved head-to-head section" },
+      { text: "🐛 Several bug fixes" },
+    ],
+  },
+  de: {
+    title: "Was ist neu",
+    btn: "Verstanden ✓",
+    items: [
+      { text: "📷 Statistikscanner per Smartphone-Kamera", badge: "Ultra" },
+      { text: "🤖 Intelligentere und umfassendere Vereinsführung" },
+      { text: "🌍 Spanische Sprache hinzugefügt" },
+      { text: "📊 Verbesserte Direktvergleich-Sektion" },
+      { text: "🐛 Verschiedene Fehlerbehebungen" },
+    ],
+  },
+  es: {
+    title: "Novedades",
+    btn: "Entendido ✓",
+    items: [
+      { text: "📷 Escáner de estadísticas con la cámara del móvil", badge: "Ultra" },
+      { text: "🤖 Directiva más inteligente y comprensiva" },
+      { text: "🌍 Idioma español añadido" },
+      { text: "📊 Sección de enfrentamientos directos mejorada" },
+      { text: "🐛 Diversas correcciones de errores" },
+    ],
+  },
+};
