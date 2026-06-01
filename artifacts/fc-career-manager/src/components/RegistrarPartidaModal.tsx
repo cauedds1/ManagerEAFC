@@ -3269,6 +3269,7 @@ export function RegistrarPartidaModal({
                 playerId={draft.motmPlayerId}
                 playerName={draft.motmPlayerName}
                 allPlayers={allPlayers}
+                globalSearch
                 onChange={(val) => onChange({ motmPlayerId: val.playerId, motmPlayerName: val.playerName })}
               />
             </div>
