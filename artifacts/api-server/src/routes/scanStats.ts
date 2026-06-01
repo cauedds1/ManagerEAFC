@@ -93,7 +93,7 @@ async function tryGPT41(
 
   const client = new OpenAI({ apiKey: apiKey.trim() });
   const completion = await client.chat.completions.create({
-    model: "gpt-4.1",
+    model: "gpt-4.1-nano",
     max_tokens: 1024,
     messages: [{
       role: "user",
@@ -123,7 +123,7 @@ async function callVisionWithFallback(
   if (process.env.OPENAI_API_KEY) {
     try {
       const text = await tryGPT41(base64Image, mimeType, prompt);
-      return { text, provider: "gpt-4.1" };
+      return { text, provider: "gpt-4.1-nano" };
     } catch (err) {
       console.warn("[scanStats] GPT-4.1 failed, trying Gemini fallback:", err instanceof Error ? err.message : err);
     }
