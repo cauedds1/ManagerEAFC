@@ -1089,10 +1089,12 @@ function PlayerLineupRow({
   const [expanded, setExpanded] = useState(false);
   const [showStatsHelp, setShowStatsHelp] = useState(false);
   const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
+  const [autoScanOnOpen, setAutoScanOnOpen] = useState(false);
   const [showTeamScanner, setShowTeamScanner] = useState(false);
 
   useEffect(() => {
     if (externalScannerOpen) {
+      setAutoScanOnOpen(true);
       setShowRegistroCompleto(true);
       onExternalScannerHandled?.();
     }
@@ -1446,10 +1448,10 @@ function PlayerLineupRow({
           isGK={isGK}
           stats={stats}
           onUpdate={onUpdate}
-          onClose={() => setShowRegistroCompleto(false)}
+          onClose={() => { setShowRegistroCompleto(false); setAutoScanOnOpen(false); }}
           onNextPlayer={onNextPlayer}
           nextPlayerName={nextPlayerName}
-          autoOpenScanner={externalScannerOpen}
+          autoOpenScanner={autoScanOnOpen}
         />
       )}
     </div>

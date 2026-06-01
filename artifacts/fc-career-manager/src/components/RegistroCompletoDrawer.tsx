@@ -615,7 +615,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
   const t = DRAWER_UI[lang];
   const tabDefs = getTabDefs(lang, isGK);
   const [activeTab, setActiveTab] = useState<DrawerTab>(tabDefs[0].id);
-  const [showScanner, setShowScanner] = useState(false);
+  const [showScanner, setShowScanner] = useState(autoOpenScanner ?? false);
 
   useEffect(() => {
     if (autoOpenScanner) setShowScanner(true);
@@ -758,7 +758,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
             setShowScanner(false);
           }}
           onClose={() => setShowScanner(false)}
-          onNextPlayer={onNextPlayer}
+          onNextPlayer={onNextPlayer ? () => { onClose(); onNextPlayer(); } : undefined}
           nextPlayerName={nextPlayerName}
         />
       )}
