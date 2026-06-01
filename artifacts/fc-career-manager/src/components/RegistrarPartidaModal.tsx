@@ -1521,6 +1521,7 @@ export function RegistrarPartidaModal({
   const [swapSubAskMinute, setSwapSubAskMinute] = useState(false);
   const [sectorMap, setSectorMap] = useState<Record<number, "GOL" | "DEF" | "MID" | "ATA">>({});
   const [showTeamScanner, setShowTeamScanner] = useState(false);
+  const [teamStatsMode, setTeamStatsMode] = useState<"simples" | "completo">("simples");
 
   const getPlayerSector = useCallback((playerId: number): "GOL" | "DEF" | "MID" | "ATA" => {
     if (sectorMap[playerId]) return sectorMap[playerId];
@@ -3241,14 +3242,32 @@ export function RegistrarPartidaModal({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.matchStatsSection}</p>
-              <button
-                type="button"
-                onClick={() => setShowTeamScanner(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
-                style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px solid rgba(var(--club-primary-rgb),0.25)", color: "var(--club-primary)" }}
-              >
-                📸 Escanear
-              </button>
+              <div className="flex items-center gap-2">
+                {/* Mode toggle */}
+                <div className="flex rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+                  {(["simples", "completo"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setTeamStatsMode(mode)}
+                      className="px-2.5 py-1 text-[11px] font-semibold transition-all capitalize"
+                      style={teamStatsMode === mode
+                        ? { background: "var(--club-primary)", color: "#fff" }
+                        : { background: "transparent", color: "rgba(255,255,255,0.35)" }}
+                    >
+                      {mode === "simples" ? "Simples" : "Completo"}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTeamScanner(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                  style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px solid rgba(var(--club-primary-rgb),0.25)", color: "var(--club-primary)" }}
+                >
+                  📸 Escanear
+                </button>
+              </div>
             </div>
             <div
               className="rounded-2xl p-4 space-y-4"
@@ -3260,7 +3279,7 @@ export function RegistrarPartidaModal({
                 <span className="w-20" />
                 <p className="text-center text-xs font-semibold text-white/35 truncate">{draft.opponent || t.opponent}</p>
               </div>
-              {/* Finalizações */}
+              {/* Finalizações — always visible */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                 <div className="flex justify-center">
                   <NumericInput value={draft.myShots} onChange={(v) => onChange({ myShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
@@ -3270,86 +3289,43 @@ export function RegistrarPartidaModal({
                   <NumericInput value={draft.opponentShots} onChange={(v) => onChange({ opponentShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
                 </div>
               </div>
-              {/* Fin. no alvo */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myShotsOnTarget} onChange={(v) => onChange({ myShotsOnTarget: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+              {/* Completo-only fields */}
+              {teamStatsMode === "completo" && (<>
+                {/* Tentativas de passe */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="flex justify-center">
+                    <NumericInput value={draft.myPassAttempts} onChange={(v) => onChange({ myPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                  </div>
+                  <span className="text-white/25 text-xs text-center w-20 leading-tight">Tent. passe</span>
+                  <div className="flex justify-center">
+                    <NumericInput value={draft.opponentPassAttempts} onChange={(v) => onChange({ opponentPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                  </div>
                 </div>
-                <span className="text-white/25 text-xs text-center w-20">Fin. no alvo</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentShotsOnTarget} onChange={(v) => onChange({ opponentShotsOnTarget: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                {/* Precisão passe % */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="flex items-center justify-center gap-0.5">
+                    <NumericInput value={draft.myPassAccuracy} onChange={(v) => onChange({ myPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
+                    <span className="text-white/25 text-xs">%</span>
+                  </div>
+                  <span className="text-white/25 text-xs text-center w-20 leading-tight">Precisão passe</span>
+                  <div className="flex items-center justify-center gap-0.5">
+                    <NumericInput value={draft.opponentPassAccuracy} onChange={(v) => onChange({ opponentPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
+                    <span className="text-white/25 text-xs">%</span>
+                  </div>
                 </div>
-              </div>
-              {/* Tentativas de passe */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myPassAttempts} onChange={(v) => onChange({ myPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                {/* Divididas */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="flex justify-center">
+                    <NumericInput value={draft.myDuels} onChange={(v) => onChange({ myDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                  </div>
+                  <span className="text-white/25 text-xs text-center w-20">Divididas</span>
+                  <div className="flex justify-center">
+                    <NumericInput value={draft.opponentDuels} onChange={(v) => onChange({ opponentDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
+                  </div>
                 </div>
-                <span className="text-white/25 text-xs text-center w-20 leading-tight">Tent. passe</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentPassAttempts} onChange={(v) => onChange({ opponentPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-              </div>
-              {/* Precisão passe % */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex items-center justify-center gap-0.5">
-                  <NumericInput value={draft.myPassAccuracy} onChange={(v) => onChange({ myPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
-                  <span className="text-white/25 text-xs">%</span>
-                </div>
-                <span className="text-white/25 text-xs text-center w-20 leading-tight">Precisão passe</span>
-                <div className="flex items-center justify-center gap-0.5">
-                  <NumericInput value={draft.opponentPassAccuracy} onChange={(v) => onChange({ opponentPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
-                  <span className="text-white/25 text-xs">%</span>
-                </div>
-              </div>
-              {/* Divididas */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myDuels} onChange={(v) => onChange({ myDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-                <span className="text-white/25 text-xs text-center w-20">Divididas</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentDuels} onChange={(v) => onChange({ opponentDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-              </div>
-              {/* Escanteios */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myCorners} onChange={(v) => onChange({ myCorners: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-                <span className="text-white/25 text-xs text-center w-20">Escanteios</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentCorners} onChange={(v) => onChange({ opponentCorners: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-              </div>
-              {/* Faltas */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myFouls} onChange={(v) => onChange({ myFouls: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-                <span className="text-white/25 text-xs text-center w-20">Faltas</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentFouls} onChange={(v) => onChange({ opponentFouls: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-              </div>
-              {/* Impedimentos */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myOffsides} onChange={(v) => onChange({ myOffsides: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-                <span className="text-white/25 text-xs text-center w-20">Impedimentos</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentOffsides} onChange={(v) => onChange({ opponentOffsides: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                </div>
-              </div>
-              {/* Separador */}
-              <div className="border-t pt-3 space-y-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
-                {/* Gols de pênalti */}
-                <div className="flex items-center justify-between">
-                  <span className="text-white/40 text-xs">{t.penaltyGoalsLabel}</span>
-                  <NumericInput value={draft.penaltyGoals} onChange={(v) => onChange({ penaltyGoals: v ?? 0 })} placeholder="0" className="w-16 text-center" />
-                </div>
-                {/* Posse de bola */}
+              </>)}
+              {/* Posse de bola — always visible */}
+              <div className="border-t pt-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-white/40 text-xs">{t.possessionSection}</span>
