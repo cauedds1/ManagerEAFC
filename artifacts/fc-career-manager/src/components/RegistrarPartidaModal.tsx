@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
-import { getAllCachedPlayers } from "@/lib/squadCache";
+import { getAllCachedPlayers, refreshPlayerCache } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
@@ -654,15 +654,18 @@ function MotmAutocomplete({
   const [lang] = useLang();
   const t = PARTIDAS[lang];
 
-  // When globalSearch is active, merge allPlayers (own squad + custom players) into
-  // the global cache pool so manually-created players always show up in suggestions.
+  // refreshKey increments on focus so the pool re-reads localStorage
+  // whenever the user opens the field (catches players added mid-session).
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const pool = useMemo(() => {
     if (!globalSearch) return allPlayers;
     const cached = getAllCachedPlayers();
     const cachedIds = new Set(cached.map((p) => p.id));
     const extra = allPlayers.filter((p) => !cachedIds.has(p.id));
     return extra.length > 0 ? [...extra, ...cached] : cached;
-  }, [globalSearch, allPlayers]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [globalSearch, allPlayers, refreshKey]);
 
   const selectedSquadPlayer = playerId != null ? pool.find((p) => p.id === playerId) ?? null : null;
   const displayName = selectedSquadPlayer?.name ?? playerName;
@@ -719,7 +722,7 @@ function MotmAutocomplete({
             if (!e.target.value) onChange({ playerId: null, playerName: "" });
             else if (selectedSquadPlayer) onChange({ playerId: null, playerName: e.target.value });
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => { refreshPlayerCache(); setRefreshKey((k) => k + 1); setOpen(true); }}
           onBlur={handleBlur}
           placeholder={t.searchPlayerPlaceholder}
           className="w-full px-3 py-2.5 pr-9 rounded-xl text-white text-sm focus:outline-none glass"

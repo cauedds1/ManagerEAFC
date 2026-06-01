@@ -102,6 +102,11 @@ function invalidateAllCachedPlayers(): void {
   _allCachedPlayersMemCache = null;
 }
 
+/** Force the next getAllCachedPlayers() call to re-read localStorage. */
+export function refreshPlayerCache(): void {
+  _allCachedPlayersMemCache = null;
+}
+
 export type PositionGroup = "Goalkeeper" | "Defender" | "Midfielder" | "Attacker";
 
 export type PositionPtBr = "GOL" | "DEF" | "MID" | "ATA";
