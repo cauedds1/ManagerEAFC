@@ -204,8 +204,8 @@ router.post("/scan-stats", async (req, res) => {
         { key: "foulsCommitted",     hint: "Faltas cometidas / Fouls Committed / Begangene Fouls" },
         { key: "ballRecoveries",     hint: "Posses de bola ganhas / Balls Won / Gewonnene Bälle" },
         { key: "ballLosses",         hint: "Perdas de posse de bola / Ball Lost / Ballverluste" },
-        { key: "minutesPlayed",      hint: "Minutos jogados x média do time / Minutes Played vs team avg — label contains 'x média do time'. Both values are SIMILAR (e.g. 71 | 70, or 45 | 68). Take the LEFT value (the player's actual minutes). Integer." },
-        { key: "distanceDribbled",   hint: "Distância percorrida x média do time (km) / Distance Covered vs avg — label contains 'x média do time'. Both values are SIMILAR decimals (e.g. 8,8 | 8,7). Take the LEFT decimal. Comma = decimal point: 8,8 → 8.8" },
+        { key: "minutesPlayed",      hint: "Minutos jogados x média do time / Minutes Played vs team avg — label contains 'x média do time'. Take the LEFT (first) integer. E.g. '27   77' → 27. '45   68' → 45." },
+        { key: "distanceDribbled",   hint: "Distância percorrida x média do time (km) / Distance Covered vs avg — label contains 'x média do time'. Take the LEFT (first) decimal. Comma = decimal point: '3,8   9,3' → 3.8. '8,8   8,7' → 8.8." },
         { skip:   "Distância corrida x média do time / Sprint Distance vs avg — NOT in field list, skip" },
       ],
       finalizacoes: [
@@ -309,41 +309,28 @@ router.post("/scan-stats", async (req, res) => {
     }).join("\n");
 
     const resumoTwoColumnBlock = tabId === "resumo" ? `
-══ RESUMO TAB — TWO-COLUMN READING (READ THIS FIRST — MOST CRITICAL RULE) ══
+══ RESUMO TAB — TWO-COLUMN LAYOUT (CRITICAL — READ BEFORE ANYTHING ELSE) ══
 
-Every row in the RESUMO tab shows EXACTLY two numbers:
-   [STAT LABEL]    [PLAYER_VALUE]    [TEAM_VALUE]
+Every row has EXACTLY two numbers side by side:
+   [STAT LABEL]   [NUMBER_A]   [NUMBER_B]
 
-VISUAL COLUMN IDENTIFIER — look at the TOP of the stats table:
-  • LEFT column header  = player's face/headshot photo  → this is the PLAYER column
-  • RIGHT column header = team badge / club shield logo  → this is the TEAM column
-The PLAYER column is always the one closer to the stat labels (left of the two numbers).
-The TEAM column is always the number further to the right.
+NUMBER_A is always the PLAYER's individual stat (left position).
+NUMBER_B is always the TEAM average or total (right position).
 
-⛔ ABSOLUTE RULE — ZERO PRESERVATION:
-A player value of 0 (zero) is completely normal and MUST be output as 0.
-When you see "LABEL   0   [nonzero]", the player's value IS 0 — output 0.
-You are FORBIDDEN from "upgrading" a 0 to the team's non-zero value.
+YOUR ONLY JOB: extract NUMBER_A (the left number). Ignore NUMBER_B entirely.
 
-Column layout examples (PVal = player's value, TVal = team's value):
-  "Finalizações    0    9"    → {"key":"shots","value":0}               // player had 0 shots; 9 is team total
-  "Precisão fin.  100   56"  → {"key":"shotsOnTargetPct","value":100}  // player LEFT=100; team RIGHT=56
-  "Assistências    0    1"   → {"key":"assists","value":0}              // player=0, team=1 → OUTPUT 0, not 1
-  "Passes        [PVal] [TVal]" → extract PVal (the LEFT number), ignore TVal
-  "Dribles       [PVal] [TVal]" → extract PVal (the LEFT number), ignore TVal
+⛔ ABSOLUTE RULE — LEFT NUMBER ONLY:
+  • Take the FIRST number you see on each row (reading left to right).
+  • The second number on each row is ALWAYS discarded — do not output it.
+  • This applies to EVERY row without exception.
+  • Zero (0) is a perfectly valid player value. "0   43" → output 0, not 43.
+  • "0   3" → output 0. "2   43" → output 2. "1   3" → output 1.
+  • "50   21" → output 50 (first number). "80   89" → output 80 (first number).
+  • "27   77" → output 27. "3,8   9,3" → output 3.8.
 
-PROPORTION CHECK — use as verification:
-  A single player's stats are typically much lower than the team total (1 player vs ~11).
-  Passes, dribbles, tackles: player value is usually a SMALL fraction of the team value.
-  Exception: percentages (%) — both columns show a % between 0 and 100.
-  If the value you extracted is EQUAL to the larger of the two numbers, you likely took the TEAM value — go back and take the LEFT (smaller) number instead.
-
-⚠️ DO NOT USE EXAMPLE NUMBERS AS DEFAULTS:
-  Only output numbers you can actually READ in the image.
-  If a value is blurry or unclear → OMIT that key entirely. Never guess or invent a number.
-
-If you cannot clearly see the LEFT (player) value for a row: OMIT that key.
-Do NOT substitute the team value as a stand-in.
+DO NOT use the PROPORTION CHECK or any heuristic to "correct" your reading.
+DO NOT switch to the second (right) number for any reason.
+If you cannot clearly read the FIRST number → OMIT that key. Never substitute the second number.
 
 ` : "";
 
@@ -369,11 +356,13 @@ RULE 5 — NO HALLUCINATION: Only extract values CLEARLY VISIBLE in the image.
   If a row is cut off, blurry, or unreadable → OMIT that key entirely. Do NOT guess.
   NEVER use numbers from this prompt's instructions or examples as values — only what you see in the image.
 
+RULE 6 — RESUMO COLUMN (repeat): Each row has two numbers. ALWAYS take the FIRST (left) number. Ignore the second (right) number. No exceptions.
+
 ══ POSITIONAL ROW MAP FOR TAB "${tabId}" ══
 Rows appear in a FIXED ORDER top-to-bottom. Use BOTH the row number AND the label hint:
   1. Find row N by counting from the top of the stats table
   2. Confirm the label hint matches what you see (it should match)
-  3. Extract the value (RESUMO: LEFT/player column only; all other tabs: single column)
+  3. Extract the value: for RESUMO take the FIRST/LEFT of the two numbers; for all other tabs take the single number
   4. If the visible label does NOT match the hint at all → omit that key, do not guess
 
 ${positionalGuide}
