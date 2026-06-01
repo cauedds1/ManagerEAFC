@@ -6,10 +6,35 @@ import { WHATS_NEW } from "@/lib/i18n";
 export const WHATS_NEW_VERSION = "2026-06";
 export const WHATS_NEW_STORAGE_KEY = "fc_whats_new_seen";
 
+interface ApiItem { text: string; badge?: string | null }
+interface ApiUpdate { version: string; content: Record<string, ApiItem[]> }
+
+const CACHE_KEY = "fc_app_update_cache";
+const CACHE_TTL = 3_600_000;
+
+function getCached(): ApiUpdate | null {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { data, ts } = JSON.parse(raw) as { data: ApiUpdate | null; ts: number };
+    if (Date.now() - ts > CACHE_TTL) return null;
+    return data;
+  } catch { return null; }
+}
+
+function setCached(data: ApiUpdate | null) {
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
+  } catch {}
+}
+
 /** Returns true if the user hasn't dismissed the current version yet. */
 export function hasUnseenWhatsNew(): boolean {
   try {
-    return localStorage.getItem(WHATS_NEW_STORAGE_KEY) !== WHATS_NEW_VERSION;
+    const seen = localStorage.getItem(WHATS_NEW_STORAGE_KEY);
+    const cached = getCached();
+    const activeVersion = cached?.version ?? WHATS_NEW_VERSION;
+    return seen !== activeVersion;
   } catch {
     return false;
   }
@@ -24,22 +49,40 @@ interface WhatsNewModalProps {
 
 export function WhatsNewModal({ open, onClose }: WhatsNewModalProps = {}) {
   const [lang] = useLang();
-  const t = WHATS_NEW[lang];
+  const fallback = WHATS_NEW[lang];
+
+  const [apiUpdate, setApiUpdate] = useState<ApiUpdate | null>(() => getCached());
+
+  useEffect(() => {
+    const cached = getCached();
+    if (cached !== null) { setApiUpdate(cached); return; }
+    fetch("/api/app-update/latest")
+      .then((r) => r.json())
+      .then((data: ApiUpdate | null) => {
+        setCached(data);
+        setApiUpdate(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const activeVersion = apiUpdate?.version ?? WHATS_NEW_VERSION;
+  const items: ApiItem[] = apiUpdate?.content[lang] ?? fallback.items;
 
   // Uncontrolled mode: self-manage via localStorage
   const [autoVisible, setAutoVisible] = useState(false);
   useEffect(() => {
     if (open !== undefined) return; // controlled mode — skip auto-show
     try {
-      if (hasUnseenWhatsNew()) setAutoVisible(true);
+      const seen = localStorage.getItem(WHATS_NEW_STORAGE_KEY);
+      if (seen !== activeVersion) setAutoVisible(true);
     } catch {}
-  }, [open]);
+  }, [open, activeVersion]);
 
   const visible = open !== undefined ? open : autoVisible;
 
   const handleDismiss = () => {
     try {
-      localStorage.setItem(WHATS_NEW_STORAGE_KEY, WHATS_NEW_VERSION);
+      localStorage.setItem(WHATS_NEW_STORAGE_KEY, activeVersion);
     } catch {}
     if (onClose) {
       onClose();
@@ -109,17 +152,17 @@ export function WhatsNewModal({ open, onClose }: WhatsNewModalProps = {}) {
             </div>
             <div>
               <p style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.15em", textTransform: "uppercase", color: "#00e676", marginBottom: 3 }}>
-                {WHATS_NEW_VERSION}
+                {activeVersion}
               </p>
               <h2 style={{ color: "white", fontWeight: 900, fontSize: 18, lineHeight: 1.2, margin: 0 }}>
-                {t.title}
+                {fallback.title}
               </h2>
             </div>
           </div>
 
           {/* Items */}
           <ul style={{ listStyle: "none", margin: "0 0 20px", padding: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-            {t.items.map((item, i) => (
+            {items.map((item, i) => (
               <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                 <span style={{ fontSize: 13, lineHeight: 1.55, color: "rgba(255,255,255,0.75)", flex: 1 }}>
                   {item.text}
@@ -150,7 +193,7 @@ export function WhatsNewModal({ open, onClose }: WhatsNewModalProps = {}) {
               transition: "opacity 0.15s",
             }}
           >
-            {t.btn}
+            {fallback.btn}
           </button>
         </div>
       </div>

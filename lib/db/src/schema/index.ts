@@ -319,3 +319,12 @@ export const sofifaPlayerMapTable = pgTable("sofifa_player_map", {
   sofifaId: integer("sofifa_id").notNull(),
   matchedAt: bigint("matched_at", { mode: "number" }).notNull(),
 });
+
+export const appUpdatesTable = pgTable("app_updates", {
+  id:        serial("id").primaryKey(),
+  version:   text("version").notNull().unique(),
+  rawNotes:  text("raw_notes").notNull(),
+  content:   text("content").notNull(),
+  active:    boolean("active").notNull().default(false),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+});

@@ -1429,6 +1429,55 @@ function NotificationsTab() {
   const [forceUpdating, setForceUpdating] = useState(false);
   const [forceUpdateDone, setForceUpdateDone] = useState(false);
 
+  // ── What's New publisher ──────────────────────────────────────────────────
+  const [wnVersion, setWnVersion] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [wnRawNotes, setWnRawNotes] = useState("");
+  const [wnContent, setWnContent] = useState<Record<string, Array<{ text: string; badge?: string | null }>> | null>(null);
+  const [wnPreviewLang, setWnPreviewLang] = useState<"pt" | "en" | "de" | "es">("pt");
+  const [wnGenerating, setWnGenerating] = useState(false);
+  const [wnPublishing, setWnPublishing] = useState(false);
+  const [wnPublished, setWnPublished] = useState(false);
+  const [wnError, setWnError] = useState("");
+
+  async function handleWnGenerate() {
+    if (!wnRawNotes.trim()) { setWnError("Escreva as notas brutas primeiro."); return; }
+    setWnError("");
+    setWnGenerating(true);
+    setWnContent(null);
+    try {
+      const res = await apiFetch<{ content: Record<string, Array<{ text: string; badge?: string | null }>> }>(
+        "/admin-panel/app-update/generate",
+        { method: "POST", body: JSON.stringify({ rawNotes: wnRawNotes, version: wnVersion }) }
+      );
+      setWnContent(res.content);
+    } catch (err) {
+      setWnError("Erro ao gerar: " + String((err as Error).message));
+    } finally {
+      setWnGenerating(false);
+    }
+  }
+
+  async function handleWnPublish() {
+    if (!wnContent) return;
+    setWnPublishing(true);
+    setWnError("");
+    try {
+      await apiFetch("/admin-panel/app-update/publish", {
+        method: "POST",
+        body: JSON.stringify({ version: wnVersion, rawNotes: wnRawNotes, content: wnContent }),
+      });
+      setWnPublished(true);
+      setTimeout(() => setWnPublished(false), 5000);
+    } catch (err) {
+      setWnError("Erro ao publicar: " + String((err as Error).message));
+    } finally {
+      setWnPublishing(false);
+    }
+  }
+
   async function handleForceUpdate() {
     setForceUpdating(true);
     setForceUpdateDone(false);
@@ -1448,6 +1497,105 @@ function NotificationsTab() {
       <div>
         <h2 className="text-white font-bold text-base">Notificações</h2>
         <p className="text-white/40 text-xs mt-0.5">Envie pop-ups para usuários ao entrarem no app.</p>
+      </div>
+
+      {/* What's New publisher */}
+      <div
+        className="rounded-2xl p-5 flex flex-col gap-4"
+        style={{ background: "rgba(0,230,118,0.04)", border: "1px solid rgba(0,230,118,0.15)" }}
+      >
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center text-lg flex-shrink-0"
+            style={{ background: "rgba(0,230,118,0.12)", border: "1px solid rgba(0,230,118,0.2)" }}>
+            🚀
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-white font-bold text-sm">Publicar nova atualização (What's New)</p>
+            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">
+              A IA organiza, complementa e traduz para PT/EN/DE/ES. O pop-up aparece automaticamente para todos os usuários.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-white/50 text-xs font-medium">Versão</label>
+          <input
+            value={wnVersion}
+            onChange={(e) => setWnVersion(e.target.value)}
+            placeholder="2026-06"
+            className="w-full px-3 py-2 rounded-xl text-white text-sm outline-none"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-white/50 text-xs font-medium">Notas brutas (qualquer idioma)</label>
+          <textarea
+            value={wnRawNotes}
+            onChange={(e) => setWnRawNotes(e.target.value)}
+            rows={5}
+            placeholder={"- Scanner de estatísticas via câmera\n- Diretoria mais inteligente\n- Idioma espanhol\n- Correção de bugs"}
+            className="w-full px-3 py-2 rounded-xl text-white text-sm outline-none resize-y"
+            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+          />
+        </div>
+
+        {wnError && <p className="text-red-400 text-xs">{wnError}</p>}
+
+        <button
+          onClick={handleWnGenerate}
+          disabled={wnGenerating || !wnRawNotes.trim()}
+          className="self-start px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-40"
+          style={{ background: "rgba(0,230,118,0.15)", color: "#00e676", border: "1px solid rgba(0,230,118,0.3)" }}
+        >
+          {wnGenerating ? "Gerando..." : "Gerar com IA ✨"}
+        </button>
+
+        {wnContent && (
+          <div className="flex flex-col gap-3">
+            <div className="flex gap-2">
+              {(["pt", "en", "de", "es"] as const).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setWnPreviewLang(l)}
+                  className="px-3 py-1 rounded-lg text-xs font-bold transition-all"
+                  style={{
+                    background: wnPreviewLang === l ? "rgba(0,230,118,0.2)" : "rgba(255,255,255,0.06)",
+                    color: wnPreviewLang === l ? "#00e676" : "rgba(255,255,255,0.5)",
+                    border: `1px solid ${wnPreviewLang === l ? "rgba(0,230,118,0.35)" : "rgba(255,255,255,0.08)"}`,
+                  }}
+                >
+                  {l.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <ul className="flex flex-col gap-2">
+              {(wnContent[wnPreviewLang] ?? []).map((item, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="text-white/75 text-xs leading-relaxed flex-1">{item.text}</span>
+                  {item.badge && (
+                    <span className="flex-shrink-0 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full"
+                      style={{ background: "linear-gradient(135deg,#a78bfa,#7c3aed)" }}>
+                      {item.badge}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={handleWnPublish}
+              disabled={wnPublishing}
+              className="self-start px-5 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-40"
+              style={{
+                background: wnPublished ? "rgba(34,197,94,0.2)" : "rgba(0,230,118,0.2)",
+                color: wnPublished ? "#4ade80" : "#00e676",
+                border: `1px solid ${wnPublished ? "rgba(34,197,94,0.35)" : "rgba(0,230,118,0.35)"}`,
+              }}
+            >
+              {wnPublished ? "✓ Publicado!" : wnPublishing ? "Publicando..." : "Publicar ✓"}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Force update banner */}

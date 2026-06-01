@@ -22,6 +22,7 @@ import scanStatsRouter from "./scanStats";
 import scanMatchStatsRouter from "./scanMatchStats";
 import sofifaRouter from "./sofifa";
 import regionRouter from "./region";
+import appUpdateRouter from "./appUpdate";
 
 
 const router: IRouter = Router();
@@ -49,6 +50,7 @@ router.use(scanStatsRouter);
 router.use(scanMatchStatsRouter);
 router.use(sofifaRouter);
 router.use(regionRouter);
+router.use(appUpdateRouter);
 
 
 export default router;
