@@ -87,7 +87,7 @@ async function tryGPTVision(
   base64Image: string,
   mimeType: string,
   prompt: string,
-  model: "gpt-4.1" | "gpt-4.1-nano" = "gpt-4.1-nano",
+  model: "gpt-4.1" | "gpt-4.1-mini" | "gpt-4.1-nano" = "gpt-4.1-nano",
 ): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim().startsWith("sk-")) throw new Error("No valid OPENAI_API_KEY");
@@ -119,7 +119,7 @@ async function callVisionWithFallback(
   base64Image: string,
   mimeType: string,
   prompt: string,
-  preferredModel: "gpt-4.1" | "gpt-4.1-nano" = "gpt-4.1-nano",
+  preferredModel: "gpt-4.1" | "gpt-4.1-mini" | "gpt-4.1-nano" = "gpt-4.1-nano",
 ): Promise<{ text: string; provider: string }> {
   // 1. OpenAI — primary model (configurable per tab)
   if (process.env.OPENAI_API_KEY) {
@@ -378,7 +378,7 @@ If a row is not visible or unreadable: omit that key entirely — do not guess.`
 
     // RESUMO tab has two columns and needs gpt-4.1 for reliable disambiguation.
     // All other tabs are single-column — gpt-4.1-nano is sufficient and cheaper.
-    const visionModel = tabId === "resumo" ? "gpt-4.1" : "gpt-4.1-nano";
+    const visionModel = tabId === "resumo" ? "gpt-4.1-mini" : "gpt-4.1-nano";
 
     const { text, provider } = await callVisionWithFallback(
       image,
