@@ -526,16 +526,34 @@ function PlayerDetailPanel({
 
   const hasAdvanced = advancedSections.length > 0;
 
-  const simpleItems: StatEntry[] = stats ? [
-    siSimple("shots", stats.shots),
-    siSimple("shotsOnTargetPct", stats.shotsOnTargetPct),
-    siSimple("passes", stats.passes),
-    siSimple("passAccuracy", stats.passAccuracy),
-    siSimple("keyPasses", stats.keyPasses),
-    siSimple("dribbles", stats.dribbles),
-    siSimple("dribblesShortPct", stats.dribblesShortPct),
-    siSimple("ballRecoveries", stats.ballRecoveries),
-    siSimple("ballLosses", stats.ballLosses),
+  const simpleSections: SectionDef[] = stats ? [
+    {
+      title: lang === "de" ? "Angriff" : lang === "en" ? "Attack" : lang === "es" ? "Ataque" : "Ataque",
+      icon: "⚽", color: "#f87171", bg: "rgba(248,113,113,0.07)",
+      items: [
+        siSimple("shots", stats.shots),
+        siSimple("shotsOnTargetPct", stats.shotsOnTargetPct),
+      ],
+    },
+    {
+      title: lang === "de" ? "Mittelfeld" : lang === "en" ? "Midfield" : lang === "es" ? "Intermediario" : "Intermediário",
+      icon: "🎯", color: "#60a5fa", bg: "rgba(96,165,250,0.07)",
+      items: [
+        siSimple("passes", stats.passes),
+        siSimple("passAccuracy", stats.passAccuracy),
+        siSimple("keyPasses", stats.keyPasses),
+        siSimple("dribbles", stats.dribbles),
+        siSimple("dribblesShortPct", stats.dribblesShortPct),
+      ],
+    },
+    {
+      title: lang === "de" ? "Abwehr" : lang === "en" ? "Defense" : lang === "es" ? "Defensa" : "Defesa",
+      icon: "🛡️", color: "#4ade80", bg: "rgba(74,222,128,0.07)",
+      items: [
+        siSimple("ballRecoveries", stats.ballRecoveries),
+        siSimple("ballLosses", stats.ballLosses),
+      ],
+    },
   ] : [];
 
   const viewToggleLabel = {
@@ -670,23 +688,40 @@ function PlayerDetailPanel({
             <p className="text-white/25 text-[10px] font-bold tracking-widest uppercase pt-1">
               {lang === "de" ? "Statistiken" : lang === "en" ? "Statistics" : lang === "es" ? "Estadísticas" : "Estatísticas"}
             </p>
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
-              {simpleItems.map((item, i) => (
+            {simpleSections.map((section) => (
+              <div
+                key={section.title}
+                className="rounded-xl overflow-hidden"
+                style={{ border: `1px solid ${section.color}28` }}
+              >
                 <div
-                  key={i}
-                  className="flex items-center justify-between px-3 py-1.5"
-                  style={{ borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.04)" }}
+                  className="flex items-center gap-2 px-3 py-2"
+                  style={{ background: section.bg, borderBottom: `1px solid ${section.color}22` }}
                 >
-                  <span className="text-white/40 text-xs">{item.label}</span>
-                  <span
-                    className="font-bold text-sm tabular-nums"
-                    style={{ color: item.value === "—" ? "rgba(255,255,255,0.2)" : "white" }}
-                  >
-                    {item.value}
+                  <span className="text-sm">{section.icon}</span>
+                  <span className="text-xs font-bold tracking-wide" style={{ color: section.color }}>
+                    {section.title}
                   </span>
                 </div>
-              ))}
-            </div>
+                <div>
+                  {section.items.map((item, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between px-3 py-1.5"
+                      style={{ borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.04)" }}
+                    >
+                      <span className="text-white/40 text-xs">{item.label}</span>
+                      <span
+                        className="font-bold text-sm tabular-nums"
+                        style={{ color: item.value === "—" ? "rgba(255,255,255,0.2)" : "white" }}
+                      >
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
