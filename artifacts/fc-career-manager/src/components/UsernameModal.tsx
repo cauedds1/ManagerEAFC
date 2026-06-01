@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { checkUsername, setMyUsername } from "@/lib/community";
 
 interface Props {
-  lang: "pt" | "en" | "de";
+  lang: "pt" | "en" | "de" | "es";
   onSet: (username: string) => void;
   onClose?: () => void;
   initialValue?: string;
@@ -45,10 +45,22 @@ const T = {
     saving: "Speichern…",
     skip: "Später",
   },
+  es: {
+    title: "Elige tu @nombredeusuario",
+    subtitle: "Así aparecerás en la Comunidad. Permanente tras confirmar.",
+    placeholder: "ej: entrenador_carlos",
+    rule: "3-20 caracteres · letras, números y _",
+    available: "Disponible",
+    taken: "Ya está en uso",
+    invalid: "Caracteres inválidos",
+    save: "Confirmar @",
+    saving: "Guardando…",
+    skip: "Más tarde",
+  },
 };
 
 export function UsernameModal({ lang, onSet, onClose, initialValue }: Props) {
-  const t = T[lang];
+  const t = T[lang] ?? T.pt;
   const [value, setValue] = useState(initialValue ?? "");
   const [status, setStatus] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
   const [saving, setSaving] = useState(false);

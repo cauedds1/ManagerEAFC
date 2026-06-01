@@ -7,7 +7,7 @@ import { CommentsModal } from "./CommentsModal";
 interface Props {
   username: string;
   careerId: string;
-  lang: "pt" | "en" | "de";
+  lang: "pt" | "en" | "de" | "es";
   viewerUserId?: number;
   onBack: () => void;
 }
@@ -16,10 +16,11 @@ const T = {
   pt: { back: "Voltar", live: "ao vivo", posts: "publicações", likes: "curtidas", since: "publicado desde", block: "Bloquear", report: "Denunciar", sharedHistory: "Você também já comandou", verified: "Verificado", noPosts: "Sem publicações.", reasonPrompt: "Motivo:" },
   en: { back: "Back", live: "live", posts: "posts", likes: "likes", since: "published since", block: "Block", report: "Report", sharedHistory: "You also managed", verified: "Verified", noPosts: "No posts.", reasonPrompt: "Reason:" },
   de: { back: "Zurück", live: "live", posts: "Beiträge", likes: "Likes", since: "veröffentlicht seit", block: "Blockieren", report: "Melden", sharedHistory: "Du hast auch geleitet", verified: "Verifiziert", noPosts: "Keine Beiträge.", reasonPrompt: "Grund:" },
+  es: { back: "Volver", live: "en vivo", posts: "publicaciones", likes: "me gusta", since: "publicado desde", block: "Bloquear", report: "Denunciar", sharedHistory: "También dirigiste", verified: "Verificado", noPosts: "Sin publicaciones.", reasonPrompt: "Motivo:" },
 };
 
 export function PublicProfileView({ username, careerId, lang, viewerUserId, onBack }: Props) {
-  const t = T[lang];
+  const t = T[lang] ?? T.pt;
   const [data, setData] = useState<PublicProfileResponse | null>(null);
   const [error, setError] = useState("");
   const [openComments, setOpenComments] = useState<CommunityPost | null>(null);

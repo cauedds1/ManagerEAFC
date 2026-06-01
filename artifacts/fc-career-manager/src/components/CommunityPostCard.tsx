@@ -7,7 +7,7 @@ import type { NewsComment } from "@/types/noticias";
 
 interface Props {
   post: CommunityPost;
-  lang: "pt" | "en" | "de";
+  lang: "pt" | "en" | "de" | "es";
   viewerUserId?: number;
   compact?: boolean;
   onOpenComments?: (post: CommunityPost) => void;
@@ -20,10 +20,11 @@ const T = {
   pt: { repost: "Repostar", reposted: "Repostado", comments: "Comentar", report: "Denunciar", block: "Bloquear", delete: "Excluir", confirmDelete: "Excluir publicação?", reasonPrompt: "Motivo da denúncia:", verified: "Verificado", reportSuccess: "Denúncia enviada", live: "ao vivo", justNow: "agora", min: "min", h: "h", d: "d" },
   en: { repost: "Repost", reposted: "Reposted", comments: "Comment", report: "Report", block: "Block", delete: "Delete", confirmDelete: "Delete post?", reasonPrompt: "Reason for report:", verified: "Verified", reportSuccess: "Report submitted", live: "live", justNow: "now", min: "min", h: "h", d: "d" },
   de: { repost: "Reposten", reposted: "Repostet", comments: "Kommentieren", report: "Melden", block: "Blockieren", delete: "Löschen", confirmDelete: "Beitrag löschen?", reasonPrompt: "Grund der Meldung:", verified: "Verifiziert", reportSuccess: "Meldung gesendet", live: "live", justNow: "jetzt", min: "min", h: "h", d: "d" },
+  es: { repost: "Repostear", reposted: "Reposteado", comments: "Comentar", report: "Denunciar", block: "Bloquear", delete: "Eliminar", confirmDelete: "¿Eliminar publicación?", reasonPrompt: "Motivo de la denuncia:", verified: "Verificado", reportSuccess: "Denuncia enviada", live: "en vivo", justNow: "ahora", min: "min", h: "h", d: "d" },
 };
 
-function timeAgo(ms: number, lang: "pt" | "en" | "de"): string {
-  const t = T[lang];
+function timeAgo(ms: number, lang: string): string {
+  const t = (T as Record<string, typeof T.pt>)[lang] ?? T.pt;
   const diff = Date.now() - ms;
   if (diff < 60_000) return t.justNow;
   if (diff < 3600_000) return `${Math.floor(diff / 60_000)}${t.min}`;
@@ -32,7 +33,7 @@ function timeAgo(ms: number, lang: "pt" | "en" | "de"): string {
 }
 
 export function CommunityPostCard({ post, lang, viewerUserId, compact, onOpenComments, onOpenProfile, onMutate, onDeleted }: Props) {
-  const t = T[lang];
+  const t = T[lang] ?? T.pt;
   const [showReact, setShowReact] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [optimistic, setOptimistic] = useState<{ reactions: Record<string, number>; viewerReactions: string[]; reposted: boolean; repostsCount: number } | null>(null);

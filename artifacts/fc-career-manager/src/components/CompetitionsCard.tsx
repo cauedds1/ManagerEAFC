@@ -124,10 +124,25 @@ const CC_T = {
     addTitle: "Wettbewerb hinzufügen", editTitle: "Aktuellen Wettbewerb bearbeiten",
     calcFromMatches: "Berechnet aus den Liga-Spielen",
   },
+  es: {
+    league: "Liga", cup: "Copa", european: "Europea",
+    noPosition: "Posición no registrada", eliminated: "Eliminado", noPhase: "Fase no registrada",
+    type: "Tipo", position: "Posición", numTeams: "Nº de equipos",
+    wins: "Victorias", draws: "Empates", losses: "Derrotas", points: "Puntos",
+    autoPoints: "ℹ Puntos calculados automáticamente",
+    currentPhase: "Fase actual", selectPhase: "Seleccionar fase...",
+    eliminatedPhase: "Eliminado en esta fase", group: "Grupo",
+    save: "Guardar", cancel: "Cancelar", remove: "Eliminar competición",
+    newComp: "Nueva competición", compName: "Nombre de la competición",
+    add: "Añadir", noComps: "Ninguna competición registrada",
+    addBtn: "+ Añadir", title: "Competiciones",
+    addTitle: "Añadir competición", editTitle: "Editar competición actual",
+    calcFromMatches: "Calculado de los partidos de liga",
+  },
 };
 
 function getTypeLabels(lang: Lang): Record<CompetitionType, string> {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   return { domestic_league: t.league, domestic_cup: t.cup, european: t.european };
 }
 
@@ -174,7 +189,7 @@ interface AutoGoals {
 }
 
 function LeagueContent({ s, autoGoals, lang }: { s: CompetitionStanding; autoGoals: AutoGoals | null; lang: Lang }) {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   const gf = autoGoals?.goalsFor ?? 0;
   const ga = autoGoals?.goalsAgainst ?? 0;
   const diff = gf - ga;
@@ -231,7 +246,7 @@ interface CupGoals {
 }
 
 function CupContent({ s, goals, lang }: { s: CompetitionStanding; goals?: CupGoals | null; lang: Lang }) {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   const isElim = s.eliminated === true;
   const isChampion = s.phase === "Campeão 🏆";
   const inGroups = s.phase === "Fase de Grupos";
@@ -329,7 +344,7 @@ function EditForm({
   canDelete: boolean;
   lang: Lang;
 }) {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
   const numInput = (label: string, field: keyof EditDraft, min = 0, max = 99) => (
     <div className="flex flex-col gap-1">
@@ -475,7 +490,7 @@ function AddForm({
   onCancel: () => void;
   lang: Lang;
 }) {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
   const [name, setName] = useState("");
   const [type, setType] = useState<CompetitionType>("domestic_cup");
@@ -584,7 +599,7 @@ export function CompetitionsCard({
   lang = "pt",
   onCurrentStandingChange,
 }: CompetitionsCardProps) {
-  const t = CC_T[lang];
+  const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
   // ── Initialize standings ──────────────────────────────────────────────
   const [standings, setStandings] = useState<CompetitionStanding[]>(() => {

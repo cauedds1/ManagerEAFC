@@ -6,7 +6,7 @@ import type { NewsComment } from "@/types/noticias";
 
 interface Props {
   post: CommunityPost;
-  lang: "pt" | "en" | "de";
+  lang: "pt" | "en" | "de" | "es";
   viewerUserId?: number;
   onClose: () => void;
 }
@@ -15,10 +15,11 @@ const T = {
   pt: { title: "Comentários", placeholder: "Comentar como...", send: "Enviar", pin: "Fixar", unpin: "Desafixar", delete: "Excluir", report: "Denunciar", reasonPrompt: "Motivo:", confirmDelete: "Excluir comentário?", empty: "Seja o primeiro a comentar.", community: "Comunidade" },
   en: { title: "Comments", placeholder: "Comment as...", send: "Send", pin: "Pin", unpin: "Unpin", delete: "Delete", report: "Report", reasonPrompt: "Reason:", confirmDelete: "Delete comment?", empty: "Be the first to comment.", community: "Community" },
   de: { title: "Kommentare", placeholder: "Kommentieren als...", send: "Senden", pin: "Anheften", unpin: "Lösen", delete: "Löschen", report: "Melden", reasonPrompt: "Grund:", confirmDelete: "Kommentar löschen?", empty: "Sei der Erste, der kommentiert.", community: "Community" },
+  es: { title: "Comentarios", placeholder: "Comentar como...", send: "Enviar", pin: "Fijar", unpin: "Desfijar", delete: "Eliminar", report: "Denunciar", reasonPrompt: "Motivo:", confirmDelete: "¿Eliminar comentario?", empty: "Sé el primero en comentar.", community: "Comunidad" },
 };
 
 export function CommentsModal({ post, lang, viewerUserId, onClose }: Props) {
-  const t = T[lang];
+  const t = T[lang] ?? T.pt;
   const [comments, setComments] = useState<CommunityComment[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);

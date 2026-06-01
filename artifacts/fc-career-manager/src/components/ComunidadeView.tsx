@@ -15,7 +15,7 @@ type SubTab = "feed" | "descobrir" | "atividade" | "topweek";
 
 interface Props {
   career: Career;
-  lang: "pt" | "en" | "de";
+  lang: "pt" | "en" | "de" | "es";
   viewerUserId?: number;
 }
 
@@ -67,10 +67,24 @@ const T = {
     careerPublic: "Karriere öffentlich in der Community",
     careerPublicHint: "Wenn aktiviert, erscheinen deine veröffentlichten Nachrichten im Feed und dein Profil in Entdecken.",
   },
+  es: {
+    title: "Comunidad",
+    feed: "Feed", descobrir: "Descubrir", atividade: "Actividad", topweek: "Top de la Semana",
+    filterAll: "Todos", filterMyClub: "Mi Club", filterMyLeague: "Mi Liga",
+    langPt: "PT", langEn: "EN",
+    searchPlaceholder: "Buscar @, club, liga, entrenador…",
+    noPosts: "Nada por aquí todavía. Vuelve más tarde.",
+    noActivity: "Sin actividad reciente.",
+    quotaUsed: "Cuota de hoy",
+    loadMore: "Cargar más",
+    reactedTo: "reaccionó", commentedOn: "comentó en", repostedYour: "reposteó tu publicación",
+    careerPublic: "Carrera pública en la Comunidad",
+    careerPublicHint: "Cuando está activa, tus noticias publicadas aparecen en el feed y tu perfil en Descubrir.",
+  },
 };
 
 export function ComunidadeView({ career, lang, viewerUserId }: Props) {
-  const t = T[lang];
+  const t = T[lang] ?? T.pt;
   const [tab, setTab] = useState<SubTab>("feed");
   const [filter, setFilter] = useState<"all" | "myClub" | "myLeague">("all");
   const [langFilter, setLangFilter] = useState<"all" | "pt" | "en">("all");
@@ -329,10 +343,10 @@ export function ComunidadeView({ career, lang, viewerUserId }: Props) {
   );
 }
 
-function relativeTime(ms: number, lang: "pt" | "en" | "de"): string {
+function relativeTime(ms: number, lang: string): string {
   const diff = Date.now() - ms;
   const m = Math.floor(diff / 60_000);
-  if (m < 1) return lang === "pt" ? "agora" : lang === "de" ? "jetzt" : "now";
+  if (m < 1) return lang === "pt" ? "agora" : lang === "de" ? "jetzt" : lang === "es" ? "ahora" : "now";
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60); if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;

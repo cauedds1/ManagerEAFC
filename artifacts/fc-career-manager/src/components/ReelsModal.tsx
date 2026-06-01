@@ -39,10 +39,18 @@ const REELS_T = {
     catRenovacao: "Verlängerung", catTreino: "Training", catConquista: "Titel",
     catBase: "Akademie", catGeral: "Allgemein", justNow: "jetzt",
   },
+  es: {
+    comments: "Comentarios", noComments: "Aún no hay comentarios",
+    hideReplies: "— ocultar respuestas", reply: "respuesta", replies: "respuestas",
+    playVideo: "Reproducir vídeo", unmute: "Activar sonido", mute: "Silenciar", close: "Cerrar",
+    catResultado: "Resultado", catLesao: "Lesión", catTransferencia: "Transferencia",
+    catRenovacao: "Renovación", catTreino: "Entrenamiento", catConquista: "Título",
+    catBase: "Cantera", catGeral: "General", justNow: "ahora",
+  },
 };
 
 function getCategoryLabel(lang: Lang, category: string): string {
-  const t = REELS_T[lang];
+  const t = REELS_T[lang] ?? REELS_T.pt;
   const map: Record<string, string> = {
     resultado: t.catResultado, lesao: t.catLesao, transferencia: t.catTransferencia,
     renovacao: t.catRenovacao, treino: t.catTreino, conquista: t.catConquista,
@@ -125,7 +133,7 @@ function ReplyItem({ comment, lang }: { comment: NewsComment; lang: Lang }) {
 }
 
 function CommentRow({ comment, lang }: { comment: NewsComment; lang: Lang }) {
-  const t = REELS_T[lang];
+  const t = REELS_T[lang] ?? REELS_T.pt;
   const [liked, setLiked] = useState(false);
   const [showReplies, setShowReplies] = useState(false);
   const hasReplies = !!(comment.replies?.length);
@@ -162,7 +170,7 @@ interface ReelsModalProps {
 }
 
 export function ReelsModal({ post, portalPhotos, customPortals, lang = "pt", onClose }: ReelsModalProps) {
-  const t = REELS_T[lang];
+  const t = REELS_T[lang] ?? REELS_T.pt;
   const videoRef = useRef<HTMLVideoElement>(null);
   const [liked, setLiked] = useState(false);
   const [muted, setMuted] = useState(true);
