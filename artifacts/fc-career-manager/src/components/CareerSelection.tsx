@@ -16,6 +16,7 @@ import { getMatches } from "@/lib/matchStorage";
 import { getPreviewPosts } from "@/lib/community";
 import type { CommunityPost, ReactionType } from "@/types/community";
 import { REACTION_EMOJI } from "@/types/community";
+import { WhatsNewModal, hasUnseenWhatsNew } from "@/components/WhatsNewModal";
 
 interface CareerSelectionProps {
   careers: Career[];
@@ -417,6 +418,8 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
   const [localCareers, setLocalCareers] = useState(careers);
   const [seasonCount, setSeasonCount] = useState<number | null>(null);
   const [pendingDeleteCareer, setPendingDeleteCareer] = useState<Career | null>(null);
+  const [patchOpen, setPatchOpen] = useState(false);
+  const [hasNew] = useState(() => hasUnseenWhatsNew());
 
   useEffect(() => { setLocalCareers(careers); }, [careers]);
 
@@ -502,6 +505,19 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <LangToggle lang={lang} setLang={setLang} />
+            {/* Patch notes button */}
+            <button
+              onClick={() => setPatchOpen(true)}
+              aria-label="Patch notes"
+              style={{ position: "relative", width: 32, height: 32, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.45)", flexShrink: 0 }}
+            >
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+              </svg>
+              {hasNew && (
+                <span style={{ position: "absolute", top: 5, right: 5, width: 7, height: 7, borderRadius: "50%", background: "#00e676", border: "1.5px solid rgba(10,10,18,0.9)" }} />
+              )}
+            </button>
             {onLogout && (
               <button onClick={onLogout} aria-label={t.logout}
                 style={{ width: 32, height: 32, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.3)" }}>
@@ -614,6 +630,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     {pendingDeleteCareer && (
       <DeleteConfirmModal career={pendingDeleteCareer} t={t} onConfirm={handleConfirmDelete} onCancel={() => setPendingDeleteCareer(null)} />
     )}
+    <WhatsNewModal open={patchOpen} onClose={() => setPatchOpen(false)} />
     </>
   );
 
@@ -638,6 +655,22 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
               <LangToggle lang={lang} setLang={setLang} />
+              {/* Patch notes button */}
+              <button
+                onClick={() => setPatchOpen(true)}
+                aria-label="Patch notes"
+                className="transition-colors duration-150"
+                style={{ position: "relative", width: 30, height: 30, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.45)", flexShrink: 0 }}
+                onMouseEnter={e => (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.75)"}
+                onMouseLeave={e => (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.45)"}
+              >
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+                </svg>
+                {hasNew && (
+                  <span style={{ position: "absolute", top: 4, right: 4, width: 6, height: 6, borderRadius: "50%", background: "#00e676", border: "1.5px solid rgba(10,10,18,0.9)" }} />
+                )}
+              </button>
               {onLogout && (
                 <button onClick={onLogout} aria-label={t.logout}
                   className="transition-colors duration-150"
@@ -844,6 +877,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
         onCancel={() => setPendingDeleteCareer(null)}
       />
     )}
+    <WhatsNewModal open={patchOpen} onClose={() => setPatchOpen(false)} />
     </>
   );
 }
