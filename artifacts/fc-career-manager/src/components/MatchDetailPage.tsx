@@ -181,6 +181,7 @@ function PlayerDetailPanel({
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
+  const [viewMode, setViewMode] = useState<"simples" | "completo">("simples");
   const stats = match.playerStats[player.id];
   const isStarter = match.starterIds.includes(player.id);
   const minutes = stats ? calcMinutes(player.id, stats, match) : 0;
@@ -358,9 +359,49 @@ function PlayerDetailPanel({
       crossesCaught: "Flanken gefangen", savedTypeNormal: "Normal (Paradentyp)",
       savedTypeColocada: "Flatterball (Paradentyp)", savedTypeHeader: "Kopfball (Paradentyp)",
     },
+    es: {
+      goalsNoPenalty: "Goles (sin penalti)", xGNoPenalty: "xG (sin penalti)", shots: "Finalizaciones",
+      shotsOnTarget: "Al arco", shotsErradas: "Erradas", shotsBlocked: "Bloqueadas",
+      shotsOnTargetPct: "Precisión (%)", freeKickGoals: "Goles de falta",
+      penaltyGoalsScored: "Goles de penalti", shotAssists: "Asist. de finalización",
+      shotTypeNormal: "Normal", shotTypeColocada: "Colocada", shotTypeHeader: "Cabezazo",
+      assists: "Asistencias", expectedAssists: "xA", preAssists: "Pre-asistencias",
+      keyPasses: "Pases clave", passesWithDribbles: "Superaciones c/ pase",
+      passes: "Pases", shortPasses: "Completados", interceptedPasses: "Interceptados",
+      passAccuracy: "Precisión de pase (%)", forwardPasses: "Pases al fuera de juego",
+      crossAttempts: "Intentos de centro", successfulCrosses: "Centros completados",
+      blockedCrosses: "Centros bloqueados", crossAccuracyPct: "Precisión centros (%)",
+      passesUnderPressure: "Pases bajo presión", accuratePassesUnderPressure: "Precisos bajo presión",
+      possession: "Posesión (%)", dribbles: "Regates",
+      dribblesShort: "Regates completados", dribblesShortPct: "Tasa de regates (%)",
+      distanceDribbled: "Distancia cond. (km)", tacklesLost: "Duelos perdidos",
+      cornersWon: "Córners ganados", foulsSuffered: "Faltas sufridas",
+      penaltiesSuffered: "Penaltis ganados", dribbleAssists: "Asist. de regate",
+      conductionNormalPct: "Conducción normal (%)", conductionProtectedPct: "Conducción proteg. (%)",
+      conductionLateralPct: "Conducción lateral (%)", conductionAgilePct: "Conducción ágil (%)",
+      dividasTotal: "Duelos totales", dividasTotalWonPct: "Tasa de duelos (%)",
+      foulsCommitted: "Faltas cometidas", offsides: "Fuera de juego", minutesPlayed: "Minutos jugados",
+      standingTackles: "Entradas en pie", standingTacklesWon: "Entradas en pie gan.",
+      standingTackleWonPct: "Tasa entradas pie (%)", slidingTackles: "Entradas en plancha",
+      slidingTackleWonPct: "Tasa entradas plancha (%)", interceptions: "Intercepciones",
+      defensiveBlocks: "Bloqueos", clearances: "Despejes",
+      forcedOffsides: "Fueras de juego prov.", attackDuels: "Duelos en ataque",
+      attackDuelsWon: "Duelos ataque gan.", attackDuelWonPct: "Tasa duelos ataque (%)",
+      defenseDuels: "Duelos en defensa", defenseDuelsWon: "Duelos defensa gan.",
+      defenseDuelWonPct: "Tasa duelos defensa (%)", ballRecoveries: "Recuperaciones",
+      ballLosses: "Pérdidas de balón",
+      shotsFaced: "Tiros recibidos", shotsOnTargetFaced: "Al arco (contra)",
+      accurateSaves: "Paradas", goalsConceded: "Goles encajados",
+      saveRatePct: "Tasa de paradas (%)", punchSaves: "Paradas de puño",
+      rushSaves: "Paradas en salida", penaltiesSaved: "Penaltis detenidos",
+      penaltyGoalsConceded: "Goles de penalti enc.", penaltyShootoutSaves: "Paradas en la tanda",
+      penaltyShootoutGoalsConceded: "Goles enc. en tanda", punchClearances: "Despejes de puño",
+      crossesCaught: "Centros atrapados", savedTypeNormal: "Normal (tipo parada)",
+      savedTypeColocada: "Colocada (tipo parada)", savedTypeHeader: "Cabezazo (tipo parada)",
+    },
   };
 
-  const sl = STAT_LABELS[(lang as "pt" | "en" | "de") in STAT_LABELS ? (lang as "pt" | "en" | "de") : "pt"] ?? STAT_LABELS.pt;
+  const sl = (STAT_LABELS as Record<string, Record<string, string>>)[lang] ?? STAT_LABELS.pt;
 
   type StatEntry = { label: string; value: string };
   type SectionDef = { title: string; icon: string; color: string; bg: string; items: StatEntry[] };
@@ -368,6 +409,11 @@ function PlayerDetailPanel({
   function si(key: string, v: number | undefined | null, isDecimal = false): StatEntry | null {
     if (v == null) return null;
     return { label: sl[key] ?? key, value: isDecimal ? v.toFixed(2) : String(v) };
+  }
+
+  function siSimple(key: string, v: number | undefined | null, isDecimal = false): StatEntry {
+    const value = v == null ? "—" : isDecimal ? v.toFixed(2) : String(v);
+    return { label: sl[key] ?? key, value };
   }
 
   const advancedSections: SectionDef[] = [
@@ -480,6 +526,23 @@ function PlayerDetailPanel({
 
   const hasAdvanced = advancedSections.length > 0;
 
+  const simpleItems: StatEntry[] = stats ? [
+    siSimple("shots", stats.shots),
+    siSimple("shotsOnTargetPct", stats.shotsOnTargetPct),
+    siSimple("passes", stats.passes),
+    siSimple("passAccuracy", stats.passAccuracy),
+    siSimple("keyPasses", stats.keyPasses),
+    siSimple("dribbles", stats.dribbles),
+    siSimple("dribblesShortPct", stats.dribblesShortPct),
+    siSimple("ballRecoveries", stats.ballRecoveries),
+    siSimple("ballLosses", stats.ballLosses),
+  ] : [];
+
+  const viewToggleLabel = {
+    simples: lang === "en" ? "Simple" : lang === "de" ? "Einfach" : lang === "es" ? "Simple" : "Simples",
+    completo: lang === "en" ? "Full" : lang === "de" ? "Vollständig" : lang === "es" ? "Completo" : "Completo",
+  };
+
   const pos = POS_BADGE[player.positionPtBr] ?? POS_BADGE.MID;
   const hasGoals = stats?.goals && stats.goals.length > 0;
 
@@ -583,13 +646,60 @@ function PlayerDetailPanel({
           ))}
         </div>
 
-        {/* ── Advanced Stats — Ataque / Intermediário / Defesa / Goleiro ── */}
-        {hasAdvanced && (
+        {/* ── View mode toggle ── */}
+        {!!stats && (
+          <div className="px-5 pb-3 flex gap-1.5">
+            {(["simples", "completo"] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                className="px-3 py-1 rounded-lg text-[11px] font-bold transition-all"
+                style={viewMode === mode
+                  ? { background: "rgba(255,255,255,0.12)", color: "white", border: "1px solid rgba(255,255,255,0.18)" }
+                  : { background: "transparent", color: "rgba(255,255,255,0.35)", border: "1px solid rgba(255,255,255,0.08)" }}
+              >
+                {viewToggleLabel[mode]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* ── Stats simples ── */}
+        {!!stats && viewMode === "simples" && (
           <div className="px-5 pb-4 flex flex-col gap-3">
             <p className="text-white/25 text-[10px] font-bold tracking-widest uppercase pt-1">
-              {lang === "de" ? "Erweiterte Statistiken" : lang === "en" ? "Advanced Stats" : "Estatísticas Avançadas"}
+              {lang === "de" ? "Statistiken" : lang === "en" ? "Statistics" : lang === "es" ? "Estadísticas" : "Estatísticas"}
             </p>
-            {advancedSections.map((section) => (
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
+              {simpleItems.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between px-3 py-1.5"
+                  style={{ borderTop: i === 0 ? "none" : "1px solid rgba(255,255,255,0.04)" }}
+                >
+                  <span className="text-white/40 text-xs">{item.label}</span>
+                  <span
+                    className="font-bold text-sm tabular-nums"
+                    style={{ color: item.value === "—" ? "rgba(255,255,255,0.2)" : "white" }}
+                  >
+                    {item.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Stats completo — Ataque / Intermediário / Defesa / Goleiro ── */}
+        {viewMode === "completo" && (
+          <div className="px-5 pb-4 flex flex-col gap-3">
+            <p className="text-white/25 text-[10px] font-bold tracking-widest uppercase pt-1">
+              {lang === "de" ? "Erweiterte Statistiken" : lang === "en" ? "Advanced Stats" : lang === "es" ? "Estadísticas Avanzadas" : "Estatísticas Avançadas"}
+            </p>
+            {hasAdvanced ? advancedSections
+              .map((sec) => ({ ...sec, items: sec.items.filter((item) => item.value !== "0" && item.value !== "0.00") }))
+              .filter((sec) => sec.items.length > 0)
+              .map((section) => (
               <div
                 key={section.title}
                 className="rounded-xl overflow-hidden"
@@ -617,7 +727,11 @@ function PlayerDetailPanel({
                   ))}
                 </div>
               </div>
-            ))}
+            )) : (
+              <p className="text-white/20 text-xs text-center py-4">
+                {lang === "en" ? "No scanner data for this match" : lang === "de" ? "Keine Scanner-Daten für dieses Spiel" : lang === "es" ? "Sin datos del scanner para este partido" : "Sem dados do scanner para esta partida"}
+              </p>
+            )}
           </div>
         )}
 
