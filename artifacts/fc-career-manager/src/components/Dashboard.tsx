@@ -2070,7 +2070,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         await loadSeasons();
         setActiveSeasonId(newSeason.id);
         setActiveSeasonLabel(label);
-        setTransfers([]);
+        const carryLoans = transfers.filter(
+          (t) => t.type === "emprestimo" && !t.loanEnded,
+        );
+        if (carryLoans.length > 0) {
+          saveTransfers(newSeason.id, carryLoans);
+        }
+        setTransfers(carryLoans);
         setTransferWindow({ open: false, openCount: 0 });
         setMatches([]);
         setShowNewSeasonWizard(false);
