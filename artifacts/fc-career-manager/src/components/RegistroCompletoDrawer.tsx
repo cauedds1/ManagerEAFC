@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import type { PlayerMatchStats } from "@/types/match";
 import { StatScanner } from "./StatScanner";
@@ -14,6 +14,8 @@ interface Props {
   onUpdate: (patch: Partial<PlayerMatchStats>) => void;
   onClose: () => void;
   onNextPlayer?: () => void;
+  nextPlayerName?: string;
+  autoOpenScanner?: boolean;
 }
 
 type DrawerTab = "resumo" | "posse" | "finalizacoes" | "passes" | "defesa" | "gl";
@@ -608,12 +610,16 @@ function getTabDefs(lang: Lang, isGK: boolean) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onClose, onNextPlayer }: Props) {
+export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onClose, onNextPlayer, nextPlayerName, autoOpenScanner }: Props) {
   const [lang] = useLang();
   const t = DRAWER_UI[lang];
   const tabDefs = getTabDefs(lang, isGK);
   const [activeTab, setActiveTab] = useState<DrawerTab>(tabDefs[0].id);
   const [showScanner, setShowScanner] = useState(false);
+
+  useEffect(() => {
+    if (autoOpenScanner) setShowScanner(true);
+  }, [autoOpenScanner]);
 
   const scanEnabled = getPlanLimits(getUserPlan()).scanEnabled;
 
@@ -753,6 +759,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
           }}
           onClose={() => setShowScanner(false)}
           onNextPlayer={onNextPlayer}
+          nextPlayerName={nextPlayerName}
         />
       )}
     </>,

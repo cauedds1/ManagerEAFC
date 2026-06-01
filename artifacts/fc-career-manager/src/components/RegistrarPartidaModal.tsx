@@ -1064,6 +1064,10 @@ function PlayerLineupRow({
   onUpdate,
   onRemove,
   onSubPlayerAdded,
+  nextPlayerName,
+  onNextPlayer,
+  externalScannerOpen,
+  onExternalScannerHandled,
 }: {
   player: SquadPlayer;
   stats: PlayerMatchStats;
@@ -1075,6 +1079,10 @@ function PlayerLineupRow({
   onUpdate: (patch: Partial<PlayerMatchStats>) => void;
   onRemove: () => void;
   onSubPlayerAdded?: (playerId: number) => void;
+  nextPlayerName?: string;
+  onNextPlayer?: () => void;
+  externalScannerOpen?: boolean;
+  onExternalScannerHandled?: () => void;
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
@@ -1082,6 +1090,13 @@ function PlayerLineupRow({
   const [showStatsHelp, setShowStatsHelp] = useState(false);
   const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
   const [showTeamScanner, setShowTeamScanner] = useState(false);
+
+  useEffect(() => {
+    if (externalScannerOpen) {
+      setShowRegistroCompleto(true);
+      onExternalScannerHandled?.();
+    }
+  }, [externalScannerOpen, onExternalScannerHandled]);
   const isGK = player.positionPtBr === "GOL";
   const rc = getRatingColor(stats.rating ?? 7);
   const safeGoals = stats.goals ?? [];
@@ -1432,6 +1447,9 @@ function PlayerLineupRow({
           stats={stats}
           onUpdate={onUpdate}
           onClose={() => setShowRegistroCompleto(false)}
+          onNextPlayer={onNextPlayer}
+          nextPlayerName={nextPlayerName}
+          autoOpenScanner={externalScannerOpen}
         />
       )}
     </div>
@@ -1522,6 +1540,7 @@ export function RegistrarPartidaModal({
   const [sectorMap, setSectorMap] = useState<Record<number, "GOL" | "DEF" | "MID" | "ATA">>({});
   const [showTeamScanner, setShowTeamScanner] = useState(false);
   const [teamStatsMode, setTeamStatsMode] = useState<"simples" | "completo">("simples");
+  const [scannerTriggerPlayerId, setScannerTriggerPlayerId] = useState<number | null>(null);
 
   const getPlayerSector = useCallback((playerId: number): "GOL" | "DEF" | "MID" | "ATA" => {
     if (sectorMap[playerId]) return sectorMap[playerId];
@@ -1533,6 +1552,16 @@ export function RegistrarPartidaModal({
     return "MID";
   }, [sectorMap, playersWithOverrides]);
 
+  // Scan order: ATA → MID → DEF → GOL (top-to-bottom on pitch)
+  const SCAN_SECTOR_ORDER: Record<string, number> = { ATA: 0, MID: 1, DEF: 2, GOL: 3 };
+  const orderedForScan = useMemo(() =>
+    [...draft.starterIds].sort((a, b) => {
+      const sA = SCAN_SECTOR_ORDER[getPlayerSector(a)] ?? 1;
+      const sB = SCAN_SECTOR_ORDER[getPlayerSector(b)] ?? 1;
+      return sA - sB;
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  , [draft.starterIds, getPlayerSector]);
 
   const initial = useMemo(() => buildInitialDraft(seasonId), [seasonId]);
 
@@ -2835,6 +2864,10 @@ export function RegistrarPartidaModal({
                                 onUpdate={(patch) => updatePlayerStats(id, patch)}
                                 onRemove={() => removePlayer(id)}
                                 onSubPlayerAdded={handleSubPlayerAdded}
+                                externalScannerOpen={scannerTriggerPlayerId === id}
+                                onExternalScannerHandled={() => setScannerTriggerPlayerId(null)}
+                                nextPlayerName={(() => { const idx = orderedForScan.indexOf(id); const nid = orderedForScan[idx + 1]; return nid != null ? (allPlayers.find(p => p.id === nid)?.name ?? undefined) : undefined; })()}
+                                onNextPlayer={(() => { const idx = orderedForScan.indexOf(id); const nid = orderedForScan[idx + 1]; return nid != null ? () => setScannerTriggerPlayerId(nid) : undefined; })()}
                               />
                             );
                           })}
@@ -3133,6 +3166,10 @@ export function RegistrarPartidaModal({
                         onUpdate={(patch) => updatePlayerStats(pitchSelectedId, patch)}
                         onRemove={() => handlePitchRemove(pitchSelectedId)}
                         onSubPlayerAdded={handleSubPlayerAdded}
+                        externalScannerOpen={scannerTriggerPlayerId === pitchSelectedId}
+                        onExternalScannerHandled={() => setScannerTriggerPlayerId(null)}
+                        nextPlayerName={(() => { const idx = orderedForScan.indexOf(pitchSelectedId); const nid = orderedForScan[idx + 1]; return nid != null ? (allPlayers.find(p => p.id === nid)?.name ?? undefined) : undefined; })()}
+                        onNextPlayer={(() => { const idx = orderedForScan.indexOf(pitchSelectedId); const nid = orderedForScan[idx + 1]; return nid != null ? () => setScannerTriggerPlayerId(nid) : undefined; })()}
                       />
                     </div>
                   );

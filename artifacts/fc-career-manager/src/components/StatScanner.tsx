@@ -14,6 +14,7 @@ interface Props {
   onPartialSave?: (patch: Partial<PlayerMatchStats>) => void;
   onClose: () => void;
   onNextPlayer?: () => void;
+  nextPlayerName?: string;
   initialTabId?: ScanTab;
 }
 
@@ -57,6 +58,10 @@ const UI = {
     nextPlayer: "Próximo jogador →",
     retryBtn: "Tentar novamente",
     errTitle: "Erro no scan",
+    tabRead: (name: string) => `✓ ${name} capturado`,
+    goToPlayer: (name: string) => `Seguir para ${name}?`,
+    goNext: "Ir",
+    exitHere: "Sair",
   },
   en: {
     beta: "Scanner Beta",
@@ -81,6 +86,10 @@ const UI = {
     nextPlayer: "Next player →",
     retryBtn: "Try again",
     errTitle: "Scan error",
+    tabRead: (name: string) => `✓ ${name} captured`,
+    goToPlayer: (name: string) => `Continue to ${name}?`,
+    goNext: "Go",
+    exitHere: "Exit",
   },
   de: {
     beta: "Scanner Beta",
@@ -105,6 +114,38 @@ const UI = {
     nextPlayer: "Nächster Spieler →",
     retryBtn: "Erneut versuchen",
     errTitle: "Scan-Fehler",
+    tabRead: (name: string) => `✓ ${name} erfasst`,
+    goToPlayer: (name: string) => `Weiter zu ${name}?`,
+    goNext: "Weiter",
+    exitHere: "Beenden",
+  },
+  es: {
+    beta: "Scanner Beta",
+    instruction: (label: string) => `Abre "${label}" en el juego y enfoca las stats`,
+    captureBtn: "📷 Capturar",
+    scanAllBtn: (n: number) => `✨ Escanear ${n} pestaña${n !== 1 ? "s" : ""}`,
+    processing: "Analizando con IA…",
+    processingHint: "La IA está analizando las imágenes capturadas. Espera unos segundos.",
+    skip: "Saltar",
+    screenshot: "🖼️ Captura",
+    cameraErr: "No se pudo acceder a la cámara. Verifica los permisos.",
+    uploadBtn: "🖼️ Subir captura",
+    reviewTitle: "Revisar datos escaneados",
+    reviewSub: (n: number) => `${n} campo${n !== 1 ? "s" : ""} detectado${n !== 1 ? "s" : ""}`,
+    noData: "No se detectaron datos.",
+    retake: "↩ Reescanear",
+    close: "✓ Cerrar",
+    replaceAll: "Reemplazar todo (sobrescribir)",
+    waiting: "⏳ Esperando cámara…",
+    captureReady: "📷 Listo — pulsa Capturar",
+    captured: "📷 Capturado",
+    nextPlayer: "Siguiente jugador →",
+    retryBtn: "Reintentar",
+    errTitle: "Error de escaneo",
+    tabRead: (name: string) => `✓ ${name} capturado`,
+    goToPlayer: (name: string) => `¿Seguir con ${name}?`,
+    goNext: "Ir",
+    exitHere: "Salir",
   },
 };
 
@@ -221,10 +262,11 @@ export function StatScanner({
   onPartialSave,
   onClose,
   onNextPlayer,
+  nextPlayerName,
   initialTabId,
 }: Props) {
   const [lang] = useLang();
-  const t = UI[lang];
+  const t = (UI as Record<string, typeof UI.pt>)[lang] ?? UI.pt;
   const tabs = getTabsForLang(isGK, lang);
 
   const initialIdx = initialTabId ? Math.max(0, tabs.findIndex((tb) => tb.id === initialTabId)) : 0;
@@ -240,6 +282,8 @@ export function StatScanner({
   const [processing, setProcessing] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
+  const [tabToast, setTabToast] = useState<string | null>(null);
+  const [showNextConfirm, setShowNextConfirm] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -391,9 +435,10 @@ export function StatScanner({
       // Save image for this tab — no API call yet
       setCapturedImages((prev) => ({ ...prev, [currentTab.id]: { base64, mimeType: "image/jpeg" } }));
 
-      // Auto-advance to next tab
+      // Show brief toast then auto-advance
       if (tabIdx < tabs.length - 1) {
-        setTabIdx((i) => i + 1);
+        setTabToast(t.tabRead(currentTab.label));
+        window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
       }
     } catch (err) {
       setCameraError(err instanceof Error ? err.message : "Erro ao capturar");
@@ -474,9 +519,10 @@ export function StatScanner({
           [currentTab.id]: { base64, mimeType: file.type || "image/jpeg" },
         }));
 
-        // Auto-advance
+        // Show brief toast then auto-advance
         if (tabIdx < tabs.length - 1) {
-          setTabIdx((i) => i + 1);
+          setTabToast(t.tabRead(currentTab.label));
+          window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
         }
       } catch (err) {
         setCameraError(err instanceof Error ? err.message : "Erro ao ler arquivo");
@@ -509,13 +555,27 @@ export function StatScanner({
   const handleClose = useCallback(() => onClose(), [onClose]);
 
   const handleReplaceAll = useCallback(() => {
+    if (nextPlayerName && onNextPlayer) {
+      setShowNextConfirm(true);
+      return;
+    }
     const patch: Partial<PlayerMatchStats> = {};
     for (const result of editableResults)
       for (const sf of result.fields)
         (patch as Record<string, unknown>)[sf.field.key] = sf.value;
     onConfirm(patch);
     onClose();
-  }, [editableResults, onConfirm, onClose]);
+  }, [editableResults, onConfirm, onClose, nextPlayerName, onNextPlayer]);
+
+  const handleConfirmNext = useCallback(() => {
+    const patch: Partial<PlayerMatchStats> = {};
+    for (const result of editableResults)
+      for (const sf of result.fields)
+        (patch as Record<string, unknown>)[sf.field.key] = sf.value;
+    onConfirm(patch);
+    onClose();
+    onNextPlayer?.();
+  }, [editableResults, onConfirm, onClose, onNextPlayer]);
 
   const updateFieldValue = useCallback((tabId: string, fieldKey: string, value: number) => {
     setEditableResults((prev) =>
@@ -544,6 +604,15 @@ export function StatScanner({
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
       {/* Hidden canvas — rAF loop paints every video frame here for iOS-safe capture */}
       <canvas ref={captureCanvasRef} style={{ display: "none" }} aria-hidden="true" />
+
+      {/* Tab capture toast */}
+      {tabToast && (
+        <div className="absolute top-16 left-0 right-0 flex justify-center z-20 pointer-events-none">
+          <div className="px-5 py-2.5 rounded-full text-sm font-bold text-white" style={{ background: "rgba(16,185,129,0.9)", boxShadow: "0 4px 20px rgba(16,185,129,0.4)" }}>
+            {tabToast}
+          </div>
+        </div>
+      )}
 
       {/* ── Header ── */}
       <div
@@ -887,7 +956,7 @@ export function StatScanner({
                 {t.close}
               </button>
             </div>
-            {onNextPlayer && (
+            {onNextPlayer && !nextPlayerName && (
               <button
                 onClick={() => { onClose(); onNextPlayer(); }}
                 className="w-full py-2.5 rounded-xl text-xs font-semibold"
@@ -908,6 +977,31 @@ export function StatScanner({
               {t.replaceAll}
             </button>
           </div>
+
+          {/* Next-player confirmation overlay */}
+          {showNextConfirm && nextPlayerName && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-6" style={{ background: "rgba(0,0,0,0.82)", backdropFilter: "blur(8px)" }}>
+              <div className="w-full max-w-xs rounded-3xl p-6 flex flex-col gap-4" style={{ background: "rgba(14,12,24,0.98)", border: "1px solid rgba(255,255,255,0.12)" }}>
+                <p className="text-white font-bold text-base text-center">{t.goToPlayer(nextPlayerName)}</p>
+                <div className="flex gap-3">
+                  <button
+                    onClick={() => setShowNextConfirm(false)}
+                    className="flex-1 py-3 rounded-xl text-sm font-semibold"
+                    style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+                  >
+                    {t.exitHere}
+                  </button>
+                  <button
+                    onClick={handleConfirmNext}
+                    className="flex-[2] py-3 rounded-xl text-sm font-bold text-white"
+                    style={{ background: "var(--club-gradient, linear-gradient(135deg,#8b5cf6,#6366f1))" }}
+                  >
+                    {t.goNext} →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>,
