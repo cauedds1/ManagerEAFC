@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import { openai as workspaceOpenai } from "@workspace/integrations-openai-ai-server";
 
 async function callGeminiDirect(systemPrompt: string, userPrompt: string): Promise<string> {
   const { GoogleGenAI } = await import("@google/genai");
@@ -118,14 +119,16 @@ export async function callDiretoriaWithPlan(
 
   try {
     return await callGemini(systemPrompt, userPrompt);
-  } catch {}
+  } catch (err) {
+    console.warn("[aiProvider] callDiretoriaWithPlan Gemini falhou:", err instanceof Error ? err.message : String(err));
+  }
 
   const serverClient = getServerOpenAIClient();
   if (serverClient) {
     return callOpenAI(serverClient, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
   }
 
-  throw new Error("Nenhum provedor de IA disponível");
+  return callOpenAI(workspaceOpenai as unknown as OpenAI, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
 }
 
 export async function callNewsCompletion(
@@ -169,7 +172,7 @@ export async function callDiretoriaCompletion(
     return await callGemini(systemPrompt, userPrompt);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.warn("[aiProvider] Gemini falhou, usando GPT-4o-mini:", msg);
+    console.warn("[aiProvider] callDiretoriaCompletion Gemini falhou, usando GPT-4o-mini:", msg);
   }
 
   const serverClient = getServerOpenAIClient();
@@ -177,7 +180,11 @@ export async function callDiretoriaCompletion(
     return callOpenAI(serverClient, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
   }
 
-  return callOpenAI(client, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
+  if (client) {
+    return callOpenAI(client, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
+  }
+
+  return callOpenAI(workspaceOpenai as unknown as OpenAI, systemPrompt, userPrompt, maxTokens, "gpt-4o-mini");
 }
 
 async function callOpenAIMessages(
@@ -222,12 +229,14 @@ export async function callDiretoriaChatWithPlan(
 
   try {
     return await callGemini(systemPrompt, combinedUser);
-  } catch {}
+  } catch (err) {
+    console.warn("[aiProvider] callDiretoriaChatWithPlan Gemini falhou:", err instanceof Error ? err.message : String(err));
+  }
 
   const serverClient = getServerOpenAIClient();
   if (serverClient) {
     return callOpenAIMessages(serverClient, messages, maxTokens, "gpt-4o-mini");
   }
 
-  throw new Error("Nenhum provedor de IA disponível");
+  return callOpenAIMessages(workspaceOpenai as unknown as OpenAI, messages, maxTokens, "gpt-4o-mini");
 }
