@@ -60,6 +60,7 @@ const UI = {
     errTitle: "Erro no scan",
     tabRead: (name: string) => `✓ ${name} capturado`,
     goToPlayer: (name: string) => `Seguir para ${name}?`,
+    nextPlayerBtn: (name: string) => `Próximo: ${name} →`,
     goNext: "Ir",
     exitHere: "Sair",
   },
@@ -88,6 +89,7 @@ const UI = {
     errTitle: "Scan error",
     tabRead: (name: string) => `✓ ${name} captured`,
     goToPlayer: (name: string) => `Continue to ${name}?`,
+    nextPlayerBtn: (name: string) => `Next: ${name} →`,
     goNext: "Go",
     exitHere: "Exit",
   },
@@ -116,6 +118,7 @@ const UI = {
     errTitle: "Scan-Fehler",
     tabRead: (name: string) => `✓ ${name} erfasst`,
     goToPlayer: (name: string) => `Weiter zu ${name}?`,
+    nextPlayerBtn: (name: string) => `Nächster: ${name} →`,
     goNext: "Weiter",
     exitHere: "Beenden",
   },
@@ -144,6 +147,7 @@ const UI = {
     errTitle: "Error de escaneo",
     tabRead: (name: string) => `✓ ${name} capturado`,
     goToPlayer: (name: string) => `¿Seguir con ${name}?`,
+    nextPlayerBtn: (name: string) => `Siguiente: ${name} →`,
     goNext: "Ir",
     exitHere: "Salir",
   },
@@ -554,18 +558,24 @@ export function StatScanner({
 
   const handleClose = useCallback(() => onClose(), [onClose]);
 
-  const handleReplaceAll = useCallback(() => {
+  // Called by the primary "✓ Fechar / Close" button in review phase.
+  // When there's a next player, shows the go-to-next confirmation first.
+  const handleCloseReview = useCallback(() => {
     if (nextPlayerName && onNextPlayer) {
       setShowNextConfirm(true);
       return;
     }
+    onClose();
+  }, [onClose, nextPlayerName, onNextPlayer]);
+
+  const handleReplaceAll = useCallback(() => {
     const patch: Partial<PlayerMatchStats> = {};
     for (const result of editableResults)
       for (const sf of result.fields)
         (patch as Record<string, unknown>)[sf.field.key] = sf.value;
     onConfirm(patch);
     onClose();
-  }, [editableResults, onConfirm, onClose, nextPlayerName, onNextPlayer]);
+  }, [editableResults, onConfirm, onClose]);
 
   const handleConfirmNext = useCallback(() => {
     const patch: Partial<PlayerMatchStats> = {};
@@ -949,22 +959,13 @@ export function StatScanner({
                 {t.retake}
               </button>
               <button
-                onClick={handleClose}
+                onClick={handleCloseReview}
                 className="flex-[2] py-2.5 rounded-xl font-bold text-sm"
                 style={{ background: "var(--club-primary)", color: "#fff" }}
               >
-                {t.close}
+                {nextPlayerName ? t.nextPlayerBtn(nextPlayerName) : t.close}
               </button>
             </div>
-            {onNextPlayer && !nextPlayerName && (
-              <button
-                onClick={() => { onClose(); onNextPlayer(); }}
-                className="w-full py-2.5 rounded-xl text-xs font-semibold"
-                style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
-              >
-                {t.nextPlayer}
-              </button>
-            )}
             <button
               onClick={handleReplaceAll}
               className="w-full py-2 rounded-xl text-xs font-semibold"
