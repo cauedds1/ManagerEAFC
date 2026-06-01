@@ -303,6 +303,8 @@ export function StatScanner({
 
   // ── Camera lifecycle ──────────────────────────────────────────────────────
 
+  const restartingRef = useRef(false);
+
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((tr) => tr.stop());
@@ -312,8 +314,15 @@ export function StatScanner({
   }, []);
 
   const startCamera = useCallback(async () => {
+    if (restartingRef.current) return;
+    restartingRef.current = true;
     setVideoReady(false);
     try {
+      // Stop any existing tracks before requesting a new stream
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((tr) => tr.stop());
+        streamRef.current = null;
+      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
@@ -331,6 +340,8 @@ export function StatScanner({
       }
     } catch {
       setCameraError(t.cameraErr);
+    } finally {
+      restartingRef.current = false;
     }
   }, [t.cameraErr]);
 
@@ -339,6 +350,38 @@ export function StatScanner({
     startCamera();
     return () => stopCamera();
   }, [startCamera, stopCamera]);
+
+  // ── Camera watchdog: restart if stream dies silently (common on iOS) ──────
+  // Fires every 4 s; checks if tracks are alive and video is playing.
+  useEffect(() => {
+    if (phase !== "capture") return;
+    const check = setInterval(async () => {
+      if (restartingRef.current) return;
+      const video = videoRef.current;
+      const tracks = streamRef.current?.getVideoTracks() ?? [];
+      const trackDead = tracks.length === 0 || tracks[0].readyState === "ended";
+      const videoDead = !video || video.paused || video.ended || video.videoWidth === 0;
+      if (trackDead || videoDead) {
+        await startCamera();
+      }
+    }, 4000);
+    return () => clearInterval(check);
+  }, [phase, startCamera]);
+
+  // ── Restart on visibility restore (screen wakes up / app returns) ─────────
+  useEffect(() => {
+    if (phase !== "capture") return;
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible") return;
+      const video = videoRef.current;
+      const tracks = streamRef.current?.getVideoTracks() ?? [];
+      if (tracks[0]?.readyState === "ended" || video?.paused) {
+        await startCamera();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [phase, startCamera]);
 
   // Poll for video readiness (videoWidth > 0 = decoder has a frame)
   useEffect(() => {
@@ -365,10 +408,16 @@ export function StatScanner({
     const drawFrame = () => {
       const video = videoRef.current;
       const canvas = captureCanvasRef.current;
-      if (video && canvas && video.videoWidth > 0 && !video.paused && !video.ended) {
-        if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
-        if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
-        canvas.getContext("2d")?.drawImage(video, 0, 0);
+      if (video && canvas) {
+        if (video.paused && !video.ended && streamRef.current) {
+          // Stream is still alive but video element got paused — resume it
+          video.play().catch(() => {});
+        }
+        if (video.videoWidth > 0 && !video.paused && !video.ended) {
+          if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+          if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
+          canvas.getContext("2d")?.drawImage(video, 0, 0);
+        }
       }
       rafRef.current = requestAnimationFrame(drawFrame);
     };
