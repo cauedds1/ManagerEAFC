@@ -1635,14 +1635,17 @@ export function RegistrarPartidaModal({
   });
 
   const SCAN_SECTOR_ORDER: Record<string, number> = { ATA: 0, MID: 1, DEF: 2, GOL: 3 };
-  const orderedForScan = useMemo(() =>
-    [...draft.starterIds].sort((a, b) => {
+  const orderedForScan = useMemo(() => {
+    const starterSet = new Set(draft.starterIds);
+    return [...draft.starterIds, ...draft.subIds].sort((a, b) => {
       const sA = SCAN_SECTOR_ORDER[getPlayerSector(a)] ?? 1;
       const sB = SCAN_SECTOR_ORDER[getPlayerSector(b)] ?? 1;
-      return sA - sB;
-    })
+      if (sA !== sB) return sA - sB;
+      // Within same sector: starters before subs
+      return (starterSet.has(a) ? 0 : 1) - (starterSet.has(b) ? 0 : 1);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [draft.starterIds, getPlayerSector]);
+  }, [draft.starterIds, draft.subIds, getPlayerSector]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
