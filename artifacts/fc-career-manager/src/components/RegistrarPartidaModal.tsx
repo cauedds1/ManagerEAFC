@@ -1552,17 +1552,6 @@ export function RegistrarPartidaModal({
     return "MID";
   }, [sectorMap, playersWithOverrides]);
 
-  // Scan order: ATA → MID → DEF → GOL (top-to-bottom on pitch)
-  const SCAN_SECTOR_ORDER: Record<string, number> = { ATA: 0, MID: 1, DEF: 2, GOL: 3 };
-  const orderedForScan = useMemo(() =>
-    [...draft.starterIds].sort((a, b) => {
-      const sA = SCAN_SECTOR_ORDER[getPlayerSector(a)] ?? 1;
-      const sB = SCAN_SECTOR_ORDER[getPlayerSector(b)] ?? 1;
-      return sA - sB;
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  , [draft.starterIds, getPlayerSector]);
-
   const initial = useMemo(() => buildInitialDraft(seasonId), [seasonId]);
 
   const [draft, setDraft] = useState<MatchDraft>(() => {
@@ -1644,6 +1633,16 @@ export function RegistrarPartidaModal({
       penaltyShootout: null,
     };
   });
+
+  const SCAN_SECTOR_ORDER: Record<string, number> = { ATA: 0, MID: 1, DEF: 2, GOL: 3 };
+  const orderedForScan = useMemo(() =>
+    [...draft.starterIds].sort((a, b) => {
+      const sA = SCAN_SECTOR_ORDER[getPlayerSector(a)] ?? 1;
+      const sB = SCAN_SECTOR_ORDER[getPlayerSector(b)] ?? 1;
+      return sA - sB;
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  , [draft.starterIds, getPlayerSector]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
