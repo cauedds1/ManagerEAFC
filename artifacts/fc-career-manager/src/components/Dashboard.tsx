@@ -2699,6 +2699,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 matches={matches}
                 allPlayers={allTimeCareerPlayers}
                 squadPlayers={elencoPlayers}
+                globalPlayers={allTimeCareerPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
                 competitions={activeSeason?.competitions ?? career.competitions}

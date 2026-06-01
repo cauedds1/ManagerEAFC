@@ -38,6 +38,7 @@ interface PartidasViewProps {
   matches: MatchRecord[];
   allPlayers: SquadPlayer[];
   squadPlayers?: SquadPlayer[];
+  globalPlayers?: SquadPlayer[];
   onMatchAdded: (match: MatchRecord) => void;
   onMatchUpdated?: (match: MatchRecord) => void;
   competitions?: string[];
@@ -805,7 +806,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 const VIEW_MODE_KEY = "fc-partidas-view-mode";
 
-export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
+export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, globalPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
@@ -1215,6 +1216,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
           clubName={clubName}
           clubLogoUrl={clubLogoUrl}
           allPlayers={squadPlayers ?? allPlayers}
+          globalPlayers={globalPlayers ?? allPlayers}
           onMatchAdded={onMatchAdded}
           onClose={handleModalClose}
           competitions={competitions}

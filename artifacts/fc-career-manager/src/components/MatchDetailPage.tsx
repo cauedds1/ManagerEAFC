@@ -1825,6 +1825,7 @@ export function MatchDetailPage({
           clubName={clubName}
           clubLogoUrl={clubLogoUrl}
           allPlayers={squadPlayers ?? allPlayers}
+          globalPlayers={allPlayers}
           competitions={competitions}
           editMatch={match}
           onMatchAdded={() => {}}

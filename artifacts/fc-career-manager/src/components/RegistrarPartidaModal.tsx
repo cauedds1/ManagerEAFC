@@ -53,6 +53,8 @@ interface Props {
   clubName: string;
   clubLogoUrl?: string | null;
   allPlayers: SquadPlayer[];
+  /** All-time career players (former + transfers + cached teams) for global search fields. */
+  globalPlayers?: SquadPlayer[];
   onMatchAdded: (match: MatchRecord) => void;
   onMatchUpdated?: (match: MatchRecord) => void;
   onClose: () => void;
@@ -491,9 +493,10 @@ function GoalEditor({
 }
 
 function OpponentGoalEditor({
-  goal, index, opponentName, onChange, onRemove,
+  goal, index, opponentName, globalPlayers, onChange, onRemove,
 }: {
   goal: OpponentGoalEntry; index: number; opponentName: string;
+  globalPlayers?: SquadPlayer[];
   onChange: (g: OpponentGoalEntry) => void; onRemove: () => void;
 }) {
   const [lang] = useLang();
@@ -514,7 +517,7 @@ function OpponentGoalEditor({
         <MotmAutocomplete
           playerId={null}
           playerName={goal.playerName ?? ""}
-          allPlayers={[]}
+          allPlayers={globalPlayers ?? []}
           globalSearch
           onChange={(val) => onChange({ ...goal, playerName: val.playerName || undefined })}
         />
@@ -1468,6 +1471,7 @@ export function RegistrarPartidaModal({
   clubName,
   clubLogoUrl,
   allPlayers,
+  globalPlayers,
   onMatchAdded,
   onMatchUpdated,
   onClose,
@@ -3262,6 +3266,7 @@ export function RegistrarPartidaModal({
                       goal={g}
                       index={idx}
                       opponentName={draft.opponent}
+                      globalPlayers={globalPlayers}
                       onChange={(updated) => onChange({ opponentGoals: draft.opponentGoals.map((og, i) => i === idx ? updated : og) })}
                       onRemove={() => onChange({ opponentGoals: draft.opponentGoals.filter((_, i) => i !== idx), opponentScore: Math.max(0, draft.opponentScore - 1) })}
                     />
@@ -3276,7 +3281,7 @@ export function RegistrarPartidaModal({
               <MotmAutocomplete
                 playerId={draft.motmPlayerId}
                 playerName={draft.motmPlayerName}
-                allPlayers={allPlayers}
+                allPlayers={globalPlayers ?? allPlayers}
                 globalSearch
                 onChange={(val) => onChange({ motmPlayerId: val.playerId, motmPlayerName: val.playerName })}
               />
