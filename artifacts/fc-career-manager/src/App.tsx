@@ -1069,6 +1069,7 @@ export default function App() {
           onReloadClubs={handleReloadClubs}
           onDeleteCareer={isDemo ? undefined : handleGoToCareers}
           onSyncData={handleSyncData}
+          onCareerUpdated={(updated) => { setActiveCareer(updated); setCareers((prev) => prev.map((c) => c.id === updated.id ? updated : c)); }}
           initialTab={(pendingInitialTab ?? demoInitialTab) as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
           isDemo={isDemo}
         />
