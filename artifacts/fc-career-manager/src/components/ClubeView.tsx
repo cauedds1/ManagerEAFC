@@ -49,6 +49,7 @@ interface ClubeViewProps {
   onPlayerRemoved?: () => void;
   onImportSquad?: (players: SquadPlayer[]) => void;
   onCustomPlayersChange?: (players: SquadPlayer[]) => void;
+  onActiveSquadChange?: (players: SquadPlayer[]) => void;
   isReadOnly?: boolean;
   isFinalized?: boolean;
   finalizedPlayers?: SquadPlayer[];
@@ -99,6 +100,7 @@ export function ClubeView({
   onPlayerRemoved,
   onImportSquad,
   onCustomPlayersChange,
+  onActiveSquadChange,
   isReadOnly,
   isFinalized,
   finalizedPlayers,
@@ -314,6 +316,7 @@ export function ClubeView({
             onPlayerRemoved={onPlayerRemoved}
             onImportSquad={onImportSquad}
             onCustomPlayersChange={onCustomPlayersChange}
+            onActiveSquadChange={onActiveSquadChange}
             isFinalized={isFinalized}
             finalizedPlayers={finalizedPlayers}
             finalizedLeftIds={finalizedLeftIds}

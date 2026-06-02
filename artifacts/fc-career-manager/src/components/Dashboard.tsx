@@ -464,6 +464,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       setOverrides(getAllPlayerOverrides(career.id));
       setFormerPlayers(getFormerPlayers(career.id));
       setCustomPlayers(getCustomPlayers(career.id));
+      setActiveSquadPlayers(null);
 
       // Default to "resumo" tab if the active season is already finalized
       const activeSeason = loaded.find((s) => s.id === effectiveSeasonId);
@@ -1131,6 +1132,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
   const handleCustomPlayersChange = useCallback((players: SquadPlayer[]) => {
     setCustomPlayers(players);
+  }, []);
+
+  const [activeSquadPlayers, setActiveSquadPlayers] = useState<SquadPlayer[] | null>(null);
+  const handleActiveSquadChange = useCallback((players: SquadPlayer[]) => {
+    setActiveSquadPlayers(players);
   }, []);
 
   const allPlayers = useMemo(() => {
@@ -2644,6 +2650,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             onPlayerRemoved={handlePlayerRemoved}
             onImportSquad={handleImportSquad}
             onCustomPlayersChange={handleCustomPlayersChange}
+            onActiveSquadChange={handleActiveSquadChange}
             isReadOnly={effectiveReadOnly}
             isFinalized={effectiveFinalized}
             finalizedPlayers={finalizedSquadData?.finalizedPlayers}
@@ -2698,7 +2705,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 clubLogoUrl={logoUrl}
                 matches={matches}
                 allPlayers={allTimeCareerPlayers}
-                squadPlayers={elencoPlayers}
+                squadPlayers={activeSquadPlayers ?? elencoPlayers}
                 globalPlayers={allTimeCareerPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
