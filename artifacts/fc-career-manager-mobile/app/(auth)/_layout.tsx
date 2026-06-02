@@ -1,13 +1,13 @@
-import { Stack } from 'expo-router';
-import { Colors } from '@/constants/colors';
+import { Stack } from "expo-router";
+import { Colors } from "@/lib/theme";
 
 export default function AuthLayout() {
   return (
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: Colors.background },
-        animation: 'slide_from_right',
+        contentStyle: { backgroundColor: Colors.bg },
+        animation: "fade",
       }}
     />
   );
