@@ -12,6 +12,7 @@ import {
 import { BebasNeue_400Regular } from "@expo-google-fonts/bebas-neue";
 import * as SplashScreen from "expo-splash-screen";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { CareerProvider } from "@/contexts/CareerContext";
 import { Colors } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -38,8 +39,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <StatusBar style="light" backgroundColor={Colors.bg} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.bg } }} />
+        <CareerProvider>
+          <StatusBar style="light" backgroundColor={Colors.bg} />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.bg } }} />
+        </CareerProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
