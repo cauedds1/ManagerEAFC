@@ -206,8 +206,9 @@ router.get("/stripe/subscription", requireAuth, async (req: AuthRequest, res) =>
 
 router.post("/stripe/checkout-register", async (req, res) => {
   try {
-    const { name, email, password, priceId, ref } = req.body as {
+    const { name, email, password, priceId, ref, successUrl, cancelUrl } = req.body as {
       name?: string; email?: string; password?: string; priceId?: string; ref?: string;
+      successUrl?: string; cancelUrl?: string;
     };
 
     if (!name?.trim() || !email?.trim() || !password || !priceId) {
@@ -272,8 +273,12 @@ router.post("/stripe/checkout-register", async (req, res) => {
       line_items: [{ price: priceId, quantity: 1 }],
       mode: "subscription",
       allow_promotion_codes: true,
-      success_url: `${FRONTEND_URL}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${FRONTEND_URL}/?checkout=cancel`,
+      success_url: (successUrl && (successUrl.startsWith("fccareerhub://") || successUrl.startsWith(FRONTEND_URL)))
+        ? successUrl
+        : `${FRONTEND_URL}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: (cancelUrl && (cancelUrl.startsWith("fccareerhub://") || cancelUrl.startsWith(FRONTEND_URL)))
+        ? cancelUrl
+        : `${FRONTEND_URL}/?checkout=cancel`,
       metadata: {
         newUser: "true",
         userName: name.trim(),

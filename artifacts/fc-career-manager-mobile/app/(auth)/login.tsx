@@ -138,7 +138,7 @@ export default function LoginScreen() {
           <View style={styles.footer}>
             <Text style={styles.footerText}>{t.loginNewHere} </Text>
             <Pressable
-              onPress={() => router.push("/(auth)/register")}
+              onPress={() => router.push("/(auth)/plan-select")}
               hitSlop={8}
             >
               <Text style={styles.footerLink}>{t.loginCreateAccount}</Text>
