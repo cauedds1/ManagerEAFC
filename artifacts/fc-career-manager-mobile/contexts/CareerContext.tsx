@@ -25,7 +25,7 @@ export interface Career {
 }
 
 export interface CreateCareerData {
-  coach: { name: string; nationality?: string; age?: number };
+  coach: { name: string; nationality?: string; age?: number; photo?: string };
   clubId: number;
   clubName: string;
   clubLogo?: string;
