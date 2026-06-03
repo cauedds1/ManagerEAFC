@@ -31,6 +31,7 @@ interface Club {
   id: number;
   name: string;
   logo?: string;
+  leagueLogo?: string;
   league: string;
   leagueId?: number;
   country?: string;
@@ -40,7 +41,20 @@ interface LeagueGroup {
   league: string;
   country: string;
   leagueId: number;
+  leagueLogo: string;
   clubs: Club[];
+}
+
+/** Resolves the best loadable URI for an image.
+ *  - R2 / CDN URLs: use directly (no proxy needed).
+ *  - api-sports.io URLs: route through server proxy (hotlink protection).
+ *  - Empty/null: returns "". */
+function resolveImageUri(url: string | null | undefined): string {
+  if (!url) return "";
+  if (url.includes("media.api-sports.io") || url.includes("v3.football.api-sports.io")) {
+    return proxyImageUrl(url);
+  }
+  return url;
 }
 
 /** Image that falls back to a placeholder emoji if the URL fails or is empty. */
@@ -56,8 +70,8 @@ function SmartImage({
   style?: object;
 }) {
   const [err, setErr] = useState(false);
-  const proxied = uri ? proxyImageUrl(uri) : "";
-  if (!proxied || err) {
+  const resolved = resolveImageUri(uri);
+  if (!resolved || err) {
     return (
       <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: Colors.greenDim, alignItems: "center", justifyContent: "center" }, style]}>
         <Text style={{ fontSize: size * 0.44 }}>{fallback}</Text>
@@ -66,7 +80,7 @@ function SmartImage({
   }
   return (
     <Image
-      source={{ uri: proxied }}
+      source={{ uri: resolved }}
       style={[{ width: size, height: size }, style]}
       resizeMode="contain"
       onError={() => setErr(true)}
@@ -185,7 +199,13 @@ export default function CareerWizardScreen() {
     const map = new Map<string, LeagueGroup>();
     for (const c of clubs) {
       if (!map.has(c.league)) {
-        map.set(c.league, { league: c.league, country: c.country ?? "", leagueId: c.leagueId ?? 0, clubs: [] });
+        map.set(c.league, {
+          league: c.league,
+          country: c.country ?? "",
+          leagueId: c.leagueId ?? 0,
+          leagueLogo: c.leagueLogo ?? "",
+          clubs: [],
+        });
       }
       map.get(c.league)!.clubs.push(c);
     }
@@ -348,9 +368,9 @@ export default function CareerWizardScreen() {
       const g = item.group;
       const isExpanded = expandedLeague === g.league;
       const hasSelected = selectedClub && g.clubs.some((c) => c.id === selectedClub.id);
-      const leagueLogoUri = g.leagueId > 0
-        ? `https://media.api-sports.io/football/leagues/${g.leagueId}.png`
-        : null;
+      // Use R2-cached logo from DB; fall back to api-sports.io URL (proxied by SmartImage)
+      const leagueLogoUri = g.leagueLogo ||
+        (g.leagueId > 0 ? `https://media.api-sports.io/football/leagues/${g.leagueId}.png` : null);
       return (
         <Pressable
           style={[styles.leagueRow, (isExpanded || hasSelected) && styles.leagueRowActive]}
