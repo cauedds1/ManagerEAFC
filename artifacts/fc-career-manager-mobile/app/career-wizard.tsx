@@ -15,6 +15,7 @@ import {
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "@/lib/api";
 import { useCareer } from "@/contexts/CareerContext";
 import { useLang } from "@/hooks/useLang";
@@ -23,6 +24,8 @@ import { Colors, Font, Radius, Spacing } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ErrorBlock } from "@/components/ui/ErrorBlock";
+
+const CLUBS_CACHE_KEY = "fc_clubs_cache_v1";
 
 interface Club {
   id: number;
@@ -97,15 +100,31 @@ export default function CareerWizardScreen() {
   const [project, setProject] = useState("");
   const [competitions, setCompetitions] = useState("");
 
-  // Load clubs on step 2
+  // Load clubs on step 2 — serve from AsyncStorage cache first, fetch only if missing
   useEffect(() => {
-    if (step === 2 && clubs.length === 0) {
-      setClubsLoading(true);
-      apiFetch<{ clubs: Club[] }>("/clubs")
-        .then((res) => setClubs(res.clubs ?? []))
-        .catch(() => {})
-        .finally(() => setClubsLoading(false));
-    }
+    if (step !== 2 || clubs.length > 0) return;
+    setClubsLoading(true);
+    AsyncStorage.getItem(CLUBS_CACHE_KEY)
+      .then((raw) => {
+        if (raw) {
+          const cached = JSON.parse(raw) as Club[];
+          if (Array.isArray(cached) && cached.length > 0) {
+            setClubs(cached);
+            setClubsLoading(false);
+            return;
+          }
+        }
+        // No local cache — fetch from server and persist permanently
+        return apiFetch<{ clubs: Club[] }>("/clubs").then((res) => {
+          const list = res.clubs ?? [];
+          setClubs(list);
+          if (list.length > 0) {
+            AsyncStorage.setItem(CLUBS_CACHE_KEY, JSON.stringify(list)).catch(() => {});
+          }
+        });
+      })
+      .catch(() => {})
+      .finally(() => setClubsLoading(false));
   }, [step]);
 
   // Load squad on step 3
