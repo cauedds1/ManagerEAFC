@@ -107,6 +107,21 @@ export function refreshPlayerCache(): void {
   _allCachedPlayersMemCache = null;
 }
 
+/**
+ * Adds players returned from the global API search directly into the in-memory
+ * cache so that buildPlayerSnapshot() can resolve their photo immediately,
+ * without waiting for a full localStorage write.
+ * Only adds players not already present by ID.
+ */
+export function injectPlayersIntoCache(players: SquadPlayer[]): void {
+  const current = _allCachedPlayersMemCache ?? getAllCachedPlayers();
+  const existingIds = new Set(current.map((p) => p.id));
+  const newPlayers = players.filter((p) => !existingIds.has(p.id));
+  if (newPlayers.length > 0) {
+    _allCachedPlayersMemCache = [...current, ...newPlayers];
+  }
+}
+
 export type PositionGroup = "Goalkeeper" | "Defender" | "Midfielder" | "Attacker";
 
 export type PositionPtBr = "GOL" | "DEF" | "MID" | "ATA";
