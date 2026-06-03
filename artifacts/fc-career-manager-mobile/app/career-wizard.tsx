@@ -145,7 +145,8 @@ export default function CareerWizardScreen() {
   // Step 4 — Setup
   const [season, setSeason] = useState("");
   const [project, setProject] = useState("");
-  const [competitions, setCompetitions] = useState("");
+  const [competitions, setCompetitions] = useState<string[]>([]);
+  const [competitionInput, setCompetitionInput] = useState("");
 
   // Load clubs on step 2 — serve from AsyncStorage cache first, fetch only if missing
   useEffect(() => {
@@ -260,6 +261,34 @@ export default function CareerWizardScreen() {
   const posLabel = (pos: PosGroup) =>
     ({ GOL: t.posGOL, DEF: t.posDEF, MID: t.posMID, ATA: t.posATA }[pos]);
 
+  const competitionSuggestions = useMemo(() => {
+    const common: Record<string, string[]> = {
+      pt: ["Copa Nacional", "Champions League", "Europa League", "Conference League"],
+      en: ["National Cup", "Champions League", "Europa League", "Conference League"],
+      de: ["DFB-Pokal", "Champions League", "Europa League", "Conference League"],
+      es: ["Copa Nacional", "Champions League", "Europa League", "Conference League"],
+    };
+    const base = common[lang] ?? common.en;
+    if (selectedClub?.league) return [selectedClub.league, ...base];
+    return base;
+  }, [selectedClub, lang]);
+
+  function addCompetition(name: string) {
+    const trimmed = name.trim();
+    if (!trimmed || competitions.includes(trimmed)) return;
+    setCompetitions((prev) => [...prev, trimmed]);
+  }
+
+  function removeCompetition(name: string) {
+    setCompetitions((prev) => prev.filter((c) => c !== name));
+  }
+
+  function addCompetitionFromInput() {
+    if (!competitionInput.trim()) return;
+    addCompetition(competitionInput);
+    setCompetitionInput("");
+  }
+
   // ── Photo picker ─────────────────────────────────────────────────────────
   async function pickCoachPhoto() {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -296,15 +325,13 @@ export default function CareerWizardScreen() {
     setStep((s) => s - 1);
   }
 
-  async function handleCreate() {
+  async function handleCreate(skipConfig = false) {
     setError("");
     setSaving(true);
     try {
       const club = customMode
         ? { id: 0, name: customClubName.trim(), league: customLeague.trim(), logo: undefined, country: undefined }
         : selectedClub!;
-
-      const competitionList = competitions.split("\n").map((s) => s.trim()).filter(Boolean);
 
       const id = await createCareer({
         coach: {
@@ -318,9 +345,9 @@ export default function CareerWizardScreen() {
         clubLogo: (club as Club).logo,
         clubLeague: club.league || undefined,
         clubCountry: club.country || undefined,
-        season: season.trim() || undefined,
-        projeto: project.trim() || undefined,
-        competitions: competitionList.length > 0 ? competitionList : undefined,
+        season: skipConfig ? undefined : (season.trim() || undefined),
+        projeto: skipConfig ? undefined : (project.trim() || undefined),
+        competitions: skipConfig ? undefined : (competitions.length > 0 ? competitions : undefined),
       });
 
       const freshCareers = await apiFetch<{ id: string }[]>("/careers", { auth: true });
@@ -602,15 +629,88 @@ export default function CareerWizardScreen() {
 
         {/* ── Step 4: Setup ── */}
         {step === 4 && (
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={styles.stepTitle}>{t.setupStep}</Text>
-            <View style={styles.form}>
-              <Input label={t.season} value={season} onChangeText={setSeason} placeholder={t.seasonPlaceholder} returnKeyType="next" />
-              <Input label={t.project} value={project} onChangeText={setProject} placeholder={t.projectPlaceholder} returnKeyType="next" multiline numberOfLines={3} />
-              <Input label={t.competitions} value={competitions} onChangeText={setCompetitions} placeholder={t.competitionsPlaceholder} multiline numberOfLines={4} returnKeyType="done" />
-              {error ? <ErrorBlock message={error} /> : null}
-              <Button label={saving ? t.creating : t.createCareer} onPress={handleCreate} loading={saving} disabled={saving} />
+          <ScrollView contentContainerStyle={styles.setupScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {/* Club summary */}
+            <View style={styles.setupHeader}>
+              <SmartImage uri={currentClubLogo} size={44} fallback="⚽" style={{ borderRadius: 8 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.setupClubName} numberOfLines={1}>{currentClubName}</Text>
+                <Text style={styles.setupClubLeague} numberOfLines={1}>{selectedClub?.league || customLeague || ""}</Text>
+              </View>
             </View>
+
+            <Text style={styles.stepTitle}>{t.setupStep}</Text>
+            <Text style={styles.setupSubtitle}>{t.configSubtitle}</Text>
+
+            {/* Season */}
+            <Input label={t.season} value={season} onChangeText={setSeason} placeholder={t.seasonPlaceholder} returnKeyType="done" />
+
+            {/* Career project section */}
+            <View style={styles.setupCard}>
+              <Text style={styles.sectionTitle}>{t.projectTitle}</Text>
+              <Text style={styles.sectionDesc}>{t.projectDesc}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow} contentContainerStyle={styles.chipsRowContent}>
+                {([t.proj1, t.proj2, t.proj3, t.proj4] as string[]).map((p) => (
+                  <Pressable
+                    key={p}
+                    style={[styles.chip, project === p && styles.chipSelected]}
+                    onPress={() => setProject((prev) => prev === p ? "" : p)}
+                  >
+                    <Text style={[styles.chipText, project === p && styles.chipTextSelected]} numberOfLines={2}>{p}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+              <Input value={project} onChangeText={setProject} placeholder={t.projectPlaceholder} multiline numberOfLines={3} />
+            </View>
+
+            {/* Competitions section */}
+            <View style={styles.setupCard}>
+              <Text style={styles.sectionTitle}>{t.competitionsTitle}</Text>
+              <Text style={styles.sectionDesc}>{t.competitionsDesc}</Text>
+
+              {competitions.length > 0 ? (
+                <View style={styles.compChipsWrap}>
+                  {competitions.map((c) => (
+                    <View key={c} style={styles.compChip}>
+                      <Text style={styles.compChipText} numberOfLines={1}>{c}</Text>
+                      <Pressable onPress={() => removeCompetition(c)} hitSlop={6}>
+                        <Text style={styles.compChipX}>✕</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.noCompText}>{t.noCompetitions}</Text>
+              )}
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsRow} contentContainerStyle={styles.chipsRowContent}>
+                {competitionSuggestions.filter((s) => !competitions.includes(s)).map((s) => (
+                  <Pressable key={s} style={styles.chip} onPress={() => addCompetition(s)}>
+                    <Text style={styles.chipText} numberOfLines={1}>+ {s}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              <View style={styles.compInputRow}>
+                <TextInput
+                  style={styles.compTextInput}
+                  value={competitionInput}
+                  onChangeText={setCompetitionInput}
+                  placeholder={t.competitionPlaceholder}
+                  placeholderTextColor={Colors.textDim}
+                  returnKeyType="done"
+                  onSubmitEditing={addCompetitionFromInput}
+                />
+                <Pressable style={styles.compAddBtn} onPress={addCompetitionFromInput}>
+                  <Text style={styles.compAddText}>+</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            {error ? <ErrorBlock message={error} /> : null}
+
+            <Button label={saving ? t.creating : t.createCareer} onPress={() => handleCreate()} loading={saving} disabled={saving} />
+            <Button label={t.configLater} onPress={() => handleCreate(true)} variant="ghost" disabled={saving} />
           </ScrollView>
         )}
       </KeyboardAvoidingView>
@@ -814,4 +914,81 @@ const styles = StyleSheet.create({
   noSquadEmoji: { fontSize: 48 },
   noSquadTitle: { fontFamily: Font.bodyBold, fontSize: 18, color: Colors.text, textAlign: "center" },
   noSquadSub: { fontFamily: Font.body, fontSize: 14, color: Colors.textMuted, textAlign: "center", lineHeight: 20 },
+
+  // Step 4 setup
+  setupScroll: { flexGrow: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.lg, gap: Spacing.lg },
+  setupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  setupClubName: { fontFamily: Font.bodyBold, fontSize: 15, color: Colors.text },
+  setupClubLeague: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  setupSubtitle: { fontFamily: Font.body, fontSize: 14, color: Colors.textMuted, marginTop: -Spacing.sm },
+  setupCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  sectionTitle: { fontFamily: Font.bodyBold, fontSize: 15, color: Colors.text },
+  sectionDesc: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted, lineHeight: 17 },
+  chipsRow: { flexGrow: 0 },
+  chipsRowContent: { gap: 8, paddingVertical: 4 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    maxWidth: 180,
+  },
+  chipSelected: { backgroundColor: Colors.greenDim, borderColor: Colors.greenBorder },
+  chipText: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted },
+  chipTextSelected: { color: Colors.green, fontFamily: Font.bodyMedium },
+  compChipsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  compChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.greenDim,
+    borderWidth: 1,
+    borderColor: Colors.greenBorder,
+    maxWidth: "100%",
+  },
+  compChipText: { fontFamily: Font.bodyMedium, fontSize: 13, color: Colors.green, flexShrink: 1 },
+  compChipX: { fontFamily: Font.bodyBold, fontSize: 11, color: Colors.green, opacity: 0.7 },
+  noCompText: { fontFamily: Font.body, fontSize: 13, color: Colors.textDim, fontStyle: "italic" },
+  compInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingHorizontal: Spacing.sm,
+  },
+  compTextInput: { flex: 1, fontFamily: Font.body, fontSize: 14, color: Colors.text, paddingVertical: 10 },
+  compAddBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radius.sm,
+    backgroundColor: Colors.greenDim,
+    borderWidth: 1,
+    borderColor: Colors.greenBorder,
+  },
+  compAddText: { fontFamily: Font.bodyBold, fontSize: 18, color: Colors.green, lineHeight: 22 },
 });
