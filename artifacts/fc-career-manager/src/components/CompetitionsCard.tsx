@@ -415,6 +415,9 @@ function EditForm({
               style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.08)" }}
             >
               <option value="">{t.selectPhase}</option>
+              {draft.phase && !(CUP_PHASES as readonly string[]).includes(draft.phase) && (
+                <option key={draft.phase} value={draft.phase}>{draft.phase}</option>
+              )}
               {[...CUP_PHASES].map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
