@@ -702,11 +702,12 @@ function MotmAutocomplete({
     const trimmed = query.trim();
     if (!open || trimmed.length < 3) return [];
     const q = normalizeSearch(trimmed);
-    const local = pool.filter((p) => normalizeSearch(p.name).includes(q));
+    const hasPhoto = (p: SquadPlayer) => !!(p.photo && p.photo.trim());
+    const local = pool.filter((p) => normalizeSearch(p.name).includes(q) && (!globalSearch || hasPhoto(p)));
     if (!globalSearch || apiResults.length === 0) return local.slice(0, 12);
-    // Merge: local results first (have richer career data), then API-only additions
+    // Merge: local first, then API-only additions; both filtered to photo-only when in global mode
     const localIds = new Set(local.map((p) => p.id));
-    const extra = apiResults.filter((p) => !localIds.has(p.id));
+    const extra = apiResults.filter((p) => !localIds.has(p.id) && hasPhoto(p));
     return [...local, ...extra].slice(0, 15);
   }, [query, open, pool, globalSearch, apiResults]);
 
