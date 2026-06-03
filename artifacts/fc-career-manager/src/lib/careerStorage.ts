@@ -197,34 +197,45 @@ export function migrateFromLegacy(): void {
 }
 
 async function syncCareerToDb(career: Career): Promise<void> {
+  const headers = { ...getAuthHeaders(), "Content-Type": "application/json" };
+  const payload = {
+    id: career.id,
+    coach: career.coach,
+    clubId: career.clubId,
+    clubName: career.clubName,
+    clubLogo: career.clubLogo,
+    clubLeague: career.clubLeague,
+    clubCountry: career.clubCountry,
+    clubStadium: career.clubStadium,
+    clubFounded: career.clubFounded,
+    clubPrimary: career.clubPrimary,
+    clubSecondary: career.clubSecondary,
+    clubDescription: career.clubDescription,
+    clubTitles: career.clubTitles,
+    season: career.season,
+    projeto: career.projeto,
+    competitions: career.competitions,
+    currentSeasonId: career.currentSeasonId,
+    backstory: career.backstory,
+    initialContext: career.initialContext,
+    createdAt: career.createdAt,
+    updatedAt: career.updatedAt,
+  };
   try {
-    await fetch("/api/careers", {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        id: career.id,
-        coach: career.coach,
-        clubId: career.clubId,
-        clubName: career.clubName,
-        clubLogo: career.clubLogo,
-        clubLeague: career.clubLeague,
-        clubCountry: career.clubCountry,
-        clubStadium: career.clubStadium,
-        clubFounded: career.clubFounded,
-        clubPrimary: career.clubPrimary,
-        clubSecondary: career.clubSecondary,
-        clubDescription: career.clubDescription,
-        clubTitles: career.clubTitles,
-        season: career.season,
-        projeto: career.projeto,
-        competitions: career.competitions,
-        currentSeasonId: career.currentSeasonId,
-        backstory: career.backstory,
-        initialContext: career.initialContext,
-        createdAt: career.createdAt,
-        updatedAt: career.updatedAt,
-      }),
+    // Try PUT first (update existing career)
+    const putResp = await fetch(`/api/careers/${career.id}`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(payload),
     });
+    if (putResp.status === 404) {
+      // Career not in DB yet — create it
+      await fetch("/api/careers", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+      });
+    }
   } catch {}
 }
 
