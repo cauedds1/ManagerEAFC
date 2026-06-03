@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,11 +11,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Image as ExpoImage } from "expo-image";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { apiFetch, proxyImageUrl } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import { useCareer } from "@/contexts/CareerContext";
 import { useLang } from "@/hooks/useLang";
 import { CAREER } from "@/lib/i18n";
@@ -45,19 +45,8 @@ interface LeagueGroup {
   clubs: Club[];
 }
 
-/** Resolves the best loadable URI for an image.
- *  - R2 / CDN URLs: use directly (no proxy needed).
- *  - api-sports.io URLs: route through server proxy (hotlink protection).
- *  - Empty/null: returns "". */
-function resolveImageUri(url: string | null | undefined): string {
-  if (!url) return "";
-  if (url.includes("media.api-sports.io") || url.includes("v3.football.api-sports.io")) {
-    return proxyImageUrl(url);
-  }
-  return url;
-}
-
-/** Image that shows a dark placeholder while loading and an emoji if the URL fails. */
+/** Image that shows a dark placeholder while loading and an emoji if the URL fails.
+ *  Uses expo-image for disk caching — logos are instant after first load. */
 function SmartImage({
   uri,
   size,
@@ -70,8 +59,7 @@ function SmartImage({
   style?: object;
 }) {
   const [err, setErr] = useState(false);
-  const resolved = resolveImageUri(uri);
-  if (!resolved || err) {
+  if (!uri || err) {
     return (
       <View style={[{ width: size, height: size, backgroundColor: Colors.surface, alignItems: "center", justifyContent: "center" }, style]}>
         <Text style={{ fontSize: size * 0.44 }}>{fallback}</Text>
@@ -79,10 +67,11 @@ function SmartImage({
     );
   }
   return (
-    <Image
-      source={{ uri: resolved }}
+    <ExpoImage
+      source={uri}
       style={[{ width: size, height: size, backgroundColor: Colors.surface }, style]}
-      resizeMode="contain"
+      contentFit="contain"
+      cachePolicy="disk"
       onError={() => setErr(true)}
     />
   );

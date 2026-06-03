@@ -11,6 +11,7 @@
     "expo-blur": "^56.0.3",
     "expo-constants": "~56.0.16",
     "expo-font": "^56.0.5",
+    "expo-image": "~2.4.0",
     "expo-image-picker": "^56.0.15",
     "expo-linking": "^56.0.13",
     "expo-localization": "^56.0.6",
