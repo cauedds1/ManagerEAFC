@@ -35,6 +35,12 @@
         "photosPermission": "Permite selecionar foto de perfil do treinador."
       }]
     ],
+    "updates": {
+      "url": "https://u.expo.dev/046b20f2-ba31-42bb-a90b-1fa8be7bdfb4"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "experiments": {
       "typedRoutes": true
     },
