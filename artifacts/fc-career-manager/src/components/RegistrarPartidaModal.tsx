@@ -679,27 +679,36 @@ function MotmAutocomplete({
     setQuery(selectedSquadPlayer?.name ?? playerName);
   }, [playerId, playerName]);
 
-  // While the dropdown is open in global-search mode, poll for newly cached
-  // players (e.g. from a background prefetch that started when the opponent
-  // name was set) so results appear without needing to blur and refocus.
+  // When globalSearch is active, fetch matching players from the server DB
+  // (covers players that aren't cached locally, e.g. after transfers).
+  const [apiResults, setApiResults] = useState<SquadPlayer[]>([]);
   useEffect(() => {
-    if (!globalSearch || !open) return;
-    const id = setInterval(() => {
-      refreshPlayerCache();
-      setRefreshKey((k) => k + 1);
-    }, 600);
-    return () => clearInterval(id);
-  }, [globalSearch, open]);
+    if (!globalSearch) return;
+    const trimmed = query.trim();
+    if (trimmed.length < 3) { setApiResults([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/players/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = await res.json() as { players: SquadPlayer[] };
+        setApiResults(data.players ?? []);
+      } catch { /* aborted or network error — silent */ }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [query, globalSearch]);
 
   const suggestions = useMemo(() => {
     const trimmed = query.trim();
-    // Só busca a partir de 3 caracteres
     if (!open || trimmed.length < 3) return [];
     const q = normalizeSearch(trimmed);
-    return pool
-      .filter((p) => normalizeSearch(p.name).includes(q))
-      .slice(0, 12);
-  }, [query, open, pool]);
+    const local = pool.filter((p) => normalizeSearch(p.name).includes(q));
+    if (!globalSearch || apiResults.length === 0) return local.slice(0, 12);
+    // Merge: local results first (have richer career data), then API-only additions
+    const localIds = new Set(local.map((p) => p.id));
+    const extra = apiResults.filter((p) => !localIds.has(p.id));
+    return [...local, ...extra].slice(0, 15);
+  }, [query, open, pool, globalSearch, apiResults]);
 
   const handleSelect = (player: SquadPlayer) => {
     onChange({ playerId: player.id, playerName: player.name });
