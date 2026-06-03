@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ErrorBlock } from "@/components/ui/ErrorBlock";
 
-const CLUBS_CACHE_KEY = "fc_clubs_cache_v1";
+const CLUBS_CACHE_KEY = "fc_clubs_cache_v2";
 
 interface Club {
   id: number;
@@ -57,7 +57,7 @@ function resolveImageUri(url: string | null | undefined): string {
   return url;
 }
 
-/** Image that falls back to a placeholder emoji if the URL fails or is empty. */
+/** Image that shows a dark placeholder while loading and an emoji if the URL fails. */
 function SmartImage({
   uri,
   size,
@@ -73,7 +73,7 @@ function SmartImage({
   const resolved = resolveImageUri(uri);
   if (!resolved || err) {
     return (
-      <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: Colors.greenDim, alignItems: "center", justifyContent: "center" }, style]}>
+      <View style={[{ width: size, height: size, backgroundColor: Colors.surface, alignItems: "center", justifyContent: "center" }, style]}>
         <Text style={{ fontSize: size * 0.44 }}>{fallback}</Text>
       </View>
     );
@@ -81,7 +81,7 @@ function SmartImage({
   return (
     <Image
       source={{ uri: resolved }}
-      style={[{ width: size, height: size }, style]}
+      style={[{ width: size, height: size, backgroundColor: Colors.surface }, style]}
       resizeMode="contain"
       onError={() => setErr(true)}
     />

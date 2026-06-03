@@ -5,11 +5,12 @@ import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 
 const router = Router();
 
-const LOGO_CACHE_DELAY_MS = 80;
+const LOGO_CACHE_DELAY_MS = 50;
 
 /**
  * Caches club logos and league logos to R2 in the background.
- * Runs after clubs are saved — similar to cacheSquadPhotosInBackground in squad.ts.
+ * League logos are processed FIRST (fewer items, visible in the main list before
+ * any league is expanded). Club logos follow.
  * Only processes entries whose URLs still point to media.api-sports.io.
  */
 async function cacheClubImagesInBackground(): Promise<void> {
@@ -17,7 +18,25 @@ async function cacheClubImagesInBackground(): Promise<void> {
   try {
     const clubs = await db.select().from(clubsTable);
 
-    // ── 1. Club logos ──────────────────────────────────────────────────────
+    // ── 1. League logos FIRST — one per unique leagueId (~40-50 items) ──────
+    const seenLeagues = new Set<number>();
+    for (const club of clubs) {
+      if (!club.leagueId || seenLeagues.has(club.leagueId)) continue;
+      seenLeagues.add(club.leagueId);
+      if (club.leagueLogo && !club.leagueLogo.includes("media.api-sports.io")) continue;
+      const rawUrl = `https://media.api-sports.io/football/leagues/${club.leagueId}.png`;
+      try {
+        const r2Url = await cacheExternalImage(rawUrl, `cached-images/leagues/${club.leagueId}.png`);
+        if (r2Url) {
+          await db.update(clubsTable)
+            .set({ leagueLogo: r2Url })
+            .where(eq(clubsTable.leagueId, club.leagueId));
+        }
+      } catch { /* ignore */ }
+      await new Promise((r) => setTimeout(r, LOGO_CACHE_DELAY_MS));
+    }
+
+    // ── 2. Club logos ──────────────────────────────────────────────────────
     for (const club of clubs) {
       if (!club.logoUrl || !club.logoUrl.includes("media.api-sports.io")) continue;
       try {
@@ -26,26 +45,6 @@ async function cacheClubImagesInBackground(): Promise<void> {
           await db.update(clubsTable).set({ logoUrl: r2Url }).where(eq(clubsTable.id, club.id));
         }
       } catch { /* ignore individual failures */ }
-      await new Promise((r) => setTimeout(r, LOGO_CACHE_DELAY_MS));
-    }
-
-    // ── 2. League logos — one per unique leagueId ──────────────────────────
-    const seenLeagues = new Set<number>();
-    for (const club of clubs) {
-      if (!club.leagueId || seenLeagues.has(club.leagueId)) continue;
-      seenLeagues.add(club.leagueId);
-      // Skip if already cached (non-empty, non-api-sports URL)
-      if (club.leagueLogo && !club.leagueLogo.includes("media.api-sports.io")) continue;
-      const rawUrl = `https://media.api-sports.io/football/leagues/${club.leagueId}.png`;
-      try {
-        const r2Url = await cacheExternalImage(rawUrl, `cached-images/leagues/${club.leagueId}.png`);
-        if (r2Url) {
-          // Update all clubs in this league with the cached logo URL
-          await db.update(clubsTable)
-            .set({ leagueLogo: r2Url })
-            .where(eq(clubsTable.leagueId, club.leagueId));
-        }
-      } catch { /* ignore */ }
       await new Promise((r) => setTimeout(r, LOGO_CACHE_DELAY_MS));
     }
   } catch { /* non-fatal */ }
