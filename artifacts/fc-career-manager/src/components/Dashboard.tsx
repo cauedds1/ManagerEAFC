@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useLang } from "@/hooks/useLang";
 import { useIsNarrow } from "@/hooks/use-mobile";
 import { PAINEL, DASHBOARD } from "@/lib/i18n";
@@ -62,7 +63,7 @@ import { DefineObjectivesModal } from "./DefineObjectivesModal";
 import { FinalizeSeasonModal } from "./FinalizeSeasonModal";
 import { SeasonSummaryView } from "./SeasonSummaryView";
 import { getSeasons, createSeason, activateSeason, generateSeasonId, updateSeasonLabel } from "@/lib/seasonStorage";
-import { ensureCareerAndSeason1, deleteCareer, updateCareerLeague } from "@/lib/careerStorage";
+import { ensureCareerAndSeason1, deleteCareer, updateCareerLeague, saveCareer } from "@/lib/careerStorage";
 import { hydrateInitialContext } from "@/lib/initialContextHydration";
 import { syncSeasonFromDb, syncCareerFromDb } from "@/lib/dbSync";
 import {
@@ -82,6 +83,7 @@ import { getClubPresident, buildFallbackPresident } from "@/lib/clubPresidents";
 import { FC_MOMENTO_SAVED_EVENT } from "@/lib/momentoStorage";
 import { CUSTOM_PORTALS_EVENT } from "@/lib/customPortalStorage";
 import { getFinanceiroSettings, computeFinancialSnapshot } from "@/lib/financeiroStorage";
+import { COUNTRIES } from "@/lib/countryList";
 import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers, saveCustomPlayers, getHiddenPlayerIds } from "@/lib/customPlayersStorage";
 import { buildPlayerPerformanceContext, buildSquadOvrContext } from "@/lib/playerContext";
 import { getAiHeaders } from "@/lib/apiStorage";
@@ -118,6 +120,7 @@ interface DashboardProps {
   onReloadClubs: () => void;
   onDeleteCareer?: () => void;
   onSyncData?: () => Promise<void>;
+  onCareerUpdated?: (career: Career) => void;
   initialTab?: CareerTab;
   isDemo?: boolean;
 }
@@ -245,6 +248,181 @@ function getCurrentUserId(): number | undefined {
   } catch { return undefined; }
 }
 
+function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (coach: Career["coach"]) => void; onClose: () => void }) {
+  const [name, setName] = useState(career.coach.name);
+  const [age, setAge] = useState(String(career.coach.age));
+  const [nationality, setNationality] = useState(career.coach.nationality);
+  const [nationalityFlag, setNationalityFlag] = useState(career.coach.nationalityFlag);
+  const [photo, setPhoto] = useState<string | undefined>(career.coach.photo);
+  const [countrySearch, setCountrySearch] = useState("");
+  const [showCountryList, setShowCountryList] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; age?: string }>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const filteredCountries = COUNTRIES.filter((c) =>
+    c.name.toLowerCase().includes(countrySearch.toLowerCase())
+  );
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => setPhoto(ev.target?.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = () => {
+    const errs: { name?: string; age?: string } = {};
+    if (!name.trim()) errs.name = "Nome obrigatório";
+    const ageNum = parseInt(age, 10);
+    if (!age.trim() || isNaN(ageNum) || ageNum < 18 || ageNum > 80) errs.age = "Idade inválida (18–80)";
+    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    onSave({ name: name.trim(), nationality, nationalityFlag, age: parseInt(age, 10), photo });
+  };
+
+  const initials = name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?";
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl"
+        style={{ background: "rgba(12,12,20,0.98)", border: "1px solid rgba(255,255,255,0.1)" }}
+      >
+        <div className="px-6 pt-6 pb-4 flex items-center justify-between" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+          <h2 className="text-white font-black text-lg">Editar técnico</h2>
+          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-colors">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          {/* Photo */}
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="relative w-24 h-24 rounded-2xl overflow-hidden group transition-all"
+              style={{
+                background: photo ? "transparent" : "rgba(var(--club-primary-rgb),0.08)",
+                border: photo ? "3px solid var(--club-primary)" : "2px dashed rgba(var(--club-primary-rgb),0.3)",
+              }}
+            >
+              {photo ? (
+                <img src={photo} alt={name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-1">
+                  <span className="text-white/60 text-xl font-black">{initials}</span>
+                  <span className="text-white/30 text-[10px] font-bold">FOTO</span>
+                </div>
+              )}
+              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+              </div>
+            </button>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+          </div>
+          {photo && (
+            <div className="flex justify-center">
+              <button onClick={() => setPhoto(undefined)} className="text-[11px] text-white/30 hover:text-red-400 transition-colors">Remover foto</button>
+            </div>
+          )}
+
+          {/* Name */}
+          <div>
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Nome</label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl text-white text-sm font-medium focus:outline-none"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: errors.name ? "1px solid rgba(239,68,68,0.5)" : "1px solid rgba(255,255,255,0.1)",
+              }}
+              placeholder="Nome completo"
+            />
+            {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
+          </div>
+
+          {/* Age */}
+          <div>
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Idade</label>
+            <input
+              type="number"
+              min={18} max={80}
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl text-white text-sm font-medium focus:outline-none"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: errors.age ? "1px solid rgba(239,68,68,0.5)" : "1px solid rgba(255,255,255,0.1)",
+              }}
+              placeholder="ex: 45"
+            />
+            {errors.age && <p className="text-red-400 text-xs mt-1">{errors.age}</p>}
+          </div>
+
+          {/* Nationality */}
+          <div className="relative">
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Nacionalidade</label>
+            <button
+              type="button"
+              onClick={() => setShowCountryList((v) => !v)}
+              className="w-full px-4 py-2.5 rounded-xl text-white text-sm font-medium text-left flex items-center justify-between"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+            >
+              <span>{nationalityFlag} {nationality}</span>
+              <svg className="w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+            </button>
+            {showCountryList && (
+              <div className="absolute z-10 mt-1 w-full rounded-2xl overflow-hidden shadow-2xl" style={{ background: "rgba(15,15,25,0.99)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                <div className="p-2">
+                  <input
+                    autoFocus
+                    type="text"
+                    value={countrySearch}
+                    onChange={(e) => setCountrySearch(e.target.value)}
+                    placeholder="Buscar país..."
+                    className="w-full px-3 py-1.5 rounded-lg text-white text-xs focus:outline-none"
+                    style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.08)" }}
+                  />
+                </div>
+                <div className="overflow-y-auto" style={{ maxHeight: 160 }}>
+                  {filteredCountries.map((c) => (
+                    <button
+                      key={c.name}
+                      type="button"
+                      onClick={() => { setNationality(c.name); setNationalityFlag(c.flag); setShowCountryList(false); setCountrySearch(""); }}
+                      className="w-full px-4 py-2 text-left text-xs text-white hover:bg-white/5 transition-colors"
+                    >
+                      {c.flag} {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="px-6 pb-6">
+          <button
+            onClick={handleSave}
+            className="w-full py-3 rounded-xl text-sm font-black transition-all"
+            style={{ background: "var(--club-primary)", color: "#000" }}
+          >
+            Salvar
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function CoachAvatar({ career }: { career: Career }) {
   const [imgErr, setImgErr] = useState(false);
   const { photo, name } = career.coach;
@@ -265,7 +443,7 @@ function CoachAvatar({ career }: { career: Career }) {
 
 const DASHBOARD_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => l.name));
 
-export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, initialTab, isDemo }: DashboardProps) {
+export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, onCareerUpdated, initialTab, isDemo }: DashboardProps) {
   const [lang] = useLang();
   const isNarrow = useIsNarrow();
   const painelTabLabel = PAINEL[lang].tabLabel;
@@ -304,6 +482,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [activeSeasonId, setActiveSeasonId] = useState<string>(career.currentSeasonId ?? career.id);
   const [activeSeasonLabel, setActiveSeasonLabel] = useState<string>(career.season);
+  const [showCoachEdit, setShowCoachEdit] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
   const [showNewSeasonWizard, setShowNewSeasonWizard] = useState(false);
   const [showDefineObjectivesPrompt, setShowDefineObjectivesPrompt] = useState(false);
@@ -464,6 +643,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       setOverrides(getAllPlayerOverrides(career.id));
       setFormerPlayers(getFormerPlayers(career.id));
       setCustomPlayers(getCustomPlayers(career.id));
+      setActiveSquadPlayers(null);
 
       // Default to "resumo" tab if the active season is already finalized
       const activeSeason = loaded.find((s) => s.id === effectiveSeasonId);
@@ -1132,6 +1312,18 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const handleCustomPlayersChange = useCallback((players: SquadPlayer[]) => {
     setCustomPlayers(players);
   }, []);
+
+  const [activeSquadPlayers, setActiveSquadPlayers] = useState<SquadPlayer[] | null>(null);
+  const handleActiveSquadChange = useCallback((players: SquadPlayer[]) => {
+    setActiveSquadPlayers(players);
+  }, []);
+
+  const handleCoachSave = useCallback((coach: Career["coach"]) => {
+    const updated = { ...career, coach, updatedAt: Date.now() };
+    saveCareer(updated);
+    onCareerUpdated?.(updated);
+    setShowCoachEdit(false);
+  }, [career, onCareerUpdated]);
 
   const allPlayers = useMemo(() => {
     const hiddenSet = new Set(hiddenPlayerIds);
@@ -2219,6 +2411,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           isLoading={creatingNewSeason}
         />
       )}
+      {showCoachEdit && (
+        <CoachEditModal career={career} onSave={handleCoachSave} onClose={() => setShowCoachEdit(false)} />
+      )}
       {showDefineObjectivesPrompt && (
         <DefineObjectivesModal
           seasonLabel={activeSeasonLabel}
@@ -2262,10 +2457,15 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     <span className="text-white/15 text-xs">/</span>
                   </>
                 )}
-                <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  onClick={() => !isDemo && setShowCoachEdit(true)}
+                  className="flex items-center gap-1.5 min-w-0 group"
+                  title={isDemo ? undefined : "Editar técnico"}
+                  style={{ cursor: isDemo ? "default" : "pointer" }}
+                >
                   <CoachAvatar career={career} />
-                  <span className="text-white/50 text-xs font-medium truncate max-w-[100px] sm:max-w-32">{career.coach.name}</span>
-                </div>
+                  <span className="text-white/50 text-xs font-medium truncate max-w-[100px] sm:max-w-32 group-hover:text-white/80 transition-colors">{career.coach.name}</span>
+                </button>
               </div>
 
               {!isDemo && (
@@ -2644,6 +2844,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             onPlayerRemoved={handlePlayerRemoved}
             onImportSquad={handleImportSquad}
             onCustomPlayersChange={handleCustomPlayersChange}
+            onActiveSquadChange={handleActiveSquadChange}
             isReadOnly={effectiveReadOnly}
             isFinalized={effectiveFinalized}
             finalizedPlayers={finalizedSquadData?.finalizedPlayers}
@@ -2698,7 +2899,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 clubLogoUrl={logoUrl}
                 matches={matches}
                 allPlayers={allTimeCareerPlayers}
-                squadPlayers={elencoPlayers}
+                squadPlayers={activeSquadPlayers ?? elencoPlayers}
                 globalPlayers={allTimeCareerPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}

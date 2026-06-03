@@ -287,6 +287,7 @@ interface ElencoViewProps {
   onPlayerRemoved?: () => void;
   onImportSquad?: (players: SquadPlayer[]) => void;
   onCustomPlayersChange?: (players: SquadPlayer[]) => void;
+  onActiveSquadChange?: (players: SquadPlayer[]) => void;
   isFinalized?: boolean;
   finalizedPlayers?: SquadPlayer[];
   finalizedLeftIds?: Set<number>;
@@ -312,6 +313,7 @@ export function ElencoView({
   onPlayerRemoved,
   onImportSquad,
   onCustomPlayersChange,
+  onActiveSquadChange,
   isFinalized,
   finalizedPlayers,
   finalizedLeftIds,
@@ -597,6 +599,10 @@ export function ElencoView({
       return true;
     });
   }, [allPlayers, customPlayers, hiddenSet, loanedOutOrSoldIds]);
+
+  useEffect(() => {
+    if (!isFinalized) onActiveSquadChange?.(mergedPlayers);
+  }, [mergedPlayers, isFinalized, onActiveSquadChange]);
 
   const handleRemovePlayer = (player: SquadPlayer) => {
     const ovr = overrides[player.id];
