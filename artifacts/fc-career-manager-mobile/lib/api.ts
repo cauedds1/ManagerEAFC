@@ -44,3 +44,10 @@ export async function apiFetch<T>(
 
   return res.json() as Promise<T>;
 }
+
+/** Route external images (api-sports.io, sofifa, etc.) through the server proxy
+ *  to avoid hotlink protection that causes blank images on mobile. */
+export function proxyImageUrl(url: string | null | undefined): string {
+  if (!url) return "";
+  return `${BASE_URL}/api/proxy/image?url=${encodeURIComponent(url)}`;
+}

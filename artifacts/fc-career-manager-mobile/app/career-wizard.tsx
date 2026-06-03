@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, proxyImageUrl } from "@/lib/api";
 import { useCareer } from "@/contexts/CareerContext";
 import { useLang } from "@/hooks/useLang";
 import { CAREER } from "@/lib/i18n";
@@ -32,13 +32,46 @@ interface Club {
   name: string;
   logo?: string;
   league: string;
+  leagueId?: number;
   country?: string;
 }
 
 interface LeagueGroup {
   league: string;
   country: string;
+  leagueId: number;
   clubs: Club[];
+}
+
+/** Image that falls back to a placeholder emoji if the URL fails or is empty. */
+function SmartImage({
+  uri,
+  size,
+  fallback = "⚽",
+  style,
+}: {
+  uri?: string | null;
+  size: number;
+  fallback?: string;
+  style?: object;
+}) {
+  const [err, setErr] = useState(false);
+  const proxied = uri ? proxyImageUrl(uri) : "";
+  if (!proxied || err) {
+    return (
+      <View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: Colors.greenDim, alignItems: "center", justifyContent: "center" }, style]}>
+        <Text style={{ fontSize: size * 0.44 }}>{fallback}</Text>
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={{ uri: proxied }}
+      style={[{ width: size, height: size }, style]}
+      resizeMode="contain"
+      onError={() => setErr(true)}
+    />
+  );
 }
 
 type ListItem =
@@ -152,7 +185,7 @@ export default function CareerWizardScreen() {
     const map = new Map<string, LeagueGroup>();
     for (const c of clubs) {
       if (!map.has(c.league)) {
-        map.set(c.league, { league: c.league, country: c.country ?? "", clubs: [] });
+        map.set(c.league, { league: c.league, country: c.country ?? "", leagueId: c.leagueId ?? 0, clubs: [] });
       }
       map.get(c.league)!.clubs.push(c);
     }
@@ -292,11 +325,7 @@ export default function CareerWizardScreen() {
       style={[styles.clubRow, indented && styles.clubRowIndented, selectedClub?.id === c.id && styles.clubRowSelected]}
       onPress={() => { setSelectedClub(c); setError(""); }}
     >
-      {c.logo ? (
-        <Image source={{ uri: c.logo }} style={styles.clubRowLogo} resizeMode="contain" />
-      ) : (
-        <View style={styles.clubRowLogoFallback}><Text style={{ fontSize: 16 }}>⚽</Text></View>
-      )}
+      <SmartImage uri={c.logo} size={36} fallback="⚽" style={{ borderRadius: 4 }} />
       <View style={styles.clubInfo}>
         <Text style={styles.clubRowName} numberOfLines={1}>{c.name}</Text>
         {!indented && (
@@ -319,11 +348,15 @@ export default function CareerWizardScreen() {
       const g = item.group;
       const isExpanded = expandedLeague === g.league;
       const hasSelected = selectedClub && g.clubs.some((c) => c.id === selectedClub.id);
+      const leagueLogoUri = g.leagueId > 0
+        ? `https://media.api-sports.io/football/leagues/${g.leagueId}.png`
+        : null;
       return (
         <Pressable
           style={[styles.leagueRow, (isExpanded || hasSelected) && styles.leagueRowActive]}
           onPress={() => setExpandedLeague(isExpanded ? null : g.league)}
         >
+          <SmartImage uri={leagueLogoUri} size={32} fallback="🏆" style={{ borderRadius: 4, marginRight: 10 }} />
           <View style={styles.leagueInfo}>
             <Text style={[styles.leagueName, hasSelected && styles.leagueNameSelected]} numberOfLines={1}>
               {g.league}
@@ -473,11 +506,7 @@ export default function CareerWizardScreen() {
         {step === 3 && (
           <View style={styles.flex}>
             <View style={styles.squadHeader}>
-              {currentClubLogo ? (
-                <Image source={{ uri: currentClubLogo }} style={styles.squadClubLogo} resizeMode="contain" />
-              ) : (
-                <View style={styles.squadClubLogoFallback}><Text style={{ fontSize: 28 }}>⚽</Text></View>
-              )}
+              <SmartImage uri={currentClubLogo} size={56} fallback="⚽" style={{ borderRadius: 6 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.squadClubName} numberOfLines={1}>{currentClubName}</Text>
                 <Text style={styles.stepTitle2}>{t.squadPreviewStep}</Text>
@@ -526,11 +555,7 @@ export default function CareerWizardScreen() {
                         <Text style={styles.posGroupLabel}>{posLabel(pos)}</Text>
                         {group.map((player) => (
                           <View key={player.id} style={styles.playerRow}>
-                            {player.photo ? (
-                              <Image source={{ uri: player.photo }} style={styles.playerPhoto} resizeMode="cover" />
-                            ) : (
-                              <View style={styles.playerPhotoFallback}><Text style={{ fontSize: 16 }}>👤</Text></View>
-                            )}
+                            <SmartImage uri={player.photo} size={36} fallback="👤" style={{ borderRadius: 18 }} />
                             <View style={styles.playerInfo}>
                               <Text style={styles.playerName} numberOfLines={1}>{player.name}</Text>
                               <Text style={styles.playerAge}>{player.age} anos</Text>
@@ -709,11 +734,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.02)",
   },
   clubRowSelected: { borderColor: Colors.greenBorder, backgroundColor: Colors.greenDim },
-  clubRowLogo: { width: 36, height: 36 },
-  clubRowLogoFallback: {
-    width: 36, height: 36, borderRadius: Radius.sm,
-    backgroundColor: Colors.greenDim, alignItems: "center", justifyContent: "center",
-  },
+  clubRowLogo: { width: 36, height: 36, borderRadius: Radius.sm },
   clubInfo: { flex: 1 },
   clubRowName: { fontFamily: Font.bodyBold, fontSize: 14, color: Colors.text },
   clubRowLeague: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted },
@@ -731,11 +752,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
   },
-  squadClubLogo: { width: 56, height: 56 },
-  squadClubLogoFallback: {
-    width: 56, height: 56, borderRadius: Radius.md,
-    backgroundColor: Colors.greenDim, alignItems: "center", justifyContent: "center",
-  },
+  squadClubLogo: { width: 56, height: 56, borderRadius: Radius.md },
   squadClubName: { fontFamily: Font.bodyBold, fontSize: 18, color: Colors.text },
   squadStats: {
     flexDirection: "row",
@@ -763,11 +780,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.surface,
   },
-  playerPhoto: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.surface },
-  playerPhotoFallback: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: Colors.surface, alignItems: "center", justifyContent: "center",
-  },
+  playerPhoto: { width: 36, height: 36, borderRadius: 18 },
   playerInfo: { flex: 1 },
   playerName: { fontFamily: Font.bodyMedium, fontSize: 14, color: Colors.text },
   playerAge: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted },
