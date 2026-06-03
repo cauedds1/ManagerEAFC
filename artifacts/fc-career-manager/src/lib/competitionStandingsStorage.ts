@@ -6,6 +6,11 @@ export type CompetitionType = "domestic_league" | "domestic_cup" | "european";
 export const CUP_PHASES = [
   "Fase de Grupos",
   "Playoff de Acesso",
+  "Fase 1",
+  "Fase 2",
+  "Fase 3",
+  "Fase 4",
+  "Fase 5",
   "Oitavas de Final",
   "Quartas de Final",
   "Semifinal",
