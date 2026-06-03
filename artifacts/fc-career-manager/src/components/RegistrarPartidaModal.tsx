@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
-import { getAllCachedPlayers, refreshPlayerCache } from "@/lib/squadCache";
+import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
@@ -678,6 +678,18 @@ function MotmAutocomplete({
   useEffect(() => {
     setQuery(selectedSquadPlayer?.name ?? playerName);
   }, [playerId, playerName]);
+
+  // While the dropdown is open in global-search mode, poll for newly cached
+  // players (e.g. from a background prefetch that started when the opponent
+  // name was set) so results appear without needing to blur and refocus.
+  useEffect(() => {
+    if (!globalSearch || !open) return;
+    const id = setInterval(() => {
+      refreshPlayerCache();
+      setRefreshKey((k) => k + 1);
+    }, 600);
+    return () => clearInterval(id);
+  }, [globalSearch, open]);
 
   const suggestions = useMemo(() => {
     const trimmed = query.trim();
@@ -1642,6 +1654,28 @@ export function RegistrarPartidaModal({
       penaltyShootout: null,
     };
   });
+
+  // Pre-fetch the opponent squad as soon as their name is set, so players
+  // are available in goal-scorer / MOTM autocomplete without the user having
+  // to open the team page first.
+  useEffect(() => {
+    const name = draft.opponent.trim();
+    if (!name) return;
+    let teamId = 0;
+    const cached = getCachedClubList();
+    if (cached && cached.length > 0) {
+      const found = cached.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (found && found.id > 0) teamId = found.id;
+    }
+    if (!teamId) {
+      const results = searchStaticClubs(name);
+      const exact = results.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (exact && exact.id > 0) teamId = exact.id;
+    }
+    if (teamId > 0) {
+      void prefetchLeagueSquadsInBackground([{ id: teamId, name }]);
+    }
+  }, [draft.opponent]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const SCAN_SECTOR_ORDER: Record<string, number> = { ATA: 0, MID: 1, DEF: 2, GOL: 3 };
   const orderedForScan = useMemo(() => {
