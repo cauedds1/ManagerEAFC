@@ -32,8 +32,9 @@ import { fetchPortalPhotos, type PortalPhotos } from "@/lib/portalPhotosStorage"
 import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
 import { getFanMood, setFanMood, computeFanMoodDelta, getFanMoodLabel, isEliteClub } from "@/lib/fanMoodStorage";
 import { getBoardMood, setBoardMood, computeBoardMoodDelta, getBoardMoodLabel, getBoardCrisisStreak, setBoardCrisisStreak, getLeagueExpectedOvr, isInGracePeriod } from "@/lib/boardMoodStorage";
-import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, isEliminatedBeforeTarget, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
+import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, isEliminatedBeforeTarget, normalizeRound, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
 import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
+import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
 import { calcSquadAvgOvr } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
 import { getMatches, updateMatch, preloadMatchesIntoSession } from "@/lib/matchStorage";
@@ -2064,7 +2065,49 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     const isPkWin = match.penaltyShootout != null &&
       match.penaltyShootout.myScore > match.penaltyShootout.opponentScore;
     const isCupAdvance = match.myScore > match.opponentScore || isPkWin;
-    if (isCupLoss || isCupAdvance) {
+
+    // Determine effective elimination/advance for two-leg ties.
+    // first_leg: skip — wait for second leg aggregate.
+    // second_leg: compute aggregate; fall back to single-match logic if first leg not found.
+    // single/undefined: use individual match result directly.
+    let shouldEvaluateCup = false;
+    let effectiveCupLoss = false;
+    let effectiveCupAdvance = false;
+
+    if (match.legType === 'first_leg') {
+      // Do nothing — defer to second leg
+    } else if (match.legType === 'second_leg') {
+      const agg = getMatchAggregateInfo(match, updatedMatches);
+      if (agg) {
+        const aggResult = getAggregateResult(agg);
+        shouldEvaluateCup = true;
+        if (aggResult === 'derrota') {
+          effectiveCupLoss = true;
+        } else if (aggResult === 'vitoria') {
+          effectiveCupAdvance = true;
+        } else {
+          // Aggregate draw — PKs already captured in isCupLoss/isCupAdvance from second-leg match
+          effectiveCupLoss = isCupLoss;
+          effectiveCupAdvance = isCupAdvance;
+        }
+      } else {
+        // First leg not found — fall back to single-match result
+        if (isCupLoss || isCupAdvance) {
+          shouldEvaluateCup = true;
+          effectiveCupLoss = isCupLoss;
+          effectiveCupAdvance = isCupAdvance;
+        }
+      }
+    } else {
+      // Single-leg match
+      if (isCupLoss || isCupAdvance) {
+        shouldEvaluateCup = true;
+        effectiveCupLoss = isCupLoss;
+        effectiveCupAdvance = isCupAdvance;
+      }
+    }
+
+    if (shouldEvaluateCup) {
       const currentObjectives = getSeasonObjectives(activeSeasonId);
       const pendingCupObjectives = currentObjectives.filter(
         (o) => o.status === "pending" && o.type === "cup_round" &&
@@ -2073,32 +2116,31 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       if (pendingCupObjectives.length > 0) {
         let latestObjs = currentObjectives;
         for (const obj of pendingCupObjectives) {
-          if (isCupLoss) {
+          const stageIdx = normalizeRound(match.stage);
+          const targetIdx = normalizeRound(obj.target);
+          const atTargetStage = stageIdx >= 0 && targetIdx >= 0 && stageIdx === targetIdx;
+
+          if (atTargetStage) {
+            // User registered a match at the exact target phase → achieved regardless of result
+            latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
+          } else if (effectiveCupLoss) {
             if (isEliminatedBeforeTarget(match.stage, obj.target)) {
               // Eliminated before target round — failed
-              // Estimate opponent OVR vs our squad OVR using league average as baseline.
-              // If our OVR is at or below league average, opponents in this tournament
-              // are likely at least as strong → pass league avg as opponentAvgOvr to enable
-              // severity reduction. If our OVR is well above league average, opponent is
-              // likely weaker → null (no reduction).
-              const leagueAvgOvr = getLeagueExpectedOvr(effectiveLeague);
               const opponentOvrEstimate = (squadAvgOvr == null || squadAvgOvr <= leagueAvgOvr + 4)
                 ? leagueAvgOvr
                 : null;
               const severity = computeCupFailureSeverity(obj.target, match.stage, squadAvgOvr, opponentOvrEstimate);
-              const penalty = severityBoardPenalty(severity);
               latestObjs = markObjectiveFailed(activeSeasonId, obj.id, severity, updatedMatches.length);
-              cupObjectivePenalty += penalty;
+              cupObjectivePenalty += severityBoardPenalty(severity);
             } else {
-              // Eliminated at or beyond target round — objective achieved
+              // Eliminated at a stage beyond the target — objective was already met
               latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
             }
-          } else if (isCupAdvance) {
-            // Win or PK win: if current stage equals or exceeds target, mark achieved
-            if (!isEliminatedBeforeTarget(match.stage, obj.target)) {
-              latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
-            }
+          } else if (effectiveCupAdvance && stageIdx >= 0 && targetIdx >= 0 && stageIdx > targetIdx) {
+            // Advanced past target without being caught at target stage (safety fallback)
+            latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
           }
+          // else: advancing but below target — remain pending
         }
         setSeasonObjectives(latestObjs);
       }

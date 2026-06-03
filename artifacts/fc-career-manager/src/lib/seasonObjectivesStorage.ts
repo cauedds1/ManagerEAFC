@@ -68,9 +68,12 @@ export function hydrateSeasonObjectivesCache(seasonId: string, data: Record<stri
   }
 }
 
-function normalizeRound(r: string): number {
+export function normalizeRound(r: string): number {
   r = r.toLowerCase().trim();
   if (r.includes("group") || r.includes("fase de grupo") || r.includes("primeira fase") || r.includes("first round")) return 0;
+  // Numbered early rounds (e.g. FA Cup "Fase 1"–"Fase 5") rank below Oitavas (1)
+  const faseMatch = r.match(/^fase\s*(\d+)$/);
+  if (faseMatch) return Math.min(parseInt(faseMatch[1], 10), 9) * 0.1;
   if (r.includes("oitava") || r.includes("round of 16") || r.includes("16") || r.includes("oitavas")) return 1;
   if (r.includes("quart") || r.includes("quarter")) return 2;
   if (r.includes("semi")) return 3;
@@ -93,7 +96,7 @@ export function computeCupFailureSeverity(
 
   let severity: ObjectiveSeverity;
   if (diff <= 0) severity = "minor";
-  else if (diff === 1) severity = "moderate";
+  else if (diff <= 1) severity = "moderate";
   else severity = "major";
 
   if (opponentAvgOvr != null && squadAvgOvr != null) {
