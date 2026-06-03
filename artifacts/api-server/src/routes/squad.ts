@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, squadPlayersTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, ilike } from "drizzle-orm";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 
 const router = Router();
@@ -330,6 +330,43 @@ router.put("/squad/:teamId", async (req, res) => {
     return res.json({ ok: true });
   } catch (err) {
     console.error("PUT /squad/:teamId error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Global player name search across all cached squads in the DB.
+// Used by the goal-scorer / MOTM autocomplete so players are found
+// regardless of which teams are pre-cached on the client.
+router.get("/players/search", async (req, res) => {
+  try {
+    const q = ((req.query.q as string) ?? "").trim();
+    if (q.length < 2) return res.json({ players: [] });
+
+    const rows = await db
+      .select()
+      .from(squadPlayersTable)
+      .where(ilike(squadPlayersTable.name, `%${q}%`))
+      .limit(20);
+
+    // Deduplicate by playerId — keep first occurrence (any team is fine for display)
+    const seen = new Set<number>();
+    const players = [];
+    for (const r of rows) {
+      if (seen.has(r.playerId)) continue;
+      seen.add(r.playerId);
+      players.push({
+        id: r.playerId,
+        name: r.name,
+        age: r.age,
+        position: r.position,
+        positionPtBr: r.positionPtBr,
+        photo: r.photo,
+      });
+    }
+
+    return res.json({ players });
+  } catch (err) {
+    console.error("GET /players/search error:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
