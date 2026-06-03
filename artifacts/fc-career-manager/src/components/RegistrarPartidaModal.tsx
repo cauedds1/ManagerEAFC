@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
-import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground } from "@/lib/squadCache";
+import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground, injectPlayersIntoCache } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
@@ -698,20 +698,31 @@ function MotmAutocomplete({
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, globalSearch]);
 
+  const ownSquadIds = useMemo(() => new Set(allPlayers.map((p) => p.id)), [allPlayers]);
+
   const suggestions = useMemo(() => {
     const trimmed = query.trim();
     if (!open || trimmed.length < 3) return [];
     const q = normalizeSearch(trimmed);
     const hasPhoto = (p: SquadPlayer) => !!(p.photo && p.photo.trim());
-    const local = pool.filter((p) => normalizeSearch(p.name).includes(q) && (!globalSearch || hasPhoto(p)));
+    // Own-squad players are always shown regardless of photo; global cache entries require a photo
+    const local = pool.filter(
+      (p) => normalizeSearch(p.name).includes(q) && (!globalSearch || ownSquadIds.has(p.id) || hasPhoto(p)),
+    );
     if (!globalSearch || apiResults.length === 0) return local.slice(0, 12);
-    // Merge: local first, then API-only additions; both filtered to photo-only when in global mode
+    // Merge: local first, then API-only additions (photo required for API results)
     const localIds = new Set(local.map((p) => p.id));
     const extra = apiResults.filter((p) => !localIds.has(p.id) && hasPhoto(p));
     return [...local, ...extra].slice(0, 15);
-  }, [query, open, pool, globalSearch, apiResults]);
+  }, [query, open, pool, globalSearch, apiResults, ownSquadIds]);
 
   const handleSelect = (player: SquadPlayer) => {
+    // If this player came from the API search (not in local pool), inject into the
+    // in-memory cache so buildPlayerSnapshot() can resolve their photo immediately.
+    if (globalSearch && !ownSquadIds.has(player.id)) {
+      const inPool = pool.some((p) => p.id === player.id);
+      if (!inPool) injectPlayersIntoCache([player]);
+    }
     onChange({ playerId: player.id, playerName: player.name });
     setQuery(player.name);
     setOpen(false);

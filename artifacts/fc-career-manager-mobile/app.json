@@ -30,7 +30,10 @@
       "expo-secure-store",
       "expo-localization",
       ["expo-web-browser", {}],
-      "expo-splash-screen"
+      "expo-splash-screen",
+      ["expo-image-picker", {
+        "photosPermission": "Permite selecionar foto de perfil do treinador."
+      }]
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as ImagePicker from "expo-image-picker";
 import { apiFetch } from "@/lib/api";
 import { useCareer } from "@/contexts/CareerContext";
 import { useLang } from "@/hooks/useLang";
@@ -30,6 +31,17 @@ interface Club {
   league: string;
   country?: string;
 }
+
+interface LeagueGroup {
+  league: string;
+  country: string;
+  clubs: Club[];
+}
+
+type ListItem =
+  | { type: "custom"; key: string }
+  | { type: "league"; key: string; group: LeagueGroup }
+  | { type: "club"; key: string; club: Club };
 
 interface SquadPlayer {
   id: number;
@@ -49,7 +61,6 @@ interface SquadResponse {
 type PosGroup = "GOL" | "DEF" | "MID" | "ATA";
 
 const TOTAL_STEPS = 4;
-
 const POS_ORDER: PosGroup[] = ["GOL", "DEF", "MID", "ATA"];
 
 export default function CareerWizardScreen() {
@@ -65,12 +76,14 @@ export default function CareerWizardScreen() {
   const [coachName, setCoachName] = useState("");
   const [coachNationality, setCoachNationality] = useState("");
   const [coachAge, setCoachAge] = useState("");
+  const [coachPhotoUri, setCoachPhotoUri] = useState<string | null>(null);
 
   // Step 2 — Club
   const [clubs, setClubs] = useState<Club[]>([]);
   const [clubsLoading, setClubsLoading] = useState(false);
   const [clubSearch, setClubSearch] = useState("");
   const [selectedClub, setSelectedClub] = useState<Club | null>(null);
+  const [expandedLeague, setExpandedLeague] = useState<string | null>(null);
   const [customMode, setCustomMode] = useState(false);
   const [customClubName, setCustomClubName] = useState("");
   const [customLeague, setCustomLeague] = useState("");
@@ -108,13 +121,53 @@ export default function CareerWizardScreen() {
       .finally(() => setSquadLoading(false));
   }, [step]);
 
-  const filteredClubs = useMemo(() => {
-    if (!clubSearch.trim()) return clubs.slice(0, 30);
-    const q = clubSearch.toLowerCase();
-    return clubs.filter(
-      (c) => c.name.toLowerCase().includes(q) || c.league.toLowerCase().includes(q)
-    ).slice(0, 50);
+  // Auto-expand the selected club's league when returning to step 2
+  useEffect(() => {
+    if (step === 2 && selectedClub && !clubSearch.trim()) {
+      setExpandedLeague(selectedClub.league);
+    }
+  }, [step]);
+
+  // ── Derived: league groups ────────────────────────────────────────────────
+  const leagueGroups = useMemo<LeagueGroup[]>(() => {
+    const map = new Map<string, LeagueGroup>();
+    for (const c of clubs) {
+      if (!map.has(c.league)) {
+        map.set(c.league, { league: c.league, country: c.country ?? "", clubs: [] });
+      }
+      map.get(c.league)!.clubs.push(c);
+    }
+    return Array.from(map.values()).sort((a, b) => a.league.localeCompare(b.league));
+  }, [clubs]);
+
+  // Search: null = show accordion; array = flat results
+  const searchResults = useMemo<Club[] | null>(() => {
+    const q = clubSearch.toLowerCase().trim();
+    if (q.length < 2) return null;
+    const seen = new Set<number>();
+    const out: Club[] = [];
+    for (const c of clubs) {
+      if (!seen.has(c.id) && (c.name.toLowerCase().includes(q) || c.league.toLowerCase().includes(q))) {
+        seen.add(c.id);
+        out.push(c);
+      }
+    }
+    return out.slice(0, 60);
   }, [clubs, clubSearch]);
+
+  // Flat items for accordion (only used when searchResults is null)
+  const accordionItems = useMemo<ListItem[]>(() => {
+    const items: ListItem[] = [{ type: "custom", key: "__custom" }];
+    for (const g of leagueGroups) {
+      items.push({ type: "league", key: `l|${g.league}`, group: g });
+      if (expandedLeague === g.league) {
+        for (const c of g.clubs) {
+          items.push({ type: "club", key: `c|${c.id}`, club: c });
+        }
+      }
+    }
+    return items;
+  }, [leagueGroups, expandedLeague]);
 
   const squadByPos = useMemo(() => {
     if (!squad) return null;
@@ -135,6 +188,23 @@ export default function CareerWizardScreen() {
   const posLabel = (pos: PosGroup) =>
     ({ GOL: t.posGOL, DEF: t.posDEF, MID: t.posMID, ATA: t.posATA }[pos]);
 
+  // ── Photo picker ─────────────────────────────────────────────────────────
+  async function pickCoachPhoto() {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+    if (!result.canceled && result.assets[0]?.base64) {
+      setCoachPhotoUri(`data:image/jpeg;base64,${result.assets[0].base64}`);
+    }
+  }
+
+  // ── Navigation ────────────────────────────────────────────────────────────
   function goNext() {
     setError("");
     if (step === 1) {
@@ -169,6 +239,7 @@ export default function CareerWizardScreen() {
           name: coachName.trim(),
           nationality: coachNationality.trim() || undefined,
           age: coachAge ? parseInt(coachAge, 10) : undefined,
+          photo: coachPhotoUri ?? undefined,
         },
         clubId: club.id,
         clubName: club.name,
@@ -195,6 +266,63 @@ export default function CareerWizardScreen() {
   const currentClubName = customMode ? customClubName : selectedClub?.name ?? "";
   const currentClubLogo = (!customMode && selectedClub?.logo) ? selectedClub.logo : undefined;
 
+  // ── Club row renderer (shared between accordion and search) ───────────────
+  const renderClubRow = useCallback((c: Club, indented = false) => (
+    <Pressable
+      key={c.id}
+      style={[styles.clubRow, indented && styles.clubRowIndented, selectedClub?.id === c.id && styles.clubRowSelected]}
+      onPress={() => { setSelectedClub(c); setError(""); }}
+    >
+      {c.logo ? (
+        <Image source={{ uri: c.logo }} style={styles.clubRowLogo} resizeMode="contain" />
+      ) : (
+        <View style={styles.clubRowLogoFallback}><Text style={{ fontSize: 16 }}>⚽</Text></View>
+      )}
+      <View style={styles.clubInfo}>
+        <Text style={styles.clubRowName} numberOfLines={1}>{c.name}</Text>
+        {!indented && (
+          <Text style={styles.clubRowLeague} numberOfLines={1}>{c.league}{c.country ? ` · ${c.country}` : ""}</Text>
+        )}
+      </View>
+      {selectedClub?.id === c.id && <Text style={styles.checkmark}>✓</Text>}
+    </Pressable>
+  ), [selectedClub]);
+
+  const renderAccordionItem = useCallback(({ item }: { item: ListItem }) => {
+    if (item.type === "custom") {
+      return (
+        <Pressable style={styles.customClubRow} onPress={() => { setCustomMode(true); setSelectedClub(null); setError(""); }}>
+          <Text style={styles.customClubText}>{t.customClub}</Text>
+        </Pressable>
+      );
+    }
+    if (item.type === "league") {
+      const g = item.group;
+      const isExpanded = expandedLeague === g.league;
+      const hasSelected = selectedClub && g.clubs.some((c) => c.id === selectedClub.id);
+      return (
+        <Pressable
+          style={[styles.leagueRow, (isExpanded || hasSelected) && styles.leagueRowActive]}
+          onPress={() => setExpandedLeague(isExpanded ? null : g.league)}
+        >
+          <View style={styles.leagueInfo}>
+            <Text style={[styles.leagueName, hasSelected && styles.leagueNameSelected]} numberOfLines={1}>
+              {g.league}
+            </Text>
+            <Text style={styles.leagueMeta} numberOfLines={1}>
+              {g.country ? `${g.country} · ` : ""}{g.clubs.length} {t.clubsLabel}
+              {hasSelected ? `  ✓ ${selectedClub!.name}` : ""}
+            </Text>
+          </View>
+          <Text style={[styles.leagueChevron, isExpanded && styles.leagueChevronUp]}>›</Text>
+        </Pressable>
+      );
+    }
+    return renderClubRow(item.club, true);
+  }, [expandedLeague, selectedClub, t, renderClubRow]);
+
+  const renderSearchItem = useCallback(({ item }: { item: Club }) => renderClubRow(item, false), [renderClubRow]);
+
   return (
     <SafeAreaView style={styles.safe}>
       {/* Header */}
@@ -219,6 +347,26 @@ export default function CareerWizardScreen() {
         {step === 1 && (
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={styles.stepTitle}>{t.coachStep}</Text>
+
+            {/* Photo picker */}
+            <View style={styles.photoSection}>
+              <Pressable style={styles.photoCircle} onPress={pickCoachPhoto}>
+                {coachPhotoUri ? (
+                  <Image source={{ uri: coachPhotoUri }} style={styles.photoImage} />
+                ) : (
+                  <View style={styles.photoPlaceholder}>
+                    <Text style={styles.photoIcon}>👤</Text>
+                  </View>
+                )}
+                <View style={styles.photoBadge}>
+                  <Text style={styles.photoBadgeText}>+</Text>
+                </View>
+              </Pressable>
+              <Pressable onPress={pickCoachPhoto}>
+                <Text style={styles.photoLabel}>{coachPhotoUri ? t.changePhoto : t.addPhoto}</Text>
+              </Pressable>
+            </View>
+
             <View style={styles.form}>
               <Input label={t.coachName} value={coachName} onChangeText={setCoachName} placeholder="José Mourinho" autoCapitalize="words" returnKeyType="next" />
               <Input label={t.coachNationality} value={coachNationality} onChangeText={setCoachNationality} placeholder="Portugal" autoCapitalize="words" returnKeyType="next" />
@@ -241,43 +389,47 @@ export default function CareerWizardScreen() {
                     style={styles.searchInput}
                     value={clubSearch}
                     onChangeText={setClubSearch}
-                    placeholder={t.searchClub}
+                    placeholder={t.searchLeagueOrClub}
                     placeholderTextColor={Colors.textDim}
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
+                  {clubSearch.length > 0 && (
+                    <Pressable onPress={() => setClubSearch("")} hitSlop={8} style={styles.searchClear}>
+                      <Text style={styles.searchClearText}>✕</Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 {clubsLoading ? (
                   <View style={styles.center}><ActivityIndicator color={Colors.green} /></View>
-                ) : (
+                ) : searchResults !== null ? (
+                  /* Flat search results */
                   <FlatList
-                    data={filteredClubs}
+                    data={searchResults}
                     keyExtractor={(c) => String(c.id)}
                     showsVerticalScrollIndicator={false}
                     contentContainerStyle={styles.clubList}
+                    keyboardShouldPersistTaps="handled"
                     ListHeaderComponent={
                       <Pressable style={styles.customClubRow} onPress={() => { setCustomMode(true); setSelectedClub(null); setError(""); }}>
                         <Text style={styles.customClubText}>{t.customClub}</Text>
                       </Pressable>
                     }
-                    renderItem={({ item }) => (
-                      <Pressable
-                        style={[styles.clubRow, selectedClub?.id === item.id && styles.clubRowSelected]}
-                        onPress={() => { setSelectedClub(item); setError(""); }}
-                      >
-                        {item.logo ? (
-                          <Image source={{ uri: item.logo }} style={styles.clubRowLogo} resizeMode="contain" />
-                        ) : (
-                          <View style={styles.clubRowLogoFallback}><Text style={{ fontSize: 16 }}>⚽</Text></View>
-                        )}
-                        <View style={styles.clubInfo}>
-                          <Text style={styles.clubRowName} numberOfLines={1}>{item.name}</Text>
-                          <Text style={styles.clubRowLeague} numberOfLines={1}>{item.league}{item.country ? ` · ${item.country}` : ""}</Text>
-                        </View>
-                        {selectedClub?.id === item.id && <Text style={styles.checkmark}>✓</Text>}
-                      </Pressable>
-                    )}
+                    ListEmptyComponent={
+                      <Text style={styles.noResults}>—</Text>
+                    }
+                    renderItem={renderSearchItem}
+                  />
+                ) : (
+                  /* League accordion */
+                  <FlatList
+                    data={accordionItems}
+                    keyExtractor={(item) => item.key}
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.clubList}
+                    keyboardShouldPersistTaps="handled"
+                    renderItem={renderAccordionItem}
                   />
                 )}
               </>
@@ -287,7 +439,7 @@ export default function CareerWizardScreen() {
                   <Input label={t.customClubName} value={customClubName} onChangeText={setCustomClubName} placeholder="FC Estrela" autoCapitalize="words" returnKeyType="next" />
                   <Input label={t.customLeague} value={customLeague} onChangeText={setCustomLeague} placeholder="Liga Nacional" autoCapitalize="words" returnKeyType="done" />
                   <Pressable onPress={() => { setCustomMode(false); setCustomClubName(""); setCustomLeague(""); }}>
-                    <Text style={styles.backToListText}>← {t.searchClub.replace("...", "")}</Text>
+                    <Text style={styles.backToListText}>← {t.clubStep}</Text>
                   </Pressable>
                 </View>
               </ScrollView>
@@ -301,7 +453,6 @@ export default function CareerWizardScreen() {
         {/* ── Step 3: Squad preview ── */}
         {step === 3 && (
           <View style={styles.flex}>
-            {/* Club header */}
             <View style={styles.squadHeader}>
               {currentClubLogo ? (
                 <Image source={{ uri: currentClubLogo }} style={styles.squadClubLogo} resizeMode="contain" />
@@ -327,7 +478,6 @@ export default function CareerWizardScreen() {
               </View>
             ) : (
               <>
-                {/* Stats row */}
                 <View style={styles.squadStats}>
                   <View style={styles.squadStat}>
                     <Text style={styles.squadStatNum}>{squad.length}</Text>
@@ -348,7 +498,6 @@ export default function CareerWizardScreen() {
                   ))}
                 </View>
 
-                {/* Players grouped by position */}
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.squadList}>
                   {squadByPos && POS_ORDER.map((pos) => {
                     const group = squadByPos[pos];
@@ -434,7 +583,39 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.md, padding: Spacing.xl },
   loadingText: { fontFamily: Font.body, fontSize: 14, color: Colors.textMuted },
 
-  // Club list
+  // Coach photo
+  photoSection: { alignItems: "center", gap: Spacing.sm },
+  photoCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 2,
+    borderColor: Colors.greenBorder,
+    borderStyle: "dashed",
+    overflow: "hidden",
+    position: "relative",
+    backgroundColor: Colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoImage: { width: 88, height: 88, borderRadius: 44 },
+  photoPlaceholder: { alignItems: "center", justifyContent: "center" },
+  photoIcon: { fontSize: 36 },
+  photoBadge: {
+    position: "absolute",
+    bottom: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.green,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoBadgeText: { fontFamily: Font.bodyBold, fontSize: 14, color: Colors.bg, lineHeight: 22 },
+  photoLabel: { fontFamily: Font.bodyMedium, fontSize: 13, color: Colors.green },
+
+  // Search box
   searchBox: {
     margin: Spacing.md,
     backgroundColor: Colors.surface,
@@ -443,9 +624,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
   },
-  searchInput: { fontFamily: Font.body, fontSize: 15, color: Colors.text },
+  searchInput: { fontFamily: Font.body, fontSize: 15, color: Colors.text, flex: 1 },
+  searchClear: { paddingLeft: Spacing.sm },
+  searchClearText: { fontFamily: Font.body, fontSize: 13, color: Colors.textMuted },
+
+  // Club / league list
   clubList: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.xxl, gap: 6 },
+  noResults: { fontFamily: Font.body, fontSize: 14, color: Colors.textMuted, textAlign: "center", paddingTop: Spacing.xl },
+
   customClubRow: {
     paddingVertical: 12,
     paddingHorizontal: Spacing.md,
@@ -457,6 +646,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   customClubText: { fontFamily: Font.bodyBold, fontSize: 14, color: Colors.green },
+
+  // League row
+  leagueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 11,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  leagueRowActive: { borderColor: Colors.greenBorder, backgroundColor: Colors.greenDim },
+  leagueInfo: { flex: 1 },
+  leagueName: { fontFamily: Font.bodyBold, fontSize: 14, color: Colors.text },
+  leagueNameSelected: { color: Colors.green },
+  leagueMeta: { fontFamily: Font.body, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  leagueChevron: {
+    fontFamily: Font.bodyBold,
+    fontSize: 22,
+    color: Colors.textMuted,
+    transform: [{ rotate: "0deg" }],
+    width: 24,
+    textAlign: "center",
+  },
+  leagueChevronUp: { transform: [{ rotate: "90deg" }] },
+
+  // Club row
   clubRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -467,6 +684,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  clubRowIndented: {
+    marginLeft: Spacing.md,
+    backgroundColor: "rgba(255,255,255,0.02)",
   },
   clubRowSelected: { borderColor: Colors.greenBorder, backgroundColor: Colors.greenDim },
   clubRowLogo: { width: 36, height: 36 },
@@ -538,7 +759,6 @@ const styles = StyleSheet.create({
   },
   playerNumberText: { fontFamily: Font.bodyBold, fontSize: 12, color: Colors.textDim },
 
-  // No squad
   noSquadEmoji: { fontSize: 48 },
   noSquadTitle: { fontFamily: Font.bodyBold, fontSize: 18, color: Colors.text, textAlign: "center" },
   noSquadSub: { fontFamily: Font.body, fontSize: 14, color: Colors.textMuted, textAlign: "center", lineHeight: 20 },
