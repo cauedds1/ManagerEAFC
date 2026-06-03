@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS, GOAL_TYPE_ICONS } from "@/types/match";
@@ -1059,6 +1059,18 @@ export function MatchDetailPage({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [rivalCrestFlipped, setRivalCrestFlipped] = useState(false);
   const [showH2H, setShowH2H] = useState(false);
+  const [h2hHeaderCollapsed, setH2hHeaderCollapsed] = useState(false);
+  const h2hScrollBodyRef = useRef<HTMLDivElement>(null);
+  const h2hLastScrollRef = useRef(0);
+  const handleH2hBodyScroll = useCallback(() => {
+    const el = h2hScrollBodyRef.current;
+    if (!el) return;
+    const now = el.scrollTop;
+    if (now <= 0) { setH2hHeaderCollapsed(false); }
+    else if (now > h2hLastScrollRef.current + 8) { setH2hHeaderCollapsed(true); }
+    else if (now < h2hLastScrollRef.current - 8) { setH2hHeaderCollapsed(false); }
+    h2hLastScrollRef.current = now;
+  }, []);
 
   // IMMUTABILITY: when the match has a playerSnapshot, the snapshot wins for
   // every field (name, photo, position, number) — even for players that still
@@ -1394,7 +1406,8 @@ export function MatchDetailPage({
               </button>
             </div>
 
-            {/* Hero: logos + giant W·D·L + bar */}
+            {/* Hero: logos + giant W·D·L + bar — collapses on scroll down */}
+            <div style={{ overflow: "hidden", maxHeight: h2hHeaderCollapsed ? 0 : "320px", opacity: h2hHeaderCollapsed ? 0 : 1, transition: "max-height 0.32s ease, opacity 0.22s ease", pointerEvents: h2hHeaderCollapsed ? "none" : undefined }}>
             <div className="flex items-center gap-2 px-5 py-4">
 
               {/* My club */}
@@ -1473,6 +1486,8 @@ export function MatchDetailPage({
               );
             })()}
 
+            </div>{/* end collapsible hero wrapper */}
+
             {/* Gradient divider — dual club colors */}
             <div style={{ height: 1, background: `linear-gradient(90deg, rgba(var(--club-primary-rgb),0.5) 0%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.05) 55%, rgba(${oppRgb},0.5) 100%)` }} />
           </div>
@@ -1480,7 +1495,7 @@ export function MatchDetailPage({
           {/* ═══════════════════════════════════════════════════════
               SCROLLABLE BODY
           ═══════════════════════════════════════════════════════ */}
-          <div className="flex-1 overflow-y-auto">
+          <div ref={h2hScrollBodyRef} onScroll={handleH2hBodyScroll} className="flex-1 overflow-y-auto">
 
             {/* ── SECTION: Comparativo ── */}
             {(h2hStats.avgPossession != null || h2hStats.avgShotsFor != null || h2hStats.total > 0) && (
