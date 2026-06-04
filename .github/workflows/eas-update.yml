@@ -6,11 +6,14 @@ on:
       - main
     paths:
       - 'artifacts/fc-career-manager-mobile/**'
+  workflow_dispatch:
 
 jobs:
   update:
     name: Publish EAS Update
     runs-on: ubuntu-latest
+    env:
+      CI: 1
     steps:
       - uses: actions/checkout@v4
 
@@ -33,4 +36,4 @@ jobs:
 
       - name: Publish update
         working-directory: artifacts/fc-career-manager-mobile
-        run: eas update --branch preview --message "${{ github.event.head_commit.message }}" --non-interactive
+        run: eas update --branch preview --message "${{ github.event.head_commit.message || 'manual update' }}" --non-interactive
