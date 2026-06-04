@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
-import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground, injectPlayersIntoCache } from "@/lib/squadCache";
+import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground, injectPlayersIntoCache, nameKey } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
@@ -641,6 +641,37 @@ function normalizeSearch(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
+/**
+ * Collapses entries that refer to the same real player but carry different IDs
+ * (the same person scanned across different teams/seasons, or returned by both
+ * the local cache and the API). Groups by nameKey + position — the same scheme
+ * getAllCachedPlayers uses internally — then keeps the single best record per
+ * group. "Best" = own-squad member first, then one with a photo, then the
+ * longest (most complete) name.
+ */
+function dedupePlayersByName(
+  players: SquadPlayer[],
+  ownSquadIds: Set<number>,
+): SquadPlayer[] {
+  const hasPhoto = (p: SquadPlayer) => !!(p.photo && p.photo.trim());
+  const rank = (p: SquadPlayer) =>
+    (ownSquadIds.has(p.id) ? 100 : 0) + (hasPhoto(p) ? 10 : 0) + Math.min(p.name.length, 9) / 10;
+
+  const best = new Map<string, SquadPlayer>();
+  const order: string[] = [];
+  for (const p of players) {
+    const key = `${nameKey(p.name)}:${p.position}`;
+    const current = best.get(key);
+    if (!current) {
+      best.set(key, p);
+      order.push(key);
+    } else if (rank(p) > rank(current)) {
+      best.set(key, p);
+    }
+  }
+  return order.map((k) => best.get(k)!);
+}
+
 function MotmAutocomplete({
   playerId,
   playerName,
@@ -709,11 +740,14 @@ function MotmAutocomplete({
     const local = pool.filter(
       (p) => normalizeSearch(p.name).includes(q) && (!globalSearch || ownSquadIds.has(p.id) || hasPhoto(p)),
     );
-    if (!globalSearch || apiResults.length === 0) return local.slice(0, 12);
-    // Merge: local first, then API-only additions (photo required for API results)
+    if (!globalSearch || apiResults.length === 0) {
+      return dedupePlayersByName(local, ownSquadIds).slice(0, 12);
+    }
+    // Merge: local first, then API-only additions (photo required for API results).
+    // Dedupe by name+position so the same player from different sources/IDs appears once.
     const localIds = new Set(local.map((p) => p.id));
     const extra = apiResults.filter((p) => !localIds.has(p.id) && hasPhoto(p));
-    return [...local, ...extra].slice(0, 15);
+    return dedupePlayersByName([...local, ...extra], ownSquadIds).slice(0, 15);
   }, [query, open, pool, globalSearch, apiResults, ownSquadIds]);
 
   const handleSelect = (player: SquadPlayer) => {
