@@ -545,8 +545,8 @@ importers:
         specifier: ^56.0.5
         version: 56.0.5(expo@56.0.8)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
       expo-image:
-        specifier: ~2.4.0
-        version: 2.4.1(expo@56.0.8)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
+        specifier: ~56.0.0
+        version: 56.0.9(expo@56.0.8)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)
       expo-image-picker:
         specifier: ^56.0.15
         version: 56.0.15(expo@56.0.8)
@@ -4272,8 +4272,8 @@ packages:
     peerDependencies:
       expo: '*'
 
-  expo-image@2.4.1:
-    resolution: {integrity: sha512-yHp0Cy4ylOYyLR21CcH6i70DeRyLRPc0yAIPFPn4BT/BpkJNaX5QMXDppcHa58t4WI3Bb8QRJRLuAQaeCtDF8A==}
+  expo-image@56.0.9:
+    resolution: {integrity: sha512-FifiRehXnMul5XeUVHWv+COHFUeCAdsYf5MiCPUBlhr4pRb0sxjA4/floi/TEDpATOIw6GqxbrC4FdZBoyrJmw==}
     peerDependencies:
       expo: '*'
       react: '*'
@@ -11443,11 +11443,12 @@ snapshots:
       expo: 56.0.8(@babel/core@7.29.0)(@expo/metro-runtime@56.0.13)(expo-router@56.2.8)(react-dom@19.1.0(react@19.2.3))(react-native-worklets@0.8.3(@babel/core@7.29.0)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
       expo-image-loader: 56.0.3(expo@56.0.8)
 
-  expo-image@2.4.1(expo@56.0.8)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3):
+  expo-image@56.0.9(expo@56.0.8)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3):
     dependencies:
       expo: 56.0.8(@babel/core@7.29.0)(@expo/metro-runtime@56.0.13)(expo-router@56.2.8)(react-dom@19.1.0(react@19.2.3))(react-native-worklets@0.8.3(@babel/core@7.29.0)(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3))(react-native@0.85.3(@types/react@19.2.14)(react@19.2.3))(react@19.2.3)(typescript@6.0.3)
       react: 19.2.3
       react-native: 0.85.3(@types/react@19.2.14)(react@19.2.3)
+      sf-symbols-typescript: 2.2.0
 
   expo-json-utils@56.0.0: {}
 
