@@ -36,6 +36,17 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      - name: Check EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "EXPO_TOKEN secret is EMPTY — update it in repo Settings → Secrets → Actions"
+            exit 1
+          else
+            echo "EXPO_TOKEN is set (length: ${#EXPO_TOKEN})"
+          fi
+
       - name: Publish update
         working-directory: artifacts/fc-career-manager-mobile
         env:
