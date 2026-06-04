@@ -137,9 +137,9 @@ export default function CareerWizardScreen() {
   const [competitions, setCompetitions] = useState<string[]>([]);
   const [competitionInput, setCompetitionInput] = useState("");
 
-  // Load clubs on step 2 — serve from AsyncStorage cache first, fetch only if missing
+  // Load clubs on step 1 — serve from AsyncStorage cache first, fetch only if missing
   useEffect(() => {
-    if (step !== 2 || clubs.length > 0) return;
+    if (step !== 1 || clubs.length > 0) return;
     setClubsLoading(true);
     AsyncStorage.getItem(CLUBS_CACHE_KEY)
       .then((raw) => {
@@ -164,9 +164,9 @@ export default function CareerWizardScreen() {
       .finally(() => setClubsLoading(false));
   }, [step]);
 
-  // Load squad on step 3
+  // Load squad on step 2
   useEffect(() => {
-    if (step !== 3) return;
+    if (step !== 2) return;
     const clubId = selectedClub?.id;
     if (!clubId || clubId <= 0 || customMode) { setSquad(null); return; }
     setSquadLoading(true);
@@ -177,9 +177,9 @@ export default function CareerWizardScreen() {
       .finally(() => setSquadLoading(false));
   }, [step]);
 
-  // Auto-expand the selected club's league when returning to step 2
+  // Auto-expand the selected club's league when returning to step 1
   useEffect(() => {
-    if (step === 2 && selectedClub && !clubSearch.trim()) {
+    if (step === 1 && selectedClub && !clubSearch.trim()) {
       setExpandedLeague(selectedClub.league);
     }
   }, [step]);
@@ -298,13 +298,13 @@ export default function CareerWizardScreen() {
   function goNext() {
     setError("");
     if (step === 1) {
-      if (!coachName.trim()) { setError(t.errCoachName); return; }
-      setStep(2);
-    } else if (step === 2) {
       if (!customMode && !selectedClub) { setError(t.errClubName); return; }
       if (customMode && !customClubName.trim()) { setError(t.errClubName); return; }
+      setStep(2);
+    } else if (step === 2) {
       setStep(3);
     } else if (step === 3) {
+      if (!coachName.trim()) { setError(t.errCoachName); return; }
       setStep(4);
     }
   }
@@ -431,8 +431,8 @@ export default function CareerWizardScreen() {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={0}
       >
-        {/* ── Step 1: Coach ── */}
-        {step === 1 && (
+        {/* ── Step 3: Coach ── */}
+        {step === 3 && (
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={styles.stepTitle}>{t.coachStep}</Text>
 
@@ -440,7 +440,7 @@ export default function CareerWizardScreen() {
             <View style={styles.photoSection}>
               <Pressable style={styles.photoCircle} onPress={pickCoachPhoto}>
                 {coachPhotoUri ? (
-                  <Image source={{ uri: coachPhotoUri }} style={styles.photoImage} />
+                  <ExpoImage source={coachPhotoUri} style={styles.photoImage} contentFit="cover" />
                 ) : (
                   <View style={styles.photoPlaceholder}>
                     <Text style={styles.photoIcon}>👤</Text>
@@ -465,8 +465,8 @@ export default function CareerWizardScreen() {
           </ScrollView>
         )}
 
-        {/* ── Step 2: Club ── */}
-        {step === 2 && (
+        {/* ── Step 1: Club ── */}
+        {step === 1 && (
           <View style={styles.flex}>
             <Text style={[styles.stepTitle, styles.stepTitlePad]}>{t.clubStep}</Text>
 
@@ -538,8 +538,8 @@ export default function CareerWizardScreen() {
           </View>
         )}
 
-        {/* ── Step 3: Squad preview ── */}
-        {step === 3 && (
+        {/* ── Step 2: Squad preview ── */}
+        {step === 2 && (
           <View style={styles.flex}>
             <View style={styles.squadHeader}>
               <SmartImage uri={currentClubLogo} size={56} fallback="⚽" style={{ borderRadius: 6 }} />
