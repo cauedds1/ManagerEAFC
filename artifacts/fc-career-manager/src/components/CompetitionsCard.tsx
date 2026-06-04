@@ -32,6 +32,8 @@ export interface CompetitionsCardProps {
   lang?: Lang;
   /** Fires whenever the visible competition slide changes. */
   onCurrentStandingChange?: (comp: CompetitionStanding | null) => void;
+  /** Incremented by Dashboard whenever it writes standings externally (backfill, match engine). */
+  standingsVersion?: number;
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
@@ -601,6 +603,7 @@ export function CompetitionsCard({
   matches = [],
   lang = "pt",
   onCurrentStandingChange,
+  standingsVersion,
 }: CompetitionsCardProps) {
   const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
@@ -617,6 +620,14 @@ export function CompetitionsCard({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [mode, setMode] = useState<"view" | "edit" | "add">("view");
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
+
+  // Re-sync from storage whenever Dashboard updates standings externally
+  // (backfill on mount, match engine after each new match). Skip when editing.
+  useEffect(() => {
+    if (mode !== "view") return;
+    const fresh = getCompetitionStandings(seasonId);
+    if (fresh.length > 0) setStandings(fresh);
+  }, [standingsVersion, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const touchStartX = useRef<number | null>(null);
 
