@@ -188,10 +188,30 @@ function findIdaMatch(
   phase: string,
   standings: CompetitionStanding[],
 ): MatchRecord | null {
+  // Primary: use tieId when both legs were explicitly linked during registration
+  if (voltaMatch.tieId) {
+    const byTieId = allMatches.find(
+      m => m.id !== voltaMatch.id && m.tieId === voltaMatch.tieId && m.legType === "first_leg",
+    );
+    if (byTieId) return byTieId;
+  }
+
+  // Fallback: match by leg type + phase + competition (handles older/unlinked matches)
   const candidates = allMatches.filter(m => {
     if (m.id === voltaMatch.id) return false;
-    if (detectLeg(m.tournament) !== "ida") return false;
-    if (extractPhase(m.tournament) !== phase) return false;
+
+    // Use stored legType first, fall back to text detection
+    const candidateLeg: Leg =
+      m.legType === "first_leg"  ? "ida"    :
+      m.legType === "second_leg" ? "volta"  :
+      m.legType === "single"     ? "single" :
+      detectLeg(m.tournament);
+    if (candidateLeg !== "ida") return false;
+
+    // Phase must match — check tournament string first, then stage field
+    const candidatePhase = extractPhase(m.tournament) ?? (m.stage ? extractPhase(m.stage) : null);
+    if (candidatePhase !== phase) return false;
+
     const mc = matchTournamentToCompetition(m.tournament, standings);
     return mc?.id === comp.id;
   });
