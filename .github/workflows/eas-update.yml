@@ -38,4 +38,6 @@ jobs:
 
       - name: Publish update
         working-directory: artifacts/fc-career-manager-mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: eas update --branch preview --message "${{ github.event.head_commit.message || 'manual update' }}" --non-interactive
