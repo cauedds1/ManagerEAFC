@@ -216,8 +216,29 @@ function findIdaMatch(
     return mc?.id === comp.id;
   });
 
-  // Take the most recent ida match (by createdAt)
-  return candidates.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+  if (candidates.length > 0) {
+    return candidates.sort((a, b) => b.createdAt - a.createdAt)[0];
+  }
+
+  // Last resort: find any earlier match for the same competition + phase, regardless of legType.
+  // Handles the case where the first leg was registered as "single" (not "first_leg").
+  const voltaDate = new Date(voltaMatch.date).getTime();
+  const priorSamePhase = allMatches
+    .filter(m => {
+      if (m.id === voltaMatch.id) return false;
+      if (m.legType === "second_leg") return false; // skip other second legs
+      if (new Date(m.date).getTime() >= voltaDate) return false; // must predate the volta
+      const candidatePhase =
+        extractPhase(m.tournament) ??
+        (m.stage ? extractPhase(m.stage) : null) ??
+        m.stage?.trim() ?? null;
+      if (candidatePhase !== phase) return false;
+      const mc = matchTournamentToCompetition(m.tournament, standings);
+      return mc?.id === comp.id;
+    })
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  return priorSamePhase[0] ?? null;
 }
 
 // ── Goals computation ────────────────────────────────────────────────────────
@@ -320,11 +341,20 @@ export function processMatchForCompetitions(
   let eliminated  = comp.eliminated ?? false;
 
   const isGroupStage = phase === "Fase de Grupos";
-  // Advancement / elimination logic only applies to canonical phases (in PHASE_NEXT).
-  // Raw stages like "Fase 3" or "Fase 1" just record the phase without advancement.
+  // Canonical phases (Oitavas, Quartas, Semi, Final, Playoff) enable full knockout logic
+  // including phase advancement on win.
   const isCanonicalKnockout = canonicalPhase !== null && !isGroupStage;
+  // For single-leg cup matches in raw/non-canonical phases (e.g. "Fase 4" in FA Cup),
+  // also apply knockout logic — a loss always eliminates, a win keeps the current phase
+  // (the next registered match will update it naturally).
+  const isRawCupRound =
+    leg === "single" &&
+    canonicalPhase === null &&
+    phase !== null &&
+    comp.type !== "domestic_league" &&
+    !isGroupStage;
 
-  if (phase && isCanonicalKnockout) {
+  if (phase && (isCanonicalKnockout || isRawCupRound)) {
     // ── Knockout logic ────────────────────────────────────────────────
 
     if (leg === "single") {
