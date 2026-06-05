@@ -125,7 +125,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
                   ))}
                 </div>
 
-                {d.type === "cup_round" && (
+                {d.type !== "custom" && (
                   <input
                     value={d.competition}
                     onChange={(e) => updateDraft(d.id, { competition: e.target.value })}
