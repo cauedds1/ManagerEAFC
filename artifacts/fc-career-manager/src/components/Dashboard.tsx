@@ -2255,6 +2255,21 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       // could fail silently, causing bought/custom players to vanish on next reload.
       await consolidateSquadForNewSeason(teamId, career.clubName, allPlayers, career.id);
 
+      // Prune customPlayers: remove any player who was sold or loaned out this
+      // season. Without this, a player bought in a previous season (added to
+      // customPlayers as a safety-net) who is then sold will remain in
+      // customPlayers. In the new season there are no "venda" transfers yet, so
+      // removedIds is empty and the player reappears in allPlayers.
+      {
+        const prunedCustom = customPlayers.filter(
+          (p) => !removedIds.has(p.id) && !removedNames.has(p.name.toLowerCase().trim()),
+        );
+        if (prunedCustom.length !== customPlayers.length) {
+          saveCustomPlayers(career.id, prunedCustom);
+          setCustomPlayers(prunedCustom);
+        }
+      }
+
       // Safety net: persist any bought players (type="compra") that are not already
       // in customPlayers to the customPlayers list. This ensures they survive a squad
       // reload even if the consolidatedSquad DB write fails, because customPlayers is
