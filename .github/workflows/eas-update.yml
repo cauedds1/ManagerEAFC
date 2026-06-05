@@ -1,0 +1,54 @@
+name: EAS Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'artifacts/fc-career-manager-mobile/**'
+  workflow_dispatch:
+
+jobs:
+  update:
+    name: Publish EAS Update
+    runs-on: ubuntu-latest
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Check EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "EXPO_TOKEN secret is EMPTY — update it in repo Settings → Secrets → Actions"
+            exit 1
+          else
+            echo "EXPO_TOKEN is set (length: ${#EXPO_TOKEN})"
+          fi
+
+      - name: Publish update
+        working-directory: artifacts/fc-career-manager-mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas update --branch preview --message "${{ github.event.head_commit.message || 'manual update' }}" --non-interactive

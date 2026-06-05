@@ -12,7 +12,7 @@ function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[
  * "lastname|firstinitial" key — same algorithm as the backend backfill.
  * Handles abbreviated names: "V. Mykolenko" matches "Vitaliy Mykolenko".
  */
-function nameKey(name: string): string {
+export function nameKey(name: string): string {
   const norm = name
     .toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")

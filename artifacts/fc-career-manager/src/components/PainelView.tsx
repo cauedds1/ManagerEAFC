@@ -74,6 +74,7 @@ interface PainelViewProps {
   onNavigateToSettings?: () => void;
   leaguePosition?: LeaguePosition | null;
   seasonObjectives?: SeasonObjective[];
+  standingsVersion?: number;
 }
 
 function FeedbackCard({ onNavigateToSettings }: { onNavigateToSettings?: () => void }) {
@@ -539,6 +540,7 @@ export function PainelView({
   onNavigateToSettings,
   leaguePosition: externalLeaguePosition,
   seasonObjectives,
+  standingsVersion,
 }: PainelViewProps) {
   const careerId = careerIdProp ?? seasonId;
   const [lang] = useLang();
@@ -678,6 +680,7 @@ export function PainelView({
           matches={matches}
           lang={lang}
           onCurrentStandingChange={handleCarouselCompChange}
+          standingsVersion={standingsVersion}
         />
         <TopPerformers
           seasonId={seasonId}

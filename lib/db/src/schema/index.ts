@@ -4,6 +4,7 @@ export const clubsTable = pgTable("clubs", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
   logoUrl: text("logo_url").notNull().default(""),
+  leagueLogo: text("league_logo").notNull().default(""),
   league: text("league").notNull(),
   leagueId: integer("league_id").notNull(),
   country: text("country"),

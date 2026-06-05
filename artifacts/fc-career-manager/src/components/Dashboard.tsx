@@ -713,6 +713,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const compPhaseBackfillDoneRef = useRef(false);
   const [aiUsageToday, setAiUsageToday] = useState<number | undefined>(undefined);
   const [aiUsageLimit, setAiUsageLimit] = useState<number | undefined>(undefined);
+  // Incremented whenever Dashboard updates competition standings externally,
+  // so CompetitionsCard knows to re-sync from storage.
+  const [standingsVersion, setStandingsVersion] = useState(0);
 
   // ─── Admin notification popup ────────────────────────────────────────────────
   const [pendingNotification, setPendingNotification] = useState<{
@@ -1473,6 +1476,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     compPhaseBackfillDoneRef.current = true;
     const updated = reprocessAllMatchesForCompetitions(matches, standings);
     setCompetitionStandings(activeSeasonId, updated);
+    setStandingsVersion((v) => v + 1);
   }, [dbSynced, matches, activeSeasonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pre-fetch all league team squads in background so players are always available
@@ -1952,6 +1956,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       const _allStandings = getCompetitionStandings(activeSeasonId);
       if (_allStandings.length > 0) {
         setCompetitionStandings(activeSeasonId, recalculateAllCompetitionGoals(updated, _allStandings));
+        setStandingsVersion((v) => v + 1);
       }
 
       return updated;
@@ -1982,7 +1987,10 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       const currentStandings = getCompetitionStandings(activeSeasonId);
       if (currentStandings.length > 0) {
         const newStandings = processMatchForCompetitions(match, updatedMatches, currentStandings);
-        if (newStandings) setCompetitionStandings(activeSeasonId, newStandings);
+        if (newStandings) {
+          setCompetitionStandings(activeSeasonId, newStandings);
+          setStandingsVersion((v) => v + 1);
+        }
       }
     }
 
@@ -2929,6 +2937,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   onNavigateToSettings={!isDemo ? () => setActiveTab("configuracoes") : undefined}
                   leaguePosition={leaguePositionState}
                   seasonObjectives={seasonObjectives}
+                  standingsVersion={standingsVersion}
                 />
               </>
             )}

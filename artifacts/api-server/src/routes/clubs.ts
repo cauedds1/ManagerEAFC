@@ -1,9 +1,54 @@
 import { Router } from "express";
 import { db, clubsTable } from "@workspace/db";
-import { sql, inArray } from "drizzle-orm";
+import { sql, inArray, eq } from "drizzle-orm";
+import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 
 const router = Router();
 
+const LOGO_CACHE_DELAY_MS = 50;
+
+/**
+ * Caches club logos and league logos to R2 in the background.
+ * League logos are processed FIRST (fewer items, visible in the main list before
+ * any league is expanded). Club logos follow.
+ * Only processes entries whose URLs still point to media.api-sports.io.
+ */
+async function cacheClubImagesInBackground(): Promise<void> {
+  if (!isR2Configured()) return;
+  try {
+    const clubs = await db.select().from(clubsTable);
+
+    // ── 1. League logos FIRST — one per unique leagueId (~40-50 items) ──────
+    const seenLeagues = new Set<number>();
+    for (const club of clubs) {
+      if (!club.leagueId || seenLeagues.has(club.leagueId)) continue;
+      seenLeagues.add(club.leagueId);
+      if (club.leagueLogo && !club.leagueLogo.includes("media.api-sports.io")) continue;
+      const rawUrl = `https://media.api-sports.io/football/leagues/${club.leagueId}.png`;
+      try {
+        const r2Url = await cacheExternalImage(rawUrl, `cached-images/leagues/${club.leagueId}.png`);
+        if (r2Url) {
+          await db.update(clubsTable)
+            .set({ leagueLogo: r2Url })
+            .where(eq(clubsTable.leagueId, club.leagueId));
+        }
+      } catch { /* ignore */ }
+      await new Promise((r) => setTimeout(r, LOGO_CACHE_DELAY_MS));
+    }
+
+    // ── 2. Club logos ──────────────────────────────────────────────────────
+    for (const club of clubs) {
+      if (!club.logoUrl || !club.logoUrl.includes("media.api-sports.io")) continue;
+      try {
+        const r2Url = await cacheExternalImage(club.logoUrl, `cached-images/clubs/${club.id}.png`);
+        if (r2Url) {
+          await db.update(clubsTable).set({ logoUrl: r2Url }).where(eq(clubsTable.id, club.id));
+        }
+      } catch { /* ignore individual failures */ }
+      await new Promise((r) => setTimeout(r, LOGO_CACHE_DELAY_MS));
+    }
+  } catch { /* non-fatal */ }
+}
 
 /** Retorna o season correto para ligas europeias (calendário Ago–Jun).
  *  Ex: abril/2026 → 2025; setembro/2026 → 2026 */
@@ -138,11 +183,19 @@ router.get("/clubs", async (_req, res) => {
 
     const cachedAt = Number(clubs[0].cachedAt);
 
+    // Trigger background R2 caching if any logos are still api-sports.io URLs
+    const needsCaching = clubs.some(
+      (c) => (c.logoUrl && c.logoUrl.includes("media.api-sports.io")) ||
+              (c.leagueId > 0 && (!c.leagueLogo || c.leagueLogo.includes("media.api-sports.io"))),
+    );
+    if (needsCaching) cacheClubImagesInBackground().catch(() => {});
+
     return res.json({
       clubs: clubs.map((c) => ({
         id: c.id,
         name: c.name,
         logo: c.logoUrl,
+        leagueLogo: c.leagueLogo ?? "",
         league: c.league,
         leagueId: c.leagueId,
         country: c.country ?? undefined,
@@ -264,6 +317,9 @@ router.post("/clubs/fetch", async (req, res) => {
       }
     });
 
+    // Background-cache all logos to R2 so future GET /clubs returns CDN URLs
+    cacheClubImagesInBackground().catch(() => {});
+
     return res.json({ ok: true, count: clubs.length });
   } catch (err) {
     console.error("POST /clubs/fetch error:", err);
@@ -365,6 +421,8 @@ router.post("/clubs/fetch-missing", async (req, res) => {
           },
         });
     }
+
+    cacheClubImagesInBackground().catch(() => {});
 
     return res.json({ ok: true, fetched: clubs.length, skipped: leagues.length - missing.length });
   } catch (err) {
