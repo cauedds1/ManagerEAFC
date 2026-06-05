@@ -32,6 +32,8 @@ export interface CompetitionsCardProps {
   lang?: Lang;
   /** Fires whenever the visible competition slide changes. */
   onCurrentStandingChange?: (comp: CompetitionStanding | null) => void;
+  /** Incremented by Dashboard whenever it writes standings externally (backfill, match engine). */
+  standingsVersion?: number;
 }
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
@@ -93,6 +95,7 @@ const CC_T = {
     addBtn: "+ Adicionar", title: "Competições",
     addTitle: "Adicionar competição", editTitle: "Editar competição atual",
     calcFromMatches: "Calculado das partidas da liga",
+    total: "Total", matches: "jogos", comps: "competições",
   },
   en: {
     league: "League", cup: "Cup", european: "European",
@@ -108,6 +111,7 @@ const CC_T = {
     addBtn: "+ Add", title: "Competitions",
     addTitle: "Add competition", editTitle: "Edit current competition",
     calcFromMatches: "Calculated from league matches",
+    total: "Total", matches: "matches", comps: "competitions",
   },
   de: {
     league: "Liga", cup: "Pokal", european: "Europäisch",
@@ -123,6 +127,7 @@ const CC_T = {
     addBtn: "+ Hinzufügen", title: "Wettbewerbe",
     addTitle: "Wettbewerb hinzufügen", editTitle: "Aktuellen Wettbewerb bearbeiten",
     calcFromMatches: "Berechnet aus den Liga-Spielen",
+    total: "Gesamt", matches: "Spiele", comps: "Wettbewerbe",
   },
   es: {
     league: "Liga", cup: "Copa", european: "Europea",
@@ -138,6 +143,7 @@ const CC_T = {
     addBtn: "+ Añadir", title: "Competiciones",
     addTitle: "Añadir competición", editTitle: "Editar competición actual",
     calcFromMatches: "Calculado de los partidos de liga",
+    total: "Total", matches: "partidos", comps: "competiciones",
   },
 };
 
@@ -177,6 +183,86 @@ function CompLogo({ name, size = 36 }: { name: string; size?: number }) {
       onError={() => setErr(true)}
       style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }}
     />
+  );
+}
+
+// ── Stacked logos for the Total slide ───────────────────────────────────────
+
+function StackedLogos({ standings }: { standings: CompetitionStanding[] }) {
+  const visible = standings.slice(0, 5);
+  return (
+    <div className="flex items-center" style={{ flexShrink: 0 }}>
+      {visible.map((s, i) => (
+        <div
+          key={s.id}
+          style={{
+            marginLeft: i === 0 ? 0 : -10,
+            zIndex: visible.length - i,
+            position: "relative",
+            borderRadius: 8,
+            background: "rgba(255,255,255,0.04)",
+            border: "1.5px solid rgba(255,255,255,0.08)",
+            width: 36,
+            height: 36,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <CompLogo name={s.name} size={26} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Slide: total across all competitions ─────────────────────────────────────
+
+interface TotalStats {
+  goalsFor: number;
+  goalsAgainst: number;
+  matchCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+function TotalContent({ stats, standings, lang }: { stats: TotalStats; standings: CompetitionStanding[]; lang: Lang }) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const diff = stats.goalsFor - stats.goalsAgainst;
+  return (
+    <div className="flex flex-col gap-1.5 mt-1">
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{stats.wins}V</span>
+        <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{stats.draws}E</span>
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{stats.losses}D</span>
+        <span className="text-white/15 text-xs">·</span>
+        <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.4)" }}>
+          {stats.matchCount} {t.matches}
+        </span>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <span className="text-xs tabular-nums">
+          <span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{stats.goalsFor}</span>
+          <span style={{ color: "rgba(255,255,255,0.25)" }}> GM</span>
+        </span>
+        <span className="text-xs tabular-nums">
+          <span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{stats.goalsAgainst}</span>
+          <span style={{ color: "rgba(255,255,255,0.25)" }}> GS</span>
+        </span>
+        <span className="text-white/15 text-xs">·</span>
+        <span
+          className="text-xs font-semibold tabular-nums"
+          style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}
+        >
+          {diff > 0 ? "+" : ""}{diff} SG
+        </span>
+      </div>
+      <p className="text-white/20 text-[10px]">
+        {standings.length} {t.comps}
+      </p>
+    </div>
   );
 }
 
@@ -601,6 +687,7 @@ export function CompetitionsCard({
   matches = [],
   lang = "pt",
   onCurrentStandingChange,
+  standingsVersion,
 }: CompetitionsCardProps) {
   const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
@@ -617,17 +704,30 @@ export function CompetitionsCard({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [mode, setMode] = useState<"view" | "edit" | "add">("view");
   const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
+
+  // Re-sync from storage whenever Dashboard updates standings externally
+  // (backfill on mount, match engine after each new match). Skip when editing.
+  useEffect(() => {
+    if (mode !== "view") return;
+    const fresh = getCompetitionStandings(seasonId);
+    if (fresh.length > 0) setStandings(fresh);
+  }, [standingsVersion, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  // Declared here so startTimer's useCallback dependency array can reference them
+  const showTotal = standings.length >= 2;
+  const totalSlides = standings.length + (showTotal ? 1 : 0);
 
   // ── Carousel auto-advance ─────────────────────────────────────────────
   const startTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
-    if (standings.length <= 1) return;
+    if (totalSlides <= 1) return;
     timerRef.current = setInterval(() => {
-      setCurrentIndex((i) => (i + 1) % standings.length);
+      setCurrentIndex((i) => (i + 1) % totalSlides);
     }, 6000);
-  }, [standings.length]);
+  }, [totalSlides]);
 
   useEffect(() => {
     if (mode !== "view") {
@@ -691,9 +791,27 @@ export function CompetitionsCard({
     return result;
   }, [matches, standings]);
 
+  // ── Total stats across ALL competitions ──────────────────────────────
+  const totalStats = useMemo<TotalStats>(() => {
+    let gf = autoGoals?.goalsFor ?? 0;
+    let ga = autoGoals?.goalsAgainst ?? 0;
+    for (const g of Object.values(allCompGoals)) {
+      gf += g.goalsFor;
+      ga += g.goalsAgainst;
+    }
+    let w = 0, d = 0, l = 0;
+    for (const m of matches) {
+      if (m.myScore > m.opponentScore) w++;
+      else if (m.myScore === m.opponentScore) d++;
+      else l++;
+    }
+    return { goalsFor: gf, goalsAgainst: ga, matchCount: matches.length, wins: w, draws: d, losses: l };
+  }, [autoGoals, allCompGoals, matches]);
+
   // ── Safe index ────────────────────────────────────────────────────────
-  const safeIdx = Math.min(currentIndex, Math.max(0, standings.length - 1));
-  const current = standings[safeIdx] ?? null;
+  const safeIdx = Math.min(currentIndex, Math.max(0, totalSlides - 1));
+  const isOnTotalSlide = showTotal && safeIdx === standings.length;
+  const current = isOnTotalSlide ? null : (standings[safeIdx] ?? null);
 
   // ── Notify parent of active competition (synchronous, before paint) ───
   useLayoutEffect(() => {
@@ -702,8 +820,8 @@ export function CompetitionsCard({
 
   // ── Navigation ────────────────────────────────────────────────────────
   const goTo = (idx: number) => { setCurrentIndex(idx); startTimer(); };
-  const prev = () => goTo((safeIdx - 1 + standings.length) % standings.length);
-  const next = () => goTo((safeIdx + 1) % standings.length);
+  const prev = () => goTo((safeIdx - 1 + totalSlides) % totalSlides);
+  const next = () => goTo((safeIdx + 1) % totalSlides);
 
   // ── Edit handlers ─────────────────────────────────────────────────────
   const openEdit = () => {
@@ -877,58 +995,81 @@ export function CompetitionsCard({
       </div>
 
       {/* Slide — key forces remount + CSS animation on change */}
-      {current && (
-        <div
-          key={`${safeIdx}-${current.id}`}
-          className="flex flex-col gap-2 flex-1"
-          style={{ animation: "compSlideIn 0.28s ease" }}
-        >
-          {/* Competition identity */}
-          <div className="flex items-center gap-2.5">
-            <CompLogo name={current.name} size={36} />
-            <div className="flex flex-col min-w-0">
-              <span className="text-white/85 text-sm font-bold leading-snug truncate">{current.name}</span>
-              <span
-                className="text-[10px] font-semibold mt-0.5 w-fit px-1.5 py-px rounded-md"
-                style={
-                  current.type === "domestic_league"
-                    ? { background: "rgba(var(--club-primary-rgb),0.12)", color: "var(--club-primary)" }
-                    : current.type === "european"
-                    ? { background: "rgba(52,211,153,0.10)", color: "#34d399" }
-                    : { background: "rgba(251,191,36,0.10)", color: "#fbbf24" }
-                }
-              >
-                {TYPE_LABELS[current.type]}
-              </span>
+      <div
+        key={isOnTotalSlide ? "total" : `${safeIdx}-${current?.id ?? ""}`}
+        className="flex flex-col gap-2 flex-1"
+        style={{ animation: "compSlideIn 0.28s ease" }}
+      >
+        {isOnTotalSlide ? (
+          /* ── Total slide ── */
+          <>
+            <div className="flex items-center gap-2.5">
+              <StackedLogos standings={standings} />
+              <div className="flex flex-col min-w-0">
+                <span className="text-white/85 text-sm font-bold leading-snug">{t.total}</span>
+                <span
+                  className="text-[10px] font-semibold mt-0.5 w-fit px-1.5 py-px rounded-md"
+                  style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.4)" }}
+                >
+                  {standings.length} {t.comps}
+                </span>
+              </div>
             </div>
-          </div>
-
-          {/* Content */}
-          {current.type === "domestic_league" ? (
-            <LeagueContent s={current} autoGoals={autoGoals} lang={lang} />
-          ) : (
-            <CupContent s={current} goals={allCompGoals[current.id] ?? null} lang={lang} />
-          )}
-        </div>
-      )}
+            <TotalContent stats={totalStats} standings={standings} lang={lang} />
+          </>
+        ) : current ? (
+          /* ── Individual competition slide ── */
+          <>
+            <div className="flex items-center gap-2.5">
+              <CompLogo name={current.name} size={36} />
+              <div className="flex flex-col min-w-0">
+                <span className="text-white/85 text-sm font-bold leading-snug truncate">{current.name}</span>
+                <span
+                  className="text-[10px] font-semibold mt-0.5 w-fit px-1.5 py-px rounded-md"
+                  style={
+                    current.type === "domestic_league"
+                      ? { background: "rgba(var(--club-primary-rgb),0.12)", color: "var(--club-primary)" }
+                      : current.type === "european"
+                      ? { background: "rgba(52,211,153,0.10)", color: "#34d399" }
+                      : { background: "rgba(251,191,36,0.10)", color: "#fbbf24" }
+                  }
+                >
+                  {TYPE_LABELS[current.type]}
+                </span>
+              </div>
+            </div>
+            {current.type === "domestic_league" ? (
+              <LeagueContent s={current} autoGoals={autoGoals} lang={lang} />
+            ) : (
+              <CupContent s={current} goals={allCompGoals[current.id] ?? null} lang={lang} />
+            )}
+          </>
+        ) : null}
+      </div>
 
       {/* Navigation — dots + arrows */}
-      {standings.length > 1 && (
+      {totalSlides > 1 && (
         <div className="flex items-center justify-between mt-auto pt-0.5">
-          {/* Dots */}
+          {/* Dots — individual competitions + total dot */}
           <div className="flex items-center gap-1.5">
-            {standings.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => goTo(i)}
-                className="rounded-full transition-all duration-300"
-                style={{
-                  width: i === safeIdx ? 18 : 6,
-                  height: 6,
-                  background: i === safeIdx ? "var(--club-primary)" : "rgba(255,255,255,0.15)",
-                }}
-              />
-            ))}
+            {Array.from({ length: totalSlides }).map((_, i) => {
+              const isTotal = showTotal && i === standings.length;
+              const isActive = i === safeIdx;
+              return (
+                <button
+                  key={i}
+                  onClick={() => goTo(i)}
+                  className="rounded-full transition-all duration-300"
+                  style={{
+                    width: isActive ? 18 : 6,
+                    height: 6,
+                    background: isActive
+                      ? isTotal ? "rgba(255,255,255,0.55)" : "var(--club-primary)"
+                      : "rgba(255,255,255,0.15)",
+                  }}
+                />
+              );
+            })}
           </div>
           {/* Arrow buttons */}
           <div className="flex items-center gap-0.5">
