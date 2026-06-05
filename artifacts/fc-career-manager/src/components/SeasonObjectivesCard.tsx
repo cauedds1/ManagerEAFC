@@ -130,25 +130,19 @@ export function SeasonObjectivesCard({ objectives, seasonLabel }: SeasonObjectiv
                 style={{ background: cfg.dot }}
               />
 
-              {/* Type badge */}
+              {/* Type badge — show the user's competition name when set,
+                  otherwise fall back to the generic type label (Liga/Copa/Meta) */}
               <span
-                className="text-xs font-semibold px-1.5 py-0.5 rounded-md flex-shrink-0"
+                className="text-xs font-semibold px-1.5 py-0.5 rounded-md flex-shrink-0 truncate max-w-[160px]"
                 style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.35)" }}
               >
-                {typeInfo.icon} {typeLabel}
+                {typeInfo.icon} {obj.competition?.trim() || typeLabel}
               </span>
 
               {/* Target */}
               <span className={`text-xs font-semibold flex-1 min-w-0 truncate ${cfg.colorClass}`}>
                 {obj.target}
               </span>
-
-              {/* Competition */}
-              {obj.competition && (
-                <span className="text-xs text-white/25 flex-shrink-0 truncate max-w-[80px] hidden sm:block">
-                  {obj.competition}
-                </span>
-              )}
 
               {/* Severity or achieved info */}
               {obj.status === "failed" && sevInfo && (
