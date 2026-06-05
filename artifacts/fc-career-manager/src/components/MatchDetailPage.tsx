@@ -7,6 +7,7 @@ import { useLang } from "@/hooks/useLang";
 import { getAllMatchesForCareer } from "@/lib/matchStorage";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { getClubColors } from "@/lib/clubColors";
 import { searchStaticClubs } from "@/lib/staticClubList";
@@ -16,6 +17,18 @@ import { RegistrarPartidaModal } from "./RegistrarPartidaModal";
 import { isRival } from "@/lib/rivalsStorage";
 import { getPosts } from "@/lib/noticiaStorage";
 import type { NewsPost } from "@/types/noticias";
+
+/**
+ * Photos are keyed by api-sports player id, so any positive id has a derivable
+ * CDN URL even when the stored/snapshot photo is empty. Used as a last resort so
+ * starters in old matches don't fall back to a bare jersey number just because
+ * the snapshot captured an empty photo (or the player was later sold). If the
+ * player genuinely has no CDN image, the <img onError> still falls back to the
+ * number/initials, so this is strictly an improvement.
+ */
+function derivePhotoFromId(id: number): string {
+  return id > 0 ? proxyImageUrl(`https://media.api-sports.io/football/players/${id}.png`) : "";
+}
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
@@ -1081,6 +1094,11 @@ export function MatchDetailPage({
     if (!match.playerSnapshot) return allPlayers;
     const snapshotMap = match.playerSnapshot;
     const knownIds = new Set(allPlayers.map((p) => p.id));
+    // Global cache lookup so sold players (no longer in the squad) can still
+    // recover a photo by id when the snapshot froze an empty one.
+    const globalById = new Map<number, SquadPlayer>(
+      getAllCachedPlayers().map((p) => [p.id, p]),
+    );
     const validPosOf = (pos: string): PositionPtBr =>
       (["GOL", "DEF", "MID", "ATA"] as const).includes(pos as PositionPtBr)
         ? (pos as PositionPtBr)
@@ -1093,7 +1111,7 @@ export function MatchDetailPage({
       return {
         ...p,
         name: snap.name || p.name,
-        photo: snap.photo || p.photo,
+        photo: snap.photo || p.photo || derivePhotoFromId(p.id),
         positionPtBr: pos,
         position: PT_BR_TO_POSITION[pos] ?? p.position,
         number: snap.number ?? p.number,
@@ -1108,7 +1126,7 @@ export function MatchDetailPage({
         extras.push({
           id,
           name: snap.name,
-          photo: snap.photo,
+          photo: snap.photo || globalById.get(id)?.photo || derivePhotoFromId(id),
           positionPtBr: pos,
           position: PT_BR_TO_POSITION[pos] ?? "Midfielder",
           number: snap.number,
