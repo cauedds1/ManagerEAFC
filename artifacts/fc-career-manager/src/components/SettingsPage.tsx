@@ -1468,40 +1468,26 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                 title={t.idiomaSectionTitle}
                 subtitle={t.idiomaSectionSubtitle}
               >
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setLang("pt")}
-                    className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
-                    style={{
-                      background: lang === "pt" ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
-                      color: lang === "pt" ? "#fff" : "rgba(255,255,255,0.45)",
-                      border: lang === "pt" ? "none" : "1px solid rgba(255,255,255,0.08)",
-                    }}
-                  >
-                    🇧🇷 PT
-                  </button>
-                  <button
-                    onClick={() => setLang("en")}
-                    className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
-                    style={{
-                      background: lang === "en" ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
-                      color: lang === "en" ? "#fff" : "rgba(255,255,255,0.45)",
-                      border: lang === "en" ? "none" : "1px solid rgba(255,255,255,0.08)",
-                    }}
-                  >
-                    🇺🇸 EN
-                  </button>
-                  <button
-                    onClick={() => setLang("de")}
-                    className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
-                    style={{
-                      background: lang === "de" ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
-                      color: lang === "de" ? "#fff" : "rgba(255,255,255,0.45)",
-                      border: lang === "de" ? "none" : "1px solid rgba(255,255,255,0.08)",
-                    }}
-                  >
-                    🇩🇪 DE
-                  </button>
+                <div className="flex gap-3 flex-wrap">
+                  {([
+                    { code: "pt" as const, flag: "🇧🇷", label: "PT" },
+                    { code: "en" as const, flag: "🇺🇸", label: "EN" },
+                    { code: "de" as const, flag: "🇩🇪", label: "DE" },
+                    { code: "es" as const, flag: "🇪🇸", label: "ES" },
+                  ]).map(({ code, flag, label }) => (
+                    <button
+                      key={code}
+                      onClick={() => setLang(code)}
+                      className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
+                      style={{
+                        background: lang === code ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
+                        color: lang === code ? "#fff" : "rgba(255,255,255,0.45)",
+                        border: lang === code ? "none" : "1px solid rgba(255,255,255,0.08)",
+                      }}
+                    >
+                      {flag} {label}
+                    </button>
+                  ))}
                 </div>
               </SectionCard>
 
