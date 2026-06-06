@@ -112,7 +112,7 @@ export function ClubeView({
   const [lang] = useLang();
   const t = CLUBE[lang];
 
-  const SUB_TABS: { id: ClubeSubTab; label: string; icon: string }[] = [
+  const SUB_TABS = useMemo<{ id: ClubeSubTab; label: string; icon: string }[]>(() => [
     { id: "elenco",       label: t.tabSquad,    icon: "👥" },
     { id: "base",         label: BASE_I18N[lang].tabBase, icon: "🌱" },
     { id: "estatisticas", label: t.tabStats,    icon: "📊" },
@@ -122,7 +122,7 @@ export function ClubeView({
     { id: "competicoes",  label: t.tabComps,    icon: "🏆" },
     { id: "trofeus",      label: t.tabTrophies, icon: "🥇" },
     { id: "recordes",     label: t.tabRecords,  icon: "🏅" },
-  ];
+  ], [t, lang]);
 
   const statsPlayers = historicalPlayers ?? allPlayers;
   const currentPlayerIds = useMemo(() => new Set(allPlayers.map((p) => p.id)), [allPlayers]);
@@ -159,7 +159,7 @@ export function ClubeView({
   const loadingPastRef = useRef(false);
 
   const hasMultipleSeasons = seasons.length > 1;
-  const allSeasonIds = seasons.map((s) => s.id);
+  const allSeasonIds = useMemo(() => seasons.map((s) => s.id), [seasons]);
 
   useEffect(() => {
     if (statsScope !== "todas" || pastSeasonsLoaded || loadingPastRef.current) return;
