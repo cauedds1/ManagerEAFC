@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, memo } from "react";
 import { SquadPlayer, PositionPtBr, FormationGroup, FORMATION_GROUP } from "@/lib/squadCache";
 import { FormationKey, getFormationPositions, DEFAULT_FORMATION, getFormationGroups } from "@/lib/formations";
 import { useLang } from "@/hooks/useLang";
@@ -95,7 +95,7 @@ export function pickBestElevenIds(players: { id: number; positionPtBr: PositionP
   return new Set(pickBestEleven(players));
 }
 
-function PlayerCircle({
+const PlayerCircle = memo(function PlayerCircle({
   x, y, player, onClick, highlighted, dimmed, injured, injuryTooltip, isCria, criaTooltip,
 }: {
   x: number;
@@ -218,7 +218,7 @@ function PlayerCircle({
       )}
     </g>
   );
-}
+});
 
 function PitchSkeleton() {
   return (
@@ -287,7 +287,7 @@ interface FootballPitchProps {
   criaTooltips?: Map<number, string>;
 }
 
-export function FootballPitch({
+export const FootballPitch = memo(function FootballPitch({
   players,
   starterIds: externalStarters,
   loading,
@@ -412,4 +412,4 @@ export function FootballPitch({
       )}
     </div>
   );
-}
+});

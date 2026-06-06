@@ -500,8 +500,10 @@ export function ElencoView({
 
   useEffect(() => {
     runBackfill(false);
+  // overrides and onOverridesUpdated intentionally excluded: they are outputs/callbacks
+  // of the backfill itself — including them causes an infinite re-trigger loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allPlayers, customPlayers, teamId, isDemo, isCustomClub, careerId, overrides, onOverridesUpdated, backfillSeasonYear]);
+  }, [allPlayers, customPlayers, teamId, isDemo, isCustomClub, careerId, backfillSeasonYear]);
 
   type ExitEntry = { player: SquadPlayer; reason: string; date: number };
   const exitsList = useMemo<ExitEntry[]>(() => {
