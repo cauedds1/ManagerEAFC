@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo, memo } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "@/hooks/useLang";
 import { CLUBE, BASE as BASE_I18N } from "@/lib/i18n";
@@ -160,7 +160,7 @@ function CriaLeaf({ label }: { label: string }) {
   );
 }
 
-function PlayerRow({
+const PlayerRow = memo(function PlayerRow({
   player,
   overrides,
   selected,
@@ -264,7 +264,7 @@ function PlayerRow({
       </div>
     </button>
   );
-}
+});
 
 type SquadTab = "pitch" | "list" | "exits";
 
@@ -715,17 +715,18 @@ export function ElencoView({
     () => applyOverridesToPlayers(mergedPlayers, overrides),
     [mergedPlayers, overrides],
   );
-  const defaultStarterIds = playersWithOverrides.length > 0
-    ? pickBestEleven(playersWithOverrides, formation)
-    : [];
-  const starterIds: number[] = customLineup ?? defaultStarterIds;
-  // 0 is used as a "reserved empty slot" placeholder — filter it out for the player lists
-  const starterSet = new Set(starterIds.filter((id) => id !== 0));
-  const starters = starterIds
-    .map((id) => (id !== 0 ? playersWithOverrides.find((p) => p.id === id) : null))
-    .filter((p): p is SquadPlayer => p != null);
-
-  const rawBench = playersWithOverrides.filter((p) => !starterSet.has(p.id));
+  const { starterIds, starterSet, starters, rawBench } = useMemo(() => {
+    const defaultStarterIds = playersWithOverrides.length > 0
+      ? pickBestEleven(playersWithOverrides, formation)
+      : [];
+    const starterIds: number[] = customLineup ?? defaultStarterIds;
+    const starterSet = new Set(starterIds.filter((id) => id !== 0));
+    const starters = starterIds
+      .map((id) => (id !== 0 ? playersWithOverrides.find((p) => p.id === id) : null))
+      .filter((p): p is SquadPlayer => p != null);
+    const rawBench = playersWithOverrides.filter((p) => !starterSet.has(p.id));
+    return { starterIds, starterSet, starters, rawBench };
+  }, [playersWithOverrides, formation, customLineup]);
   const bench: SquadPlayer[] = useMemo(() => {
     if (!benchOrderState) return rawBench;
     const benchMap = new Map(rawBench.map((p) => [p.id, p]));
@@ -1410,7 +1411,7 @@ export function ElencoView({
                     <p className="text-white/25 text-xs font-semibold tracking-widest uppercase mb-1">
                       {t.notRelatedLabel} ({Math.max(0, bench.length - 9)})
                     </p>
-                    {bench.slice(9).length === 0 ? (
+                    {bench.length <= 9 ? (
                       <p className="text-white/15 text-xs text-center py-4">—</p>
                     ) : (
                       bench.slice(9).map((player) => (
