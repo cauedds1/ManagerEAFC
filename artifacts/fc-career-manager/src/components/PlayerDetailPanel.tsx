@@ -118,6 +118,7 @@ export function PlayerDetailPanel({
 }: PlayerDetailPanelProps) {
   const [lang] = useLang();
   const t = PLAYER_DETAIL[lang];
+  const tp = PLAYER_PROFILE[lang];
   const [tab, setTab] = useState<Tab>("stats");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const effectiveSeasonId = seasonId ?? careerId;
@@ -403,9 +404,9 @@ export function PlayerDetailPanel({
                       <>
                         <div className="grid grid-cols-3">
                           {([
-                            { label: t.ovrBase,      value: override?.baseOvr,  type: "base" as const },
-                            { label: t.ovrAtual,     value: override?.overall,  type: "atual" as const },
-                            { label: t.ovrPotencial, value: override?.potential, type: "pot" as const },
+                            { label: tp.ovrBase,      value: override?.baseOvr,  type: "base" as const },
+                            { label: tp.ovrAtual,     value: override?.overall,  type: "atual" as const },
+                            { label: tp.ovrPotencial, value: override?.potential, type: "pot" as const },
                           ]).map(({ label, value, type }, i) => {
                             const delta = type === "atual" && override?.baseOvr != null && value != null
                               ? value - override.baseOvr
