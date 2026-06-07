@@ -1,7 +1,7 @@
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import { db, usersTable, careersTable, seasonsTable, bugReportsTable, notificationsTable, notificationTargetsTable, notificationReadsTable, referralsTable } from "@workspace/db";
-import { eq, sql, desc, count, sum, gte } from "drizzle-orm";
+import { eq, sql, desc, count, sum, gte, isNotNull } from "drizzle-orm";
 import { getUncachableStripeClient } from "../lib/stripeClient";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import type { Request, Response } from "express";
@@ -755,6 +755,7 @@ router.get("/admin-panel/live-users", async (req: Request, res: Response) => {
           plan: usersTable.plan,
         })
         .from(usersTable)
+        .where(isNotNull(usersTable.lastLoginAt))
         .orderBy(desc(usersTable.lastLoginAt))
         .limit(20),
     ]);

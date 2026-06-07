@@ -414,11 +414,11 @@ function OverviewTab() {
                   <div className="flex flex-col min-w-0">
                     <span className="text-white/85 text-xs font-semibold truncate">{u.email}</span>
                     <span className="text-white/40 text-[10px] truncate">{u.name}</span>
+                    {u.lastLoginAt && (
+                      <span className="text-white/30 text-[10px]">{formatRelativeTime(u.lastLoginAt)}</span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <PlanBadge plan={u.plan} />
-                    <span className="text-white/30 text-[10px]">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : "—"}</span>
-                  </div>
+                  <PlanBadge plan={u.plan} />
                 </div>
               ))}
             </div>
