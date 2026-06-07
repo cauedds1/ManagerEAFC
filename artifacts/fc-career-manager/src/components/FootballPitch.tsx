@@ -145,10 +145,11 @@ const PlayerCircle = memo(function PlayerCircle({
       {highlighted && (
         <>
           <circle cx={x} cy={y} r={radius + 8} fill="none" stroke={colors.stroke} strokeWidth={2} strokeDasharray="4 3" opacity={0.85} />
-          <circle cx={x} cy={y} r={radius + 6} fill="none" stroke={colors.stroke} strokeWidth={1.5}>
-            <animate attributeName="r" values={`${radius + 5};${radius + 18};${radius + 5}`} dur="1.4s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0.55;0;0.55" dur="1.4s" repeatCount="indefinite" />
-          </circle>
+          <circle
+            cx={x} cy={y} r={radius + 6}
+            fill="none" stroke={colors.stroke} strokeWidth={1.5}
+            style={{ animation: "svgPulseRipple 1.4s ease-out infinite", transformBox: "fill-box", transformOrigin: "center" }}
+          />
         </>
       )}
 
@@ -247,10 +248,11 @@ function EmptySlotCircle({
     <g onClick={onClick} style={{ cursor: onClick ? "pointer" : "default" }}>
       <circle cx={x} cy={y} r={radius + 6} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1} strokeDasharray="4 3" />
       {pending && (
-        <circle cx={x} cy={y} r={radius + 9} fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth={1.5} strokeDasharray="4 3">
-          <animate attributeName="r" values={`${radius + 7};${radius + 14};${radius + 7}`} dur="1.2s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.6;0;0.6" dur="1.2s" repeatCount="indefinite" />
-        </circle>
+        <circle
+          cx={x} cy={y} r={radius + 9}
+          fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth={1.5} strokeDasharray="4 3"
+          style={{ animation: "svgPulseRipplePending 1.2s ease-out infinite", transformBox: "fill-box", transformOrigin: "center" }}
+        />
       )}
       <circle
         cx={x} cy={y} r={radius}
