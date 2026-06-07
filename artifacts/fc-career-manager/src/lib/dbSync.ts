@@ -5,6 +5,7 @@ import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodS
 import { hydrateSeasonObjectivesCache } from "@/lib/seasonObjectivesStorage";
 import { sessionSet, sessionGet } from "@/lib/sessionStore";
 import { hydrateMissionsFromDb, getMissionsLocalState } from "@/lib/missionStorage";
+import { hydrateCustomFormations } from "@/lib/customFormations";
 
 function matchesKey(sid: string) { return `fc-career-manager-matches-${sid}`; }
 function statsKey(sid: string) { return `fc-career-manager-stats-${sid}`; }
@@ -180,6 +181,9 @@ export async function syncCareerFromDb(careerId: string): Promise<void> {
   }
   if (data.formation !== undefined && data.formation !== null) {
     sessionSet(formationKey(careerId), data.formation);
+  }
+  if (data.customFormations !== undefined && data.customFormations !== null) {
+    hydrateCustomFormations(careerId, data.customFormations);
   }
   if (data.diretoria_members !== undefined) sessionSet(membersKey(careerId), data.diretoria_members);
   if (data.diretoria_meetings !== undefined) sessionSet(meetingsKey(careerId), data.diretoria_meetings);

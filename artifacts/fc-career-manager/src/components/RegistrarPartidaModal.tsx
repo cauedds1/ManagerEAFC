@@ -37,6 +37,8 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { type FormationKey, DEFAULT_FORMATION, FORMATION_GROUPS, isFormationKey, getFormationGroups } from "@/lib/formations";
+import { syncCustomFormations, customFormationKey, type CustomFormation } from "@/lib/customFormations";
+import { CustomFormationEditor } from "@/components/CustomFormationEditor";
 
 function sectorForSlotIndex(slotIndex: number, formationKey: FormationKey): "GOL" | "DEF" | "MID" | "ATA" {
   if (slotIndex === 0) return "GOL";
@@ -1564,12 +1566,18 @@ export function RegistrarPartidaModal({
   // Default to "campinho" (tactic board) so users land directly on the visual
   // lineup screen with the saved XI auto-filled (issue #2).
   const [lineupMode, setLineupMode] = useState<"lista" | "campinho">("campinho");
+  const [customFormations, setCustomFormations] = useState<CustomFormation[]>(
+    () => syncCustomFormations(careerId)
+  );
+  const [showFormationEditor, setShowFormationEditor] = useState(false);
   const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
+    syncCustomFormations(careerId);
     if (editFormation) return editFormation;
     const saved = loadSavedDraft(careerId, seasonId);
     const savedFormation = saved?.formation;
     if (savedFormation && isFormationKey(savedFormation)) return savedFormation;
-    return getFormation(careerId) ?? DEFAULT_FORMATION;
+    const clubFormation = getFormation(careerId);
+    return clubFormation && isFormationKey(clubFormation) ? clubFormation : DEFAULT_FORMATION;
   });
   const [pitchSlots, setPitchSlots] = useState<(number | null)[]>(() => {
     if (editFormation && editMatch && editMatch.starterIds.length > 0) {
@@ -2062,6 +2070,12 @@ export function RegistrarPartidaModal({
     setPitchSlots(newSlots);
     setDraft((prev) => ({ ...prev, starterIds: ordered }));
   }, [pitchSlots, allPlayers]);
+
+  const handleFormationSaved = useCallback((key: FormationKey) => {
+    setCustomFormations(syncCustomFormations(careerId));
+    setShowFormationEditor(false);
+    handlePitchFormationChange(key);
+  }, [careerId, handlePitchFormationChange]);
 
   const handlePitchAssign = useCallback((slotIndex: number, player: SquadPlayer) => {
     const evictedId = pitchSlots[slotIndex];
@@ -3005,8 +3019,27 @@ export function RegistrarPartidaModal({
                         ))}
                       </optgroup>
                     ))}
+                    {customFormations.length > 0 && (
+                      <optgroup label="Personalizada" style={{ background: "#0c0c14" }}>
+                        {customFormations.map((cf) => (
+                          <option key={cf.id} value={customFormationKey(cf.id)} style={{ background: "#0c0c14" }}>{cf.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </div>
+
+                {showFormationEditor && (
+                  <CustomFormationEditor
+                    careerId={careerId}
+                    baseFormation={pitchFormation}
+                    players={playersWithOverrides}
+                    starterIds={pitchSlots.map((id) => id ?? 0)}
+                    editing={customFormations.find((cf) => customFormationKey(cf.id) === pitchFormation) ?? null}
+                    onClose={() => setShowFormationEditor(false)}
+                    onSaved={handleFormationSaved}
+                  />
+                )}
 
                 {/* Pitch + bench side by side */}
                 <div className="flex gap-2" style={{ height: "min(43vh, 290px)" }}>
@@ -3035,6 +3068,24 @@ export function RegistrarPartidaModal({
                       pendingSlotIndex={pitchPendingSlot}
                       className="h-full w-auto"
                     />
+
+                    {/* Small pencil — top-left, opens the free-drag formation editor */}
+                    <button
+                      type="button"
+                      onClick={() => setShowFormationEditor(true)}
+                      className="absolute top-1.5 left-1.5 flex items-center justify-center w-6 h-6 rounded-md transition-all z-10"
+                      style={{
+                        background: "rgba(0,0,0,0.55)",
+                        border: "1px solid rgba(255,255,255,0.15)",
+                        color: "rgba(255,255,255,0.7)",
+                        backdropFilter: "blur(6px)",
+                      }}
+                      title="Editar formação"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
 
                     {/* Floating swap button — anchored to pitch top-right */}
                     {pitchSelectedId !== null && !swapChoicePending && (

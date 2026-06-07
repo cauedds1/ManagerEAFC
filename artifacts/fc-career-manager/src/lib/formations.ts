@@ -1,4 +1,4 @@
-export type FormationKey =
+export type BuiltinFormationKey =
   | "4-3-3" | "4-3-3-cont" | "4-3-3-of" | "4-3-3-f9" | "4-3-3-def"
   | "4-4-2" | "4-4-2-seg"
   | "4-2-3-1" | "4-2-3-1-fech"
@@ -20,6 +20,50 @@ export type FormationKey =
   | "5-3-2"
   | "5-4-1" | "5-4-1-los";
 
+// Custom (user-authored) formations use a `custom:<id>` key and are resolved
+// at runtime from the registry below. The broad FormationKey type therefore
+// covers both the built-in union and any custom key.
+export type CustomFormationKey = `custom:${string}`;
+export type FormationKey = BuiltinFormationKey | CustomFormationKey;
+
+export interface FormationGroups {
+  def: number;
+  mid: number;
+  ata: number;
+}
+
+interface RegisteredCustomFormation {
+  positions: [number, number][];
+  label: string;
+  groups: FormationGroups;
+}
+
+// In-memory registry populated from per-career storage (see customFormations.ts).
+// Kept here so the pure getFormation* helpers can resolve custom keys without a
+// circular runtime import.
+const CUSTOM_REGISTRY = new Map<string, RegisteredCustomFormation>();
+
+export function registerCustomFormation(
+  key: string,
+  positions: [number, number][],
+  label: string,
+  groups: FormationGroups,
+): void {
+  CUSTOM_REGISTRY.set(key, { positions, label, groups });
+}
+
+export function unregisterCustomFormation(key: string): void {
+  CUSTOM_REGISTRY.delete(key);
+}
+
+export function clearCustomFormationRegistry(): void {
+  CUSTOM_REGISTRY.clear();
+}
+
+export function isCustomFormationKey(key: string): key is CustomFormationKey {
+  return key.startsWith("custom:");
+}
+
 export interface FormationDef {
   key: FormationKey;
   label: string;
@@ -40,7 +84,7 @@ function row(y: number, ...xs: number[]): [number, number][] {
   return xs.map((x) => [x, y] as [number, number]);
 }
 
-const FORMATION_POSITIONS: Record<FormationKey, [number, number][]> = {
+const FORMATION_POSITIONS: Record<BuiltinFormationKey, [number, number][]> = {
   "4-3-3":       pos(GK, P4_DEF, row(218, 70, 160, 250),              row(100, 65, 160, 255)),
   "4-3-3-cont":  pos(GK, P4_DEF, row(218, 70, 160, 250),              row(100, 65, 160, 255)),
   "4-3-3-of":    pos(GK, P4_DEF, row(218, 70, 160, 250),              row(100, 65, 160, 255)),
@@ -89,7 +133,7 @@ export interface FormationGroup {
   formations: FormationDef[];
 }
 
-const LABELS: Record<FormationKey, string> = {
+const LABELS: Record<BuiltinFormationKey, string> = {
   "4-3-3": "4-3-3 Padrão",
   "4-3-3-cont": "4-3-3 Contenção",
   "4-3-3-of": "4-3-3 Ofensivo",
@@ -133,38 +177,49 @@ export const FORMATION_GROUPS: FormationGroup[] = [
        "4-1-2-1-2","4-1-2-1-2-fech",
        "4-4-1-1","4-4-1-1-ma",
        "4-5-1","4-5-1-at",
-       "4-2-2-2","4-2-4","4-1-4-1","4-1-3-2"] as FormationKey[]
+       "4-2-2-2","4-2-4","4-1-4-1","4-1-3-2"] as BuiltinFormationKey[]
     ).map((k) => ({ key: k, label: LABELS[k], positions: FORMATION_POSITIONS[k] })),
   },
   {
     label: "3 Defensores",
     formations: (
-      ["3-4-1-2","3-4-2-1","3-4-3","3-4-3-los","3-1-4-2","3-5-2","3-5-1-1"] as FormationKey[]
+      ["3-4-1-2","3-4-2-1","3-4-3","3-4-3-los","3-1-4-2","3-5-2","3-5-1-1"] as BuiltinFormationKey[]
     ).map((k) => ({ key: k, label: LABELS[k], positions: FORMATION_POSITIONS[k] })),
   },
   {
     label: "5 Defensores",
     formations: (
-      ["5-2-1-2","5-2-2-1","5-3-2","5-4-1","5-4-1-los"] as FormationKey[]
+      ["5-2-1-2","5-2-2-1","5-3-2","5-4-1","5-4-1-los"] as BuiltinFormationKey[]
     ).map((k) => ({ key: k, label: LABELS[k], positions: FORMATION_POSITIONS[k] })),
   },
 ];
 
 export function getFormationPositions(key: FormationKey): [number, number][] {
+  if (isCustomFormationKey(key)) {
+    const cf = CUSTOM_REGISTRY.get(key);
+    return cf ? cf.positions : FORMATION_POSITIONS[DEFAULT_FORMATION];
+  }
   return FORMATION_POSITIONS[key];
 }
 
 export function getFormationLabel(key: FormationKey): string {
+  if (isCustomFormationKey(key)) {
+    return CUSTOM_REGISTRY.get(key)?.label ?? "Personalizada";
+  }
   return LABELS[key];
 }
 
-export const DEFAULT_FORMATION: FormationKey = "4-3-3";
+export const DEFAULT_FORMATION: BuiltinFormationKey = "4-3-3";
 
 export function isFormationKey(value: string): value is FormationKey {
+  if (isCustomFormationKey(value)) return CUSTOM_REGISTRY.has(value);
   return value in FORMATION_POSITIONS;
 }
 
-export function getFormationGroups(key: FormationKey): { def: number; mid: number; ata: number } {
+export function getFormationGroups(key: FormationKey): FormationGroups {
+  if (isCustomFormationKey(key)) {
+    return CUSTOM_REGISTRY.get(key)?.groups ?? { def: 4, mid: 3, ata: 3 };
+  }
   const nums = key.match(/\d+/g)?.map(Number) ?? [];
   if (nums.length < 2) return { def: 4, mid: 3, ata: 3 };
   const def = nums[0];

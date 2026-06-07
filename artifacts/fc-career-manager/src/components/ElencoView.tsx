@@ -44,7 +44,15 @@ import {
   FORMATION_GROUPS,
   getFormationLabel,
   DEFAULT_FORMATION,
+  isFormationKey,
 } from "@/lib/formations";
+import {
+  syncCustomFormations,
+  deleteCustomFormation,
+  customFormationKey,
+  type CustomFormation,
+} from "@/lib/customFormations";
+import { CustomFormationEditor } from "./CustomFormationEditor";
 
 const ALL_POSITIONS: PositionPtBr[] = ["GOL", "DEF", "MID", "ATA"];
 
@@ -682,10 +690,17 @@ export function ElencoView({
     () => getBenchOrder(careerId)
   );
 
-  const [formation, setFormationState] = useState<FormationKey>(
-    () => getFormation(careerId) ?? DEFAULT_FORMATION
+  const [customFormations, setCustomFormations] = useState<CustomFormation[]>(
+    () => syncCustomFormations(careerId)
   );
+  const [formation, setFormationState] = useState<FormationKey>(() => {
+    syncCustomFormations(careerId);
+    const saved = getFormation(careerId);
+    return saved && isFormationKey(saved) ? saved : DEFAULT_FORMATION;
+  });
   const [showFormationPicker, setShowFormationPicker] = useState(false);
+  const [showFormationEditor, setShowFormationEditor] = useState(false);
+  const [editingFormation, setEditingFormation] = useState<CustomFormation | null>(null);
   const formationPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -704,6 +719,30 @@ export function ElencoView({
     setFormation(careerId, key);
     setShowFormationPicker(false);
   }, [careerId]);
+
+  const handleOpenEditor = useCallback((cf?: CustomFormation) => {
+    setEditingFormation(cf ?? null);
+    setShowFormationEditor(true);
+    setShowFormationPicker(false);
+  }, []);
+
+  const handleFormationSaved = useCallback((key: FormationKey) => {
+    setCustomFormations(syncCustomFormations(careerId));
+    setFormationState(key);
+    setFormation(careerId, key);
+    setShowFormationEditor(false);
+    setEditingFormation(null);
+  }, [careerId]);
+
+  const handleDeleteCustomFormation = useCallback((id: string) => {
+    deleteCustomFormation(careerId, id);
+    const remaining = syncCustomFormations(careerId);
+    setCustomFormations(remaining);
+    if (formation === customFormationKey(id)) {
+      setFormationState(DEFAULT_FORMATION);
+      setFormation(careerId, DEFAULT_FORMATION);
+    }
+  }, [careerId, formation]);
 
   const refreshOverrides = useCallback(() => {
     setOverrides(getAllPlayerOverrides(careerId));
@@ -1304,76 +1343,166 @@ export function ElencoView({
             )}
           </div>
 
-          {/* Formation selector */}
-          <div ref={formationPickerRef} className="relative mb-3">
-            <button
-              onClick={() => setShowFormationPicker((v) => !v)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 w-full lg:w-auto lg:min-w-[160px]"
-              style={{
-                background: showFormationPicker ? "rgba(var(--club-primary-rgb),0.18)" : "rgba(255,255,255,0.05)",
-                color: showFormationPicker ? "var(--club-primary)" : "rgba(255,255,255,0.5)",
-                border: `1px solid ${showFormationPicker ? "rgba(var(--club-primary-rgb),0.3)" : "rgba(255,255,255,0.07)"}`,
-              }}
-            >
-              <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
-              </svg>
-              <span className="flex-1 text-left">{getFormationLabel(formation)}</span>
-              <svg
-                className={`w-3 h-3 flex-shrink-0 transition-transform duration-200 ${showFormationPicker ? "rotate-180" : ""}`}
-                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+          {/* Formation selector + custom formation editor pencil */}
+          <div className="flex items-center gap-2 mb-3">
+            <div ref={formationPickerRef} className="relative flex-1 lg:flex-none">
+              <button
+                onClick={() => setShowFormationPicker((v) => !v)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 w-full lg:w-auto lg:min-w-[160px]"
+                style={{
+                  background: showFormationPicker ? "rgba(var(--club-primary-rgb),0.18)" : "rgba(255,255,255,0.05)",
+                  color: showFormationPicker ? "var(--club-primary)" : "rgba(255,255,255,0.5)",
+                  border: `1px solid ${showFormationPicker ? "rgba(var(--club-primary-rgb),0.3)" : "rgba(255,255,255,0.07)"}`,
+                }}
               >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+                </svg>
+                <span className="flex-1 text-left">{getFormationLabel(formation)}</span>
+                <svg
+                  className={`w-3 h-3 flex-shrink-0 transition-transform duration-200 ${showFormationPicker ? "rotate-180" : ""}`}
+                  fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
 
-            {showFormationPicker && (
-              <div
-                className="absolute left-0 mt-1 rounded-xl overflow-hidden shadow-2xl z-20 w-full lg:w-[220px]"
-                style={{ background: "#141024", border: "1px solid rgba(255,255,255,0.1)" }}
-              >
-                <div className="max-h-72 overflow-y-auto overflow-x-hidden">
-                  {FORMATION_GROUPS.map((group) => (
-                    <div key={group.label}>
+              {showFormationPicker && (
+                <div
+                  className="absolute left-0 mt-1 rounded-xl overflow-hidden shadow-2xl z-20 w-full lg:w-[220px]"
+                  style={{ background: "#141024", border: "1px solid rgba(255,255,255,0.1)" }}
+                >
+                  <div className="max-h-72 overflow-y-auto overflow-x-hidden">
+                    {FORMATION_GROUPS.map((group) => (
+                      <div key={group.label}>
+                        <div
+                          className="px-3 py-1.5 text-[10px] font-bold tracking-widest uppercase"
+                          style={{ color: "rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.03)" }}
+                        >
+                          {group.label}
+                        </div>
+                        {group.formations.map((f) => {
+                          const isActive = f.key === formation;
+                          return (
+                            <button
+                              key={f.key}
+                              onClick={() => handleFormationChange(f.key)}
+                              className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors duration-150"
+                              style={{
+                                background: isActive ? "rgba(var(--club-primary-rgb),0.12)" : "transparent",
+                                color: isActive ? "var(--club-primary)" : "rgba(255,255,255,0.6)",
+                              }}
+                              onMouseEnter={(e) => {
+                                if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.04)";
+                              }}
+                              onMouseLeave={(e) => {
+                                if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = "transparent";
+                              }}
+                            >
+                              <span className="font-medium">{f.label}</span>
+                              {isActive && (
+                                <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+
+                    {/* Personalizada (custom formations) */}
+                    <div>
                       <div
                         className="px-3 py-1.5 text-[10px] font-bold tracking-widest uppercase"
                         style={{ color: "rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.03)" }}
                       >
-                        {group.label}
+                        {t.customFormations}
                       </div>
-                      {group.formations.map((f) => {
-                        const isActive = f.key === formation;
+                      {customFormations.map((cf) => {
+                        const key = customFormationKey(cf.id);
+                        const isActive = key === formation;
                         return (
-                          <button
-                            key={f.key}
-                            onClick={() => handleFormationChange(f.key)}
-                            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors duration-150"
+                          <div
+                            key={cf.id}
+                            className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors duration-150 group"
                             style={{
                               background: isActive ? "rgba(var(--club-primary-rgb),0.12)" : "transparent",
                               color: isActive ? "var(--club-primary)" : "rgba(255,255,255,0.6)",
                             }}
-                            onMouseEnter={(e) => {
-                              if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.04)";
-                            }}
-                            onMouseLeave={(e) => {
-                              if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = "transparent";
-                            }}
                           >
-                            <span className="font-medium">{f.label}</span>
-                            {isActive && (
-                              <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </button>
+                            <button onClick={() => handleFormationChange(key)} className="flex-1 text-left font-medium truncate">
+                              {cf.name}
+                            </button>
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              <button
+                                onClick={() => handleOpenEditor(cf)}
+                                className="text-white/30 hover:text-white/70 transition-colors"
+                                title={t.editFormation}
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                              </button>
+                              <button
+                                onClick={() => handleDeleteCustomFormation(cf.id)}
+                                className="text-white/30 hover:text-red-400 transition-colors"
+                                title={t.deleteFormation}
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            </div>
+                          </div>
                         );
                       })}
+                      <button
+                        onClick={() => handleOpenEditor()}
+                        className="w-full flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors duration-150"
+                        style={{ color: "var(--club-primary)" }}
+                        onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "rgba(255,255,255,0.04)"; }}
+                        onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
+                      >
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        {t.newFormation}
+                      </button>
                     </div>
-                  ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
+
+            {/* Pencil — opens the free-drag formation editor */}
+            <button
+              onClick={() => handleOpenEditor()}
+              className="flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0 transition-all duration-200"
+              style={{
+                background: "rgba(255,255,255,0.05)",
+                color: "rgba(255,255,255,0.5)",
+                border: "1px solid rgba(255,255,255,0.07)",
+              }}
+              title={t.editFormation}
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
           </div>
+
+          {showFormationEditor && (
+            <CustomFormationEditor
+              careerId={careerId}
+              baseFormation={formation}
+              players={playersWithOverrides}
+              starterIds={starterIds}
+              editing={editingFormation}
+              onClose={() => { setShowFormationEditor(false); setEditingFormation(null); }}
+              onSaved={handleFormationSaved}
+            />
+          )}
 
           {/* Main layout: pitch + bench side by side on desktop */}
           <div className="flex flex-col lg:flex-row gap-6 items-start overflow-x-auto">
