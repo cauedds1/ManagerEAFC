@@ -206,7 +206,7 @@ const PlayerRow = memo(function PlayerRow({
     <button
       onClick={() => onClick(player)}
       title={tooltip}
-      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all duration-200 text-left${selected ? " pulse-swap" : ""}`}
+      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left${selected ? " pulse-swap" : ""}`}
       style={{
         background: selected
           ? "rgba(var(--club-primary-rgb),0.14)"
