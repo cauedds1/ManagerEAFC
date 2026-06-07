@@ -104,6 +104,37 @@ const PLAN_META: Array<{ tier: Plan; color: string; rgb: string }> = [
   { tier: "ultra", color: "#f59e0b",                rgb: "245,158,11" },
 ];
 
+const CANCEL_REASONS: Record<Lang, Array<{ value: string; label: string }>> = {
+  pt: [
+    { value: "too_expensive",   label: "Muito caro" },
+    { value: "not_using",       label: "Não uso o suficiente" },
+    { value: "prefer_other",    label: "Prefiro outro aplicativo" },
+    { value: "technical",       label: "Problemas técnicos ou bugs" },
+    { value: "other",           label: "Outro motivo" },
+  ],
+  en: [
+    { value: "too_expensive",   label: "Too expensive" },
+    { value: "not_using",       label: "Don't use it enough" },
+    { value: "prefer_other",    label: "Prefer another app" },
+    { value: "technical",       label: "Technical issues or bugs" },
+    { value: "other",           label: "Other reason" },
+  ],
+  de: [
+    { value: "too_expensive",   label: "Zu teuer" },
+    { value: "not_using",       label: "Nutze es zu wenig" },
+    { value: "prefer_other",    label: "Bevorzuge eine andere App" },
+    { value: "technical",       label: "Technische Probleme" },
+    { value: "other",           label: "Anderer Grund" },
+  ],
+  es: [
+    { value: "too_expensive",   label: "Muy caro" },
+    { value: "not_using",       label: "No lo uso suficiente" },
+    { value: "prefer_other",    label: "Prefiero otra aplicación" },
+    { value: "technical",       label: "Problemas técnicos" },
+    { value: "other",           label: "Otro motivo" },
+  ],
+};
+
 export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [lang] = useLang();
   const { currency: regionCurrency } = useRegionCurrency(lang);
@@ -113,6 +144,10 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [portalLoading, setPortalLoading] = useState(false);
   const [error, setError] = useState("");
   const [lemonEnabled, setLemonEnabled] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelDetails, setCancelDetails] = useState("");
+  const [cancelFeedbackLoading, setCancelFeedbackLoading] = useState(false);
 
   const features = PLAN_FEATURES[lang];
 
@@ -213,6 +248,24 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
     } finally {
       setPortalLoading(false);
     }
+  };
+
+  const handleSubmitCancelFeedback = async () => {
+    if (!cancelReason) return;
+    setCancelFeedbackLoading(true);
+    try {
+      const token = getEffectiveToken();
+      await fetch(`${API_BASE}/auth/cancel-feedback`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ reason: cancelReason, details: cancelDetails.trim() || undefined }),
+      });
+    } catch { /* proceed regardless */ }
+    setShowCancelDialog(false);
+    await handleOpenPortal();
   };
 
   const tierOrder: Plan[] = ["free", "pro", "ultra"];
@@ -427,7 +480,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
             <div className="flex flex-col gap-2 pt-1">
               <div className="h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
               <button
-                onClick={handleOpenPortal}
+                onClick={() => setShowCancelDialog(true)}
                 disabled={portalLoading}
                 className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-80 active:scale-[0.98] disabled:opacity-50"
                 style={{
@@ -462,6 +515,87 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
           )}
         </div>
       </div>
+
+      {/* Cancellation feedback dialog */}
+      {showCancelDialog && (
+        <div
+          className="absolute inset-0 z-10 flex items-center justify-center p-4 rounded-3xl"
+          style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)" }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl p-6 flex flex-col gap-5"
+            style={{ background: "rgba(14,14,26,0.98)", border: "1px solid rgba(255,255,255,0.1)" }}
+          >
+            <div>
+              <p className="text-white font-bold text-base mb-1">
+                {lang === "pt" ? "Antes de sair..." : lang === "de" ? "Bevor du gehst..." : lang === "es" ? "Antes de irte..." : "Before you go..."}
+              </p>
+              <p className="text-white/40 text-xs">
+                {lang === "pt" ? "Nos conte por que você está cancelando. Sua resposta é obrigatória." : lang === "de" ? "Sag uns warum du kündigst. Deine Antwort ist erforderlich." : lang === "es" ? "Cuéntanos por qué cancelas. Tu respuesta es obligatoria." : "Tell us why you're cancelling. Your answer is required."}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {CANCEL_REASONS[lang].map((opt) => (
+                <button
+                  key={opt.value}
+                  onClick={() => setCancelReason(opt.value)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm font-medium transition-all"
+                  style={{
+                    background: cancelReason === opt.value ? "rgba(239,68,68,0.12)" : "rgba(255,255,255,0.04)",
+                    border: `1px solid ${cancelReason === opt.value ? "rgba(239,68,68,0.35)" : "rgba(255,255,255,0.07)"}`,
+                    color: cancelReason === opt.value ? "#fca5a5" : "rgba(255,255,255,0.65)",
+                  }}
+                >
+                  <span
+                    className="w-4 h-4 rounded-full flex-shrink-0 flex items-center justify-center border-2 transition-all"
+                    style={{
+                      borderColor: cancelReason === opt.value ? "#f87171" : "rgba(255,255,255,0.2)",
+                      background: cancelReason === opt.value ? "#f87171" : "transparent",
+                    }}
+                  >
+                    {cancelReason === opt.value && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                    )}
+                  </span>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {cancelReason === "other" && (
+              <textarea
+                value={cancelDetails}
+                onChange={(e) => setCancelDetails(e.target.value)}
+                placeholder={lang === "pt" ? "Descreva o motivo..." : lang === "de" ? "Bitte beschreibe den Grund..." : lang === "es" ? "Describe el motivo..." : "Describe the reason..."}
+                rows={3}
+                className="w-full px-3 py-2.5 rounded-xl text-white/80 text-sm resize-none focus:outline-none placeholder:text-white/25"
+                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+              />
+            )}
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => { setShowCancelDialog(false); setCancelReason(""); setCancelDetails(""); }}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
+                style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
+              >
+                {lang === "pt" ? "Voltar" : lang === "de" ? "Zurück" : lang === "es" ? "Volver" : "Back"}
+              </button>
+              <button
+                onClick={handleSubmitCancelFeedback}
+                disabled={!cancelReason || cancelFeedbackLoading}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171" }}
+              >
+                {cancelFeedbackLoading
+                  ? (lang === "pt" ? "Aguarde..." : "Please wait...")
+                  : (lang === "pt" ? "Continuar cancelamento" : lang === "de" ? "Weiter zur Kündigung" : lang === "es" ? "Continuar cancelación" : "Continue cancellation")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body,
   );

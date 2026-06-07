@@ -34,7 +34,7 @@ async function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports" | "sofifa";
+type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports" | "sofifa" | "financeiro";
 
 interface CommunityReport {
   id: number;
@@ -366,6 +366,64 @@ function OverviewTab() {
         <StatCard label="Total Partidas" value={analytics.totalMatches} color="#60a5fa" />
         <StatCard label="Gerações de IA" value={stats.aiUsage.allTime} color="#fb923c" sub="acumulado" />
         <StatCard label="Bugs em Aberto" value={stats.bugReports.open} color={stats.bugReports.open > 0 ? "#f87171" : "white"} sub={`${stats.bugReports.total} total`} />
+      </div>
+
+      {/* Live users section */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Online agora */}
+        <div className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "#4ade80" }} />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5" style={{ background: "#4ade80" }} />
+            </span>
+            <h3 className="text-white font-semibold text-sm">Online agora</h3>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: "rgba(74,222,128,0.15)", color: "#4ade80" }}>
+              {liveData?.onlineNow.length ?? 0}
+            </span>
+          </div>
+          {liveData?.onlineNow.length === 0 || !liveData ? (
+            <p className="text-white/30 text-xs py-2">Nenhum usuário ativo nos últimos 15 minutos</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {liveData.onlineNow.map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-white/85 text-xs font-semibold truncate">{u.email}</span>
+                    <span className="text-white/40 text-[10px] truncate">{u.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <PlanBadge plan={u.plan} />
+                    <span className="text-white/30 text-[10px]">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : "—"}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Últimos acessos */}
+        <div className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+          <h3 className="text-white font-semibold text-sm">Últimos acessos</h3>
+          {!liveData ? (
+            <p className="text-white/30 text-xs py-2">Carregando...</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {liveData.recentLogins.map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-white/85 text-xs font-semibold truncate">{u.email}</span>
+                    <span className="text-white/40 text-[10px] truncate">{u.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <PlanBadge plan={u.plan} />
+                    <span className="text-white/30 text-[10px]">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : "—"}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="rounded-2xl p-5 flex flex-col gap-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
@@ -2545,6 +2603,140 @@ function SofifaTab() {
   );
 }
 
+function FinanceiroTab() {
+  const [subTab, setSubTab] = useState<"active" | "canceled">("active");
+
+  const { data: financial, isLoading: finLoading } = useQuery<{
+    mrr: number;
+    activeSubscribers: number;
+    proCount: number;
+    ultraCount: number;
+  }>({
+    queryKey: ["financial"],
+    queryFn: () => apiFetch("/admin-panel/financial"),
+    refetchInterval: 60_000,
+  });
+
+  const { data: subsData, isLoading: subsLoading } = useQuery<{
+    subscriptions: Array<{
+      id: string;
+      customerEmail: string;
+      customerName: string;
+      plan: string;
+      amount: number;
+      currency: string;
+      status: string;
+      createdAt: number;
+      cancelAt: number | null;
+      currentPeriodEnd: number;
+    }>;
+    hasMore: boolean;
+    error?: string;
+  }>({
+    queryKey: ["subscribers", subTab],
+    queryFn: () => apiFetch(`/admin-panel/subscribers?status=${subTab}`),
+  });
+
+  const mrrFormatted = financial
+    ? financial.mrr.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : "—";
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-white font-bold text-base mb-1">Financeiro</h2>
+        <p className="text-white/40 text-xs">Dados de assinatura via Stripe</p>
+      </div>
+
+      {/* MRR card */}
+      <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+        {finLoading ? (
+          <div className="text-white/30 text-sm py-4 text-center">Carregando dados financeiros...</div>
+        ) : (
+          <>
+            <span className="text-xs text-white/40 font-medium uppercase tracking-wider">Receita Mensal Recorrente</span>
+            <span className="text-4xl font-bold" style={{ color: "#4ade80" }}>€{mrrFormatted}</span>
+            <span className="text-xs text-white/35">
+              Pro: {financial?.proCount ?? 0} assinantes · Ultra: {financial?.ultraCount ?? 0} assinantes · Total ativos: {financial?.activeSubscribers ?? 0}
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Subscribers section */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-white font-semibold text-sm">Assinantes</h3>
+          <div className="flex gap-1">
+            {(["active", "canceled"] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setSubTab(s)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                style={{
+                  background: subTab === s ? "rgba(74,222,128,0.15)" : "rgba(255,255,255,0.04)",
+                  color: subTab === s ? "#4ade80" : "rgba(255,255,255,0.55)",
+                }}
+              >
+                {s === "active" ? "Ativos" : "Cancelados"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {subsLoading && (
+          <div className="text-white/30 text-sm py-8 text-center">Carregando assinantes...</div>
+        )}
+
+        {subsData?.error && (
+          <div className="text-yellow-400 text-xs py-4 text-center rounded-xl" style={{ background: "rgba(251,191,36,0.08)" }}>
+            {subsData.error}
+          </div>
+        )}
+
+        {!subsLoading && subsData && !subsData.error && (
+          <div className="flex flex-col gap-2">
+            {subsData.subscriptions.length === 0 && (
+              <div className="text-white/20 text-xs text-center py-8">Nenhum assinante encontrado</div>
+            )}
+            {subsData.subscriptions.map((sub) => (
+              <div
+                key={sub.id}
+                className="rounded-xl p-4 flex flex-col gap-2"
+                style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-white/90 text-sm font-semibold truncate">{sub.customerEmail ?? "—"}</span>
+                    <span className="text-white/40 text-xs truncate">{sub.customerName ?? "—"}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <PlanBadge plan={sub.plan} />
+                    <span className="text-white/70 text-xs font-bold">€{sub.amount.toFixed(2)}<span className="text-white/30 font-normal">/mês</span></span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-[10px] text-white/30">
+                  <span className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: sub.status === "active" ? "#4ade80" : "#f87171" }} />
+                    {sub.status}
+                  </span>
+                  <span>Criado: {formatDate(sub.createdAt)}</span>
+                  {sub.cancelAt && <span className="text-red-400">Cancela: {formatDate(sub.cancelAt)}</span>}
+                  <span>Renova: {formatDate(sub.currentPeriodEnd)}</span>
+                </div>
+              </div>
+            ))}
+            {subsData.hasMore && (
+              <p className="text-white/25 text-xs text-center py-2">Há mais assinantes não exibidos</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   {
     id: "overview",
@@ -2615,6 +2807,15 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </svg>
+    ),
+  },
+  {
+    id: "financeiro",
+    label: "Financeiro",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
     ),
   },
@@ -2800,6 +3001,7 @@ function AdminApp() {
           {tab === "referrals" && <ReferralsTab />}
           {tab === "community-reports" && <CommunityReportsTab />}
           {tab === "sofifa" && <SofifaTab />}
+          {tab === "financeiro" && <FinanceiroTab />}
         </main>
       </div>
     </div>
