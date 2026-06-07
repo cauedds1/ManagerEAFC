@@ -139,6 +139,7 @@ router.post(
     const nationalityIdx = col("nationality_name") >= 0 ? col("nationality_name") : col("nationality");
     const heightIdx = col("height_cm");
     const weightIdx = col("weight_kg");
+    const valueIdx = col("value_eur") >= 0 ? col("value_eur") : col("value");
     const positionsIdx = col("player_positions");
 
     if (sofifaIdIdx === -1 || overallIdx === -1 || potentialIdx === -1) {
@@ -178,6 +179,7 @@ router.post(
         nationality: get(nationalityIdx),
         heightCm: parseInt(get(heightIdx), 10) || null,
         weightKg: parseInt(get(weightIdx), 10) || null,
+        valueEur: parseInt(get(valueIdx), 10) || null,
         positions: get(positionsIdx),
         normName: normalizeName(shortName || longName),
         normClub: normalizeClub(clubName),
@@ -205,6 +207,7 @@ router.post(
             nationality: sql`excluded.nationality`,
             heightCm: sql`excluded.height_cm`,
             weightKg: sql`excluded.weight_kg`,
+            valueEur: sql`excluded.value_eur`,
             positions: sql`excluded.positions`,
             normName: sql`excluded.norm_name`,
             normClub: sql`excluded.norm_club`,
@@ -603,6 +606,7 @@ router.get("/sofifa/player/:playerId", async (req: Request, res: Response) => {
     nationality: player.nationality,
     heightCm: player.heightCm,
     weightKg: player.weightKg,
+    valueEur: player.valueEur,
     positions: player.positions,
     sofifaUrl: `https://sofifa.com/player/${player.sofifaId}`,
   });

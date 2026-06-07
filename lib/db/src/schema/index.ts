@@ -308,6 +308,7 @@ export const sofifaPlayersTable = pgTable("sofifa_players", {
   nationality: text("nationality").notNull().default(""),
   heightCm: integer("height_cm"),
   weightKg: integer("weight_kg"),
+  valueEur: bigint("value_eur", { mode: "number" }),
   positions: text("positions").notNull().default(""),
   normName: text("norm_name").notNull().default(""),
   normClub: text("norm_club").notNull().default(""),

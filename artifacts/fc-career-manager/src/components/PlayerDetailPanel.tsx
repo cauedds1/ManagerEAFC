@@ -189,6 +189,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
     nationality: string;
     heightCm: number | null;
     weightKg: number | null;
+    valueEur: number | null;
     sofifaUrl: string;
   }
   const [sofifaData, setSofifaData] = useState<SofifaData | null>(null);
@@ -226,13 +227,19 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
           try {
             localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() }));
           } catch { /* ignore */ }
-          // Auto-populate base values the first time SoFIFA data is found for this player in this career
+          // Auto-populate all SoFIFA fields the first time data is found — never overwrite user edits
           const cur = getAllPlayerOverrides(careerId)[player.id];
           const patch: Partial<Omit<import("@/types/playerStats").PlayerOverride, "playerId">> = {};
-          if (cur?.baseOvr == null)  patch.baseOvr  = data.overall;
-          if (cur?.potential == null) patch.potential = data.potential;
-          if (cur?.overall == null)   patch.overall   = data.overall;
-          if (cur?.sofifaId == null)  patch.sofifaId  = data.sofifaId;
+          if (cur?.baseOvr == null)       patch.baseOvr     = data.overall;
+          if (cur?.potential == null)     patch.potential   = data.potential;
+          if (cur?.overall == null)       patch.overall     = data.overall;
+          if (cur?.sofifaId == null)      patch.sofifaId    = data.sofifaId;
+          if (!cur?.nationality && data.nationality)         patch.nationality   = data.nationality;
+          if (!cur?.height && data.heightCm)                patch.height        = `${data.heightCm} cm`;
+          if (!cur?.weight && data.weightKg)                patch.weight        = `${data.weightKg} kg`;
+          if (!cur?.preferredFoot && (data.preferredFoot === "right" || data.preferredFoot === "left" || data.preferredFoot === "both"))
+                                                            patch.preferredFoot = data.preferredFoot as "right" | "left" | "both";
+          if (!cur?.marketValue && data.valueEur && data.valueEur > 0) patch.marketValue = data.valueEur;
           if (Object.keys(patch).length > 0) {
             setPlayerOverride(careerId, player.id, patch);
             onUpdated();

@@ -272,7 +272,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
   const [careerLoaded, setCareerLoaded] = useState(false);
   const [playerTrophies, setPlayerTrophies] = useState<PlayerTrophyEntry[]>([]);
 
-  type SofifaData = { sofifaId: number; overall: number; potential: number; preferredFoot: string; nationality: string; heightCm: number | null; weightKg: number | null; positions: string; sofifaUrl: string };
+  type SofifaData = { sofifaId: number; overall: number; potential: number; preferredFoot: string; nationality: string; heightCm: number | null; weightKg: number | null; valueEur: number | null; positions: string; sofifaUrl: string };
   const [sofifaData, setSofifaData] = useState<SofifaData | null>(null);
   const [sofifaLoading, setSofifaLoading] = useState(false);
   const sofifaFetchedRef = useRef(false);
@@ -324,12 +324,19 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
         if (data) {
           setSofifaData(data);
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch { /* ignore */ }
+          // Auto-populate all SoFIFA fields the first time data is found — never overwrite user edits
           const cur = getAllPlayerOverrides(careerId)[player.id];
           const patch: Partial<Omit<PlayerOverride, "playerId">> = {};
-          if (cur?.baseOvr == null)  patch.baseOvr  = data.overall;
-          if (cur?.potential == null) patch.potential = data.potential;
-          if (cur?.overall == null)   patch.overall   = data.overall;
-          if (cur?.sofifaId == null)  patch.sofifaId  = data.sofifaId;
+          if (cur?.baseOvr == null)       patch.baseOvr     = data.overall;
+          if (cur?.potential == null)     patch.potential   = data.potential;
+          if (cur?.overall == null)       patch.overall     = data.overall;
+          if (cur?.sofifaId == null)      patch.sofifaId    = data.sofifaId;
+          if (!cur?.nationality && data.nationality)         patch.nationality   = data.nationality;
+          if (!cur?.height && data.heightCm)                patch.height        = `${data.heightCm} cm`;
+          if (!cur?.weight && data.weightKg)                patch.weight        = `${data.weightKg} kg`;
+          if (!cur?.preferredFoot && (data.preferredFoot === "right" || data.preferredFoot === "left" || data.preferredFoot === "both"))
+                                                            patch.preferredFoot = data.preferredFoot as "right" | "left" | "both";
+          if (!cur?.marketValue && data.valueEur && data.valueEur > 0) patch.marketValue = data.valueEur;
           if (Object.keys(patch).length > 0) {
             setPlayerOverride(careerId, player.id, patch);
             onUpdated?.();
