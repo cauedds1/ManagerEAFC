@@ -34,6 +34,16 @@ function validateAdminToken(req: Request, res: Response): boolean {
   }
 }
 
+// Maps our 4-group position (GOL/DEF/MID/ATA) to SoFIFA position abbreviations
+function matchesPositionGroup(sofifaPositions: string, pos: string): boolean {
+  const p = sofifaPositions.toUpperCase();
+  if (pos === "GOL") return p.includes("GK");
+  if (pos === "DEF") return /\b(CB|LB|RB|LWB|RWB|SW)\b/.test(p);
+  if (pos === "MID") return /\b(CDM|CM|CAM|LM|RM)\b/.test(p);
+  if (pos === "ATA") return /\b(ST|CF|LW|RW|LF|RF)\b/.test(p);
+  return true;
+}
+
 function normalizeName(name: string): string {
   return name
     .trim()
@@ -482,13 +492,15 @@ router.get("/sofifa/player/:playerId", async (req: Request, res: Response) => {
   const playerId = parseInt(req.params.playerId, 10);
   if (isNaN(playerId) || playerId <= 0) return res.status(400).json({ error: "Invalid player ID" });
 
-  const nameParam = (req.query.name as string | undefined) ?? "";
-  const clubParam = (req.query.club as string | undefined) ?? "";
+  const nameParam  = (req.query.name  as string | undefined) ?? "";
+  const clubParam  = (req.query.club  as string | undefined) ?? "";
+  const posParam   = (req.query.pos   as string | undefined) ?? "";
+  const ovrRaw     = req.query.ovr as string | undefined;
+  const ovrNum     = ovrRaw ? parseInt(ovrRaw, 10) : null;
 
   // EA FC internal IDs (>2^31) are game-generated for Career Mode signings.
   // Their career club ≠ real-life club in SoFIFA, so club-based matching fails.
-  // We skip the map table (would overflow the old integer column) and fall back
-  // to name-only matching below.
+  // We skip the map table lookup and use name + position + overall tiebreakers.
   const isEaFcId = playerId > 2_147_483_647;
 
   let sofifaId: number | undefined;
@@ -512,8 +524,8 @@ router.get("/sofifa/player/:playerId", async (req: Request, res: Response) => {
 
     if (candidates.length > 0) {
       if (!isEaFcId) {
-        // For real API Football IDs: match by name + club similarity.
-        // The player is queried at their actual real-life club so this is reliable.
+        // Real API Football IDs: match by name + club similarity.
+        // The player is at their actual real-life club so this is reliable.
         const scored = candidates
           .map((c) => ({ c, sim: clubParam ? strSimilarity(c.normClub, normClub) : 0.8 }))
           .filter(({ sim }) => sim > 0.55)
@@ -533,12 +545,41 @@ router.get("/sofifa/player/:playerId", async (req: Request, res: Response) => {
             });
         }
       } else {
-        // For EA FC IDs: the career mode club (e.g. "Watford FC") won't match the
-        // player's real-life club in SoFIFA (e.g. "Marseille"). So we ignore club
-        // and match by name only — but only accept when the name is unique in the
-        // database (single candidate) to avoid false positives.
-        if (candidates.length === 1) {
-          sofifaId = candidates[0]!.sofifaId;
+        // EA FC IDs: career club ≠ real club → ignore club, use position + overall.
+        //
+        // Strategy (in order of confidence):
+        //   1. Unique name → accept directly
+        //   2. Filter by position group (GOL/DEF/MID/ATA → SoFIFA abbreviations)
+        //   3. Sort remainder by overall proximity; accept if top is clearly better
+
+        let pool = candidates;
+
+        // Step 1: unique name
+        if (pool.length === 1) {
+          sofifaId = pool[0]!.sofifaId;
+        } else {
+          // Step 2: narrow by position group
+          if (posParam) {
+            const byPos = pool.filter((c) => matchesPositionGroup(c.positions, posParam));
+            if (byPos.length > 0) pool = byPos;
+          }
+
+          if (pool.length === 1) {
+            sofifaId = pool[0]!.sofifaId;
+          } else if (pool.length > 1 && ovrNum !== null && !isNaN(ovrNum)) {
+            // Step 3: sort by overall proximity
+            const ranked = [...pool].sort(
+              (a, b) => Math.abs(a.overall - ovrNum) - Math.abs(b.overall - ovrNum),
+            );
+            const first  = ranked[0]!;
+            const second = ranked[1]!;
+            const deltaFirst  = Math.abs(first.overall  - ovrNum);
+            const deltaSecond = Math.abs(second.overall - ovrNum);
+            // Accept if first is close (≤5 OVR off) and clearly better than second (≥4 apart)
+            if (deltaFirst <= 5 && deltaSecond - deltaFirst >= 4) {
+              sofifaId = first.sofifaId;
+            }
+          }
         }
       }
     }

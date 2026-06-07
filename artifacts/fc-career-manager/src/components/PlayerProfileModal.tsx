@@ -316,7 +316,9 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
     setSofifaLoading(true);
     const playerName  = encodeURIComponent(player.name);
     const clubEncoded = encodeURIComponent(clubName ?? "");
-    fetch(`/api/sofifa/player/${player.id}?name=${playerName}&club=${clubEncoded}`)
+    const ovrParam    = override?.overall ? `&ovr=${override.overall}` : "";
+    const posParam    = player.positionPtBr ? `&pos=${encodeURIComponent(player.positionPtBr)}` : "";
+    fetch(`/api/sofifa/player/${player.id}?name=${playerName}&club=${clubEncoded}${ovrParam}${posParam}`)
       .then((r) => r.ok ? r.json() as Promise<SofifaData> : null)
       .then((data) => {
         if (data) {
