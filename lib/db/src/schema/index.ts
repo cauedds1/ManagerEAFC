@@ -316,7 +316,7 @@ export const sofifaPlayersTable = pgTable("sofifa_players", {
 ]);
 
 export const sofifaPlayerMapTable = pgTable("sofifa_player_map", {
-  apiFootballPlayerId: integer("api_football_player_id").primaryKey(),
+  apiFootballPlayerId: bigint("api_football_player_id", { mode: "number" }).primaryKey(),
   sofifaId: integer("sofifa_id").notNull(),
   matchedAt: bigint("matched_at", { mode: "number" }).notNull(),
 });
