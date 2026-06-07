@@ -104,60 +104,85 @@ export function FlagImg({ nat, size = 20 }: { nat: string; size?: number }) {
 }
 
 // ── Sparkline ─────────────────────────────────────────────────────────────────
-function Sparkline({ data, color = "#34d399", showValues = false, yMin, yMax }: {
+function Sparkline({ data, color = "#34d399", showValues = false }: {
   data: Array<{ value: number; date: number }>;
   color?: string;
   showValues?: boolean;
-  yMin?: number;
-  yMax?: number;
 }) {
+  const gradIdRef = useRef(`sg${Math.floor(Math.random() * 1e6)}`);
+  const gradId = gradIdRef.current;
+
   if (data.length < 2) return null;
-  const W = 240;
-  const LEFT_PAD = yMin !== undefined ? 26 : 6;
-  const TOP_PAD = showValues ? 18 : 6;
-  const BOT_PAD = 14;
-  const H = showValues ? 72 : 56;
+
+  const W = 280;
+  const H = showValues ? 80 : 56;
+  const PAD_T = showValues ? 22 : 10;
+  const PAD_B = 6;
+  const PAD_L = 6;
+  const PAD_R = 6;
+  const iW = W - PAD_L - PAD_R;
+  const iH = H - PAD_T - PAD_B;
+
   const values = data.map(d => d.value);
   const dataMin = Math.min(...values);
   const dataMax = Math.max(...values);
-  const min = yMin !== undefined ? Math.min(yMin, dataMin) : dataMin;
-  const max = yMax !== undefined ? Math.max(yMax, dataMax) : dataMax;
-  const range = max === min ? 1 : max - min;
-  const toX = (i: number) => LEFT_PAD + (i / (data.length - 1)) * (W - LEFT_PAD - 6);
-  const toY = (v: number) => TOP_PAD + ((max - v) / range) * (H - TOP_PAD - BOT_PAD);
-  const pts = data.map((d, i) => [toX(i), toY(d.value)] as [number, number]);
-  const path = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const yMaxPx = toY(max);
-  const yMinPx = toY(min);
+  const span = dataMax - dataMin;
+  const pad = span < 3 ? 2.5 : span * 0.28;
+  const lo = dataMin - pad;
+  const hi = dataMax + pad;
+  const rng = hi - lo;
+
+  const toX = (i: number) => PAD_L + (i / (data.length - 1)) * iW;
+  const toY = (v: number) => PAD_T + ((hi - v) / rng) * iH;
+  const pts = data.map((d, i) => ({ x: toX(i), y: toY(d.value), v: d.value }));
+
+  let pathD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const cpX = (prev.x + curr.x) / 2;
+    pathD += ` C ${cpX.toFixed(1)} ${prev.y.toFixed(1)}, ${cpX.toFixed(1)} ${curr.y.toFixed(1)}, ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`;
+  }
+  const areaD = `${pathD} L ${pts[pts.length - 1].x.toFixed(1)} ${H} L ${pts[0].x.toFixed(1)} ${H} Z`;
+
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H }}>
-      {yMin !== undefined && (
-        <>
-          <line x1={LEFT_PAD} y1={yMaxPx} x2={W - 6} y2={yMaxPx} stroke="rgba(255,255,255,0.06)" strokeWidth={1} strokeDasharray="3 3" />
-          <line x1={LEFT_PAD} y1={yMinPx} x2={W - 6} y2={yMinPx} stroke="rgba(255,255,255,0.06)" strokeWidth={1} strokeDasharray="3 3" />
-          <text x={LEFT_PAD - 4} y={yMaxPx + 3.5} textAnchor="end" fontSize={8} fill="rgba(255,255,255,0.25)" fontFamily="monospace">{max}</text>
-          <text x={LEFT_PAD - 4} y={yMinPx + 3.5} textAnchor="end" fontSize={8} fill="rgba(255,255,255,0.25)" fontFamily="monospace">{min}</text>
-        </>
-      )}
-      <path d={path} stroke={color} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      {pts.map(([x, y], i) => (
-        <g key={i}>
-          <circle cx={x} cy={y} r={i === pts.length - 1 ? 3.5 : 2.5} fill={i === pts.length - 1 ? "#fff" : color} stroke={i === pts.length - 1 ? color : "none"} strokeWidth={1.5} />
-          {showValues && (
-            <text
-              x={x}
-              y={y - 6}
-              textAnchor="middle"
-              fontSize={9}
-              fontWeight="700"
-              fill={i === pts.length - 1 ? "#fff" : color}
-              fontFamily="monospace"
-            >
-              {data[i].value}
-            </text>
-          )}
-        </g>
-      ))}
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <path d={areaD} fill={`url(#${gradId})`} />
+      <path d={pathD} stroke={color} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      {pts.map((p, i) => {
+        const isLast = i === pts.length - 1;
+        return (
+          <g key={i}>
+            {isLast && <circle cx={p.x} cy={p.y} r="8" fill={color} opacity="0.15" />}
+            <circle
+              cx={p.x} cy={p.y}
+              r={isLast ? 4 : 2.5}
+              fill={isLast ? "#fff" : "rgba(10,10,20,0.85)"}
+              stroke={color}
+              strokeWidth={isLast ? 2.5 : 1.5}
+            />
+            {showValues && (
+              <text
+                x={p.x}
+                y={p.y - (isLast ? 12 : 8)}
+                textAnchor={i === 0 ? "start" : isLast ? "end" : "middle"}
+                fontSize="9.5"
+                fontWeight="700"
+                fill={isLast ? "#ffffff" : color}
+                fontFamily="system-ui, monospace"
+              >
+                {p.v}
+              </text>
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }
@@ -855,24 +880,36 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                   const ovrData = currentOvr != null && currentOvr !== lastHistOvr
                     ? [...base, { value: currentOvr, date: Date.now() }]
                     : base;
-                  const firstDate = new Date(hist[0].date).toLocaleDateString();
-                  const lastDate  = new Date(ovrData[ovrData.length - 1].date).toLocaleDateString();
+                  const firstOvr = ovrData[0].value;
+                  const lastOvr  = ovrData[ovrData.length - 1].value;
+                  const delta = lastOvr - firstOvr;
+                  const fmtDate = (ts: number) =>
+                    new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
                   return (
                     <div
-                      className="p-3 rounded-xl"
-                      style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                      className="rounded-2xl overflow-hidden"
+                      style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
                     >
-                      <p className="text-white/30 text-[10px] font-semibold uppercase tracking-wider mb-3">{t.ovrSection}</p>
-                      <Sparkline
-                        data={ovrData}
-                        color="var(--club-primary, #8b5cf6)"
-                        showValues
-                        yMin={50}
-                        yMax={99}
-                      />
-                      <div className="flex justify-between mt-1">
-                        <span className="text-white/20 text-[10px]">{firstDate}</span>
-                        <span className="text-white/20 text-[10px]">{lastDate}</span>
+                      <div className="flex items-center justify-between px-4 pt-3.5 pb-0">
+                        <span className="text-white/30 text-[10px] font-semibold uppercase tracking-widest">{t.ovrSection}</span>
+                        {delta !== 0 && (
+                          <span
+                            className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                            style={{
+                              color: delta > 0 ? "#34d399" : "#f87171",
+                              background: delta > 0 ? "rgba(52,211,153,0.12)" : "rgba(248,113,113,0.12)",
+                            }}
+                          >
+                            {delta > 0 ? "+" : ""}{delta}
+                          </span>
+                        )}
+                      </div>
+                      <div className="px-2 pt-1">
+                        <Sparkline data={ovrData} color="var(--club-primary, #8b5cf6)" showValues />
+                      </div>
+                      <div className="flex justify-between px-4 pb-3" style={{ marginTop: -4 }}>
+                        <span className="text-white/20 text-[10px]">{fmtDate(ovrData[0].date)}</span>
+                        <span className="text-white/20 text-[10px]">{fmtDate(ovrData[ovrData.length - 1].date)}</span>
                       </div>
                     </div>
                   );
