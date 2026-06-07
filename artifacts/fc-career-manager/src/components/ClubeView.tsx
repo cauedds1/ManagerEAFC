@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, memo } from "react";
 import { createPortal } from "react-dom";
 import type { SquadResult, SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION } from "@/lib/squadCache";
@@ -81,7 +81,7 @@ function ScopeToggle({ scope, setScope, t }: { scope: SeqScope; setScope: (s: Se
   );
 }
 
-export function ClubeView({
+export const ClubeView = memo(function ClubeView({
   careerId,
   seasonId,
   seasonLabel,
@@ -466,4 +466,4 @@ export function ClubeView({
       )}
     </div>
   );
-}
+});

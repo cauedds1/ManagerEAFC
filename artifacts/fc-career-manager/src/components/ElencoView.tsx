@@ -750,6 +750,11 @@ export function ElencoView({
     return Math.round(ovrs.reduce((a, b) => a + b, 0) / ovrs.length);
   }, [mergedPlayers, overrides]);
 
+  const handleEmptySlotClick = useCallback((i: number) => {
+    setPendingSwap(null);
+    setPendingSlot(i);
+  }, []);
+
   const handleResetLineup = useCallback(() => {
     clearCustomLineup(careerId);
     clearBenchOrder(careerId);
@@ -1374,7 +1379,7 @@ export function ElencoView({
                 formation={formation}
                 injuredPlayerIds={injuredIds}
                 injuryTooltips={injuryTooltips}
-                onEmptySlotClick={(i) => { setPendingSwap(null); setPendingSlot(i); }}
+                onEmptySlotClick={handleEmptySlotClick}
                 pendingSlotIndex={pendingSlot}
                 criaIds={criaSet}
                 criaTooltips={criaTooltips}

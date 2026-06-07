@@ -1,4 +1,4 @@
-import { useState, useEffect, memo } from "react";
+import { useState, useEffect, memo, useCallback } from "react";
 import { SquadPlayer, PositionPtBr, FormationGroup, FORMATION_GROUP } from "@/lib/squadCache";
 import { FormationKey, getFormationPositions, DEFAULT_FORMATION, getFormationGroups } from "@/lib/formations";
 import { useLang } from "@/hooks/useLang";
@@ -326,12 +326,11 @@ export const FootballPitch = memo(function FootballPitch({
   const W = 320;
   const H = 440;
 
-  const handlePlayerClick = onPlayerClick
-    ? (pitchPlayer: PitchPlayerData) => {
-        const original = players.find((p) => p.id === pitchPlayer.id);
-        if (original) onPlayerClick(original);
-      }
-    : undefined;
+  const handlePlayerClick = useCallback((pitchPlayer: PitchPlayerData) => {
+    if (!onPlayerClick) return;
+    const original = players.find((p) => p.id === pitchPlayer.id);
+    if (original) onPlayerClick(original);
+  }, [onPlayerClick, players]);
 
   return (
     <div className={`relative rounded-2xl overflow-hidden ${className ?? ""}`} style={{ ...style, background: "#0d2218", aspectRatio: `${W} / ${H}` }}>
