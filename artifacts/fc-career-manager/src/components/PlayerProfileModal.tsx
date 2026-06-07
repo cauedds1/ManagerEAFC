@@ -324,23 +324,6 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
         if (data) {
           setSofifaData(data);
           try { localStorage.setItem(CACHE_KEY, JSON.stringify({ data, ts: Date.now() })); } catch { /* ignore */ }
-          // Auto-populate all SoFIFA fields the first time data is found — never overwrite user edits
-          const cur = getAllPlayerOverrides(careerId)[player.id];
-          const patch: Partial<Omit<PlayerOverride, "playerId">> = {};
-          if (cur?.baseOvr == null)       patch.baseOvr     = data.overall;
-          if (cur?.potential == null)     patch.potential   = data.potential;
-          if (cur?.overall == null)       patch.overall     = data.overall;
-          if (cur?.sofifaId == null)      patch.sofifaId    = data.sofifaId;
-          if (!cur?.nationality && data.nationality)         patch.nationality   = data.nationality;
-          if (!cur?.height && data.heightCm)                patch.height        = `${data.heightCm} cm`;
-          if (!cur?.weight && data.weightKg)                patch.weight        = `${data.weightKg} kg`;
-          if (!cur?.preferredFoot && (data.preferredFoot === "right" || data.preferredFoot === "left" || data.preferredFoot === "both"))
-                                                            patch.preferredFoot = data.preferredFoot as "right" | "left" | "both";
-          if (!cur?.marketValue && data.valueEur && data.valueEur > 0) patch.marketValue = data.valueEur;
-          if (Object.keys(patch).length > 0) {
-            setPlayerOverride(careerId, player.id, patch);
-            onUpdated?.();
-          }
         }
       })
       .catch(() => { /* silently skip */ })
@@ -351,6 +334,29 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
   // be filtered to only seasons where this player actually played for the club.
   // For seasons whose stats are not yet in session storage we sync them once
   // (the same logic the Career tab used to do lazily) and reuse the result.
+  // Auto-populate fields whenever sofifaData arrives — covers both cache hit and network paths
+  useEffect(() => {
+    if (!sofifaData) return;
+    const cur = getAllPlayerOverrides(careerId)[player.id];
+    const patch: Partial<Omit<PlayerOverride, "playerId">> = {};
+    if (cur?.baseOvr == null)   patch.baseOvr     = sofifaData.overall;
+    if (cur?.potential == null) patch.potential   = sofifaData.potential;
+    if (cur?.overall == null)   patch.overall     = sofifaData.overall;
+    if (cur?.sofifaId == null)  patch.sofifaId    = sofifaData.sofifaId;
+    if (!cur?.nationality && sofifaData.nationality) patch.nationality = sofifaData.nationality;
+    if (!cur?.height && sofifaData.heightCm)         patch.height     = `${sofifaData.heightCm} cm`;
+    if (!cur?.weight && sofifaData.weightKg)         patch.weight     = `${sofifaData.weightKg} kg`;
+    if (!cur?.preferredFoot && (sofifaData.preferredFoot === "right" || sofifaData.preferredFoot === "left" || sofifaData.preferredFoot === "both"))
+      patch.preferredFoot = sofifaData.preferredFoot as "right" | "left" | "both";
+    if (!cur?.marketValue && sofifaData.valueEur && sofifaData.valueEur > 0)
+      patch.marketValue = sofifaData.valueEur;
+    if (Object.keys(patch).length > 0) {
+      setPlayerOverride(careerId, player.id, patch);
+      onUpdated?.();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sofifaData]);
+
   useEffect(() => {
     if (careerLoaded) return;
     let cancelled = false;
@@ -775,7 +781,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                                 ) : (
                                   <span className="text-white/20 text-base font-black leading-none">—</span>
                                 )}
-                                <span className="text-white/30 text-[10px] font-semibold uppercase tracking-wider text-center">{label}</span>
+                                <span className="text-white/30 text-[10px] font-semibold uppercase tracking-wide text-center leading-tight break-words w-full">{label}</span>
                               </div>
                             );
                           })}
