@@ -354,22 +354,10 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
           {([
             { key: "stats",    label: t.tabStats },
             ...(playerMomentos.length > 0 ? [{ key: "momentos", label: `${t.tabMomentos} (${playerMomentos.length})` }] : []),
-            ...(!isDemo ? [{ key: "edit", label: t.tabEdit }] : []),
           ] as { key: Tab; label: string }[]).map(({ key, label }) => (
             <button
               key={key}
-              onClick={() => {
-                if (key === "edit") {
-                  setEditName(displayName);
-                  setEditNumber(String(displayNumber ?? ""));
-                  setEditOverall(String(displayOverall ?? ""));
-                  setEditSalary(String(override?.salary ?? ""));
-                  setEditPosition(displayPosition);
-                  setEditPhoto(override?.photoOverride ?? "");
-                  setPhotoPreviewErr(false);
-                }
-                setTab(key);
-              }}
+              onClick={() => setTab(key)}
               className="flex-shrink-0 flex-1 py-2 rounded-xl text-sm font-semibold transition-all duration-200 whitespace-nowrap"
               style={tab === key
                 ? { background: "var(--club-gradient)", color: "#fff", boxShadow: "0 2px 12px rgba(var(--club-primary-rgb),0.3)" }
@@ -379,6 +367,15 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
               {label}
             </button>
           ))}
+          {onOpenProfile && (
+            <button
+              onClick={onOpenProfile}
+              className="flex-shrink-0 flex-1 py-2 rounded-xl text-sm font-semibold transition-all duration-200 whitespace-nowrap"
+              style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.07)" }}
+            >
+              {PLAYER_PROFILE[lang].fullProfileBtn}
+            </button>
+          )}
         </div>
 
         {/* ── Scrollable body ── */}
@@ -626,13 +623,22 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
                   </div>
                 </div>
 
-                {onOpenProfile && (
+                {!isDemo && (
                   <button
-                    onClick={onOpenProfile}
+                    onClick={() => {
+                      setEditName(displayName);
+                      setEditNumber(String(displayNumber ?? ""));
+                      setEditOverall(String(displayOverall ?? ""));
+                      setEditSalary(String(override?.salary ?? ""));
+                      setEditPosition(displayPosition);
+                      setEditPhoto(override?.photoOverride ?? "");
+                      setPhotoPreviewErr(false);
+                      setTab("edit");
+                    }}
                     className="w-full py-2.5 rounded-xl text-xs font-semibold transition-all"
                     style={{ background: "rgba(var(--club-primary-rgb),0.1)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.2)" }}
                   >
-                    {PLAYER_PROFILE[lang].fullProfileBtn} →
+                    {t.tabEdit} →
                   </button>
                 )}
 
