@@ -1590,12 +1590,19 @@ export function RegistrarPartidaModal({
     // Restore pitch from saved draft when user resumes editing
     const saved = loadSavedDraft(careerId, seasonId);
     if (saved && saved.starterIds && saved.starterIds.length > 0) {
+      const ids = saved.starterIds;
+      // The draft persists starterIds in pitch-slot order. Place them directly
+      // so the user's manual arrangement is preserved exactly — only fall back
+      // to pickBestEleven when the saved data is an incomplete/legacy list.
+      if (ids.some((id) => id === 0) || ids.length === 11) {
+        return ids.map((id) => (id === 0 ? null : id));
+      }
       const savedFormation = saved.formation;
       const formation = (savedFormation && isFormationKey(savedFormation) ? savedFormation : null)
         ?? getFormation(careerId)
         ?? DEFAULT_FORMATION;
       const overridden = applyOverridesToPlayers(allPlayers, overrides);
-      const starters = saved.starterIds
+      const starters = ids
         .map((id) => overridden.find((p) => p.id === id))
         .filter(Boolean) as SquadPlayer[];
       const ordered = pickBestEleven(starters, formation);
