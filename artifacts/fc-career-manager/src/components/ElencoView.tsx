@@ -723,8 +723,9 @@ export function ElencoView({
       : [];
     const starterIds: number[] = customLineup ?? defaultStarterIds;
     const starterSet = new Set(starterIds.filter((id) => id !== 0));
+    const byId = new Map(playersWithOverrides.map((p) => [p.id, p]));
     const starters = starterIds
-      .map((id) => (id !== 0 ? playersWithOverrides.find((p) => p.id === id) : null))
+      .map((id) => (id !== 0 ? byId.get(id) : null))
       .filter((p): p is SquadPlayer => p != null);
     const rawBench = playersWithOverrides.filter((p) => !starterSet.has(p.id));
     return { starterIds, starterSet, starters, rawBench };
@@ -816,7 +817,12 @@ export function ElencoView({
     setPendingSlot(null);
   }, [careerId, starterIds]);
 
-  const handlePlayerClick = useCallback((player: SquadPlayer) => {
+  // Keep the click logic in a ref so the exposed handler has a STABLE identity
+  // (empty deps). Otherwise every pendingSwap/pendingSlot change would create a
+  // new callback and break memo on all 40+ PlayerRow/PlayerCircle children,
+  // re-rendering the entire squad on every single click.
+  const playerClickRef = useRef<(player: SquadPlayer) => void>(() => {});
+  playerClickRef.current = (player: SquadPlayer) => {
     if (isFinalized) {
       setDetailPlayer(player);
       return;
@@ -835,7 +841,10 @@ export function ElencoView({
       swapPlayers(pendingSwap.id, player.id);
       setPendingSwap(null);
     }
-  }, [isFinalized, pendingSlot, fillSlot, pendingSwap, swapPlayers]);
+  };
+  const handlePlayerClick = useCallback((player: SquadPlayer) => {
+    playerClickRef.current(player);
+  }, []);
 
   const sourceLabel = squad
     ? squad.source === "api-football"

@@ -1,4 +1,4 @@
-import { useState, useEffect, memo, useCallback } from "react";
+import { useState, useEffect, memo, useCallback, useMemo } from "react";
 import { SquadPlayer, PositionPtBr, FormationGroup, FORMATION_GROUP } from "@/lib/squadCache";
 import { FormationKey, getFormationPositions, DEFAULT_FORMATION, getFormationGroups } from "@/lib/formations";
 import { useLang } from "@/hooks/useLang";
@@ -305,23 +305,26 @@ export const FootballPitch = memo(function FootballPitch({
   criaIds,
   criaTooltips,
 }: FootballPitchProps) {
-  const positions = getFormationPositions(formation);
-  const orderedIds = externalStarters ?? (players.length > 0 ? pickBestEleven(players) : []);
+  const positions = useMemo(() => getFormationPositions(formation), [formation]);
 
-  const pitchData: (PitchPlayerData | null)[] = positions.map((_, i) => {
-    const id = orderedIds[i];
-    if (id == null || id === 0) return null;
-    const p = players.find((pl) => pl.id === id);
-    if (!p) return null;
-    return {
-      id: p.id,
-      name: p.name,
-      positionPtBr: p.positionPtBr,
-      number: p.number ?? undefined,
-      photo: p.photo || undefined,
-      rating: ratings?.[p.id] ?? undefined,
-    };
-  });
+  const pitchData = useMemo<(PitchPlayerData | null)[]>(() => {
+    const orderedIds = externalStarters ?? (players.length > 0 ? pickBestEleven(players) : []);
+    const byId = new Map(players.map((p) => [p.id, p]));
+    return positions.map((_, i) => {
+      const id = orderedIds[i];
+      if (id == null || id === 0) return null;
+      const p = byId.get(id);
+      if (!p) return null;
+      return {
+        id: p.id,
+        name: p.name,
+        positionPtBr: p.positionPtBr,
+        number: p.number ?? undefined,
+        photo: p.photo || undefined,
+        rating: ratings?.[p.id] ?? undefined,
+      };
+    });
+  }, [positions, externalStarters, players, ratings]);
 
   const W = 320;
   const H = 440;
