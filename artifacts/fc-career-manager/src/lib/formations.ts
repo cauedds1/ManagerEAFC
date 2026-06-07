@@ -8,6 +8,7 @@ export type FormationKey =
   | "4-2-2-2"
   | "4-2-4"
   | "4-1-4-1"
+  | "4-1-3-2"
   | "3-4-1-2"
   | "3-4-2-1"
   | "3-4-3" | "3-4-3-los"
@@ -65,6 +66,7 @@ const FORMATION_POSITIONS: Record<FormationKey, [number, number][]> = {
   "4-2-4":       pos(GK, P4_DEF, row(248, 110, 210),                  row(115, 35, 120, 200, 285)),
 
   "4-1-4-1":     pos(GK, P4_DEF, row(268, 160),                       row(198, 40, 120, 200, 280), row(95, 160)),
+  "4-1-3-2":     pos(GK, P4_DEF, row(268, 160),                       row(188, 75, 160, 245),      row(95, 110, 210)),
 
   "3-4-1-2":     pos(GK, P3_DEF, row(252, 40, 118, 202, 280),         row(168, 160), row(90, 105, 215)),
   "3-4-2-1":     pos(GK, P3_DEF, row(252, 40, 118, 202, 280),         row(165, 105, 215), row(85, 160)),
@@ -106,6 +108,7 @@ const LABELS: Record<FormationKey, string> = {
   "4-2-2-2": "4-2-2-2",
   "4-2-4": "4-2-4",
   "4-1-4-1": "4-1-4-1",
+  "4-1-3-2": "4-1-3-2",
   "3-4-1-2": "3-4-1-2",
   "3-4-2-1": "3-4-2-1",
   "3-4-3": "3-4-3 Padrão",
@@ -130,7 +133,7 @@ export const FORMATION_GROUPS: FormationGroup[] = [
        "4-1-2-1-2","4-1-2-1-2-fech",
        "4-4-1-1","4-4-1-1-ma",
        "4-5-1","4-5-1-at",
-       "4-2-2-2","4-2-4","4-1-4-1"] as FormationKey[]
+       "4-2-2-2","4-2-4","4-1-4-1","4-1-3-2"] as FormationKey[]
     ).map((k) => ({ key: k, label: LABELS[k], positions: FORMATION_POSITIONS[k] })),
   },
   {
