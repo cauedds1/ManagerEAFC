@@ -1,7 +1,8 @@
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import { db, usersTable, careersTable, seasonsTable, bugReportsTable, notificationsTable, notificationTargetsTable, notificationReadsTable, referralsTable } from "@workspace/db";
-import { eq, sql, desc, count, sum } from "drizzle-orm";
+import { eq, sql, desc, count, sum, gte } from "drizzle-orm";
+import { getUncachableStripeClient } from "../lib/stripeClient";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import type { Request, Response } from "express";
 import { sendSupportTicketEmail } from "../lib/emailClient";
@@ -722,6 +723,170 @@ router.post("/notifications/:id/read", requireAuth, async (req: AuthRequest, res
     return res.json({ ok: true });
   } catch (err) {
     console.error("POST /notifications/:id/read error:", err);
+    return res.status(500).json({ error: "Erro interno" });
+  }
+});
+
+// GET /api/admin-panel/live-users
+router.get("/admin-panel/live-users", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  try {
+    const fifteenMinAgo = Date.now() - 15 * 60 * 1000;
+
+    const [onlineNow, recentLogins] = await Promise.all([
+      db
+        .select({
+          id: usersTable.id,
+          email: usersTable.email,
+          name: usersTable.name,
+          lastLoginAt: usersTable.lastLoginAt,
+          plan: usersTable.plan,
+        })
+        .from(usersTable)
+        .where(gte(usersTable.lastLoginAt, fifteenMinAgo))
+        .orderBy(desc(usersTable.lastLoginAt))
+        .limit(50),
+      db
+        .select({
+          id: usersTable.id,
+          email: usersTable.email,
+          name: usersTable.name,
+          lastLoginAt: usersTable.lastLoginAt,
+          plan: usersTable.plan,
+        })
+        .from(usersTable)
+        .orderBy(desc(usersTable.lastLoginAt))
+        .limit(20),
+    ]);
+
+    return res.json({
+      onlineNow: onlineNow.map((u) => ({ ...u, lastLoginAt: u.lastLoginAt != null ? Number(u.lastLoginAt) : null })),
+      recentLogins: recentLogins.map((u) => ({ ...u, lastLoginAt: u.lastLoginAt != null ? Number(u.lastLoginAt) : null })),
+    });
+  } catch (err) {
+    console.error("GET /admin-panel/live-users error:", err);
+    return res.status(500).json({ error: "Erro interno" });
+  }
+});
+
+// GET /api/admin-panel/financial
+router.get("/admin-panel/financial", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  try {
+    const [planStats] = await db
+      .select({
+        proCount: sql<number>`count(*) filter (where plan = 'pro')`,
+        ultraCount: sql<number>`count(*) filter (where plan = 'ultra')`,
+        freeCount: sql<number>`count(*) filter (where plan = 'free')`,
+      })
+      .from(usersTable);
+
+    const proCount = Number(planStats?.proCount ?? 0);
+    const ultraCount = Number(planStats?.ultraCount ?? 0);
+
+    let mrr = 0;
+    let activeSubscribers = 0;
+
+    try {
+      const stripe = await getUncachableStripeClient();
+      const subscriptions = await stripe.subscriptions.list({
+        status: "active",
+        limit: 100,
+        expand: ["data.customer"],
+      });
+
+      activeSubscribers = subscriptions.data.length;
+      mrr = subscriptions.data.reduce((acc, sub) => {
+        const item = sub.items.data[0];
+        if (!item) return acc;
+        const amount = (item.price.unit_amount ?? 0) * (item.quantity ?? 1) / 100;
+        return acc + amount;
+      }, 0);
+    } catch (stripeErr) {
+      console.error("Stripe error in /admin-panel/financial, falling back to DB estimation:", stripeErr);
+      activeSubscribers = proCount + ultraCount;
+      mrr = proCount * 9.99 + ultraCount * 17.99;
+    }
+
+    return res.json({
+      mrr: Math.round(mrr * 100) / 100,
+      activeSubscribers,
+      proCount,
+      ultraCount,
+    });
+  } catch (err) {
+    console.error("GET /admin-panel/financial error:", err);
+    return res.status(500).json({ error: "Erro interno" });
+  }
+});
+
+// GET /api/admin-panel/subscribers?status=active|canceled&page=1
+router.get("/admin-panel/subscribers", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  try {
+    const status = (req.query["status"] as string) === "canceled" ? "canceled" : "active";
+    const page = Math.max(1, Number(req.query["page"] ?? 1));
+    const pageSize = 20;
+
+    try {
+      const stripe = await getUncachableStripeClient();
+
+      // Build cursor-based pagination — for page > 1, we need to fetch previous pages to get the cursor
+      let startingAfter: string | undefined = undefined;
+      if (page > 1) {
+        // Fetch (page-1)*20 items to find the cursor
+        let fetched = 0;
+        let hasMore = true;
+        let lastId: string | undefined = undefined;
+        while (hasMore && fetched < (page - 1) * pageSize) {
+          const batch = await stripe.subscriptions.list({
+            status: status as "active" | "canceled",
+            limit: Math.min(pageSize, (page - 1) * pageSize - fetched),
+            ...(lastId ? { starting_after: lastId } : {}),
+          });
+          if (batch.data.length === 0) break;
+          lastId = batch.data[batch.data.length - 1].id;
+          fetched += batch.data.length;
+          hasMore = batch.has_more;
+        }
+        startingAfter = lastId;
+      }
+
+      const result = await stripe.subscriptions.list({
+        status: status as "active" | "canceled",
+        limit: pageSize,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+        expand: ["data.customer", "data.items"],
+      });
+
+      const subscriptions = result.data.map((sub) => {
+        const customer = sub.customer as { email?: string; name?: string } | null;
+        const item = sub.items.data[0];
+        const planTier =
+          (sub.metadata?.planTier as string | undefined) ??
+          (item?.price?.metadata?.planTier as string | undefined) ??
+          "unknown";
+        return {
+          id: sub.id,
+          customerEmail: customer?.email ?? null,
+          customerName: customer?.name ?? null,
+          plan: planTier,
+          amount: item ? (item.price.unit_amount ?? 0) * (item.quantity ?? 1) / 100 : 0,
+          currency: item?.price?.currency ?? "eur",
+          status: sub.status,
+          createdAt: sub.created * 1000,
+          cancelAt: sub.cancel_at ? sub.cancel_at * 1000 : null,
+          currentPeriodEnd: (sub as unknown as { current_period_end: number }).current_period_end * 1000,
+        };
+      });
+
+      return res.json({ subscriptions, hasMore: result.has_more });
+    } catch (stripeErr) {
+      console.error("Stripe error in /admin-panel/subscribers:", stripeErr);
+      return res.json({ subscriptions: [], hasMore: false, error: "Stripe unavailable" });
+    }
+  } catch (err) {
+    console.error("GET /admin-panel/subscribers error:", err);
     return res.status(500).json({ error: "Erro interno" });
   }
 });

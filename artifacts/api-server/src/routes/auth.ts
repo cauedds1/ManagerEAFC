@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { rateLimit } from "express-rate-limit";
 import crypto from "crypto";
-import { db, usersTable, careersTable, referralsTable } from "@workspace/db";
+import { db, usersTable, careersTable, referralsTable, bugReportsTable } from "@workspace/db";
 import { eq, isNull } from "drizzle-orm";
 import { requireAuth, signToken, signDemoToken, type AuthRequest } from "../middleware/auth";
 import { getUncachableStripeClient } from "../lib/stripeClient";
@@ -532,6 +532,34 @@ router.post("/auth/reset-password", authRateLimit, async (req, res) => {
     return res.json({ ok: true, message: "Senha redefinida com sucesso!" });
   } catch (err) {
     console.error("POST /auth/reset-password error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
+  }
+});
+
+// POST /api/auth/cancel-feedback — user-facing, requires auth
+router.post("/auth/cancel-feedback", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const { reason, details } = req.body as { reason?: string; details?: string };
+    if (!reason || typeof reason !== "string" || !reason.trim()) {
+      return res.status(400).json({ error: "Motivo obrigatório" });
+    }
+    const trimmedReason = reason.trim().slice(0, 200);
+    const trimmedDetails = details && typeof details === "string" ? details.trim() : "";
+
+    const description = `CANCEL FEEDBACK: ${trimmedReason}${trimmedDetails ? " — " + trimmedDetails : ""}`;
+
+    await db.insert(bugReportsTable).values({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      description: description.slice(0, 2000),
+      page: "cancellation",
+      status: "open",
+      createdAt: Date.now(),
+    });
+
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /auth/cancel-feedback error:", err);
     return res.status(500).json({ error: "Erro interno do servidor" });
   }
 });

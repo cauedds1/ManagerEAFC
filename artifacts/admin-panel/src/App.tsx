@@ -327,6 +327,16 @@ function OverviewTab() {
     queryFn: () => apiFetch<Analytics>("/admin-panel/analytics"),
   });
 
+  // Live users — auto-refreshes every 30 seconds
+  const { data: liveData } = useQuery<{
+    onlineNow: Array<{ id: number; email: string; name: string; lastLoginAt: number; plan: string }>;
+    recentLogins: Array<{ id: number; email: string; name: string; lastLoginAt: number; plan: string }>;
+  }>({
+    queryKey: ["live-users"],
+    queryFn: () => apiFetch("/admin-panel/live-users"),
+    refetchInterval: 30_000,
+  });
+
   const isLoading = statsLoading || analyticsLoading;
   const error = statsError || analyticsError;
 
