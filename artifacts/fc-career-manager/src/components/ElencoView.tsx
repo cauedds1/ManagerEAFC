@@ -688,9 +688,12 @@ export function ElencoView({
     addCustomPlayer(careerId, player);
     const next = [...customPlayers.filter((p) => p.id !== player.id), player];
     setCustomPlayers(next);
-    if (ovrVal > 0 && !isNaN(ovrVal)) {
-      import("@/lib/playerStatsStorage").then(({ setPlayerOverride }) => {
-        setPlayerOverride(careerId, player.id, { overall: Math.max(1, Math.min(99, ovrVal)) });
+    const nat = addForm.nationality.trim();
+    const hasOvr = ovrVal > 0 && !isNaN(ovrVal);
+    if (hasOvr || nat) {
+      setPlayerOverride(careerId, player.id, {
+        ...(hasOvr ? { overall: Math.max(1, Math.min(99, ovrVal)) } : {}),
+        ...(nat ? { nationality: nat } : {}),
       });
     }
     setAddForm(DEFAULT_ADD_FORM);
@@ -992,7 +995,7 @@ export function ElencoView({
               disabled={backfillLoading}
               className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-xs font-semibold transition-all duration-200 hover:opacity-90 active:scale-95 disabled:opacity-40"
               style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.1)" }}
-              title="Atualizar dados do plantel (nacionalidade, altura, peso)"
+              title={t.backfillTooltip}
             >
               <svg
                 className={`w-3.5 h-3.5 ${backfillLoading ? "animate-spin" : ""}`}
@@ -1806,7 +1809,7 @@ export function ElencoView({
                   className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
                   value={addForm.name}
                   onChange={(e) => setAddField("name", e.target.value)}
-                  placeholder="Ex: João Silva"
+                  placeholder={t.namePlaceholder}
                 />
               </div>
 
@@ -1831,7 +1834,7 @@ export function ElencoView({
                     className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
                     value={addForm.age}
                     onChange={(e) => setAddField("age", e.target.value)}
-                    placeholder="Ex: 19"
+                    placeholder={t.agePlaceholder}
                     min={14}
                     max={50}
                   />
@@ -1844,7 +1847,7 @@ export function ElencoView({
                     className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
                     value={addForm.overall}
                     onChange={(e) => setAddField("overall", e.target.value)}
-                    placeholder="Ex: 72"
+                    placeholder={t.ovrPlaceholder}
                     min={1}
                     max={99}
                   />
@@ -1856,7 +1859,7 @@ export function ElencoView({
                     className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
                     value={addForm.nationality}
                     onChange={(e) => setAddField("nationality", e.target.value)}
-                    placeholder="Ex: Brasileiro"
+                    placeholder={t.natPlaceholder}
                   />
                 </div>
 
@@ -1873,7 +1876,7 @@ export function ElencoView({
                       className="flex-1 px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none glass placeholder:text-white/20"
                       value={addForm.photo}
                       onChange={(e) => setAddField("photo", e.target.value)}
-                      placeholder="https://... ou use o botão"
+                      placeholder={t.photoUrlPlaceholder}
                     />
                     <button
                       type="button"
@@ -1892,7 +1895,7 @@ export function ElencoView({
                           <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                         </svg>
                       )}
-                      {addPhotoUploading ? "Enviando..." : "Arquivo"}
+                      {addPhotoUploading ? t.uploadingLabel : t.fileLabel}
                     </button>
                     <input
                       ref={addPhotoFileRef}
