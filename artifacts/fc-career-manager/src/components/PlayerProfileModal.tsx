@@ -253,6 +253,11 @@ export function PlayerProfileModal({
   const [editContractEnd, setEditContractEnd] = useState(override?.contractEnd ?? "");
   const [editMv, setEditMv] = useState(override?.marketValue != null ? String(override.marketValue) : "");
   const editMvDateRef = useRef(new Date().toISOString().slice(0, 10));
+  const [editNationality, setEditNationality] = useState(override?.nationality ?? "");
+  const [editHeight, setEditHeight] = useState(override?.height ?? "");
+  const [editWeight, setEditWeight] = useState(override?.weight ?? "");
+  const [natSearch, setNatSearch] = useState("");
+  const [natOpen, setNatOpen] = useState(false);
 
   const [careerData, setCareerData] = useState<Array<{
     seasonId: string;
@@ -535,6 +540,9 @@ export function PlayerProfileModal({
       preferredFoot: (editFoot as "right" | "left" | "both") || undefined,
       contractStart: editContractStart.trim() || undefined,
       contractEnd: editContractEnd.trim() || undefined,
+      nationality: editNationality.trim() || undefined,
+      height: editHeight.trim() || undefined,
+      weight: editWeight.trim() || undefined,
     });
     const mvNum = parseFloat(editMv.replace(/[^0-9.]/g, ""));
     const currentMv = override?.marketValue ?? 0;
@@ -546,9 +554,20 @@ export function PlayerProfileModal({
         new Date(editMvDateRef.current + "T12:00:00").getTime(),
       );
     }
+    setNatOpen(false);
+    setNatSearch("");
     setEditMode(false);
     onUpdated();
   };
+
+  const ALL_NATIONS = [
+    ...Object.keys(NAT_CODE),
+    ...Object.keys(FLAG_CDN_SPECIAL),
+  ].sort((a, b) => a.localeCompare(b));
+
+  const filteredNations = natSearch.trim()
+    ? ALL_NATIONS.filter(n => n.toLowerCase().includes(natSearch.toLowerCase()))
+    : ALL_NATIONS;
 
   const TABS: { key: ProfileTab; label: string }[] = [
     { key: "details", label: t.tabDetails },
@@ -872,7 +891,18 @@ export function PlayerProfileModal({
 
                 {!editMode ? (
                   <button
-                    onClick={() => setEditMode(true)}
+                    onClick={() => {
+                      setEditNationality(override?.nationality ?? "");
+                      setEditHeight(override?.height ?? "");
+                      setEditWeight(override?.weight ?? "");
+                      setEditFoot(override?.preferredFoot ?? "");
+                      setEditContractStart(override?.contractStart ?? "");
+                      setEditContractEnd(override?.contractEnd ?? "");
+                      setEditMv(override?.marketValue != null ? String(override.marketValue) : "");
+                      setNatOpen(false);
+                      setNatSearch("");
+                      setEditMode(true);
+                    }}
                     className="w-full py-2.5 rounded-xl text-xs font-semibold text-white/40 hover:text-white/70 transition-all"
                     style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
                   >
@@ -885,6 +915,97 @@ export function PlayerProfileModal({
                   >
                     <p className="text-white/50 text-xs font-bold uppercase tracking-wider">{t.editSection}</p>
 
+                    {/* Nationality picker */}
+                    <div>
+                      <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.nationality}</label>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => { setNatOpen(o => !o); setNatSearch(""); }}
+                          className="w-full px-3 py-2 rounded-xl text-white/80 text-xs text-left flex items-center gap-2 focus:outline-none"
+                          style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
+                        >
+                          {editNationality ? (
+                            <>
+                              <FlagImg nat={editNationality} size={14} />
+                              <span>{editNationality}</span>
+                            </>
+                          ) : (
+                            <span className="text-white/30">—</span>
+                          )}
+                          <span className="ml-auto text-white/25">▾</span>
+                        </button>
+                        {natOpen && (
+                          <div
+                            className="absolute z-10 left-0 right-0 mt-1 rounded-xl overflow-hidden flex flex-col"
+                            style={{ background: "#1a1730", border: "1px solid rgba(255,255,255,0.12)", maxHeight: 220, boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}
+                          >
+                            <div className="p-2 border-b" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
+                              <input
+                                autoFocus
+                                type="text"
+                                placeholder="Buscar / Search..."
+                                value={natSearch}
+                                onChange={e => setNatSearch(e.target.value)}
+                                className="w-full px-2.5 py-1.5 rounded-lg text-white/80 text-xs focus:outline-none"
+                                style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)" }}
+                              />
+                            </div>
+                            <div className="overflow-y-auto" style={{ maxHeight: 170 }}>
+                              <button
+                                type="button"
+                                className="w-full px-3 py-1.5 text-left text-xs text-white/30 hover:bg-white/5 transition-colors"
+                                onClick={() => { setEditNationality(""); setNatOpen(false); }}
+                              >
+                                — {lang === "pt" ? "Sem nacionalidade" : "No nationality"}
+                              </button>
+                              {filteredNations.map(nat => (
+                                <button
+                                  key={nat}
+                                  type="button"
+                                  className="w-full px-3 py-1.5 text-left text-xs text-white/80 hover:bg-white/5 transition-colors flex items-center gap-2"
+                                  onClick={() => { setEditNationality(nat); setNatOpen(false); setNatSearch(""); }}
+                                >
+                                  <FlagImg nat={nat} size={14} />
+                                  {nat}
+                                </button>
+                              ))}
+                              {filteredNations.length === 0 && (
+                                <p className="text-white/20 text-xs text-center py-3">—</p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Height & Weight */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.height}</label>
+                        <input
+                          type="text"
+                          placeholder="185 cm"
+                          value={editHeight}
+                          onChange={e => setEditHeight(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-white/80 text-xs focus:outline-none"
+                          style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
+                        />
+                      </div>
+                      <div>
+                        <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.weight}</label>
+                        <input
+                          type="text"
+                          placeholder="78 kg"
+                          value={editWeight}
+                          onChange={e => setEditWeight(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl text-white/80 text-xs focus:outline-none"
+                          style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Preferred foot */}
                     <div>
                       <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.preferredFoot}</label>
                       <select
@@ -900,6 +1021,7 @@ export function PlayerProfileModal({
                       </select>
                     </div>
 
+                    {/* Contract */}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.contractStart}</label>
@@ -925,6 +1047,7 @@ export function PlayerProfileModal({
                       </div>
                     </div>
 
+                    {/* Market value */}
                     <div>
                       <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.newMarketValue} (€)</label>
                       <input
@@ -947,7 +1070,7 @@ export function PlayerProfileModal({
                         {t.saveBtn}
                       </button>
                       <button
-                        onClick={() => setEditMode(false)}
+                        onClick={() => { setEditMode(false); setNatOpen(false); setNatSearch(""); }}
                         className="flex-1 py-2 rounded-xl text-xs font-semibold text-white/40 hover:text-white/70 transition-all"
                         style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }}
                       >
