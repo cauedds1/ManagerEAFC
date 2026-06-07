@@ -1238,7 +1238,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     return map;
   }, [transfers]);
 
-  const transferredPlayers: SquadPlayer[] = transfers.map((t) => {
+  const transferredPlayers: SquadPlayer[] = useMemo(() => transfers.map((t) => {
     const pos = migratePositionOverride(t.playerPositionPtBr) ?? "MID";
     return {
       id: t.playerId,
@@ -1249,9 +1249,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       photo: overrides[t.playerId]?.photoOverride || t.playerPhoto || cachedPhotoMap.get(t.playerId) || "",
       number: overrides[t.playerId]?.shirtNumber ?? t.shirtNumber,
     };
-  });
+  }), [transfers, overrides, cachedPhotoMap]);
 
-  const squadPlayers: SquadPlayer[] = (squad?.players ?? []).map((p) => {
+  const squadPlayers: SquadPlayer[] = useMemo(() => (squad?.players ?? []).map((p) => {
     const ovr = overrides[p.id];
     const posOvr = ovr?.positionOverride
       ? migratePositionOverride(ovr.positionOverride)
@@ -1263,43 +1263,48 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       number: ovr?.shirtNumber ?? p.number,
       ...(posOvr ? { positionPtBr: posOvr, position: PT_BR_TO_POSITION[posOvr] ?? p.position } : {}),
     };
-  });
+  }), [squad, overrides, cachedPhotoMap]);
 
   // Only effective (non-pending) transfers affect the squad
-  const effectiveTransfers = transfers.filter((t) => !t.windowPending);
+  const effectiveTransfers = useMemo(() => transfers.filter((t) => !t.windowPending), [transfers]);
 
-  const soldPlayerIds = new Set(
-    effectiveTransfers.filter((t) => t.type === "venda").map((t) => t.playerId),
-  );
-  const soldPlayerNames = new Set(
-    effectiveTransfers
-      .filter((t) => t.type === "venda" && !effectiveTransfers.find((c) => (!c.type || c.type === "compra") && c.playerId === t.playerId))
-      .map((t) => t.playerName.toLowerCase().trim()),
-  );
+  const { removedIds, removedNames } = useMemo(() => {
+    const soldPlayerIds = new Set(
+      effectiveTransfers.filter((t) => t.type === "venda").map((t) => t.playerId),
+    );
+    const soldPlayerNames = new Set(
+      effectiveTransfers
+        .filter((t) => t.type === "venda" && !effectiveTransfers.find((c) => (!c.type || c.type === "compra") && c.playerId === t.playerId))
+        .map((t) => t.playerName.toLowerCase().trim()),
+    );
 
-  const loanedOutIds = new Set(
-    effectiveTransfers
-      .filter((t) => t.type === "emprestimo" && t.loanDirection === "saida" && !t.loanEnded)
-      .map((t) => t.playerId),
-  );
-  const loanedOutNames = new Set(
-    effectiveTransfers
-      .filter((t) => t.type === "emprestimo" && t.loanDirection === "saida" && !t.loanEnded)
-      .map((t) => t.playerName.toLowerCase().trim()),
-  );
-
-  const removedIds = new Set([...soldPlayerIds, ...loanedOutIds]);
-  const removedNames = new Set([...soldPlayerNames, ...loanedOutNames]);
+    const loanedOutIds = new Set(
+      effectiveTransfers
+        .filter((t) => t.type === "emprestimo" && t.loanDirection === "saida" && !t.loanEnded)
+        .map((t) => t.playerId),
+    );
+    const loanedOutNames = new Set(
+      effectiveTransfers
+        .filter((t) => t.type === "emprestimo" && t.loanDirection === "saida" && !t.loanEnded)
+        .map((t) => t.playerName.toLowerCase().trim()),
+    );
+    return {
+      removedIds: new Set([...soldPlayerIds, ...loanedOutIds]),
+      removedNames: new Set([...soldPlayerNames, ...loanedOutNames]),
+    };
+  }, [effectiveTransfers]);
 
   // Pending incoming transfers don't join the squad yet
-  const effectiveTransferredPlayers = transferredPlayers.filter(
+  const effectiveTransferredPlayers = useMemo(() => transferredPlayers.filter(
     (p) => !transfers.find((t) => t.windowPending && t.playerId === p.id)
-  );
+  ), [transferredPlayers, transfers]);
 
-  const existingIds = new Set(squadPlayers.map((p) => p.id));
-  const newTransferredPlayers = effectiveTransferredPlayers.filter(
-    (p) => !existingIds.has(p.id) && !removedIds.has(p.id),
-  );
+  const newTransferredPlayers = useMemo(() => {
+    const existingIds = new Set(squadPlayers.map((p) => p.id));
+    return effectiveTransferredPlayers.filter(
+      (p) => !existingIds.has(p.id) && !removedIds.has(p.id),
+    );
+  }, [effectiveTransferredPlayers, squadPlayers, removedIds]);
 
   const [formerPlayers, setFormerPlayers] = useState<SquadPlayer[]>(
     () => getFormerPlayers(career.id)

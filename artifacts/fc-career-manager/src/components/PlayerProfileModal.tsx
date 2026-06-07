@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, memo } from "react";
 import { createPortal } from "react-dom";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
@@ -221,7 +221,7 @@ interface PlayerProfileModalProps {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export function PlayerProfileModal({
+export const PlayerProfileModal = memo(function PlayerProfileModal({
   player,
   careerId,
   seasonId,
@@ -1469,4 +1469,4 @@ export function PlayerProfileModal({
     )}
     </>
   );
-}
+});

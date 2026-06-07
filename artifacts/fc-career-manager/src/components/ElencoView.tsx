@@ -637,6 +637,22 @@ export function ElencoView({
     onPlayerRemoved?.();
   };
 
+  // Stable refs + callbacks so React.memo on portal children isn't broken by inline arrows
+  const detailPlayerRef = useRef(detailPlayer);
+  detailPlayerRef.current = detailPlayer;
+  const handleRemovePlayerStableRef = useRef(handleRemovePlayer);
+  handleRemovePlayerStableRef.current = handleRemovePlayer;
+
+  const handleCloseDetailPlayer = useCallback(() => setDetailPlayer(null), []);
+  const handleCloseProfilePlayer = useCallback(() => setProfilePlayer(null), []);
+  const handleOpenProfileFromDetail = useCallback(() => {
+    setProfilePlayer(detailPlayerRef.current);
+    setDetailPlayer(null);
+  }, []);
+  const handleRemoveDetailPlayer = useCallback(() => {
+    if (detailPlayerRef.current) handleRemovePlayerStableRef.current(detailPlayerRef.current);
+  }, []);
+
   const handleRestorePlayer = (player: SquadPlayer) => {
     removeHiddenPlayerId(careerId, player.id);
     setHiddenPlayerIds((prev) => prev.filter((id) => id !== player.id));
@@ -1723,10 +1739,10 @@ export function ElencoView({
           seasonId={seasonId}
           override={overrides[detailPlayer.id]}
           clubName={clubName}
-          onClose={() => setDetailPlayer(null)}
+          onClose={handleCloseDetailPlayer}
           onUpdated={refreshOverrides}
-          onRemove={!isDemo ? () => handleRemovePlayer(detailPlayer) : undefined}
-          onOpenProfile={() => { setProfilePlayer(detailPlayer); setDetailPlayer(null); }}
+          onRemove={!isDemo ? handleRemoveDetailPlayer : undefined}
+          onOpenProfile={handleOpenProfileFromDetail}
           isDemo={isDemo}
         />,
         document.body
@@ -1738,7 +1754,7 @@ export function ElencoView({
           careerId={careerId}
           seasonId={seasonId}
           override={overrides[profilePlayer.id]}
-          onClose={() => setProfilePlayer(null)}
+          onClose={handleCloseProfilePlayer}
           onUpdated={refreshOverrides}
           allPlayers={mergedPlayers}
           clubName={clubName}

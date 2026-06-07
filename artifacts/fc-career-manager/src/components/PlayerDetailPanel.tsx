@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, memo } from "react";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
 import type { PlayerOverride, OvrHistoryEntry } from "@/types/playerStats";
@@ -104,7 +104,7 @@ interface PlayerDetailPanelProps {
 
 type Tab = "stats" | "edit" | "momentos";
 
-export function PlayerDetailPanel({
+export const PlayerDetailPanel = memo(function PlayerDetailPanel({
   player,
   careerId,
   seasonId,
@@ -1030,4 +1030,4 @@ export function PlayerDetailPanel({
       </div>
     </div>
   );
-}
+});
