@@ -105,6 +105,104 @@ export function FlagImg({ nat, size = 20 }: { nat: string; size?: number }) {
   );
 }
 
+// ── OvrSparkline — full-bleed overall chart ───────────────────────────────────
+function OvrSparkline({ data }: { data: Array<{ value: number; date: number }> }) {
+  const gradIdRef = useRef(`ovr${Math.floor(Math.random() * 1e6)}`);
+  const id = gradIdRef.current;
+
+  if (data.length < 2) return null;
+
+  const W = 320; const H = 104;
+  const PT = 26; const PB = 6; const PL = 4; const PR = 4;
+  const iW = W - PL - PR; const iH = H - PT - PB;
+
+  const vals = data.map(d => d.value);
+  const mn = Math.min(...vals); const mx = Math.max(...vals);
+  const sp = mx - mn; const pad = sp < 3 ? 3 : sp * 0.32;
+  const lo = mn - pad; const hi = mx + pad; const rng = hi - lo;
+
+  const toX = (i: number) => PL + (i / (data.length - 1)) * iW;
+  const toY = (v: number) => PT + ((hi - v) / rng) * iH;
+  const pts = data.map((d, i) => ({ x: toX(i), y: toY(d.value), v: d.value, date: d.date }));
+
+  let line = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i - 1]; const c = pts[i];
+    const cx = (p.x + c.x) / 2;
+    line += ` C ${cx.toFixed(1)} ${p.y.toFixed(1)}, ${cx.toFixed(1)} ${c.y.toFixed(1)}, ${c.x.toFixed(1)} ${c.y.toFixed(1)}`;
+  }
+  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${H} L ${pts[0].x.toFixed(1)} ${H} Z`;
+
+  // show at most ~14 labels evenly distributed
+  const step = data.length <= 14 ? 1 : Math.ceil(data.length / 14);
+  const showLabel = (i: number) => i === 0 || i === pts.length - 1 || i % step === 0;
+
+  const fmtDate = (ts: number) =>
+    new Date(ts).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H }}>
+        <defs>
+          <linearGradient id={`${id}a`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"  stopColor="var(--club-primary,#8b5cf6)" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="var(--club-primary,#8b5cf6)" stopOpacity="0.01" />
+          </linearGradient>
+          <filter id={`${id}g`} x="-20%" y="-60%" width="140%" height="220%">
+            <feGaussianBlur stdDeviation="2.5" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        {/* grid lines */}
+        {[0.3, 0.6].map((t, i) => (
+          <line key={i} x1={PL} y1={PT + t * iH} x2={W - PR} y2={PT + t * iH}
+            stroke="rgba(255,255,255,0.05)" strokeWidth={1} />
+        ))}
+        {/* area fill */}
+        <path d={area} fill={`url(#${id}a)`} />
+        {/* glow line */}
+        <path d={line} stroke="var(--club-primary,#8b5cf6)" strokeWidth="5" fill="none"
+          strokeLinecap="round" opacity="0.22" filter={`url(#${id}g)`} />
+        {/* main line */}
+        <path d={line} stroke="var(--club-primary,#8b5cf6)" strokeWidth="2.2" fill="none"
+          strokeLinecap="round" strokeLinejoin="round" />
+        {/* dots + labels */}
+        {pts.map((p, i) => {
+          const isLast = i === pts.length - 1;
+          const isFirst = i === 0;
+          const anchor = isFirst ? "start" : isLast ? "end" : "middle";
+          return (
+            <g key={i}>
+              {isLast && <>
+                <circle cx={p.x} cy={p.y} r={14} fill="var(--club-primary,#8b5cf6)" opacity="0.08" />
+                <circle cx={p.x} cy={p.y} r={8}  fill="var(--club-primary,#8b5cf6)" opacity="0.14" />
+              </>}
+              <circle cx={p.x} cy={p.y}
+                r={isLast ? 4.5 : 2.5}
+                fill={isLast ? "#fff" : "rgba(9,9,18,0.9)"}
+                stroke="var(--club-primary,#8b5cf6)"
+                strokeWidth={isLast ? 2.5 : 1.5}
+              />
+              {showLabel(i) && (
+                <text x={p.x} y={p.y - (isLast ? 15 : 9)} textAnchor={anchor}
+                  fontSize={isLast ? "11.5" : "9"} fontWeight={isLast ? "900" : "700"}
+                  fill={isLast ? "#fff" : "var(--club-primary,#8b5cf6)"}
+                  fontFamily="system-ui,monospace"
+                  opacity={isLast ? 1 : 0.8}
+                >{p.v}</text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="flex justify-between px-3 pb-2.5" style={{ marginTop: -2 }}>
+        <span className="text-[9px] text-white/20">{fmtDate(data[0].date)}</span>
+        <span className="text-[9px] text-white/20">{fmtDate(data[data.length - 1].date)}</span>
+      </div>
+    </div>
+  );
+}
+
 // ── Sparkline ─────────────────────────────────────────────────────────────────
 function Sparkline({ data, color = "#34d399", showValues = false }: {
   data: Array<{ value: number; date: number }>;
@@ -911,34 +1009,47 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                   const firstOvr = ovrData[0].value;
                   const lastOvr  = ovrData[ovrData.length - 1].value;
                   const delta = lastOvr - firstOvr;
-                  const fmtDate = (ts: number) =>
-                    new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+                  const isUp = delta > 0;
                   return (
                     <div
                       className="rounded-2xl overflow-hidden"
-                      style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
+                      style={{
+                        background: "rgba(var(--club-primary-rgb,139,92,246),0.04)",
+                        border: "1px solid rgba(var(--club-primary-rgb,139,92,246),0.12)",
+                        boxShadow: "0 2px 24px rgba(var(--club-primary-rgb,139,92,246),0.06)",
+                      }}
                     >
-                      <div className="flex items-center justify-between px-4 pt-3.5 pb-0">
-                        <span className="text-white/30 text-[10px] font-semibold uppercase tracking-widest">{t.ovrSection}</span>
+                      {/* header */}
+                      <div className="flex items-center justify-between px-4 pt-3.5 pb-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="text-[10px] font-bold uppercase tracking-widest"
+                            style={{ color: "rgba(var(--club-primary-rgb,139,92,246),0.55)" }}
+                          >
+                            {t.ovrSection}
+                          </span>
+                          <span
+                            className="text-sm font-black tabular-nums"
+                            style={{ color: "var(--club-primary,#8b5cf6)" }}
+                          >
+                            {lastOvr}
+                          </span>
+                        </div>
                         {delta !== 0 && (
                           <span
-                            className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full tabular-nums"
                             style={{
-                              color: delta > 0 ? "#34d399" : "#f87171",
-                              background: delta > 0 ? "rgba(52,211,153,0.12)" : "rgba(248,113,113,0.12)",
+                              color: isUp ? "#34d399" : "#f87171",
+                              background: isUp ? "rgba(52,211,153,0.12)" : "rgba(248,113,113,0.12)",
+                              border: `1px solid ${isUp ? "rgba(52,211,153,0.2)" : "rgba(248,113,113,0.2)"}`,
                             }}
                           >
-                            {delta > 0 ? "+" : ""}{delta}
+                            {isUp ? "+" : ""}{delta}
                           </span>
                         )}
                       </div>
-                      <div className="px-2 pt-1">
-                        <Sparkline data={ovrData} color="var(--club-primary, #8b5cf6)" showValues />
-                      </div>
-                      <div className="flex justify-between px-4 pb-3" style={{ marginTop: -4 }}>
-                        <span className="text-white/20 text-[10px]">{fmtDate(ovrData[0].date)}</span>
-                        <span className="text-white/20 text-[10px]">{fmtDate(ovrData[ovrData.length - 1].date)}</span>
-                      </div>
+                      {/* full-bleed chart */}
+                      <OvrSparkline data={ovrData} />
                     </div>
                   );
                 })()}
