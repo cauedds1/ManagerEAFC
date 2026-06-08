@@ -190,22 +190,40 @@ function Sparkline({ data, color = "#34d399", showValues = false }: {
 }
 
 // ── Monthly bar chart ─────────────────────────────────────────────────────────
-function MonthlyBarChart({ data }: { data: Array<{ label: string; avg: number }> }) {
-  if (data.length === 0) {
-    return <div className="text-white/20 text-xs text-center py-6">—</div>;
-  }
-  const max = Math.max(...data.map(d => d.avg), 0.1);
+const MONTH_LABELS: Record<string, string[]> = {
+  pt: ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],
+  en: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],
+  de: ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"],
+  es: ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"],
+};
+
+function MonthlyBarChart({ data }: { data: Array<{ month: number; avg: number; count: number }> }) {
+  const [lang] = useLang();
+  const labels = MONTH_LABELS[lang] ?? MONTH_LABELS.pt;
+  const maxAvg = Math.max(...data.map(d => d.avg), 0.1);
   const H = 52;
   return (
-    <div className="flex items-end gap-1" style={{ height: H + 32 }}>
+    <div className="flex items-end gap-1" style={{ height: H + 36 }}>
       {data.map((d, i) => {
-        const barH = Math.max(4, (d.avg / max) * H);
-        const color = d.avg >= 8 ? "#34d399" : d.avg >= 7 ? "#a3e635" : d.avg >= 6 ? "#fbbf24" : "#f87171";
+        const hasData = d.count > 0;
+        const barH = hasData ? Math.max(4, (d.avg / maxAvg) * H) : 3;
+        const color = !hasData ? "rgba(255,255,255,0.07)"
+          : d.avg >= 8 ? "#34d399"
+          : d.avg >= 7 ? "#a3e635"
+          : d.avg >= 6 ? "#fbbf24"
+          : "#f87171";
         return (
           <div key={i} className="flex flex-col items-center flex-1 gap-0.5">
-            <span className="text-[9px] font-semibold" style={{ color }}>{d.avg.toFixed(1)}</span>
-            <div className="w-full rounded-t" style={{ height: barH, background: color, opacity: 0.75 }} />
-            <span className="text-[9px] text-white/25">{d.label}</span>
+            <span className="text-[9px] font-semibold" style={{ color: hasData ? color : "transparent" }}>
+              {hasData ? d.avg.toFixed(1) : "·"}
+            </span>
+            <div
+              className="w-full rounded-t"
+              style={{ height: barH, background: color, opacity: hasData ? 0.8 : 1 }}
+            />
+            <span className="text-[9px]" style={{ color: hasData ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.15)" }}>
+              {labels[i]}
+            </span>
           </div>
         );
       })}
@@ -498,20 +516,24 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
   }, [selectedSeasonId, seasonMatches, player.id, allSeasonsPlayerMatches]);
 
   const monthlyData = useMemo(() => {
-    const byMonth: Record<string, { sum: number; count: number }> = {};
+    // Fixed 12 slots indexed 0–11 (Jan–Dec)
+    const slots = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, sum: 0, count: 0 }));
     for (const m of playerMatches) {
       const ps = m.playerStats?.[player.id];
       const rating = ps?.rating ?? 0;
       if (rating > 0 && m.date && m.date.length >= 7) {
-        const key = m.date.slice(0, 7);
-        if (!byMonth[key]) byMonth[key] = { sum: 0, count: 0 };
-        byMonth[key].sum += rating;
-        byMonth[key].count++;
+        const monthIdx = parseInt(m.date.slice(5, 7), 10) - 1; // 0-based
+        if (monthIdx >= 0 && monthIdx < 12) {
+          slots[monthIdx].sum += rating;
+          slots[monthIdx].count++;
+        }
       }
     }
-    return Object.entries(byMonth)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([month, { sum, count }]) => ({ label: month.slice(5), avg: sum / count }));
+    return slots.map(({ month, sum, count }) => ({
+      month,
+      avg: count > 0 ? sum / count : 0,
+      count,
+    }));
   }, [playerMatches, player.id]);
 
   const seasonStatsData = useMemo(() => {
