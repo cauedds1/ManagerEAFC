@@ -6,23 +6,24 @@ import { GOAL_TYPE_LABELS, GOAL_TYPE_ICONS } from "@/types/match";
 interface Props {
   goals: GoalEntry[];
   playerName: string;
-  clubColor?: string;
   onClose: () => void;
 }
 
 const BANDS = [
-  { label: "0–15'",  min: 0,   max: 15,       color: "#60a5fa" },
-  { label: "16–30'", min: 16,  max: 30,        color: "#60a5fa" },
-  { label: "31–45'", min: 31,  max: 45,        color: "#60a5fa" },
-  { label: "46–60'", min: 46,  max: 60,        color: "#a78bfa" },
-  { label: "61–75'", min: 61,  max: 75,        color: "#a78bfa" },
-  { label: "76–90'", min: 76,  max: 90,        color: "#a78bfa" },
-  { label: "90'+",   min: 91,  max: Infinity,  color: "#f59e0b" },
-];
+  { label: "0–15'",  min: 0,  max: 15,       hue: "first"  },
+  { label: "16–30'", min: 16, max: 30,        hue: "first"  },
+  { label: "31–45'", min: 31, max: 45,        hue: "first"  },
+  { label: "46–60'", min: 46, max: 60,        hue: "second" },
+  { label: "61–75'", min: 61, max: 75,        hue: "second" },
+  { label: "76–90'", min: 76, max: 90,        hue: "second" },
+  { label: "90'+",   min: 91, max: Infinity,  hue: "extra"  },
+] as const;
 
-export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Props) {
+const ZONE_COLORS = { first: "#60a5fa", second: "#a78bfa", extra: "#f59e0b" } as const;
+type Hue = keyof typeof ZONE_COLORS;
+
+export function GoalBreakdownModal({ goals, playerName, onClose }: Props) {
   const [lang] = useLang();
-  const color = clubColor || "#34d399";
 
   // ── Group by minute ──────────────────────────────────────────────────────────
   const byMinute: Record<number, number> = {};
@@ -39,8 +40,8 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
   const timelineEnd = Math.max(maxMin + 4, 94);
   const maxBarH = minuteEntries.length ? Math.max(...minuteEntries.map(e => e.count)) : 1;
 
-  const zoneColor = (min: number) =>
-    min <= 45 ? "#60a5fa" : min <= 90 ? "#a78bfa" : "#f59e0b";
+  const zoneColor = (min: number): string =>
+    min <= 45 ? ZONE_COLORS.first : min <= 90 ? ZONE_COLORS.second : ZONE_COLORS.extra;
 
   // ── Band grouping ─────────────────────────────────────────────────────────────
   const activeBands = BANDS
@@ -48,7 +49,7 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
       ...band,
       count: goals.filter(g => { const m = g.minute ?? 0; return m >= band.min && m <= band.max; }).length,
     }))
-    .filter(b => b.count > 0 && (hasExtra || b.min <= 90));
+    .filter(b => b.count > 0 && (hasExtra || b.hue !== "extra"));
   const maxBandCount = activeBands.length ? Math.max(...activeBands.map(b => b.count)) : 1;
 
   // ── Group by type ─────────────────────────────────────────────────────────────
@@ -62,13 +63,13 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
     .sort((a, b) => b.count - a.count);
 
   const T = {
-    goals:  lang === "de" ? "Tore"       : lang === "es" ? "Goles"    : lang === "en" ? "Goals"    : "Gols",
-    byMin:  lang === "de" ? "Nach Minute": lang === "es" ? "Por minuto": lang === "en" ? "By minute": "Por minuto",
-    byType: lang === "de" ? "Nach Art"   : lang === "es" ? "Por tipo"  : lang === "en" ? "By type"  : "Por forma",
-    noGoals:lang === "de" ? "Keine Tore" : lang === "es" ? "Sin goles" : lang === "en" ? "No goals" : "Nenhum gol",
-    half1:  lang === "de" ? "1. Hz."     : lang === "es" ? "1ª parte"  : lang === "en" ? "1st half" : "1ª parte",
-    half2:  lang === "de" ? "2. Hz."     : lang === "es" ? "2ª parte"  : lang === "en" ? "2nd half" : "2ª parte",
-    extra:  lang === "de" ? "Verl."      : lang === "es" ? "Prórroga"  : lang === "en" ? "Extra"    : "Prorrog.",
+    goals:  lang === "de" ? "Tore"        : lang === "es" ? "Goles"     : lang === "en" ? "Goals"    : "Gols",
+    byMin:  lang === "de" ? "Nach Minute" : lang === "es" ? "Por minuto": lang === "en" ? "By minute": "Por minuto",
+    byType: lang === "de" ? "Nach Art"    : lang === "es" ? "Por tipo"  : lang === "en" ? "By type"  : "Por forma",
+    noGoals:lang === "de" ? "Keine Tore"  : lang === "es" ? "Sin goles" : lang === "en" ? "No goals" : "Nenhum gol",
+    half1:  lang === "de" ? "1. Hz."      : lang === "es" ? "1ª parte"  : lang === "en" ? "1st half" : "1ª parte",
+    half2:  lang === "de" ? "2. Hz."      : lang === "es" ? "2ª parte"  : lang === "en" ? "2nd half" : "2ª parte",
+    extra:  lang === "de" ? "Verl."       : lang === "es" ? "Prórroga"  : lang === "en" ? "Extra"    : "Prorrog.",
   };
 
   return createPortal(
@@ -80,36 +81,47 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
       <div
         className="relative w-full max-w-sm rounded-3xl overflow-hidden flex flex-col"
         style={{
-          background: "rgba(9,9,18,0.97)",
-          border: `1px solid ${color}28`,
-          boxShadow: `0 0 60px ${color}15, 0 24px 48px rgba(0,0,0,0.6)`,
+          background: "var(--app-bg, #09090f)",
+          border: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.2)",
+          boxShadow: "0 0 70px rgba(var(--club-primary-rgb, 0,230,118), 0.12), 0 24px 48px rgba(0,0,0,0.65)",
           maxHeight: "90dvh",
         }}
       >
-        {/* accent bar */}
-        <div className="h-[3px] w-full flex-shrink-0" style={{ background: `linear-gradient(90deg, ${color}, ${color}44, transparent)` }} />
+        {/* Club-gradient accent bar */}
+        <div className="h-[3px] w-full flex-shrink-0" style={{ background: "var(--club-gradient, linear-gradient(90deg,#00e676,#00b0ff))" }} />
 
-        <div className="overflow-y-auto flex flex-col gap-4 p-5">
-          {/* Header */}
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-white/35 text-[10px] font-semibold uppercase tracking-widest mb-1 truncate">{playerName}</p>
-              <div className="flex items-baseline gap-2">
-                <span className="text-5xl font-black tabular-nums leading-none" style={{ color }}>{goals.length}</span>
-                <span className="text-white/45 text-base font-semibold">{T.goals}</span>
-              </div>
+        {/* Header with subtle club glow */}
+        <div
+          className="px-5 pt-4 pb-3 flex items-start justify-between gap-3 flex-shrink-0"
+          style={{ borderBottom: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.08)" }}
+        >
+          <div>
+            <p className="text-white/35 text-[10px] font-semibold uppercase tracking-widest mb-1 truncate">{playerName}</p>
+            <div className="flex items-baseline gap-2">
+              <span
+                className="text-5xl font-black tabular-nums leading-none"
+                style={{ color: "var(--club-primary, #00e676)" }}
+              >
+                {goals.length}
+              </span>
+              <span className="text-white/45 text-base font-semibold">{T.goals}</span>
             </div>
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-white/40 hover:text-white/80 transition-colors flex-shrink-0 mt-1"
-              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
           </div>
+          <button
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl flex items-center justify-center text-white/40 hover:text-white/80 transition-colors flex-shrink-0 mt-1"
+            style={{
+              background: "rgba(var(--club-primary-rgb, 0,230,118), 0.06)",
+              border: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.12)",
+            }}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
 
+        <div className="overflow-y-auto flex flex-col gap-3 p-4">
           {goals.length === 0 ? (
             <p className="text-white/25 text-sm text-center py-8">{T.noGoals}</p>
           ) : (
@@ -117,25 +129,37 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
               {/* ── By minute ────────────────────────────────────────────────── */}
               <div
                 className="rounded-2xl p-4 flex flex-col gap-3"
-                style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.055)" }}
+                style={{
+                  background: "rgba(var(--club-primary-rgb, 0,230,118), 0.04)",
+                  border: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.1)",
+                }}
               >
-                <p className="text-white/30 text-[10px] font-bold uppercase tracking-widest">{T.byMin}</p>
+                <p
+                  className="text-[10px] font-bold uppercase tracking-widest"
+                  style={{ color: "rgba(var(--club-primary-rgb, 0,230,118), 0.5)" }}
+                >
+                  {T.byMin}
+                </p>
 
-                {/* Compact timeline strip */}
+                {/* Timeline strip */}
                 <div
                   className="relative w-full rounded-lg overflow-hidden"
-                  style={{ height: 44, background: "rgba(255,255,255,0.035)" }}
+                  style={{
+                    height: 48,
+                    background: "rgba(var(--club-primary-rgb, 0,230,118), 0.04)",
+                    border: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.08)",
+                  }}
                 >
                   {/* half-time divider */}
                   <div
                     className="absolute top-0 bottom-4 w-px"
-                    style={{ left: `${(45 / timelineEnd) * 100}%`, background: "rgba(255,255,255,0.12)" }}
+                    style={{ left: `${(45 / timelineEnd) * 100}%`, background: "rgba(255,255,255,0.1)" }}
                   />
                   {/* 90' divider */}
                   {hasExtra && (
                     <div
                       className="absolute top-0 bottom-4 w-px"
-                      style={{ left: `${(90 / timelineEnd) * 100}%`, background: "rgba(255,255,255,0.12)" }}
+                      style={{ left: `${(90 / timelineEnd) * 100}%`, background: "rgba(255,255,255,0.1)" }}
                     />
                   )}
                   {/* Goal bars */}
@@ -152,28 +176,28 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
                           width: 4,
                           transform: "translateX(-50%)",
                           background: zoneColor(minute),
-                          opacity: 0.9,
                           minHeight: 4,
+                          opacity: 0.9,
                         }}
                       />
                     );
                   })}
                   {/* Axis labels */}
-                  <div className="absolute bottom-0.5 left-1.5 text-[8px] leading-none" style={{ color: "rgba(255,255,255,0.22)" }}>0'</div>
-                  <div
-                    className="absolute bottom-0.5 text-[8px] leading-none"
-                    style={{ left: `${(45 / timelineEnd) * 100}%`, transform: "translateX(-50%)", color: "rgba(255,255,255,0.22)" }}
-                  >45'</div>
+                  <span className="absolute bottom-0.5 left-1.5 text-[8px] leading-none text-white/20">0'</span>
+                  <span
+                    className="absolute bottom-0.5 text-[8px] leading-none text-white/20"
+                    style={{ left: `${(45 / timelineEnd) * 100}%`, transform: "translateX(-50%)" }}
+                  >45'</span>
                   {hasExtra ? (
                     <>
-                      <div
-                        className="absolute bottom-0.5 text-[8px] leading-none"
-                        style={{ left: `${(90 / timelineEnd) * 100}%`, transform: "translateX(-50%)", color: "rgba(255,255,255,0.22)" }}
-                      >90'</div>
-                      <div className="absolute bottom-0.5 right-1.5 text-[8px] leading-none" style={{ color: "#f59e0b", opacity: 0.55 }}>+</div>
+                      <span
+                        className="absolute bottom-0.5 text-[8px] leading-none text-white/20"
+                        style={{ left: `${(90 / timelineEnd) * 100}%`, transform: "translateX(-50%)" }}
+                      >90'</span>
+                      <span className="absolute bottom-0.5 right-1.5 text-[8px] leading-none" style={{ color: "#f59e0b", opacity: 0.55 }}>+</span>
                     </>
                   ) : (
-                    <div className="absolute bottom-0.5 right-1.5 text-[8px] leading-none" style={{ color: "rgba(255,255,255,0.22)" }}>90'</div>
+                    <span className="absolute bottom-0.5 right-1.5 text-[8px] leading-none text-white/20">90'</span>
                   )}
                 </div>
 
@@ -181,12 +205,14 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
                 {activeBands.length > 0 && (
                   <div className="flex flex-col gap-1">
                     {activeBands.map(band => {
+                      const isTop = band.count === maxBandCount;
+                      const zc = ZONE_COLORS[band.hue as Hue];
                       const pct = (band.count / maxBandCount) * 100;
                       return (
                         <div key={band.label} className="flex items-center gap-2">
                           <span
                             className="text-[10px] font-bold tabular-nums text-right flex-shrink-0"
-                            style={{ color: band.color, width: 36 }}
+                            style={{ color: isTop ? "var(--club-primary, #00e676)" : zc, width: 36, opacity: isTop ? 1 : 0.65 }}
                           >
                             {band.label}
                           </span>
@@ -198,13 +224,17 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
                               className="absolute inset-y-0 left-0 rounded-md"
                               style={{
                                 width: `${Math.max(pct, 4)}%`,
-                                background: `${band.color}1a`,
-                                borderRight: `2px solid ${band.color}`,
+                                background: isTop
+                                  ? "rgba(var(--club-primary-rgb, 0,230,118), 0.15)"
+                                  : `${zc}18`,
+                                borderRight: isTop
+                                  ? "2px solid var(--club-primary, #00e676)"
+                                  : `2px solid ${zc}`,
                               }}
                             />
                             <span
                               className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] font-black tabular-nums"
-                              style={{ color: band.color }}
+                              style={{ color: isTop ? "var(--club-primary, #00e676)" : zc }}
                             >
                               {band.count}×
                             </span>
@@ -218,9 +248,9 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
                 {/* Legend */}
                 <div className="flex items-center gap-3">
                   {[
-                    { label: T.half1, color: "#60a5fa" },
-                    { label: T.half2, color: "#a78bfa" },
-                    ...(hasExtra ? [{ label: T.extra, color: "#f59e0b" }] : []),
+                    { label: T.half1, color: ZONE_COLORS.first },
+                    { label: T.half2, color: ZONE_COLORS.second },
+                    ...(hasExtra ? [{ label: T.extra, color: ZONE_COLORS.extra }] : []),
                   ].map(z => (
                     <div key={z.label} className="flex items-center gap-1.5">
                       <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: z.color }} />
@@ -233,9 +263,17 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
               {/* ── By type ──────────────────────────────────────────────────── */}
               <div
                 className="rounded-2xl p-4 flex flex-col gap-3"
-                style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.055)" }}
+                style={{
+                  background: "rgba(var(--club-primary-rgb, 0,230,118), 0.04)",
+                  border: "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.1)",
+                }}
               >
-                <p className="text-white/30 text-[10px] font-bold uppercase tracking-widest">{T.byType}</p>
+                <p
+                  className="text-[10px] font-bold uppercase tracking-widest"
+                  style={{ color: "rgba(var(--club-primary-rgb, 0,230,118), 0.5)" }}
+                >
+                  {T.byType}
+                </p>
 
                 <div className="grid grid-cols-2 gap-2">
                   {typeEntries.map(({ type, count }) => {
@@ -248,14 +286,23 @@ export function GoalBreakdownModal({ goals, playerName, clubColor, onClose }: Pr
                         key={type}
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2.5"
                         style={{
-                          background: isTop ? `${color}12` : "rgba(255,255,255,0.03)",
-                          border: `1px solid ${isTop ? `${color}28` : "rgba(255,255,255,0.06)"}`,
+                          background: isTop
+                            ? "rgba(var(--club-primary-rgb, 0,230,118), 0.1)"
+                            : "rgba(255,255,255,0.03)",
+                          border: isTop
+                            ? "1px solid rgba(var(--club-primary-rgb, 0,230,118), 0.22)"
+                            : "1px solid rgba(255,255,255,0.06)",
                         }}
                       >
                         <span className="text-xl leading-none flex-shrink-0">{icon}</span>
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-baseline gap-1.5">
-                            <span className="text-sm font-black tabular-nums" style={{ color: isTop ? color : "rgba(255,255,255,0.75)" }}>{count}×</span>
+                            <span
+                              className="text-sm font-black tabular-nums"
+                              style={{ color: isTop ? "var(--club-primary, #00e676)" : "rgba(255,255,255,0.75)" }}
+                            >
+                              {count}×
+                            </span>
                             <span className="text-[10px] text-white/25">{pct}%</span>
                           </div>
                           <span className="text-[10px] text-white/45 truncate leading-tight">{label}</span>

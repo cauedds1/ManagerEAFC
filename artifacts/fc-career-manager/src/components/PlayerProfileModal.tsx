@@ -1507,7 +1507,6 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
       <GoalBreakdownModal
         goals={matchAggregates.allGoalEntries}
         playerName={player.name}
-        clubColor="var(--club-primary)"
         onClose={() => setShowGoalBreakdown(false)}
       />
     )}
