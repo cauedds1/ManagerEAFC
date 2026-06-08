@@ -12,6 +12,8 @@ import { useLang } from "@/hooks/useLang";
 import { isCria, getCriaRecord } from "@/lib/criaStorage";
 import { PLAYER_PROFILE, POSITION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n";
 import { MatchDetailPage } from "./MatchDetailPage";
+import { GoalBreakdownModal } from "./GoalBreakdownModal";
+import type { GoalEntry } from "@/types/match";
 
 // ── Flag emoji ────────────────────────────────────────────────────────────────
 const NAT_CODE: Record<string, string> = {
@@ -272,6 +274,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
   const [syncVersion, setSyncVersion] = useState(0);
   const [selectedMatchDetail, setSelectedMatchDetail] = useState<MatchItem | null>(null);
 
+  const [showGoalBreakdown, setShowGoalBreakdown] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editFoot, setEditFoot] = useState(override?.preferredFoot ?? "");
   const [editContractStart, setEditContractStart] = useState(override?.contractStart ?? "");
@@ -534,11 +537,13 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
     let keyPasses = 0, dribs = 0;
     let ballRec = 0, ballLoss = 0;
     let yellows = 0, reds = 0, ownGoals = 0, missedPen = 0;
+    const allGoalEntries: GoalEntry[] = [];
     for (const m of playerMatches) {
       const ps = m.playerStats?.[player.id];
       if (!ps) continue;
       const goalEntries = ps.goals ?? [];
       const mg = goalEntries.length;
+      allGoalEntries.push(...goalEntries);
       goals += mg;
       penGoals += goalEntries.filter((g: { goalType?: string }) => g.goalType === "penalti").length;
       if (mg >= 3) hatTricks++;
@@ -572,7 +577,8 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
     const minPerAssist = assists > 0 ? Math.round(totalMin / assists) : null;
     return { goals, penGoals, hatTricks, assists, passes, avgPass, keyPasses, dribs,
              ballRec, ballLoss, yellows, reds, ownGoals, missedPen,
-             goalsPerGame, assistsPerGame, minPerGoal, minPerAssist };
+             goalsPerGame, assistsPerGame, minPerGoal, minPerAssist,
+             allGoalEntries };
   }, [playerMatches, player.id, seasonStatsData.totalMinutes]);
 
   const saveEdit = () => {
@@ -1158,7 +1164,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                         return r.length ? r.reduce((a: number, b: number) => a + b, 0) / r.length : null;
                       })();
                       const totalGames = seasonStatsData.matchesAsStarter + seasonStatsData.matchesAsSubstitute;
-                      const statBlock = (title: string, items: { label: string; value: string | number | null; color?: string }[]) => (
+                      const statBlock = (title: string, items: { label: string; value: string | number | null; color?: string; onClick?: () => void }[]) => (
                         <div
                           key={title}
                           className="p-3 rounded-xl"
@@ -1166,10 +1172,14 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                         >
                           <p className="text-white/30 text-[10px] font-semibold uppercase tracking-wider mb-2.5">{title}</p>
                           <div className="grid grid-cols-3 gap-2">
-                            {items.map(({ label, value, color }) => (
-                              <div key={label} className="flex flex-col gap-0.5">
+                            {items.map(({ label, value, color, onClick }) => (
+                              <div
+                                key={label}
+                                className={`flex flex-col gap-0.5 ${onClick ? "cursor-pointer rounded-lg p-1 -m-1 hover:bg-white/5 transition-colors" : ""}`}
+                                onClick={onClick}
+                              >
                                 <span
-                                  className="text-sm font-black tabular-nums"
+                                  className={`text-sm font-black tabular-nums ${onClick ? "underline decoration-dotted underline-offset-2" : ""}`}
                                   style={{ color: color ?? "rgba(255,255,255,0.75)" }}
                                 >
                                   {value ?? "—"}
@@ -1190,7 +1200,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                             { label: t.avgRating,  value: avgRating ? avgRating.toFixed(1) : "—", color: "#a78bfa" },
                           ])}
                           {statBlock(t.attackBlock, [
-                            { label: t.goals,          value: matchAggregates.goals,          color: matchAggregates.goals > 0 ? "#34d399" : undefined },
+                            { label: t.goals,          value: matchAggregates.goals,          color: matchAggregates.goals > 0 ? "#34d399" : undefined, onClick: matchAggregates.goals > 0 ? () => setShowGoalBreakdown(true) : undefined },
                             { label: t.penGoals,       value: matchAggregates.penGoals > 0 ? matchAggregates.penGoals : "—" },
                             { label: t.goalsPerGame,   value: matchAggregates.goalsPerGame },
                             { label: t.hatTricks,      value: matchAggregates.hatTricks > 0 ? matchAggregates.hatTricks : "—", color: matchAggregates.hatTricks > 0 ? "#fbbf24" : undefined },
@@ -1492,6 +1502,15 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
         </div>
       </div>
     </div>
+
+    {showGoalBreakdown && (
+      <GoalBreakdownModal
+        goals={matchAggregates.allGoalEntries}
+        playerName={player.name}
+        clubColor="var(--club-primary)"
+        onClose={() => setShowGoalBreakdown(false)}
+      />
+    )}
 
     {selectedMatchDetail && createPortal(
       <div

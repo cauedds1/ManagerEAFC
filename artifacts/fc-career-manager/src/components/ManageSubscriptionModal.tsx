@@ -96,6 +96,31 @@ const PLAN_FEATURES: Record<Lang, Record<Plan, string[]>> = {
       "60 Moment-Videos (500 MB)",
     ],
   },
+  es: {
+    free: [
+      "3 generaciones de IA por día",
+      "Modelo Gemini Flash",
+      "1 carrera a la vez",
+      "Sin Directiva",
+      "Sin portales personalizados",
+    ],
+    pro: [
+      "20 generaciones de IA por día",
+      "Modelo Gemini Flash",
+      "Hasta 5 carreras",
+      "Directiva (hasta 2 miembros)",
+      "25 vídeos de momentos (200 MB)",
+    ],
+    ultra: [
+      "Generaciones de IA ilimitadas",
+      "Modelo GPT-4.1",
+      "Carreras ilimitadas",
+      "Directiva ilimitada",
+      "3 portales de noticias personalizados",
+      "Noticias automáticas",
+      "60 vídeos de momentos (500 MB)",
+    ],
+  },
 };
 
 const PLAN_META: Array<{ tier: Plan; color: string; rgb: string }> = [

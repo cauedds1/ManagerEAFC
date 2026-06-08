@@ -3,9 +3,11 @@ import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStora
 import { getMatches } from "@/lib/matchStorage";
 import type { SquadPlayer } from "@/lib/squadCache";
 import type { PlayerSeasonStats } from "@/types/playerStats";
+import type { GoalEntry } from "@/types/match";
 import { useLang } from "@/hooks/useLang";
 import { CLUBE, BASE as BASE_I18N } from "@/lib/i18n";
 import { getCriaIds, buildCriaTooltipMap } from "@/lib/criaStorage";
+import { GoalBreakdownModal } from "./GoalBreakdownModal";
 
 const POS_STYLE: Record<string, { bg: string; color: string }> = {
   GOL: { bg: "rgba(245,158,11,0.18)",  color: "#f59e0b" },
@@ -227,6 +229,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
   const [showLegend, setShowLegend] = useState(false);
   const [competitionFilter, setCompetitionFilter] = useState("");
   const [statMode, setStatMode] = useState<"basicas" | "completas">("basicas");
+  const [goalBreakdown, setGoalBreakdown] = useState<{ goals: GoalEntry[]; playerName: string } | null>(null);
 
   const full = statMode === "completas";
 
@@ -605,6 +608,19 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allPlayers, matches, overrides]
   );
+
+  const playerGoalEntries = useMemo<Record<number, GoalEntry[]>>(() => {
+    const map: Record<number, GoalEntry[]> = {};
+    for (const m of matches) {
+      for (const p of allPlayers) {
+        const ps = m.playerStats?.[p.id];
+        if (!ps) continue;
+        if (!map[p.id]) map[p.id] = [];
+        map[p.id].push(...(ps.goals ?? []));
+      }
+    }
+    return map;
+  }, [matches, allPlayers]);
 
   const rows: Row[] = useMemo(() => {
     return allPlayers
@@ -1103,7 +1119,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                   {filter === "ataque" && (
                     <>
                       {AlwaysCells}
-                      <td className="px-2 py-2.5 text-center"><NumCell value={stats.goals} accent="#34d399" /></td>
+                      <td
+                        className="px-2 py-2.5 text-center"
+                        onClick={stats.goals > 0 ? (e) => { e.stopPropagation(); setGoalBreakdown({ goals: playerGoalEntries[player.id] ?? [], playerName: player.name }); } : undefined}
+                        style={stats.goals > 0 ? { cursor: "pointer" } : undefined}
+                        title={stats.goals > 0 ? "Ver detalhes dos gols" : undefined}
+                      >
+                        <NumCell value={stats.goals} accent="#34d399" />
+                      </td>
                       <td className="px-2 py-2.5 text-center"><NumCell value={stats.assists} accent="#60a5fa" /></td>
                       <td className="px-2 py-2.5 text-center">
                         {ga > 0 ? <span className="font-bold tabular-nums text-xs" style={{ color: "#a78bfa" }}>{ga}</span> : <Dash />}
@@ -1219,6 +1242,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
             })}
           </tbody>
         </table>
+      )}
+
+      {goalBreakdown && (
+        <GoalBreakdownModal
+          goals={goalBreakdown.goals}
+          playerName={goalBreakdown.playerName}
+          onClose={() => setGoalBreakdown(null)}
+        />
       )}
     </div>
   );
