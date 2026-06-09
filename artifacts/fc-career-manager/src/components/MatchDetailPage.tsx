@@ -31,7 +31,8 @@ function derivePhotoFromId(id: number): string {
 }
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
-  if (stored) return stored;
+  // Old matches stored raw CDN URLs; always proxy to bypass hotlink protection.
+  if (stored) return proxyImageUrl(stored);
   const q = name.toLowerCase().trim();
   const cached = getCachedClubList();
   if (cached && cached.length > 0) {
@@ -1111,7 +1112,7 @@ export function MatchDetailPage({
       return {
         ...p,
         name: snap.name || p.name,
-        photo: snap.photo || p.photo || derivePhotoFromId(p.id),
+        photo: proxyImageUrl(snap.photo) || p.photo || derivePhotoFromId(p.id),
         positionPtBr: pos,
         position: PT_BR_TO_POSITION[pos] ?? p.position,
         number: snap.number ?? p.number,
@@ -1126,7 +1127,7 @@ export function MatchDetailPage({
         extras.push({
           id,
           name: snap.name,
-          photo: snap.photo || globalById.get(id)?.photo || derivePhotoFromId(id),
+          photo: proxyImageUrl(snap.photo) || globalById.get(id)?.photo || derivePhotoFromId(id),
           positionPtBr: pos,
           position: PT_BR_TO_POSITION[pos] ?? "Midfielder",
           number: snap.number,
