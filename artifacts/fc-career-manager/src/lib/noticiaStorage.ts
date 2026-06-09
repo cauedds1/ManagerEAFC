@@ -69,6 +69,25 @@ export function generateNoticia(_career: Career, _trigger: string): null {
   return null;
 }
 
+// ── Favorites ─────────────────────────────────────────────────────────────────
+
+function favoritesKey(careerId: string): string {
+  return `fc-career-noticias-fav-${careerId}`;
+}
+
+export function getFavoritePostIds(careerId: string): Set<string> {
+  const arr = lsGet<string[]>(favoritesKey(careerId)) ?? [];
+  return new Set(arr);
+}
+
+export function toggleFavoritePost(careerId: string, postId: string): boolean {
+  const ids = getFavoritePostIds(careerId);
+  const nowFav = !ids.has(postId);
+  if (nowFav) ids.add(postId); else ids.delete(postId);
+  lsSet(favoritesKey(careerId), [...ids]);
+  return nowFav;
+}
+
 function getAuthHeader(): Record<string, string> {
   const token = getEffectiveToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
