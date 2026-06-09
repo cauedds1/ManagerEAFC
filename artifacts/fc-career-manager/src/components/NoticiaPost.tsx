@@ -685,7 +685,7 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
         {onToggleFavorite && (
           <button
             onClick={onToggleFavorite}
-            className="ml-auto flex items-center transition-all duration-200 active:scale-90"
+            className="flex items-center transition-all duration-200 active:scale-90"
             style={{ color: isFavorited ? "#fbbf24" : "rgba(255,255,255,0.25)" }}
             title={isFavorited ? "Remover dos favoritos" : "Favoritar"}
           >
