@@ -136,6 +136,215 @@ async function initStripe() {
   }
 }
 
+async function ensurePlayerModeTables() {
+  try {
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_careers" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "player_name" text NOT NULL,
+        "position" text NOT NULL DEFAULT '',
+        "nationality" text NOT NULL DEFAULT '',
+        "birth_year" integer,
+        "created_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_club_history" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "club_name" text NOT NULL,
+        "club_logo" text NOT NULL DEFAULT '',
+        "league_name" text NOT NULL DEFAULT '',
+        "start_season" text NOT NULL DEFAULT '',
+        "end_season" text NOT NULL DEFAULT '',
+        "appearances" integer NOT NULL DEFAULT 0,
+        "goals" integer NOT NULL DEFAULT 0,
+        "assists" integer NOT NULL DEFAULT 0,
+        "avg_rating" text NOT NULL DEFAULT '0',
+        "transfer_fee" text NOT NULL DEFAULT '',
+        "transfer_type" text NOT NULL DEFAULT '',
+        "squad_preset" text NOT NULL DEFAULT 'empty'
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_matches" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "date" text NOT NULL,
+        "club_name" text NOT NULL DEFAULT '',
+        "opponent_name" text NOT NULL DEFAULT '',
+        "competition" text NOT NULL DEFAULT '',
+        "result" text NOT NULL DEFAULT '',
+        "my_goals" integer NOT NULL DEFAULT 0,
+        "opponent_goals" integer NOT NULL DEFAULT 0,
+        "minutes_played" integer NOT NULL DEFAULT 0,
+        "rating" text NOT NULL DEFAULT '0',
+        "goals" integer NOT NULL DEFAULT 0,
+        "assists" integer NOT NULL DEFAULT 0,
+        "yellow_cards" integer NOT NULL DEFAULT 0,
+        "red_cards" integer NOT NULL DEFAULT 0,
+        "season_year" text NOT NULL DEFAULT '',
+        "notes" text NOT NULL DEFAULT '',
+        "shots" integer NOT NULL DEFAULT 0,
+        "shots_on_target" integer NOT NULL DEFAULT 0,
+        "key_passes" integer NOT NULL DEFAULT 0,
+        "dribbles_attempted" integer NOT NULL DEFAULT 0,
+        "dribbles_completed" integer NOT NULL DEFAULT 0,
+        "passes_accuracy" integer NOT NULL DEFAULT 0,
+        "tackles" integer NOT NULL DEFAULT 0,
+        "interceptions" integer NOT NULL DEFAULT 0,
+        "duels_won" integer NOT NULL DEFAULT 0,
+        "duels_total" integer NOT NULL DEFAULT 0,
+        "fouls_committed" integer NOT NULL DEFAULT 0,
+        "fouls_suffered" integer NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_attributes" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "date" text NOT NULL,
+        "season_year" text NOT NULL DEFAULT '',
+        "pace" integer NOT NULL DEFAULT 0,
+        "shooting" integer NOT NULL DEFAULT 0,
+        "passing" integer NOT NULL DEFAULT 0,
+        "dribbling" integer NOT NULL DEFAULT 0,
+        "defending" integer NOT NULL DEFAULT 0,
+        "physical" integer NOT NULL DEFAULT 0,
+        "overall" integer NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_awards" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "award_name" text NOT NULL,
+        "award_type" text NOT NULL DEFAULT '',
+        "season" text NOT NULL DEFAULT '',
+        "competition" text NOT NULL DEFAULT '',
+        "details" text NOT NULL DEFAULT ''
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_agent_objectives" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "title" text NOT NULL,
+        "description" text NOT NULL DEFAULT '',
+        "deadline" text NOT NULL DEFAULT '',
+        "target_club" text NOT NULL DEFAULT '',
+        "target_league" text NOT NULL DEFAULT '',
+        "status" text NOT NULL DEFAULT 'pending',
+        "created_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_transfer_interests" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "club_name" text NOT NULL,
+        "club_logo" text NOT NULL DEFAULT '',
+        "league_name" text NOT NULL DEFAULT '',
+        "offer_amount" text NOT NULL DEFAULT '',
+        "contract_years" integer NOT NULL DEFAULT 0,
+        "wage_per_week" text NOT NULL DEFAULT '',
+        "status" text NOT NULL DEFAULT 'pending',
+        "date" text NOT NULL DEFAULT '',
+        "notes" text NOT NULL DEFAULT ''
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_news_feed" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "season_year" text NOT NULL DEFAULT '',
+        "headline" text NOT NULL,
+        "body" text NOT NULL,
+        "category" text NOT NULL DEFAULT '',
+        "lang" text NOT NULL DEFAULT 'pt',
+        "created_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_tweets" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "date" text NOT NULL,
+        "author_type" text NOT NULL DEFAULT '',
+        "author_name" text NOT NULL DEFAULT '',
+        "author_handle" text NOT NULL DEFAULT '',
+        "content" text NOT NULL,
+        "likes" integer NOT NULL DEFAULT 0,
+        "retweets" integer NOT NULL DEFAULT 0,
+        "related_match_id" integer,
+        "user_content" text,
+        "ai_responses" text
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_contract_info" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL UNIQUE REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "current_club" text NOT NULL DEFAULT '',
+        "market_value" text NOT NULL DEFAULT '',
+        "weekly_wage" text NOT NULL DEFAULT '',
+        "contract_until" text NOT NULL DEFAULT '',
+        "updated_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "club_saves" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "club_name" text NOT NULL,
+        "preset" text NOT NULL DEFAULT 'empty',
+        "saved_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "squad_members" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "club_save_id" integer NOT NULL REFERENCES "club_saves"("id") ON DELETE CASCADE,
+        "player_name" text NOT NULL,
+        "position" text NOT NULL DEFAULT '',
+        "overall" integer NOT NULL DEFAULT 0,
+        "nationality" text NOT NULL DEFAULT '',
+        "age" integer NOT NULL DEFAULT 0,
+        "photo" text NOT NULL DEFAULT '',
+        "api_player_id" integer
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "squad_groups" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "club_save_id" integer NOT NULL REFERENCES "club_saves"("id") ON DELETE CASCADE,
+        "group_name" text NOT NULL,
+        "group_type" text NOT NULL DEFAULT '',
+        "color" text NOT NULL DEFAULT '#00e676'
+      )
+    `);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "squad_member_relations" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "club_save_id" integer NOT NULL REFERENCES "club_saves"("id") ON DELETE CASCADE,
+        "member_id" integer NOT NULL REFERENCES "squad_members"("id") ON DELETE CASCADE,
+        "related_member_id" integer NOT NULL REFERENCES "squad_members"("id") ON DELETE CASCADE,
+        "relation_type" text NOT NULL DEFAULT '',
+        "strength" integer NOT NULL DEFAULT 3
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_news_career" ON "player_news_feed" ("player_career_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_club_saves_career" ON "club_saves" ("player_career_id")`);
+    logger.info("Player mode tables verified/created");
+  } catch (err) {
+    logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");
+  }
+}
+
 async function migratePositionGroups() {
   try {
     const OLD_DEFENDER = ["CentreBack", "FullBack"];
@@ -207,6 +416,7 @@ app.listen(port, "0.0.0.0", (err) => {
   logger.info({ port }, "Server listening");
 
   applyMigrations()
+    .then(ensurePlayerModeTables)
     .then(migratePositionGroups)
     .then(clearCardPhotos)
     .then(initStripe)

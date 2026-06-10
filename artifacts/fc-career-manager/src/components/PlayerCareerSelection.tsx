@@ -36,6 +36,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser }: Prop
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
   const [deleting, setDeleting] = useState<number | null>(null);
 
   const [form, setForm] = useState({ playerName: "", position: "ST", nationality: "", birthYear: "" });
@@ -62,6 +63,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser }: Prop
   const handleCreate = async () => {
     if (!form.playerName.trim()) return;
     setCreating(true);
+    setCreateError("");
     try {
       const data = await apiFetch<{ career: PlayerCareer }>("/player/careers", {
         method: "POST",
@@ -70,8 +72,9 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser }: Prop
       setCareers((prev) => [...prev, data.career]);
       setShowCreate(false);
       setForm({ playerName: "", position: "ST", nationality: "", birthYear: "" });
-    } catch { /* ignore */ }
-    finally { setCreating(false); }
+    } catch (err) {
+      setCreateError(err instanceof Error ? err.message : "Erro desconhecido");
+    } finally { setCreating(false); }
   };
 
   const handleDelete = async (id: number) => {
@@ -208,8 +211,13 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser }: Prop
                 />
               </div>
             </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
-              <button onClick={() => setShowCreate(false)} style={{ flex: 1, padding: "11px", borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+            {createError && (
+              <div style={{ marginTop: 12, padding: "8px 12px", borderRadius: 8, background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.25)", color: "#f87171", fontSize: 12 }}>
+                ⚠️ {createError}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+              <button onClick={() => { setShowCreate(false); setCreateError(""); }} style={{ flex: 1, padding: "11px", borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
                 {t.cancel}
               </button>
               <button
