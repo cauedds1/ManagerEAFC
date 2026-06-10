@@ -330,3 +330,214 @@ export const appUpdatesTable = pgTable("app_updates", {
   active:    boolean("active").notNull().default(false),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
 });
+
+// ── Player Mode Tables ─────────────────────────────────────────────────────────
+
+export const playerCareersTable = pgTable("player_careers", {
+  id:          serial("id").primaryKey(),
+  userId:      integer("user_id").notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  playerName:  text("player_name").notNull(),
+  position:    text("position").notNull().default(""),
+  nationality: text("nationality").notNull().default(""),
+  birthYear:   integer("birth_year"),
+  createdAt:   bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_careers_user_id").on(table.userId),
+]);
+
+export const playerClubHistoryTable = pgTable("player_club_history", {
+  id:            serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  clubName:      text("club_name").notNull(),
+  clubLogo:      text("club_logo").notNull().default(""),
+  leagueName:    text("league_name").notNull().default(""),
+  startSeason:   text("start_season").notNull().default(""),
+  endSeason:     text("end_season").notNull().default(""),
+  appearances:   integer("appearances").notNull().default(0),
+  goals:         integer("goals").notNull().default(0),
+  assists:       integer("assists").notNull().default(0),
+  avgRating:     text("avg_rating").notNull().default("0"),
+  transferFee:   text("transfer_fee").notNull().default(""),
+  transferType:  text("transfer_type").notNull().default(""),
+  squadPreset:   text("squad_preset").notNull().default("empty"),
+}, (table) => [
+  index("idx_player_club_history_career").on(table.playerCareerId),
+]);
+
+export const playerMatchesTable = pgTable("player_matches", {
+  id:                   serial("id").primaryKey(),
+  playerCareerId:       integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  date:                 text("date").notNull(),
+  clubName:             text("club_name").notNull().default(""),
+  opponentName:         text("opponent_name").notNull().default(""),
+  competition:          text("competition").notNull().default(""),
+  result:               text("result").notNull().default(""),
+  myGoals:              integer("my_goals").notNull().default(0),
+  opponentGoals:        integer("opponent_goals").notNull().default(0),
+  minutesPlayed:        integer("minutes_played").notNull().default(0),
+  rating:               text("rating").notNull().default("0"),
+  goals:                integer("goals").notNull().default(0),
+  assists:              integer("assists").notNull().default(0),
+  yellowCards:          integer("yellow_cards").notNull().default(0),
+  redCards:             integer("red_cards").notNull().default(0),
+  seasonYear:           text("season_year").notNull().default(""),
+  notes:                text("notes").notNull().default(""),
+  shots:                integer("shots").notNull().default(0),
+  shotsOnTarget:        integer("shots_on_target").notNull().default(0),
+  keyPasses:            integer("key_passes").notNull().default(0),
+  dribblesAttempted:    integer("dribbles_attempted").notNull().default(0),
+  dribblesCompleted:    integer("dribbles_completed").notNull().default(0),
+  passesAccuracy:       integer("passes_accuracy").notNull().default(0),
+  tackles:              integer("tackles").notNull().default(0),
+  interceptions:        integer("interceptions").notNull().default(0),
+  duelsWon:             integer("duels_won").notNull().default(0),
+  duelsTotal:           integer("duels_total").notNull().default(0),
+  foulsCommitted:       integer("fouls_committed").notNull().default(0),
+  foulsSuffered:        integer("fouls_suffered").notNull().default(0),
+}, (table) => [
+  index("idx_player_matches_career").on(table.playerCareerId),
+  index("idx_player_matches_season").on(table.playerCareerId, table.seasonYear),
+]);
+
+export const playerAttributesTable = pgTable("player_attributes", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  date:           text("date").notNull(),
+  seasonYear:     text("season_year").notNull().default(""),
+  pace:           integer("pace").notNull().default(0),
+  shooting:       integer("shooting").notNull().default(0),
+  passing:        integer("passing").notNull().default(0),
+  dribbling:      integer("dribbling").notNull().default(0),
+  defending:      integer("defending").notNull().default(0),
+  physical:       integer("physical").notNull().default(0),
+  overall:        integer("overall").notNull().default(0),
+}, (table) => [
+  index("idx_player_attributes_career").on(table.playerCareerId),
+]);
+
+export const playerAwardsTable = pgTable("player_awards", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  awardName:      text("award_name").notNull(),
+  awardType:      text("award_type").notNull().default(""),
+  season:         text("season").notNull().default(""),
+  competition:    text("competition").notNull().default(""),
+  details:        text("details").notNull().default(""),
+}, (table) => [
+  index("idx_player_awards_career").on(table.playerCareerId),
+]);
+
+export const playerAgentObjectivesTable = pgTable("player_agent_objectives", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  title:          text("title").notNull(),
+  description:    text("description").notNull().default(""),
+  deadline:       text("deadline").notNull().default(""),
+  targetClub:     text("target_club").notNull().default(""),
+  targetLeague:   text("target_league").notNull().default(""),
+  status:         text("status").notNull().default("pending"),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_objectives_career").on(table.playerCareerId),
+]);
+
+export const playerTransferInterestsTable = pgTable("player_transfer_interests", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  clubName:       text("club_name").notNull(),
+  clubLogo:       text("club_logo").notNull().default(""),
+  leagueName:     text("league_name").notNull().default(""),
+  offerAmount:    text("offer_amount").notNull().default(""),
+  contractYears:  integer("contract_years").notNull().default(0),
+  wagePerWeek:    text("wage_per_week").notNull().default(""),
+  status:         text("status").notNull().default("pending"),
+  date:           text("date").notNull().default(""),
+  notes:          text("notes").notNull().default(""),
+}, (table) => [
+  index("idx_player_transfers_career").on(table.playerCareerId),
+]);
+
+export const playerNewsFeedTable = pgTable("player_news_feed", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  seasonYear:     text("season_year").notNull().default(""),
+  headline:       text("headline").notNull(),
+  body:           text("body").notNull(),
+  category:       text("category").notNull().default(""),
+  lang:           text("lang").notNull().default("pt"),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_news_career").on(table.playerCareerId),
+]);
+
+export const playerTweetsTable = pgTable("player_tweets", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  date:           text("date").notNull(),
+  authorType:     text("author_type").notNull().default(""),
+  authorName:     text("author_name").notNull().default(""),
+  authorHandle:   text("author_handle").notNull().default(""),
+  content:        text("content").notNull(),
+  likes:          integer("likes").notNull().default(0),
+  retweets:       integer("retweets").notNull().default(0),
+  relatedMatchId: integer("related_match_id"),
+  userContent:    text("user_content"),
+  aiResponses:    text("ai_responses"),
+}, (table) => [
+  index("idx_player_tweets_career").on(table.playerCareerId),
+]);
+
+export const playerContractInfoTable = pgTable("player_contract_info", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }).unique(),
+  currentClub:    text("current_club").notNull().default(""),
+  marketValue:    text("market_value").notNull().default(""),
+  weeklyWage:     text("weekly_wage").notNull().default(""),
+  contractUntil:  text("contract_until").notNull().default(""),
+  updatedAt:      bigint("updated_at", { mode: "number" }).notNull(),
+});
+
+export const clubSavesTable = pgTable("club_saves", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  clubName:       text("club_name").notNull(),
+  preset:         text("preset").notNull().default("empty"),
+  savedAt:        bigint("saved_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_club_saves_career").on(table.playerCareerId),
+]);
+
+export const squadMembersTable = pgTable("squad_members", {
+  id:          serial("id").primaryKey(),
+  clubSaveId:  integer("club_save_id").notNull().references(() => clubSavesTable.id, { onDelete: "cascade" }),
+  playerName:  text("player_name").notNull(),
+  position:    text("position").notNull().default(""),
+  overall:     integer("overall").notNull().default(0),
+  nationality: text("nationality").notNull().default(""),
+  age:         integer("age").notNull().default(0),
+  photo:       text("photo").notNull().default(""),
+  apiPlayerId: integer("api_player_id"),
+}, (table) => [
+  index("idx_squad_members_save").on(table.clubSaveId),
+]);
+
+export const squadGroupsTable = pgTable("squad_groups", {
+  id:         serial("id").primaryKey(),
+  clubSaveId: integer("club_save_id").notNull().references(() => clubSavesTable.id, { onDelete: "cascade" }),
+  groupName:  text("group_name").notNull(),
+  groupType:  text("group_type").notNull().default(""),
+  color:      text("color").notNull().default("#00e676"),
+}, (table) => [
+  index("idx_squad_groups_save").on(table.clubSaveId),
+]);
+
+export const squadMemberRelationsTable = pgTable("squad_member_relations", {
+  id:              serial("id").primaryKey(),
+  clubSaveId:      integer("club_save_id").notNull().references(() => clubSavesTable.id, { onDelete: "cascade" }),
+  memberId:        integer("member_id").notNull().references(() => squadMembersTable.id, { onDelete: "cascade" }),
+  relatedMemberId: integer("related_member_id").notNull().references(() => squadMembersTable.id, { onDelete: "cascade" }),
+  relationType:    text("relation_type").notNull().default(""),
+  strength:        integer("strength").notNull().default(3),
+}, (table) => [
+  index("idx_squad_relations_save").on(table.clubSaveId),
+]);

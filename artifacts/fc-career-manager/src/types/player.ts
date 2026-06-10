@@ -1,0 +1,186 @@
+export interface PlayerCareer {
+  id: number;
+  userId: number;
+  playerName: string;
+  position: string;
+  nationality: string;
+  birthYear?: number;
+  createdAt: number;
+}
+
+export interface PlayerClubEntry {
+  id: number;
+  playerCareerId: number;
+  clubName: string;
+  clubLogo: string;
+  leagueName: string;
+  startSeason: string;
+  endSeason: string;
+  appearances: number;
+  goals: number;
+  assists: number;
+  avgRating: string;
+  transferFee: string;
+  transferType: string;
+  squadPreset: "base" | "empty";
+}
+
+export interface PlayerMatch {
+  id: number;
+  playerCareerId: number;
+  date: string;
+  clubName: string;
+  opponentName: string;
+  competition: string;
+  result: "vitoria" | "derrota" | "empate";
+  myGoals: number;
+  opponentGoals: number;
+  minutesPlayed: number;
+  rating: string;
+  goals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  seasonYear: string;
+  notes: string;
+  shots: number;
+  shotsOnTarget: number;
+  keyPasses: number;
+  dribblesAttempted: number;
+  dribblesCompleted: number;
+  passesAccuracy: number;
+  tackles: number;
+  interceptions: number;
+  duelsWon: number;
+  duelsTotal: number;
+  foulsCommitted: number;
+  foulsSuffered: number;
+}
+
+export interface PlayerAttributeSnapshot {
+  id: number;
+  playerCareerId: number;
+  date: string;
+  seasonYear: string;
+  pace: number;
+  shooting: number;
+  passing: number;
+  dribbling: number;
+  defending: number;
+  physical: number;
+  overall: number;
+}
+
+export interface PlayerAward {
+  id: number;
+  playerCareerId: number;
+  awardName: string;
+  awardType: string;
+  season: string;
+  competition: string;
+  details: string;
+}
+
+export interface PlayerAgentObjective {
+  id: number;
+  playerCareerId: number;
+  title: string;
+  description: string;
+  deadline: string;
+  targetClub: string;
+  targetLeague: string;
+  status: "pending" | "achieved" | "failed";
+  createdAt: number;
+}
+
+export interface PlayerTransferInterest {
+  id: number;
+  playerCareerId: number;
+  clubName: string;
+  clubLogo: string;
+  leagueName: string;
+  offerAmount: string;
+  contractYears: number;
+  wagePerWeek: string;
+  status: "pending" | "accepted" | "rejected" | "negotiating";
+  date: string;
+  notes: string;
+}
+
+export interface PlayerNewsPost {
+  id: number;
+  playerCareerId: number;
+  seasonYear: string;
+  headline: string;
+  body: string;
+  category: string;
+  lang: string;
+  createdAt: number;
+}
+
+export interface PlayerTweet {
+  id: number;
+  playerCareerId: number;
+  date: string;
+  authorType: string;
+  authorName: string;
+  authorHandle: string;
+  content: string;
+  likes: number;
+  retweets: number;
+  relatedMatchId?: number;
+  userContent?: string;
+  aiResponses?: Array<{ handle: string; content: string; likes: number }>;
+}
+
+export interface PlayerContractInfo {
+  id: number;
+  playerCareerId: number;
+  currentClub: string;
+  marketValue: string;
+  weeklyWage: string;
+  contractUntil: string;
+  updatedAt: number;
+}
+
+export interface ClubSave {
+  id: number;
+  playerCareerId: number;
+  clubName: string;
+  preset: "base" | "empty";
+  savedAt: number;
+}
+
+export interface SquadMember {
+  id: number;
+  clubSaveId: number;
+  playerName: string;
+  position: string;
+  overall: number;
+  nationality: string;
+  age: number;
+  photo: string;
+  apiPlayerId?: number;
+}
+
+export interface SquadGroup {
+  id: number;
+  clubSaveId: number;
+  groupName: string;
+  groupType: string;
+  color: string;
+}
+
+export interface SquadMemberRelation {
+  id: number;
+  clubSaveId: number;
+  memberId: number;
+  relatedMemberId: number;
+  relationType: "aliado" | "rival" | "mentor" | "protetor";
+  strength: number;
+}
+
+export interface PlayerChatMessage {
+  role: "user" | "character";
+  content: string;
+}

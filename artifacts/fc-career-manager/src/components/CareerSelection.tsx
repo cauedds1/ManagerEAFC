@@ -26,6 +26,7 @@ interface CareerSelectionProps {
   onLogout?: () => void;
   onUpgrade?: () => void;
   userPlan?: Plan;
+  onPlayerMode?: () => void;
 }
 
 const G = "#00e676";
@@ -408,9 +409,11 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de" | 
   );
 }
 
-export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, userPlan }: CareerSelectionProps) {
+export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, userPlan, onPlayerMode }: CareerSelectionProps) {
   const [lang, setLang] = useLang();
   const t = CAREER_SEL[lang];
+
+  const playerModeEnabled = sessionStorage.getItem("fc_player_mode_enabled") === "1";
 
   const resolvedPlan = userPlan ?? getUserPlan();
   const planLimits = getPlanLimits(resolvedPlan);
@@ -518,6 +521,12 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                 <span style={{ position: "absolute", top: 5, right: 5, width: 7, height: 7, borderRadius: "50%", background: "#00e676", border: "1.5px solid rgba(10,10,18,0.9)" }} />
               )}
             </button>
+            {playerModeEnabled && onPlayerMode && (
+              <button onClick={onPlayerMode}
+                style={{ height: 32, paddingInline: 10, borderRadius: 9, display: "flex", alignItems: "center", gap: 4, background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.25)", cursor: "pointer", color: "#00e676", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+                🎮
+              </button>
+            )}
             {onLogout && (
               <button onClick={onLogout} aria-label={t.logout}
                 style={{ width: 32, height: 32, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.3)" }}>
@@ -671,6 +680,12 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                   <span style={{ position: "absolute", top: 4, right: 4, width: 6, height: 6, borderRadius: "50%", background: "#00e676", border: "1.5px solid rgba(10,10,18,0.9)" }} />
                 )}
               </button>
+              {playerModeEnabled && onPlayerMode && (
+                <button onClick={onPlayerMode}
+                  style={{ height: 30, paddingInline: 10, borderRadius: 8, display: "flex", alignItems: "center", gap: 4, background: "rgba(0,230,118,0.1)", border: "1px solid rgba(0,230,118,0.25)", cursor: "pointer", color: "#00e676", fontSize: 11, fontWeight: 700, flexShrink: 0 }}>
+                  🎮
+                </button>
+              )}
               {onLogout && (
                 <button onClick={onLogout} aria-label={t.logout}
                   className="transition-colors duration-150"
