@@ -399,15 +399,6 @@ export default function App() {
     resetTheme();
   }, []);
 
-  // Redirect to player mode after auth resolves, if the user came from /jogador123
-  useEffect(() => {
-    if (sessionStorage.getItem("fc_player_mode_redirect") !== "1") return;
-    if (view === "career-selection" || view === "squad-loading" || view === "dashboard") {
-      sessionStorage.removeItem("fc_player_mode_redirect");
-      setView("player-career-selection");
-    }
-  }, [view]);
-
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
     setView("career-selection");
   }, []);
@@ -685,11 +676,19 @@ export default function App() {
   useEffect(() => {
     migrateFromLegacy();
 
-    // Player mode URL gate
+    // Player mode URL gate — auto-auth via demo token, skip login
     if (window.location.pathname === "/jogador123") {
       sessionStorage.setItem("fc_player_mode_enabled", "1");
-      sessionStorage.setItem("fc_player_mode_redirect", "1");
       window.history.replaceState({}, "", "/");
+      fetch(`${API_BASE}/auth/demo`)
+        .then(r => r.ok ? r.json() as Promise<{ token: string; user: AuthUser }> : Promise.reject())
+        .then(({ token, user }) => {
+          sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+          setAuthUser(user);
+        })
+        .catch(() => {})
+        .finally(() => { setView("player-career-selection"); });
+      return;
     }
 
     // One-time guard: any career that already exists when the academy
@@ -1064,7 +1063,6 @@ export default function App() {
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
           userPlan={authUser?.plan ?? "free"}
-          onPlayerMode={() => setView("player-career-selection")}
         />
       );
     }
@@ -1127,7 +1125,6 @@ export default function App() {
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
         userPlan={authUser?.plan ?? "free"}
-        onPlayerMode={() => setView("player-career-selection")}
       />
     );
   };
