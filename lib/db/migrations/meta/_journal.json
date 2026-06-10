@@ -155,6 +155,27 @@
       "when": 1748952000000,
       "tag": "0021_clubs_league_logo",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1749000000000,
+      "tag": "0022_sofifa_map_bigint",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1749100000000,
+      "tag": "0023_sofifa_value_eur",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1749700000000,
+      "tag": "0024_player_mode",
+      "breakpoints": true
     }
   ]
 }

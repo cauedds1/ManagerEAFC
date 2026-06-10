@@ -23,6 +23,18 @@ import scanMatchStatsRouter from "./scanMatchStats";
 import sofifaRouter from "./sofifa";
 import regionRouter from "./region";
 import appUpdateRouter from "./appUpdate";
+import playerCareerRouter from "./playerCareer";
+import playerMatchesRouter from "./playerMatches";
+import playerAttributesRouter from "./playerAttributes";
+import playerClubsRouter from "./playerClubs";
+import playerNewsRouter from "./playerNews";
+import playerSocialRouter from "./playerSocial";
+import playerChatRouter from "./playerChat";
+import playerAwardsRouter from "./playerAwards";
+import playerTransfersRouter from "./playerTransfers";
+import playerObjectivesRouter from "./playerObjectives";
+import playerContractRouter from "./playerContract";
+import playerSquadRouter from "./playerSquad";
 
 
 const router: IRouter = Router();
@@ -51,6 +63,18 @@ router.use(scanMatchStatsRouter);
 router.use(sofifaRouter);
 router.use(regionRouter);
 router.use(appUpdateRouter);
+router.use(playerCareerRouter);
+router.use(playerMatchesRouter);
+router.use(playerAttributesRouter);
+router.use(playerClubsRouter);
+router.use(playerNewsRouter);
+router.use(playerSocialRouter);
+router.use(playerChatRouter);
+router.use(playerAwardsRouter);
+router.use(playerTransfersRouter);
+router.use(playerObjectivesRouter);
+router.use(playerContractRouter);
+router.use(playerSquadRouter);
 
 
 export default router;

@@ -13,6 +13,8 @@ const CareerSelection = lazy(() => import("@/components/CareerSelection").then(m
 const CreateCareerWizard = lazy(() => import("@/components/CreateCareerWizard").then(m => ({ default: m.CreateCareerWizard })));
 const Dashboard = lazy(() => import("@/components/Dashboard").then(m => ({ default: m.Dashboard })));
 const WelcomeScreen = lazy(() => import("@/components/WelcomeScreen").then(m => ({ default: m.WelcomeScreen })));
+const PlayerCareerSelection = lazy(() => import("@/components/PlayerCareerSelection").then(m => ({ default: m.PlayerCareerSelection })));
+const PlayerDashboard = lazy(() => import("@/components/PlayerDashboard").then(m => ({ default: m.PlayerDashboard })));
 import { applyTheme, resetTheme, extractColorsFromImage } from "@/lib/themeManager";
 import { getClubColors } from "@/lib/clubColors";
 import { APIFOOTBALL_TO_FC26_NAME } from "@/lib/footballApiMap";
@@ -164,7 +166,9 @@ type AppView =
   | "squad-loading"
   | "career-selection"
   | "create-wizard"
-  | "dashboard";
+  | "dashboard"
+  | "player-career-selection"
+  | "player-dashboard";
 
 type WizardMode = "new" | "change-club";
 
@@ -377,6 +381,7 @@ export default function App() {
   const [isDemo, setIsDemo] = useState(false);
   const [demoInitialTab, setDemoInitialTab] = useState<string | null>(null);
   const [planPromotion, setPlanPromotion] = useState<{ plan: "pro" | "ultra" } | null>(null);
+  const [activePlayerCareerId, setActivePlayerCareerId] = useState<number | null>(null);
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const s = localStorage.getItem("fc_lang");
@@ -670,6 +675,12 @@ export default function App() {
 
   useEffect(() => {
     migrateFromLegacy();
+
+    // Player mode URL gate
+    if (window.location.pathname === "/jogador123") {
+      sessionStorage.setItem("fc_player_mode_enabled", "1");
+      window.history.replaceState({}, "", "/");
+    }
 
     // One-time guard: any career that already exists when the academy
     // feature ships should NOT be auto-seeded. Mark them so the BaseView
@@ -1043,6 +1054,7 @@ export default function App() {
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
           userPlan={authUser?.plan ?? "free"}
+          onPlayerMode={() => setView("player-career-selection")}
         />
       );
     }
@@ -1076,6 +1088,26 @@ export default function App() {
       );
     }
 
+    if (view === "player-career-selection") {
+      return (
+        <PlayerCareerSelection
+          onSelectCareer={(id) => { setActivePlayerCareerId(id); setView("player-dashboard"); }}
+          onBack={() => setView("career-selection")}
+          authUser={authUser}
+        />
+      );
+    }
+
+    if (view === "player-dashboard" && activePlayerCareerId !== null) {
+      return (
+        <PlayerDashboard
+          careerId={activePlayerCareerId}
+          onBack={() => setView("player-career-selection")}
+          lang={lang}
+        />
+      );
+    }
+
     return (
       <CareerSelection
         careers={careers}
@@ -1085,6 +1117,7 @@ export default function App() {
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
         userPlan={authUser?.plan ?? "free"}
+        onPlayerMode={() => setView("player-career-selection")}
       />
     );
   };
