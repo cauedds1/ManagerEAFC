@@ -399,6 +399,15 @@ export default function App() {
     resetTheme();
   }, []);
 
+  // Redirect to player mode after auth resolves, if the user came from /jogador123
+  useEffect(() => {
+    if (sessionStorage.getItem("fc_player_mode_redirect") !== "1") return;
+    if (view === "career-selection" || view === "squad-loading" || view === "dashboard") {
+      sessionStorage.removeItem("fc_player_mode_redirect");
+      setView("player-career-selection");
+    }
+  }, [view]);
+
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
     setView("career-selection");
   }, []);
@@ -679,6 +688,7 @@ export default function App() {
     // Player mode URL gate
     if (window.location.pathname === "/jogador123") {
       sessionStorage.setItem("fc_player_mode_enabled", "1");
+      sessionStorage.setItem("fc_player_mode_redirect", "1");
       window.history.replaceState({}, "", "/");
     }
 
