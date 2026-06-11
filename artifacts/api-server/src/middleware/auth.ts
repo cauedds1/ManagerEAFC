@@ -63,7 +63,8 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
         "/generate-projeto",
       ];
       const isAiRoute = aiPaths.some((p) => req.path === p || req.path.startsWith(p + "?"));
-      if (!isAiRoute) {
+      const isPlayerRoute = req.path.startsWith("/player/");
+      if (!isAiRoute && !isPlayerRoute) {
         res.status(403).json({ error: "Operação não permitida em modo demo" });
         return;
       }
