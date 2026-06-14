@@ -49,6 +49,27 @@ router.post("/player/:careerId/awards", requireAuth, async (req: AuthRequest, re
   }
 });
 
+router.patch("/player/:careerId/awards/:id", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" }); return;
+    }
+    const id = parseInt(req.params.id, 10);
+    const { awardName, awardType, season, competition, details } = req.body as { awardName?: string; awardType?: string; season?: string; competition?: string; details?: string };
+    const [updated] = await db
+      .update(playerAwardsTable)
+      .set({ awardName, awardType, season, competition, details })
+      .where(and(eq(playerAwardsTable.id, id), eq(playerAwardsTable.playerCareerId, careerId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Prêmio não encontrado" }); return; }
+    res.json({ award: updated });
+  } catch (err) {
+    console.error("[playerAwards] PATCH:", err);
+    res.status(500).json({ error: "Erro ao editar prêmio" });
+  }
+});
+
 router.delete("/player/:careerId/awards/:id", requireAuth, async (req: AuthRequest, res) => {
   try {
     const careerId = parseInt(req.params.careerId, 10);
