@@ -5,7 +5,20 @@ export interface TrophyProps {
   className?: string;
 }
 
-type Category = "global" | "copa-mundo" | "ucl" | "ligas" | "mensal" | "ea-sports" | "outro";
+export type Category =
+  | "global"
+  | "copa-mundo"
+  | "champions-league"
+  | "europa-league"
+  | "premier-league"
+  | "la-liga"
+  | "bundesliga"
+  | "serie-a"
+  | "ligue-1"
+  | "brasileirao"
+  | "mensal"
+  | "ea-sports"
+  | "outro";
 
 export interface TrophyMeta {
   svg: React.FC<TrophyProps>;
@@ -943,50 +956,80 @@ export function CustomTrophySVG({ size = 48 }: TrophyProps) {
    REGISTRY — maps awardType → trophy metadata
 ══════════════════════════════════════════════════════════════ */
 export const TROPHY_REGISTRY: Record<string, TrophyMeta> = {
-  "ballon-dor":        { svg: BallonDorSVG,      color: "#FFD700", category: "global",     label: { pt: "Bola de Ouro",                  en: "Ballon d'Or",              de: "Ballon d'Or",           es: "Balón de Oro" } },
-  "fifa-best":         { svg: FIFABestSVG,        color: "#FFD700", category: "global",     label: { pt: "The Best FIFA",                 en: "The Best FIFA",            de: "The Best FIFA",         es: "The Best FIFA" } },
-  "uefa-player":       { svg: UEFAPlayerSVG,      color: "#4d79ff", category: "global",     label: { pt: "UEFA Melhor Jogador",           en: "UEFA Player of the Year",  de: "UEFA Spieler des Jahres", es: "UEFA Mejor Jugador" } },
-  "fifpro-xi":         { svg: FIFProXISVG,        color: "#FFD700", category: "global",     label: { pt: "FIFPro World XI",               en: "FIFPro World XI",          de: "FIFPro World XI",       es: "FIFPro World XI" } },
-  "puskas":            { svg: PuskasSVG,           color: "#FFD700", category: "global",     label: { pt: "Prêmio Puskás",                 en: "Puskás Award",             de: "Puskás Award",          es: "Premio Puskás" } },
-  "wc-golden-ball":    { svg: WCGoldenBallSVG,    color: "#FFD700", category: "copa-mundo", label: { pt: "Bola de Ouro Copa do Mundo",    en: "World Cup Golden Ball",    de: "WM Goldener Ball",      es: "Balón de Oro Copa Mundial" } },
-  "wc-golden-boot":    { svg: GoldenBootSVG,      color: "#FFD700", category: "copa-mundo", label: { pt: "Chuteira de Ouro Copa do Mundo",en: "World Cup Golden Boot",    de: "WM Goldener Schuh",     es: "Bota de Oro Copa Mundial" } },
-  "wc-golden-glove":   { svg: GoldenGloveSVG,     color: "#FFD700", category: "copa-mundo", label: { pt: "Luva de Ouro Copa do Mundo",    en: "World Cup Golden Glove",   de: "WM Goldener Handschuh", es: "Guante de Oro Copa Mundial" } },
-  "wc-best-young":     { svg: WCBestYoungSVG,     color: "#a0cfff", category: "copa-mundo", label: { pt: "Melhor Jovem Copa do Mundo",    en: "WC Best Young Player",     de: "WM Bester Junger Spieler", es: "Mejor Joven Copa Mundial" } },
-  "ucl-trophy":        { svg: UCLTrophySVG,        color: "#FFD700", category: "ucl",        label: { pt: "Melhor Jogador Champions League",en: "UCL Player of Tournament", de: "CL Spieler des Turniers", es: "Mejor Jugador Champions" } },
-  "ucl-top-scorer":    { svg: UCLTopScorerSVG,    color: "#FFD700", category: "ucl",        label: { pt: "Artilheiro Champions League",   en: "UCL Top Scorer",           de: "CL Torschützenkönig",   es: "Máximo Goleador Champions" } },
-  "ucl-potw":          { svg: UCLPOTWSvg,          color: "#4d79ff", category: "ucl",        label: { pt: "Jogador da Semana UCL",         en: "UCL Player of the Week",   de: "CL Spieler der Woche",  es: "Jugador de la Semana UCL" } },
-  "europa-league":     { svg: EuropaLeagueSVG,    color: "#ff7700", category: "ucl",        label: { pt: "Melhor Jogador Europa League",  en: "Europa League Best Player", de: "EL Bester Spieler",     es: "Mejor Jugador Europa League" } },
-  "pichichi":          { svg: PichichiSVG,         color: "#FFD700", category: "ligas",      label: { pt: "Pichichi – La Liga",            en: "Pichichi – La Liga",       de: "Pichichi – La Liga",    es: "Pichichi – La Liga" } },
-  "zamora":            { svg: ZamoraSVG,           color: "#c0c0c0", category: "ligas",      label: { pt: "Troféu Zamora – La Liga",       en: "Zamora Trophy – La Liga",  de: "Zamora-Pokal – La Liga",es: "Trofeo Zamora – La Liga" } },
-  "golden-boot-pl":    { svg: PLGoldenBootSVG,    color: "#9b00e8", category: "ligas",      label: { pt: "Golden Boot – Premier League",  en: "PL Golden Boot",           de: "PL Goldener Schuh",     es: "Bota de Oro – Premier League" } },
-  "golden-glove-pl":   { svg: PLGoldenGloveSVG,  color: "#9b00e8", category: "ligas",      label: { pt: "Golden Glove – Premier League", en: "PL Golden Glove",          de: "PL Goldener Handschuh", es: "Guante de Oro – Premier League" } },
-  "pl-player-season":  { svg: PLPlayerSeasonSVG,  color: "#9b00e8", category: "ligas",      label: { pt: "Jogador da Temporada PL",       en: "PL Player of the Season",  de: "PL Spieler der Saison", es: "Jugador de la Temporada PL" } },
-  "torjaegerkanone":   { svg: TorjaegerkanoneSVG, color: "#d3010c", category: "ligas",      label: { pt: "Torjägerkanone – Bundesliga",   en: "Torjägerkanone – Bundesliga", de: "Torjägerkanone",      es: "Torjägerkanone – Bundesliga" } },
-  "capocannoniere":    { svg: CapocannoniereSVG,  color: "#003f9e", category: "ligas",      label: { pt: "Capocannoniere – Serie A",      en: "Capocannoniere – Serie A", de: "Capocannoniere – Serie A", es: "Capocannoniere – Serie A" } },
-  "ligue1-player":     { svg: Ligue1PlayerSVG,    color: "#FFD700", category: "ligas",      label: { pt: "Melhor Jogador Ligue 1",        en: "Ligue 1 Best Player",      de: "Ligue 1 Bester Spieler", es: "Mejor Jugador Ligue 1" } },
-  "bola-de-prata":     { svg: BoladePrataSVG,     color: "#c0c0c0", category: "ligas",      label: { pt: "Bola de Prata – Brasileirão",   en: "Bola de Prata – Brasileirão", de: "Bola de Prata",      es: "Bola de Plata – Brasileirão" } },
-  "golden-boot-gen":   { svg: GoldenBootSVG,      color: "#FFD700", category: "ligas",      label: { pt: "Chuteira de Ouro",              en: "Golden Boot",              de: "Goldener Schuh",        es: "Bota de Oro" } },
-  "golden-glove-gen":  { svg: GoldenGloveSVG,     color: "#c0c0c0", category: "ligas",      label: { pt: "Melhor Goleiro",                en: "Best Goalkeeper",          de: "Bester Torhüter",       es: "Mejor Portero" } },
-  "potm":              { svg: POTMSvg,             color: "#FFD700", category: "mensal",     label: { pt: "Jogador do Mês",                en: "Player of the Month",      de: "Spieler des Monats",    es: "Jugador del Mes" } },
-  "motm":              { svg: MOTMSvg,             color: "#00e676", category: "mensal",     label: { pt: "Melhor em Campo (MOTM)",        en: "Man of the Match",         de: "Bester Spieler (MOTM)", es: "Mejor en Cancha" } },
-  "goal-of-month":     { svg: GoalOfMonthSVG,     color: "#FFD700", category: "mensal",     label: { pt: "Gol do Mês",                    en: "Goal of the Month",        de: "Tor des Monats",        es: "Gol del Mes" } },
-  "best-young-player": { svg: BestYoungSVG,       color: "#72d4f5", category: "mensal",     label: { pt: "Melhor Jovem / Golden Boy",     en: "Best Young / Golden Boy",  de: "Bester Junger / Golden Boy", es: "Mejor Joven / Golden Boy" } },
-  "toty":              { svg: TOTYSvg,             color: "#FFD700", category: "ea-sports",  label: { pt: "TOTY – EA Sports FC",           en: "TOTY – EA Sports FC",      de: "TOTY – EA Sports FC",   es: "TOTY – EA Sports FC" } },
-  "tots":              { svg: TOTSSvg,             color: "#00c800", category: "ea-sports",  label: { pt: "TOTS – EA Sports FC",           en: "TOTS – EA Sports FC",      de: "TOTS – EA Sports FC",   es: "TOTS – EA Sports FC" } },
-  "potm-fc":           { svg: POTMFCSvg,           color: "#ff6900", category: "ea-sports",  label: { pt: "POTM – EA Sports FC",           en: "POTM – EA Sports FC",      de: "POTM – EA Sports FC",   es: "POTM – EA Sports FC" } },
-  "team-trophy":       { svg: TeamTrophySVG,       color: "#FFD700", category: "outro",      label: { pt: "Campeão / Copa",                en: "Championship / Cup",       de: "Meisterschaft / Pokal", es: "Campeón / Copa" } },
-  "medal-individual":  { svg: MedalSVG,            color: "#FFD700", category: "outro",      label: { pt: "Prêmio Individual",             en: "Individual Award",         de: "Einzelauszeichnung",    es: "Premio Individual" } },
-  "custom":            { svg: CustomTrophySVG,     color: "#00e676", category: "outro",      label: { pt: "Personalizado",                 en: "Custom",                   de: "Benutzerdefiniert",     es: "Personalizado" } },
+  // ── Global ──────────────────────────────────────────────────────────────
+  "ballon-dor":        { svg: BallonDorSVG,      color: "#FFD700", category: "global",           label: { pt: "Bola de Ouro",                  en: "Ballon d'Or",                de: "Ballon d'Or",              es: "Balón de Oro" } },
+  "fifa-best":         { svg: FIFABestSVG,        color: "#FFD700", category: "global",           label: { pt: "The Best FIFA",                 en: "The Best FIFA",              de: "The Best FIFA",            es: "The Best FIFA" } },
+  "uefa-player":       { svg: UEFAPlayerSVG,      color: "#4d79ff", category: "global",           label: { pt: "UEFA Melhor Jogador",           en: "UEFA Player of the Year",    de: "UEFA Spieler des Jahres",  es: "UEFA Mejor Jugador" } },
+  "fifpro-xi":         { svg: FIFProXISVG,        color: "#FFD700", category: "global",           label: { pt: "FIFPro World XI",               en: "FIFPro World XI",            de: "FIFPro World XI",          es: "FIFPro World XI" } },
+  "puskas":            { svg: PuskasSVG,           color: "#FFD700", category: "global",           label: { pt: "Prêmio Puskás",                 en: "Puskás Award",               de: "Puskás Award",             es: "Premio Puskás" } },
+  // ── Copa do Mundo ────────────────────────────────────────────────────────
+  "wc-golden-ball":    { svg: WCGoldenBallSVG,    color: "#FFD700", category: "copa-mundo",       label: { pt: "Bola de Ouro Copa do Mundo",    en: "World Cup Golden Ball",      de: "WM Goldener Ball",         es: "Balón de Oro Copa Mundial" } },
+  "wc-golden-boot":    { svg: GoldenBootSVG,      color: "#FFD700", category: "copa-mundo",       label: { pt: "Chuteira de Ouro Copa do Mundo",en: "World Cup Golden Boot",      de: "WM Goldener Schuh",        es: "Bota de Oro Copa Mundial" } },
+  "wc-golden-glove":   { svg: GoldenGloveSVG,     color: "#FFD700", category: "copa-mundo",       label: { pt: "Luva de Ouro Copa do Mundo",    en: "World Cup Golden Glove",     de: "WM Goldener Handschuh",    es: "Guante de Oro Copa Mundial" } },
+  "wc-best-young":     { svg: WCBestYoungSVG,     color: "#a0cfff", category: "copa-mundo",       label: { pt: "Melhor Jovem Copa do Mundo",    en: "WC Best Young Player",       de: "WM Bester Junger Spieler", es: "Mejor Joven Copa Mundial" } },
+  // ── UEFA Champions League ────────────────────────────────────────────────
+  "ucl-trophy":        { svg: UCLTrophySVG,        color: "#c9a227", category: "champions-league", label: { pt: "Melhor Jogador Champions League",en: "UCL Player of Tournament",   de: "CL Spieler des Turniers",  es: "Mejor Jugador Champions" } },
+  "ucl-top-scorer":    { svg: UCLTopScorerSVG,    color: "#c9a227", category: "champions-league", label: { pt: "Artilheiro Champions League",   en: "UCL Top Scorer",             de: "CL Torschützenkönig",      es: "Máximo Goleador Champions" } },
+  "ucl-potw":          { svg: UCLPOTWSvg,          color: "#4d79ff", category: "champions-league", label: { pt: "Jogador da Semana UCL",         en: "UCL Player of the Week",     de: "CL Spieler der Woche",     es: "Jugador de la Semana UCL" } },
+  // ── UEFA Europa League ───────────────────────────────────────────────────
+  "europa-league":     { svg: EuropaLeagueSVG,    color: "#ff6600", category: "europa-league",    label: { pt: "Melhor Jogador Europa League",  en: "Europa League Best Player",  de: "EL Bester Spieler",        es: "Mejor Jugador Europa League" } },
+  // ── Premier League ───────────────────────────────────────────────────────
+  "golden-boot-pl":    { svg: PLGoldenBootSVG,    color: "#9b00e8", category: "premier-league",   label: { pt: "Golden Boot – Premier League",  en: "PL Golden Boot",             de: "PL Goldener Schuh",        es: "Bota de Oro – Premier League" } },
+  "golden-glove-pl":   { svg: PLGoldenGloveSVG,   color: "#9b00e8", category: "premier-league",   label: { pt: "Golden Glove – Premier League", en: "PL Golden Glove",            de: "PL Goldener Handschuh",    es: "Guante de Oro – Premier League" } },
+  "pl-player-season":  { svg: PLPlayerSeasonSVG,  color: "#9b00e8", category: "premier-league",   label: { pt: "Jogador da Temporada PL",       en: "PL Player of the Season",    de: "PL Spieler der Saison",    es: "Jugador de la Temporada PL" } },
+  // ── La Liga ──────────────────────────────────────────────────────────────
+  "pichichi":          { svg: PichichiSVG,         color: "#FFD700", category: "la-liga",          label: { pt: "Pichichi – La Liga",            en: "Pichichi – La Liga",         de: "Pichichi – La Liga",       es: "Pichichi – La Liga" } },
+  "zamora":            { svg: ZamoraSVG,           color: "#c0c0c0", category: "la-liga",          label: { pt: "Troféu Zamora – La Liga",       en: "Zamora Trophy – La Liga",    de: "Zamora-Pokal – La Liga",   es: "Trofeo Zamora – La Liga" } },
+  // ── Bundesliga ───────────────────────────────────────────────────────────
+  "torjaegerkanone":   { svg: TorjaegerkanoneSVG, color: "#d3010c", category: "bundesliga",       label: { pt: "Torjägerkanone – Bundesliga",   en: "Torjägerkanone – Bundesliga",de: "Torjägerkanone",           es: "Torjägerkanone – Bundesliga" } },
+  // ── Serie A ──────────────────────────────────────────────────────────────
+  "capocannoniere":    { svg: CapocannoniereSVG,  color: "#003f9e", category: "serie-a",          label: { pt: "Capocannoniere – Serie A",      en: "Capocannoniere – Serie A",   de: "Capocannoniere – Serie A", es: "Capocannoniere – Serie A" } },
+  // ── Ligue 1 ──────────────────────────────────────────────────────────────
+  "ligue1-player":     { svg: Ligue1PlayerSVG,    color: "#E20A13", category: "ligue-1",          label: { pt: "Melhor Jogador Ligue 1",        en: "Ligue 1 Best Player",        de: "Ligue 1 Bester Spieler",   es: "Mejor Jugador Ligue 1" } },
+  // ── Brasileirão ──────────────────────────────────────────────────────────
+  "bola-de-prata":     { svg: BoladePrataSVG,     color: "#c0c0c0", category: "brasileirao",      label: { pt: "Bola de Prata – Brasileirão",   en: "Bola de Prata – Brasileirão",de: "Bola de Prata",            es: "Bola de Plata – Brasileirão" } },
+  // ── Mensal / Partida ─────────────────────────────────────────────────────
+  "potm":              { svg: POTMSvg,             color: "#FFD700", category: "mensal",           label: { pt: "Jogador do Mês",                en: "Player of the Month",        de: "Spieler des Monats",       es: "Jugador del Mes" } },
+  "motm":              { svg: MOTMSvg,             color: "#00e676", category: "mensal",           label: { pt: "Melhor em Campo (MOTM)",        en: "Man of the Match",           de: "Bester Spieler (MOTM)",    es: "Mejor en Cancha" } },
+  "goal-of-month":     { svg: GoalOfMonthSVG,     color: "#FFD700", category: "mensal",           label: { pt: "Gol do Mês",                    en: "Goal of the Month",          de: "Tor des Monats",           es: "Gol del Mes" } },
+  "best-young-player": { svg: BestYoungSVG,       color: "#72d4f5", category: "mensal",           label: { pt: "Melhor Jovem / Golden Boy",     en: "Best Young / Golden Boy",    de: "Bester Junger / Golden Boy",es: "Mejor Joven / Golden Boy" } },
+  // ── EA Sports FC ─────────────────────────────────────────────────────────
+  "toty":              { svg: TOTYSvg,             color: "#FFD700", category: "ea-sports",        label: { pt: "TOTY – EA Sports FC",           en: "TOTY – EA Sports FC",        de: "TOTY – EA Sports FC",      es: "TOTY – EA Sports FC" } },
+  "tots":              { svg: TOTSSvg,             color: "#00c800", category: "ea-sports",        label: { pt: "TOTS – EA Sports FC",           en: "TOTS – EA Sports FC",        de: "TOTS – EA Sports FC",      es: "TOTS – EA Sports FC" } },
+  "potm-fc":           { svg: POTMFCSvg,           color: "#ff6900", category: "ea-sports",        label: { pt: "POTM – EA Sports FC",           en: "POTM – EA Sports FC",        de: "POTM – EA Sports FC",      es: "POTM – EA Sports FC" } },
+  // ── Outros ───────────────────────────────────────────────────────────────
+  "golden-boot-gen":   { svg: GoldenBootSVG,      color: "#FFD700", category: "outro",            label: { pt: "Chuteira de Ouro",              en: "Golden Boot",                de: "Goldener Schuh",           es: "Bota de Oro" } },
+  "golden-glove-gen":  { svg: GoldenGloveSVG,     color: "#c0c0c0", category: "outro",            label: { pt: "Melhor Goleiro",                en: "Best Goalkeeper",            de: "Bester Torhüter",          es: "Mejor Portero" } },
+  "team-trophy":       { svg: TeamTrophySVG,       color: "#FFD700", category: "outro",            label: { pt: "Campeão / Copa",                en: "Championship / Cup",         de: "Meisterschaft / Pokal",    es: "Campeón / Copa" } },
+  "medal-individual":  { svg: MedalSVG,            color: "#FFD700", category: "outro",            label: { pt: "Prêmio Individual",             en: "Individual Award",           de: "Einzelauszeichnung",       es: "Premio Individual" } },
+  "custom":            { svg: CustomTrophySVG,     color: "#00e676", category: "outro",            label: { pt: "Personalizado",                 en: "Custom",                     de: "Benutzerdefiniert",        es: "Personalizado" } },
 };
 
-export const CATEGORY_LABELS: Record<Category, Record<Lang, string>> = {
-  "global":     { pt: "🌍 Global",          en: "🌍 Global",          de: "🌍 Global",           es: "🌍 Global" },
-  "copa-mundo": { pt: "🌎 Copa do Mundo",    en: "🌎 World Cup",        de: "🌎 Weltmeisterschaft", es: "🌎 Copa del Mundo" },
-  "ucl":        { pt: "⭐ Champions League", en: "⭐ Champions League", de: "⭐ Champions League",  es: "⭐ Champions League" },
-  "ligas":      { pt: "🏟️ Ligas Domésticas", en: "🏟️ Domestic Leagues", de: "🏟️ Ligen",           es: "🏟️ Ligas Domésticas" },
-  "mensal":     { pt: "📅 Mensal / Partida", en: "📅 Monthly / Match",  de: "📅 Monatlich",        es: "📅 Mensual / Partido" },
-  "ea-sports":  { pt: "🎮 EA Sports FC",     en: "🎮 EA Sports FC",     de: "🎮 EA Sports FC",     es: "🎮 EA Sports FC" },
-  "outro":      { pt: "🏅 Outros",           en: "🏅 Other",            de: "🏅 Sonstige",         es: "🏅 Otros" },
+export const CATEGORY_META: Record<Category, { color: string; flag: string; label: Record<Lang, string> }> = {
+  "global":           { color: "#FFD700", flag: "🌍", label: { pt: "Global",           en: "Global",            de: "Global",              es: "Global" } },
+  "copa-mundo":       { color: "#4caf50", flag: "🌎", label: { pt: "Copa do Mundo",    en: "World Cup",         de: "Weltmeisterschaft",   es: "Copa del Mundo" } },
+  "champions-league": { color: "#1a56e8", flag: "⭐", label: { pt: "Champions League", en: "Champions League",  de: "Champions League",    es: "Champions League" } },
+  "europa-league":    { color: "#ff6600", flag: "🟠", label: { pt: "Europa League",    en: "Europa League",     de: "Europa League",       es: "Europa League" } },
+  "premier-league":   { color: "#9b00e8", flag: "🦁", label: { pt: "Premier League",   en: "Premier League",    de: "Premier League",      es: "Premier League" } },
+  "la-liga":          { color: "#FF4B44", flag: "🇪🇸", label: { pt: "La Liga",          en: "La Liga",           de: "La Liga",             es: "La Liga" } },
+  "bundesliga":       { color: "#d3010c", flag: "🇩🇪", label: { pt: "Bundesliga",       en: "Bundesliga",        de: "Bundesliga",          es: "Bundesliga" } },
+  "serie-a":          { color: "#003f9e", flag: "🇮🇹", label: { pt: "Serie A",          en: "Serie A",           de: "Serie A",             es: "Serie A" } },
+  "ligue-1":          { color: "#E20A13", flag: "🇫🇷", label: { pt: "Ligue 1",          en: "Ligue 1",           de: "Ligue 1",             es: "Ligue 1" } },
+  "brasileirao":      { color: "#009c3b", flag: "🇧🇷", label: { pt: "Brasileirão",      en: "Brasileirão",       de: "Brasileirão",         es: "Brasileirão" } },
+  "mensal":           { color: "#FFD700", flag: "📅", label: { pt: "Mensal / Partida", en: "Monthly / Match",   de: "Monatlich / Spiel",   es: "Mensual / Partido" } },
+  "ea-sports":        { color: "#ff6900", flag: "🎮", label: { pt: "EA Sports FC",     en: "EA Sports FC",      de: "EA Sports FC",        es: "EA Sports FC" } },
+  "outro":            { color: "#00e676", flag: "🏅", label: { pt: "Outros",           en: "Other",             de: "Sonstige",            es: "Otros" } },
 };
 
-export const CATEGORY_ORDER: Category[] = ["global", "copa-mundo", "ucl", "ligas", "mensal", "ea-sports", "outro"];
+// kept for backward-compat — use CATEGORY_META instead
+export const CATEGORY_LABELS: Record<Category, Record<Lang, string>> = Object.fromEntries(
+  Object.entries(CATEGORY_META).map(([k, v]) => [k, Object.fromEntries(
+    (Object.keys(v.label) as Lang[]).map(l => [l, `${v.flag} ${v.label[l]}`])
+  )])
+) as Record<Category, Record<Lang, string>>;
+
+export const CATEGORY_ORDER: Category[] = [
+  "global", "copa-mundo", "champions-league", "europa-league",
+  "premier-league", "la-liga", "bundesliga", "serie-a", "ligue-1", "brasileirao",
+  "mensal", "ea-sports", "outro",
+];
