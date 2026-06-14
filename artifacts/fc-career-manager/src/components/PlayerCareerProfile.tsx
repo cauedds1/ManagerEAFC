@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
