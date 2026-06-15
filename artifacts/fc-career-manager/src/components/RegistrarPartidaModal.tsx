@@ -1776,7 +1776,10 @@ export function RegistrarPartidaModal({
     if (isEditMode) return;
     const payload = JSON.stringify({ ...draft, formation: pitchFormation });
     try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
-    void saveDraftToServer(seasonId, JSON.parse(payload));
+    const timer = setTimeout(() => {
+      void saveDraftToServer(seasonId, JSON.parse(payload));
+    }, 600);
+    return () => clearTimeout(timer);
   }, [draft, pitchFormation, isEditMode, careerId, seasonId]);
 
   useEffect(() => {
