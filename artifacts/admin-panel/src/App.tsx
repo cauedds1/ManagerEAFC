@@ -1,5 +1,262 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useContext } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+// ─── i18n ────────────────────────────────────────────────────────────────────
+type AdminLang = "pt" | "en";
+
+const TR = {
+  pt: {
+    loading: "Carregando...", cancel: "Cancelar", confirm: "Confirmar", noData: "Sem dados",
+    overview: "Visão Geral", overviewSub: "Dados em tempo real do banco de produção.",
+    onlineNow: "Online agora", noOnlineUsers: "Nenhum usuário ativo nos últimos 15 minutos",
+    recentLogins: "Últimos acessos", userGrowth: "Crescimento de Usuários",
+    userGrowthSub: "Novos cadastros nos últimos 30 dias", topTeams: "Top Times",
+    topTeamsSub: "Times mais selecionados nas carreiras", planDistribution: "Distribuição de Planos",
+    planDistributionSub: "Percentual por tipo de plano", genToday: "Gerações Hoje",
+    genTodayReset: "reset diário", noRegistrations: "Sem cadastros nos últimos 30 dias",
+    users: "usuários", totalUsers: "Total Usuários", active7d: "Ativos (7d)",
+    active7dSub: "último login", totalCareers: "Total Carreiras", totalMatches: "Total Partidas",
+    aiGens: "Gerações de IA", aiGensSub: "acumulado", openBugs: "Bugs em Aberto",
+    activityActive: "Ativo", activityRecent: "Recente", activityInactive: "Inativo", activityNever: "Nunca",
+    filterAll: "Todos", filterActive: "Ativos (7d)", filterRecent: "Recentes (30d)", filterInactive: "Inativos",
+    usersTitle: "Usuários", usersSearch: "Buscar por nome ou email...",
+    colName: "Nome", colActivity: "Atividade", colPlan: "Plano", colClubs: "Clube(s)",
+    colMatches: "Partidas", colAI: "IA", colSeasons: "Temp.", colLastLogin: "Último Login",
+    colRegistration: "Cadastro", colAction: "Ação", noUsersFound: "Nenhum usuário encontrado",
+    prevPage: "← Anterior", nextPage: "Próxima →", viewAsUser: "Visualizar como usuário",
+    opening: "Abrindo...", changePlan: "Alterar Plano", planChanged: "Plano alterado para",
+    planChangedSuffix: "com sucesso.", careers: "Carreiras", noCareers: "Sem carreiras",
+    bugsReported: "Bugs Reportados", userDetail: "Detalhe do Usuário", aiGensUser: "Gerações IA",
+    registration: "Cadastro", lastLogin: "Último Login", seasons: "temp.", matches: "partidas",
+    open: "Aberto", resolved: "Resolvido", pageLbl: "Página:",
+    usersRegistered: "usuários cadastrados", usersOf: "de",
+    sortedBy: "· ordenados por", sortActivity: "atividade", sortRegistration: "cadastro",
+    sortMatches: "partidas", sortAI: "uso de IA", sortSeasons: "temporadas", sortClubs: "clubes",
+    sortName: "nome", sortPlan: "plano",
+    bugReports: "Bug Reports", noBugReports: "Nenhum bug report ainda.",
+    bugResolve: "Resolver", bugReopen: "Reabrir",
+    careerRecovery: "Recuperação de Carreira",
+    careerRecoverySub: "Recupera uma carreira órfã (sem user_id) associando-a a um usuário existente.",
+    clubName: "Nome do Clube", league: "Liga", coachSection: "Técnico",
+    coachName: "Nome", coachNationality: "Nacionalidade", coachFlag: "Bandeira (emoji)", coachAge: "Idade",
+    recovering: "Recuperando...", recoverCareer: "Recuperar Carreira", detailedResult: "Resultado detalhado",
+    careerCreated: "Career criada", seasonsRecovered: "Temporadas recuperadas",
+    activeSeason: "Temporada ativa", careerDataKeys: "Chaves career_data",
+    competitionsInferred: "Competições inferidas", warnings: "Avisos", howToUse: "Como usar",
+    howToStep1: "Consulte o banco para encontrar o career_id da carreira órfã (sem user_id).",
+    howToStep2: "Informe o career_id e o user_id do usuário que deve ser o dono.",
+    howToStep3: "Preencha nome do clube e liga se quiser sobrescrever os valores inferidos.",
+    howToStep4: "O sistema verifica os dados, reconstrói a carreira e ativa a temporada mais recente.",
+    howToStep5: "A carreira aparecerá automaticamente na tela do usuário após o próximo login.",
+    dbIdHint: "ID da carreira no banco de dados.", ownerHint: "Dono da carreira a restaurar.",
+    clubLogoHint: "Se informado, a logo é gerada automaticamente.", yes: "Sim",
+    noAlreadyExisted: "Não (já existia)", optional: "opcional",
+    notifications: "Notificações", notifSub: "Envie pop-ups para usuários ao entrarem no app.",
+    notifTitle: "Título *", notifBody: "Corpo *", imageUrlOptional: "URL da Imagem (opcional)",
+    requestResponse: "Solicitar resposta do usuário", requestResponseSub: "Exibe uma caixinha de texto no pop-up",
+    sendAll: "Enviar para todos", sendAllSub: "Todos os usuários verão essa notificação",
+    selectUsers: "Selecionar usuários", selected: "selecionados",
+    searchUsers: "Buscar por email ou nome...", noUsersFound2: "Nenhum usuário encontrado.",
+    sending: "Enviando...", sendNotification: "Enviar Notificação", sent: "Enviadas",
+    noNotifSent: "Nenhuma notificação enviada ainda.", deleteNotif: "Excluir esta notificação?",
+    all: "Todos", asksResponse: "Pede resposta", read: "leram",
+    publishUpdate: "Publicar nova atualização (What's New)",
+    publishUpdateSub: "A IA organiza, complementa e traduz para PT/EN/DE/ES. O pop-up aparece automaticamente para todos os usuários.",
+    version: "Versão", rawNotes: "Notas brutas (qualquer idioma)",
+    generating: "Gerando...", generateWithAI: "Gerar com IA ✨", publishBtn: "Publicar ✓",
+    publishing: "Publicando...", published: "✓ Publicado!",
+    forceBanner: "Pop-up de atualização",
+    forceBannerSub: "Exibe um banner no app de todos os usuários ativos pedindo para recarregar. O pop-up aparece no idioma de cada usuário (PT, EN, DE) em até 60 segundos.",
+    firePopup: "Gerar pop-up de atualização", firePopupSending: "Enviando...", firePopupDone: "✓ Pop-up disparado!",
+    newNotification: "Nova Notificação",
+    referrals: "Convites (Referrals)",
+    referralsSub: "Convites registrados — marque como recompensado após aplicar o benefício manualmente.",
+    noReferrals: "Nenhum convite registrado ainda.", rewarded: "Recompensado", pending: "Pendente",
+    from: "De:", to: "Para:", note: "Nota:", confirmReward: "Confirmar recompensa",
+    saving: "Salvando...", markRewarded: "Marcar como recompensado",
+    sofifaTitle: "Atualizar Elencos",
+    sofifaSub: "Busca os dados mais recentes da API Football e sobrescreve todos os elencos cacheados. Esta é a única forma de atualizar os elencos — eles ficam permanentes até este botão ser acionado novamente.",
+    cachedTeams: "Times cacheados", updating: "Atualizando elencos…", squadsUpdated: "elencos atualizados",
+    completedIn: "Concluído em", failures: "falha(s) — continuando…",
+    confirmUpdateAll: "⚠️ Confirmar atualização de todos os elencos?",
+    confirmUpdateAllBody: "Isso vai chamar a API Football para cada um dos {n} times cacheados. O processo roda em background a ~2,5 req/s — pode levar alguns minutos. Os elencos serão permanentemente substituídos pelos dados do dia de hoje.",
+    confirmUpdate: "Confirmar — Atualizar agora", refreshing: "⏳ Atualizando…", updateSquads: "⚽ Atualizar Elencos",
+    updateLeague: "Atualizar Liga",
+    updateLeagueSub: "Atualiza apenas os elencos dos times de uma liga específica. Os times de outras ligas já cacheados não são tocados.",
+    selectLeague: "Selecionar liga", noLeagues: "Nenhuma liga com elencos cacheados encontrada.",
+    searchLeague: "Buscar liga...", noLeaguesFound: "Nenhuma liga encontrada.",
+    chooseLeague: "— escolha uma liga —", teamSingular: "time", teamPlural: "times",
+    confirmUpdateLeague: "⚠️ Confirmar atualização de",
+    confirmUpdateLeagueBody: "Vai chamar a API Football para os {n} times desta liga. Outras ligas não são afetadas.",
+    confirmUpdateLeagueBtn: "Confirmar — Atualizar liga",
+    sofifaData: "SoFIFA / EA FC 26 — Dados de Jogadores",
+    sofifaDataSub: "Importe o CSV do Kaggle EA FC 26 para popular OVR, POT e pé preferido automaticamente nos cards de jogadores.",
+    importedPlayers: "Jogadores importados", activeMappings: "Mapeamentos ativos",
+    importCSV: "Importar CSV", selectCsvFile: "Selecionar arquivo CSV", file: "Arquivo:",
+    importing: "Importando...", importedSuccess: "jogadores importados com sucesso.",
+    dangerZone: "Zona de Perigo", clearMappings: "Limpar Mapeamentos",
+    deleteAllSofifa: "Apagar Todos os Dados SoFIFA",
+    confirmClearMaps: "Limpar todos os mapeamentos (jogadores serão re-mapeados automaticamente)?",
+    confirmDeleteAll: "Apagar TODOS os dados SoFIFA? Isso requer nova importação.",
+    financial: "Financeiro", financialSub: "Dados de assinatura via Stripe",
+    mrr: "Receita Mensal Recorrente", loadingFinancial: "Carregando dados financeiros...",
+    subscribers: "Assinantes", activeSubscribers: "Ativos", canceledSubscribers: "Cancelados",
+    loadingSubscribers: "Carregando assinantes...", noSubscribers: "Nenhum assinante encontrado",
+    moreSubscribers: "Há mais assinantes não exibidos", perMonth: "/mês",
+    created: "Criado:", cancels: "Cancela:", renews: "Renova:",
+    loginTitle: "Admin Panel", loginSub: "FC Career Manager — acesso restrito.",
+    adminPassword: "Senha de Admin", enterBtn: "Entrar", enteringBtn: "Entrando...",
+    logout: "Sair",
+    tabOverview: "Visão Geral", tabUsers: "Usuários", tabBugReports: "Bug Reports",
+    tabCareerRecovery: "Recuperar Carreira", tabNotifications: "Notificações",
+    tabCommunity: "Comunidade", tabReferrals: "Convites", tabSofifa: "SoFIFA", tabFinancial: "Financeiro",
+    communityTitle: "Comunidade — Denúncias", nothingHere: "Nada aqui.", hide: "Ocultar", reject: "Rejeitar",
+    reason: "Motivo:",
+  },
+  en: {
+    loading: "Loading...", cancel: "Cancel", confirm: "Confirm", noData: "No data",
+    overview: "Overview", overviewSub: "Real-time data from the production database.",
+    onlineNow: "Online now", noOnlineUsers: "No active users in the last 15 minutes",
+    recentLogins: "Recent logins", userGrowth: "User Growth",
+    userGrowthSub: "New registrations in the last 30 days", topTeams: "Top Teams",
+    topTeamsSub: "Most selected teams in careers", planDistribution: "Plan Distribution",
+    planDistributionSub: "Percentage by plan type", genToday: "Generations Today",
+    genTodayReset: "daily reset", noRegistrations: "No registrations in the last 30 days",
+    users: "users", totalUsers: "Total Users", active7d: "Active (7d)",
+    active7dSub: "last login", totalCareers: "Total Careers", totalMatches: "Total Matches",
+    aiGens: "AI Generations", aiGensSub: "all-time", openBugs: "Open Bugs",
+    activityActive: "Active", activityRecent: "Recent", activityInactive: "Inactive", activityNever: "Never",
+    filterAll: "All", filterActive: "Active (7d)", filterRecent: "Recent (30d)", filterInactive: "Inactive",
+    usersTitle: "Users", usersSearch: "Search by name or email...",
+    colName: "Name", colActivity: "Activity", colPlan: "Plan", colClubs: "Club(s)",
+    colMatches: "Matches", colAI: "AI", colSeasons: "Seas.", colLastLogin: "Last Login",
+    colRegistration: "Registered", colAction: "Action", noUsersFound: "No users found",
+    prevPage: "← Previous", nextPage: "Next →", viewAsUser: "View as user",
+    opening: "Opening...", changePlan: "Change Plan", planChanged: "Plan changed to",
+    planChangedSuffix: "successfully.", careers: "Careers", noCareers: "No careers",
+    bugsReported: "Bugs Reported", userDetail: "User Detail", aiGensUser: "AI Generations",
+    registration: "Registered", lastLogin: "Last Login", seasons: "seas.", matches: "matches",
+    open: "Open", resolved: "Resolved", pageLbl: "Page:",
+    usersRegistered: "registered users", usersOf: "of",
+    sortedBy: "· sorted by", sortActivity: "activity", sortRegistration: "registered",
+    sortMatches: "matches", sortAI: "AI usage", sortSeasons: "seasons", sortClubs: "clubs",
+    sortName: "name", sortPlan: "plan",
+    bugReports: "Bug Reports", noBugReports: "No bug reports yet.",
+    bugResolve: "Resolve", bugReopen: "Reopen",
+    careerRecovery: "Career Recovery",
+    careerRecoverySub: "Recovers an orphan career (without user_id) by associating it with an existing user.",
+    clubName: "Club Name", league: "League", coachSection: "Coach",
+    coachName: "Name", coachNationality: "Nationality", coachFlag: "Flag (emoji)", coachAge: "Age",
+    recovering: "Recovering...", recoverCareer: "Recover Career", detailedResult: "Detailed result",
+    careerCreated: "Career created", seasonsRecovered: "Seasons recovered",
+    activeSeason: "Active season", careerDataKeys: "career_data keys",
+    competitionsInferred: "Competitions inferred", warnings: "Warnings", howToUse: "How to use",
+    howToStep1: "Query the database to find the career_id of the orphan career (without user_id).",
+    howToStep2: "Enter the career_id and the user_id of the user who should be the owner.",
+    howToStep3: "Fill in the club name and league to override the inferred values.",
+    howToStep4: "The system verifies the data, rebuilds the career and activates the most recent season.",
+    howToStep5: "The career will automatically appear in the user's screen after the next login.",
+    dbIdHint: "Career ID in the database.", ownerHint: "Owner of the career to restore.",
+    clubLogoHint: "If provided, the logo is generated automatically.", yes: "Yes",
+    noAlreadyExisted: "No (already existed)", optional: "optional",
+    notifications: "Notifications", notifSub: "Send pop-ups to users when they enter the app.",
+    notifTitle: "Title *", notifBody: "Body *", imageUrlOptional: "Image URL (optional)",
+    requestResponse: "Request user response", requestResponseSub: "Shows a text box in the pop-up",
+    sendAll: "Send to everyone", sendAllSub: "All users will see this notification",
+    selectUsers: "Select users", selected: "selected",
+    searchUsers: "Search by email or name...", noUsersFound2: "No users found.",
+    sending: "Sending...", sendNotification: "Send Notification", sent: "Sent",
+    noNotifSent: "No notifications sent yet.", deleteNotif: "Delete this notification?",
+    all: "All", asksResponse: "Asks response", read: "read",
+    publishUpdate: "Publish new update (What's New)",
+    publishUpdateSub: "AI organizes, completes and translates to PT/EN/DE/ES. The pop-up appears automatically for all users.",
+    version: "Version", rawNotes: "Raw notes (any language)",
+    generating: "Generating...", generateWithAI: "Generate with AI ✨", publishBtn: "Publish ✓",
+    publishing: "Publishing...", published: "✓ Published!",
+    forceBanner: "Update pop-up",
+    forceBannerSub: "Shows a banner in the app of all active users asking to reload. The pop-up appears in each user's language (PT, EN, DE) within 60 seconds.",
+    firePopup: "Fire update pop-up", firePopupSending: "Sending...", firePopupDone: "✓ Pop-up fired!",
+    newNotification: "New Notification",
+    referrals: "Referrals",
+    referralsSub: "Registered referrals — mark as rewarded after manually applying the benefit.",
+    noReferrals: "No referrals registered yet.", rewarded: "Rewarded", pending: "Pending",
+    from: "From:", to: "To:", note: "Note:", confirmReward: "Confirm reward",
+    saving: "Saving...", markRewarded: "Mark as rewarded",
+    sofifaTitle: "Update Squads",
+    sofifaSub: "Fetches the latest data from Football API and overwrites all cached squads. This is the only way to update squads — they remain permanent until this button is pressed again.",
+    cachedTeams: "Cached teams", updating: "Updating squads…", squadsUpdated: "squads updated",
+    completedIn: "Completed in", failures: "failure(s) — continuing…",
+    confirmUpdateAll: "⚠️ Confirm update of all squads?",
+    confirmUpdateAllBody: "This will call the Football API for each of the {n} cached teams. The process runs in background at ~2.5 req/s — may take a few minutes. Squads will be permanently replaced with today's data.",
+    confirmUpdate: "Confirm — Update now", refreshing: "⏳ Updating…", updateSquads: "⚽ Update Squads",
+    updateLeague: "Update League",
+    updateLeagueSub: "Updates only the squads of teams in a specific league. Teams from other already-cached leagues are not affected.",
+    selectLeague: "Select league", noLeagues: "No leagues with cached squads found.",
+    searchLeague: "Search league...", noLeaguesFound: "No leagues found.",
+    chooseLeague: "— choose a league —", teamSingular: "team", teamPlural: "teams",
+    confirmUpdateLeague: "⚠️ Confirm update of",
+    confirmUpdateLeagueBody: "Will call the Football API for the {n} teams in this league. Other leagues are not affected.",
+    confirmUpdateLeagueBtn: "Confirm — Update league",
+    sofifaData: "SoFIFA / EA FC 26 — Player Data",
+    sofifaDataSub: "Import the Kaggle EA FC 26 CSV to populate OVR, POT and preferred foot automatically in player cards.",
+    importedPlayers: "Imported players", activeMappings: "Active mappings",
+    importCSV: "Import CSV", selectCsvFile: "Select CSV file", file: "File:",
+    importing: "Importing...", importedSuccess: "players imported successfully.",
+    dangerZone: "Danger Zone", clearMappings: "Clear Mappings",
+    deleteAllSofifa: "Delete All SoFIFA Data",
+    confirmClearMaps: "Clear all mappings (players will be re-mapped automatically)?",
+    confirmDeleteAll: "Delete ALL SoFIFA data? This requires a new import.",
+    financial: "Financial", financialSub: "Subscription data via Stripe",
+    mrr: "Monthly Recurring Revenue", loadingFinancial: "Loading financial data...",
+    subscribers: "Subscribers", activeSubscribers: "Active", canceledSubscribers: "Canceled",
+    loadingSubscribers: "Loading subscribers...", noSubscribers: "No subscribers found",
+    moreSubscribers: "There are more subscribers not shown", perMonth: "/mo",
+    created: "Created:", cancels: "Cancels:", renews: "Renews:",
+    loginTitle: "Admin Panel", loginSub: "FC Career Manager — restricted access.",
+    adminPassword: "Admin Password", enterBtn: "Sign in", enteringBtn: "Signing in...",
+    logout: "Sign out",
+    tabOverview: "Overview", tabUsers: "Users", tabBugReports: "Bug Reports",
+    tabCareerRecovery: "Career Recovery", tabNotifications: "Notifications",
+    tabCommunity: "Community", tabReferrals: "Referrals", tabSofifa: "SoFIFA", tabFinancial: "Financial",
+    communityTitle: "Community — Reports", nothingHere: "Nothing here.", hide: "Hide", reject: "Reject",
+    reason: "Reason:",
+  },
+} as const;
+
+type TKeys = keyof typeof TR.pt;
+const LangContext = React.createContext<{ lang: AdminLang; setLang: (l: AdminLang) => void }>({ lang: "pt", setLang: () => {} });
+function useT(): typeof TR.pt { const { lang } = useContext(LangContext); return TR[lang] as typeof TR.pt; }
+
+function formatRelativeTime(ts: number, lang: AdminLang = "pt"): string {
+  const now = Date.now();
+  const diffMs = now - ts;
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffH = Math.floor(diffMs / 3600000);
+  const diffD = Math.floor(diffMs / 86400000);
+  const diffM = Math.floor(diffD / 30);
+  const diffY = Math.floor(diffD / 365);
+  if (lang === "en") {
+    if (diffMin < 2) return "just now";
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffH < 24) return `${diffH}h ago`;
+    if (diffD === 1) return "yesterday";
+    if (diffD < 30) return `${diffD}d ago`;
+    if (diffM === 1) return "1 month ago";
+    if (diffM < 12) return `${diffM} months ago`;
+    if (diffY === 1) return "1 year ago";
+    return `${diffY} years ago`;
+  }
+  if (diffMin < 2) return "agora mesmo";
+  if (diffMin < 60) return `há ${diffMin} min`;
+  if (diffH < 24) return `há ${diffH}h`;
+  if (diffD === 1) return "ontem";
+  if (diffD < 30) return `há ${diffD} dias`;
+  if (diffM === 1) return "há 1 mês";
+  if (diffM < 12) return `há ${diffM} meses`;
+  if (diffY === 1) return "há 1 ano";
+  return `há ${diffY} anos`;
+}
+// ─────────────────────────────────────────────────────────────────────────────
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -62,13 +319,14 @@ function CommunityReportsTab() {
       apiFetch<{ ok: true }>(`/admin-panel/community/reports/${id}/action`, { method: "POST", body: JSON.stringify({ action }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["community-reports"] }),
   });
-  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">Carregando...</div>;
+  const t = useT();
+  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">{t.loading}</div>;
   if (error) return <div className="text-red-400 text-sm py-8 text-center">{String((error as Error).message)}</div>;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-white font-bold text-base">Comunidade — Denúncias</h2>
+          <h2 className="text-white font-bold text-base">{t.communityTitle}</h2>
           <p className="text-white/40 text-xs mt-0.5">{data?.length ?? 0} {status}</p>
         </div>
         <div className="flex gap-1">
@@ -82,7 +340,7 @@ function CommunityReportsTab() {
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        {(data ?? []).length === 0 && <div className="text-white/30 text-sm py-8 text-center">Nada aqui.</div>}
+        {(data ?? []).length === 0 && <div className="text-white/30 text-sm py-8 text-center">{t.nothingHere}</div>}
         {(data ?? []).map((r) => {
           const previewText = r.preview && typeof r.preview === "object"
             ? ("content" in r.preview && r.preview.content
@@ -102,15 +360,15 @@ function CommunityReportsTab() {
                   <div className="flex gap-2">
                     <button onClick={() => actionMut.mutate({ id: r.id, action: "approve" })}
                       className="px-3 py-1 rounded-lg text-xs font-bold text-white"
-                      style={{ background: "#dc2626" }}>Ocultar</button>
+                      style={{ background: "#dc2626" }}>{t.hide}</button>
                     <button onClick={() => actionMut.mutate({ id: r.id, action: "reject" })}
                       className="px-3 py-1 rounded-lg text-xs font-bold text-white/80"
-                      style={{ background: "rgba(255,255,255,0.06)" }}>Rejeitar</button>
+                      style={{ background: "rgba(255,255,255,0.06)" }}>{t.reject}</button>
                   </div>
                 )}
               </div>
               <div className="text-white/85 text-sm">
-                <b>Motivo:</b> {r.reason}{r.notes ? ` — ${r.notes}` : ""}
+                <b>{t.reason}</b> {r.reason}{r.notes ? ` — ${r.notes}` : ""}
               </div>
               <div className="text-white/55 text-xs italic break-words" style={{ background: "rgba(0,0,0,0.2)", padding: 8, borderRadius: 6 }}>
                 {String(previewText).slice(0, 300)}
@@ -213,25 +471,6 @@ function formatDate(ts: number) {
   });
 }
 
-function formatRelativeTime(ts: number): string {
-  const now = Date.now();
-  const diffMs = now - ts;
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffH = Math.floor(diffMs / 3600000);
-  const diffD = Math.floor(diffMs / 86400000);
-  const diffM = Math.floor(diffD / 30);
-  const diffY = Math.floor(diffD / 365);
-  if (diffMin < 2) return "agora mesmo";
-  if (diffMin < 60) return `há ${diffMin} min`;
-  if (diffH < 24) return `há ${diffH}h`;
-  if (diffD === 1) return "ontem";
-  if (diffD < 30) return `há ${diffD} dias`;
-  if (diffM === 1) return "há 1 mês";
-  if (diffM < 12) return `há ${diffM} meses`;
-  if (diffY === 1) return "há 1 ano";
-  return `há ${diffY} anos`;
-}
-
 type ActivityLevel = "active" | "recent" | "inactive" | "never";
 
 function getActivityLevel(lastLoginAt: number | null): ActivityLevel {
@@ -242,22 +481,23 @@ function getActivityLevel(lastLoginAt: number | null): ActivityLevel {
   return "inactive";
 }
 
-const ACTIVITY_CONFIG: Record<ActivityLevel, { label: string; color: string; bg: string; border: string }> = {
-  active:   { label: "Ativo",    color: "#4ade80", bg: "rgba(74,222,128,0.15)",  border: "rgba(74,222,128,0.3)" },
-  recent:   { label: "Recente",  color: "#fbbf24", bg: "rgba(251,191,36,0.15)",  border: "rgba(251,191,36,0.3)" },
-  inactive: { label: "Inativo",  color: "#94a3b8", bg: "rgba(148,163,184,0.1)",  border: "rgba(148,163,184,0.2)" },
-  never:    { label: "Nunca",    color: "#64748b", bg: "rgba(100,116,139,0.1)",   border: "rgba(100,116,139,0.15)" },
+const ACTIVITY_CONFIG: Record<ActivityLevel, { labelKey: TKeys; color: string; bg: string; border: string }> = {
+  active:   { labelKey: "activityActive",   color: "#4ade80", bg: "rgba(74,222,128,0.15)",  border: "rgba(74,222,128,0.3)" },
+  recent:   { labelKey: "activityRecent",   color: "#fbbf24", bg: "rgba(251,191,36,0.15)",  border: "rgba(251,191,36,0.3)" },
+  inactive: { labelKey: "activityInactive", color: "#94a3b8", bg: "rgba(148,163,184,0.1)",  border: "rgba(148,163,184,0.2)" },
+  never:    { labelKey: "activityNever",    color: "#64748b", bg: "rgba(100,116,139,0.1)",   border: "rgba(100,116,139,0.15)" },
 };
 
 function ActivityBadge({ lastLoginAt }: { lastLoginAt: number | null }) {
   const level = getActivityLevel(lastLoginAt);
   const cfg = ACTIVITY_CONFIG[level];
+  const t = useT();
   return (
     <span
       className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide whitespace-nowrap"
       style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}` }}
     >
-      {cfg.label}
+      {t[cfg.labelKey]}
     </span>
   );
 }
@@ -294,7 +534,8 @@ function StatCard({ label, value, sub, color }: { label: string; value: number |
 }
 
 function GrowthChart({ data }: { data: Array<{ date: string; count: number }> }) {
-  if (!data.length) return <div className="text-white/20 text-xs text-center py-6">Sem cadastros nos últimos 30 dias</div>;
+  const tg = useT();
+  if (!data.length) return <div className="text-white/20 text-xs text-center py-6">{tg.noRegistrations}</div>;
   const max = Math.max(...data.map((d) => d.count), 1);
   return (
     <div className="flex items-end gap-1 h-24 w-full">
@@ -340,7 +581,9 @@ function OverviewTab() {
   const isLoading = statsLoading || analyticsLoading;
   const error = statsError || analyticsError;
 
-  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">Carregando...</div>;
+  const t = useT();
+  const { lang } = useContext(LangContext);
+  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">{t.loading}</div>;
   if (error) return <div className="text-red-400 text-sm py-8 text-center">{String((error as Error).message)}</div>;
   if (!stats || !analytics) return null;
 
@@ -355,17 +598,17 @@ function OverviewTab() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-white font-bold text-base mb-1">Visão Geral</h2>
-        <p className="text-white/40 text-xs">Dados em tempo real do banco de produção.</p>
+        <h2 className="text-white font-bold text-base mb-1">{t.overview}</h2>
+        <p className="text-white/40 text-xs">{t.overviewSub}</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <StatCard label="Total Usuários" value={stats.users.total} color="#4ade80" />
-        <StatCard label="Ativos (7d)" value={analytics.activeUsersLast7Days} color="#34d399" sub="último login" />
-        <StatCard label="Total Carreiras" value={stats.careers.total} />
-        <StatCard label="Total Partidas" value={analytics.totalMatches} color="#60a5fa" />
-        <StatCard label="Gerações de IA" value={stats.aiUsage.allTime} color="#fb923c" sub="acumulado" />
-        <StatCard label="Bugs em Aberto" value={stats.bugReports.open} color={stats.bugReports.open > 0 ? "#f87171" : "white"} sub={`${stats.bugReports.total} total`} />
+        <StatCard label={t.totalUsers} value={stats.users.total} color="#4ade80" />
+        <StatCard label={t.active7d} value={analytics.activeUsersLast7Days} color="#34d399" sub={t.active7dSub} />
+        <StatCard label={t.totalCareers} value={stats.careers.total} />
+        <StatCard label={t.totalMatches} value={analytics.totalMatches} color="#60a5fa" />
+        <StatCard label={t.aiGens} value={stats.aiUsage.allTime} color="#fb923c" sub={t.aiGensSub} />
+        <StatCard label={t.openBugs} value={stats.bugReports.open} color={stats.bugReports.open > 0 ? "#f87171" : "white"} sub={`${stats.bugReports.total} total`} />
       </div>
 
       {/* Live users section */}
@@ -377,13 +620,13 @@ function OverviewTab() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: "#4ade80" }} />
               <span className="relative inline-flex rounded-full h-2.5 w-2.5" style={{ background: "#4ade80" }} />
             </span>
-            <h3 className="text-white font-semibold text-sm">Online agora</h3>
+            <h3 className="text-white font-semibold text-sm">{t.onlineNow}</h3>
             <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: "rgba(74,222,128,0.15)", color: "#4ade80" }}>
               {liveData?.onlineNow.length ?? 0}
             </span>
           </div>
           {liveData?.onlineNow.length === 0 || !liveData ? (
-            <p className="text-white/30 text-xs py-2">Nenhum usuário ativo nos últimos 15 minutos</p>
+            <p className="text-white/30 text-xs py-2">{t.noOnlineUsers}</p>
           ) : (
             <div className="flex flex-col gap-2">
               {liveData.onlineNow.map((u) => (
@@ -394,7 +637,7 @@ function OverviewTab() {
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <PlanBadge plan={u.plan} />
-                    <span className="text-white/30 text-[10px]">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt) : "—"}</span>
+                    <span className="text-white/30 text-[10px]">{u.lastLoginAt ? formatRelativeTime(u.lastLoginAt, lang) : "—"}</span>
                   </div>
                 </div>
               ))}
@@ -404,9 +647,9 @@ function OverviewTab() {
 
         {/* Últimos acessos */}
         <div className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-          <h3 className="text-white font-semibold text-sm">Últimos acessos</h3>
+          <h3 className="text-white font-semibold text-sm">{t.recentLogins}</h3>
           {!liveData ? (
-            <p className="text-white/30 text-xs py-2">Carregando...</p>
+            <p className="text-white/30 text-xs py-2">{t.loading}</p>
           ) : (
             <div className="flex flex-col gap-2">
               {liveData.recentLogins.map((u) => (
@@ -415,7 +658,7 @@ function OverviewTab() {
                     <span className="text-white/85 text-xs font-semibold truncate">{u.email}</span>
                     <span className="text-white/40 text-[10px] truncate">{u.name}</span>
                     {u.lastLoginAt && (
-                      <span className="text-white/30 text-[10px]">{formatRelativeTime(u.lastLoginAt)}</span>
+                      <span className="text-white/30 text-[10px]">{formatRelativeTime(u.lastLoginAt, lang)}</span>
                     )}
                   </div>
                   <PlanBadge plan={u.plan} />
@@ -428,8 +671,8 @@ function OverviewTab() {
 
       <div className="rounded-2xl p-5 flex flex-col gap-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
         <div>
-          <h3 className="text-white font-semibold text-sm">Crescimento de Usuários</h3>
-          <p className="text-white/30 text-xs">Novos cadastros nos últimos 30 dias</p>
+          <h3 className="text-white font-semibold text-sm">{t.userGrowth}</h3>
+          <p className="text-white/30 text-xs">{t.userGrowthSub}</p>
         </div>
         <GrowthChart data={analytics.userGrowth} />
       </div>
@@ -437,11 +680,11 @@ function OverviewTab() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
           <div>
-            <h3 className="text-white font-semibold text-sm">Top Times</h3>
-            <p className="text-white/30 text-xs">Times mais selecionados nas carreiras</p>
+            <h3 className="text-white font-semibold text-sm">{t.topTeams}</h3>
+            <p className="text-white/30 text-xs">{t.topTeamsSub}</p>
           </div>
           <div className="flex flex-col gap-2">
-            {analytics.topClubs.length === 0 && <div className="text-white/20 text-xs text-center py-4">Sem dados</div>}
+            {analytics.topClubs.length === 0 && <div className="text-white/20 text-xs text-center py-4">{t.noData}</div>}
             {analytics.topClubs.map((c, i) => (
               <div key={c.clubName} className="flex items-center gap-3">
                 <span className="text-white/25 text-xs font-mono w-4 text-right flex-shrink-0">{i + 1}</span>
@@ -463,8 +706,8 @@ function OverviewTab() {
 
         <div className="rounded-2xl p-5 flex flex-col gap-4" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
           <div>
-            <h3 className="text-white font-semibold text-sm">Distribuição de Planos</h3>
-            <p className="text-white/30 text-xs">Percentual por tipo de plano</p>
+            <h3 className="text-white font-semibold text-sm">{t.planDistribution}</h3>
+            <p className="text-white/30 text-xs">{t.planDistributionSub}</p>
           </div>
           <div className="flex flex-col gap-3">
             {[
@@ -478,7 +721,7 @@ function OverviewTab() {
                     <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: p.color }} />
                     <span className="text-white/70 text-xs font-medium">{p.label}</span>
                   </div>
-                  <span className="text-white/40 text-xs">{p.val} usuários · {p.pct}%</span>
+                  <span className="text-white/40 text-xs">{p.val} {t.users} · {p.pct}%</span>
                 </div>
                 <div className="w-full rounded-full overflow-hidden" style={{ height: "6px", background: "rgba(255,255,255,0.06)" }}>
                   <div style={{ width: `${p.pct}%`, height: "100%", background: p.color, borderRadius: "9999px", opacity: 0.7 }} />
@@ -487,7 +730,7 @@ function OverviewTab() {
             ))}
           </div>
           <div className="mt-2">
-            <StatCard label="Gerações Hoje" value={stats.aiUsage.today} color="#fb923c" sub="reset diário" />
+            <StatCard label={t.genToday} value={stats.aiUsage.today} color="#fb923c" sub={t.genTodayReset} />
           </div>
         </div>
       </div>
@@ -512,18 +755,19 @@ function ImpersonateButton({ userId, userName }: { userId: number; userName: str
     try {
       await impersonateUser(userId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao iniciar visualização");
+      setError(err instanceof Error ? err.message : "Error starting view");
     } finally {
       setLoading(false);
     }
   };
 
+  const t = useT();
   return (
     <div className="flex flex-col gap-1">
       <button
         onClick={handleClick}
         disabled={loading}
-        title={`Visualizar como ${userName}`}
+        title={`${t.viewAsUser} ${userName}`}
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:opacity-80 disabled:opacity-50"
         style={{ background: "rgba(234,179,8,0.15)", color: "#fbbf24", border: "1px solid rgba(234,179,8,0.3)" }}
       >
@@ -531,7 +775,7 @@ function ImpersonateButton({ userId, userName }: { userId: number; userName: str
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
           <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
-        {loading ? "Abrindo..." : "Visualizar como usuário"}
+        {loading ? t.opening : t.viewAsUser}
       </button>
       {error && <span className="text-red-400 text-xs">{error}</span>}
     </div>
@@ -562,7 +806,7 @@ function ChangePlanSection({ userId, currentPlan }: { userId: number; currentPla
       ]);
       setSuccess(plan);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao alterar plano");
+      setError(err instanceof Error ? err.message : "Error changing plan");
     } finally {
       setLoading(null);
     }
@@ -574,9 +818,10 @@ function ChangePlanSection({ userId, currentPlan }: { userId: number; currentPla
     { key: "ultra", label: "Ultra", color: "#c084fc", bg: "rgba(168,85,247,0.15)",  border: "rgba(168,85,247,0.4)" },
   ];
 
+  const t = useT();
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-white/50 text-xs font-semibold uppercase tracking-wider">Alterar Plano</span>
+      <span className="text-white/50 text-xs font-semibold uppercase tracking-wider">{t.changePlan}</span>
       <div className="flex gap-2">
         {plans.map((p) => {
           const isActive = currentPlan === p.key;
@@ -602,12 +847,14 @@ function ChangePlanSection({ userId, currentPlan }: { userId: number; currentPla
         })}
       </div>
       {error && <span className="text-red-400 text-xs">{error}</span>}
-      {success && <span className="text-xs" style={{ color: "#34d399" }}>Plano alterado para <strong>{success}</strong> com sucesso.</span>}
+      {success && <span className="text-xs" style={{ color: "#34d399" }}>{t.planChanged} <strong>{success}</strong> {t.planChangedSuffix}</span>}
     </div>
   );
 }
 
 function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => void }) {
+  const t = useT();
+  const { lang } = useContext(LangContext);
   const { data, isLoading, error } = useQuery<UserDetail>({
     queryKey: ["user-detail", userId],
     queryFn: () => apiFetch(`/admin-panel/users/${userId}`),
@@ -624,7 +871,7 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
         style={{ background: "hsl(222 22% 10%)", borderLeft: "1px solid rgba(255,255,255,0.1)" }}
       >
         <div className="flex items-center justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-          <h2 className="text-white font-bold text-sm">Detalhe do Usuário</h2>
+          <h2 className="text-white font-bold text-sm">{t.userDetail}</h2>
           <button
             onClick={onClose}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white/40 hover:text-white/80 transition-colors"
@@ -635,7 +882,7 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
         </div>
 
         <div className="flex-1 p-6 flex flex-col gap-5">
-          {isLoading && <div className="text-white/40 text-sm text-center py-8">Carregando...</div>}
+          {isLoading && <div className="text-white/40 text-sm text-center py-8">{t.loading}</div>}
           {error && <div className="text-red-400 text-sm text-center py-8">{(error as Error).message}</div>}
           {data && (
             <>
@@ -650,9 +897,9 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   {[
                     { label: "ID", value: `#${data.user.id}` },
-                    { label: "Gerações IA", value: String(data.user.aiUsageCount) },
-                    { label: "Cadastro", value: formatDate(data.user.createdAt) },
-                    { label: "Último Login", value: data.user.lastLoginAt ? formatDate(data.user.lastLoginAt) : "—" },
+                    { label: t.aiGensUser, value: String(data.user.aiUsageCount) },
+                    { label: t.registration, value: formatDate(data.user.createdAt) },
+                    { label: t.lastLogin, value: data.user.lastLoginAt ? formatDate(data.user.lastLoginAt) : "—" },
                   ].map((item) => (
                     <div key={item.label} className="flex flex-col gap-0.5">
                       <span className="text-white/30 text-[10px] uppercase tracking-wider">{item.label}</span>
@@ -668,9 +915,9 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
 
               <div className="flex flex-col gap-3">
                 <h3 className="text-white/50 text-xs font-semibold uppercase tracking-wider">
-                  Carreiras ({data.careers.length})
+                  {t.careers} ({data.careers.length})
                 </h3>
-                {data.careers.length === 0 && <div className="text-white/20 text-xs text-center py-4">Sem carreiras</div>}
+                {data.careers.length === 0 && <div className="text-white/20 text-xs text-center py-4">{t.noCareers}</div>}
                 {data.careers.map((c) => (
                   <div key={c.id} className="rounded-xl p-3 flex flex-col gap-2" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
                     <div className="flex items-center justify-between gap-2">
@@ -682,9 +929,9 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
                       )}
                     </div>
                     <div className="flex gap-4">
-                      <span className="text-white/35 text-xs">{c.seasonCount} temp.</span>
-                      <span className="text-white/35 text-xs">{c.matchCount} partidas</span>
-                      <span className="text-white/25 text-xs">{new Date(c.createdAt).toLocaleDateString("pt-BR")}</span>
+                      <span className="text-white/35 text-xs">{c.seasonCount} {t.seasons}</span>
+                      <span className="text-white/35 text-xs">{c.matchCount} {t.matches}</span>
+                      <span className="text-white/25 text-xs">{new Date(c.createdAt).toLocaleDateString(lang === "en" ? "en-GB" : "pt-BR")}</span>
                     </div>
                   </div>
                 ))}
@@ -693,7 +940,7 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
               {data.bugReports.length > 0 && (
                 <div className="flex flex-col gap-3">
                   <h3 className="text-white/50 text-xs font-semibold uppercase tracking-wider">
-                    Bugs Reportados ({data.bugReports.length})
+                    {t.bugsReported} ({data.bugReports.length})
                   </h3>
                   {data.bugReports.map((b) => (
                     <div key={b.id} className="rounded-xl p-3 flex flex-col gap-1.5" style={{
@@ -705,7 +952,7 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
                         <span className="text-xs px-1.5 py-0.5 rounded-full" style={{
                           background: b.status === "open" ? "rgba(239,68,68,0.2)" : "rgba(16,185,129,0.15)",
                           color: b.status === "open" ? "#f87171" : "#34d399",
-                        }}>{b.status === "open" ? "Aberto" : "Resolvido"}</span>
+                        }}>{b.status === "open" ? t.open : t.resolved}</span>
                         {b.page && <span className="text-white/30 text-xs truncate">{b.page}</span>}
                       </div>
                       <p className="text-white/65 text-xs leading-relaxed">{b.description}</p>
@@ -723,11 +970,11 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
 
 type ActivityFilter = "all" | "active" | "recent" | "inactive";
 
-const ACTIVITY_FILTERS: { key: ActivityFilter; label: string; color: string; bg: string; activeBg: string }[] = [
-  { key: "all",      label: "Todos",        color: "rgba(255,255,255,0.6)", bg: "rgba(255,255,255,0.04)", activeBg: "rgba(255,255,255,0.12)" },
-  { key: "active",   label: "Ativos (7d)",  color: "#4ade80",               bg: "rgba(74,222,128,0.07)",  activeBg: "rgba(74,222,128,0.2)" },
-  { key: "recent",   label: "Recentes (30d)",color: "#fbbf24",              bg: "rgba(251,191,36,0.07)",  activeBg: "rgba(251,191,36,0.2)" },
-  { key: "inactive", label: "Inativos",     color: "#94a3b8",               bg: "rgba(148,163,184,0.05)", activeBg: "rgba(148,163,184,0.15)" },
+const ACTIVITY_FILTERS: { key: ActivityFilter; labelKey: TKeys; color: string; bg: string; activeBg: string }[] = [
+  { key: "all",      labelKey: "filterAll",      color: "rgba(255,255,255,0.6)", bg: "rgba(255,255,255,0.04)", activeBg: "rgba(255,255,255,0.12)" },
+  { key: "active",   labelKey: "filterActive",   color: "#4ade80",               bg: "rgba(74,222,128,0.07)",  activeBg: "rgba(74,222,128,0.2)" },
+  { key: "recent",   labelKey: "filterRecent",   color: "#fbbf24",               bg: "rgba(251,191,36,0.07)",  activeBg: "rgba(251,191,36,0.2)" },
+  { key: "inactive", labelKey: "filterInactive", color: "#94a3b8",               bg: "rgba(148,163,184,0.05)", activeBg: "rgba(148,163,184,0.15)" },
 ];
 
 function UsersTab() {
@@ -764,7 +1011,9 @@ function UsersTab() {
   const activeQuery = isFiltering ? allQuery : pagedQuery;
   const { data, isLoading, error } = activeQuery;
 
-  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">Carregando...</div>;
+  const t = useT();
+  const { lang } = useContext(LangContext);
+  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">{t.loading}</div>;
   if (error) return <div className="text-red-400 text-sm py-8 text-center">{String((error as Error).message)}</div>;
   if (!data) return null;
 
@@ -816,19 +1065,19 @@ function UsersTab() {
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="text-white font-bold text-base">Usuários</h2>
+            <h2 className="text-white font-bold text-base">{t.usersTitle}</h2>
             <p className="text-white/40 text-xs mt-0.5">
               {isFiltering && filtered.length < data.total
-                ? `${filtered.length} de ${data.total} usuários`
-                : `${data.total} usuários cadastrados`
-              } · ordenados por {sortCol === "lastLoginAt" ? "atividade" : sortCol === "createdAt" ? "cadastro" : sortCol === "matchCount" ? "partidas" : sortCol === "aiUsageCount" ? "uso de IA" : sortCol === "seasonCount" ? "temporadas" : sortCol === "careerCount" ? "clubes" : sortCol === "name" ? "nome" : sortCol === "plan" ? "plano" : sortCol} {sortDir === "desc" ? "↓" : "↑"}
+                ? `${filtered.length} ${t.usersOf} ${data.total} ${t.users}`
+                : `${data.total} ${t.usersRegistered}`
+              } {t.sortedBy} {sortCol === "lastLoginAt" ? t.sortActivity : sortCol === "createdAt" ? t.sortRegistration : sortCol === "matchCount" ? t.sortMatches : sortCol === "aiUsageCount" ? t.sortAI : sortCol === "seasonCount" ? t.sortSeasons : sortCol === "careerCount" ? t.sortClubs : sortCol === "name" ? t.sortName : sortCol === "plan" ? t.sortPlan : sortCol} {sortDir === "desc" ? "↓" : "↑"}
             </p>
           </div>
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome ou email..."
+            placeholder={t.usersSearch}
             className="px-3 py-2 rounded-xl text-white text-xs focus:outline-none placeholder:text-white/20 w-60"
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)" }}
           />
@@ -848,7 +1097,7 @@ function UsersTab() {
                   border: `1px solid ${isActive ? f.color + "44" : "rgba(255,255,255,0.08)"}`,
                 }}
               >
-                {f.label}
+                {t[f.labelKey]}
                 <span
                   className="px-1.5 py-0.5 rounded-full text-[10px] font-bold"
                   style={{ background: isActive ? "rgba(0,0,0,0.2)" : "rgba(255,255,255,0.06)", color: isActive ? f.color : "rgba(255,255,255,0.3)" }}
@@ -867,15 +1116,15 @@ function UsersTab() {
                 <tr style={{ background: "rgba(255,255,255,0.04)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
                   {(
                     [
-                      { label: "Nome", col: "name" as SortCol, sortable: true },
-                      { label: "Atividade", col: null, sortable: false },
-                      { label: "Plano", col: "plan" as SortCol, sortable: true },
-                      { label: "Clube(s)", col: "careerCount" as SortCol, sortable: true },
-                      { label: "Partidas", col: "matchCount" as SortCol, sortable: true },
-                      { label: "IA", col: "aiUsageCount" as SortCol, sortable: true },
-                      { label: "Temp.", col: "seasonCount" as SortCol, sortable: true },
-                      { label: "Último Login", col: "lastLoginAt" as SortCol, sortable: true },
-                      { label: "Cadastro", col: "createdAt" as SortCol, sortable: true },
+                      { label: t.colName, col: "name" as SortCol, sortable: true },
+                      { label: t.colActivity, col: null, sortable: false },
+                      { label: t.colPlan, col: "plan" as SortCol, sortable: true },
+                      { label: t.colClubs, col: "careerCount" as SortCol, sortable: true },
+                      { label: t.colMatches, col: "matchCount" as SortCol, sortable: true },
+                      { label: t.colAI, col: "aiUsageCount" as SortCol, sortable: true },
+                      { label: t.colSeasons, col: "seasonCount" as SortCol, sortable: true },
+                      { label: t.colLastLogin, col: "lastLoginAt" as SortCol, sortable: true },
+                      { label: t.colRegistration, col: "createdAt" as SortCol, sortable: true },
                     ]
                   ).map(({ label, col, sortable }) => {
                     const isActive = sortable && col !== null && sortCol === col;
@@ -900,13 +1149,13 @@ function UsersTab() {
                       </th>
                     );
                   })}
-                  <th className="text-left px-4 py-3 text-white/40 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">Ação</th>
+                  <th className="text-left px-4 py-3 text-white/40 text-xs font-semibold uppercase tracking-wide whitespace-nowrap">{t.colAction}</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-4 py-8 text-center text-white/25 text-xs">Nenhum usuário encontrado</td>
+                    <td colSpan={10} className="px-4 py-8 text-center text-white/25 text-xs">{t.noUsersFound}</td>
                   </tr>
                 )}
                 {filtered.map((u, i) => (
@@ -936,7 +1185,7 @@ function UsersTab() {
                     <td className="px-4 py-3 text-white/60 text-xs">{u.seasonCount}</td>
                     <td className="px-4 py-3 text-white/40 text-xs whitespace-nowrap">
                       {u.lastLoginAt
-                        ? <span title={formatDate(u.lastLoginAt)}>{formatRelativeTime(u.lastLoginAt)}</span>
+                        ? <span title={formatDate(u.lastLoginAt)}>{formatRelativeTime(u.lastLoginAt, lang)}</span>
                         : <span className="text-white/20">—</span>
                       }
                     </td>
@@ -963,7 +1212,7 @@ function UsersTab() {
                 cursor: page === 1 ? "not-allowed" : "pointer",
               }}
             >
-              ← Anterior
+              {t.prevPage}
             </button>
             <span className="text-white/40 text-xs">{page} / {totalPages}</span>
             <button
@@ -977,7 +1226,7 @@ function UsersTab() {
                 cursor: page === totalPages ? "not-allowed" : "pointer",
               }}
             >
-              Próxima →
+              {t.nextPage}
             </button>
           </div>
         )}
@@ -1004,7 +1253,8 @@ function BugReportsTab() {
     },
   });
 
-  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">Carregando...</div>;
+  const t = useT();
+  if (isLoading) return <div className="text-white/40 text-sm py-8 text-center">{t.loading}</div>;
   if (error) return <div className="text-red-400 text-sm py-8 text-center">{String((error as Error).message)}</div>;
   if (!data) return null;
 
@@ -1013,12 +1263,12 @@ function BugReportsTab() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-white font-bold text-base">Bug Reports</h2>
+        <h2 className="text-white font-bold text-base">{t.bugReports}</h2>
         <p className="text-white/40 text-xs mt-0.5">{data.total} reports no total</p>
       </div>
       <div className="flex flex-col gap-3">
         {data.reports.length === 0 && (
-          <div className="text-white/30 text-sm py-8 text-center">Nenhum bug report ainda.</div>
+          <div className="text-white/30 text-sm py-8 text-center">{t.noBugReports}</div>
         )}
         {data.reports.map((r) => (
           <div
@@ -1040,7 +1290,7 @@ function BugReportsTab() {
                       color: r.status === "open" ? "#f87171" : "#34d399",
                     }}
                   >
-                    {r.status === "open" ? "Aberto" : "Resolvido"}
+                    {r.status === "open" ? t.open : t.resolved}
                   </span>
                   {r.userEmail && (
                     <span className="text-white/40 text-xs truncate">{r.userEmail}</span>
@@ -1062,7 +1312,7 @@ function BugReportsTab() {
                     border: `1px solid ${r.status === "open" ? "rgba(16,185,129,0.25)" : "rgba(239,68,68,0.2)"}`,
                   }}
                 >
-                  {r.status === "open" ? "Resolver" : "Reabrir"}
+                  {r.status === "open" ? t.bugResolve : t.bugReopen}
                 </button>
               </div>
             </div>
@@ -1083,7 +1333,7 @@ function BugReportsTab() {
               cursor: page === 1 ? "not-allowed" : "pointer",
             }}
           >
-            ← Anterior
+            {t.prevPage}
           </button>
           <span className="text-white/40 text-xs">{page} / {totalPages}</span>
           <button
@@ -1097,7 +1347,7 @@ function BugReportsTab() {
               cursor: page === totalPages ? "not-allowed" : "pointer",
             }}
           >
-            Próxima →
+            {t.nextPage}
           </button>
         </div>
       )}
@@ -1160,19 +1410,18 @@ function CareerRecoveryTab() {
       });
       setResult({ success: true, data });
     } catch (err) {
-      setResult({ success: false, data: { error: err instanceof Error ? err.message : "Erro de conexão" } });
+      setResult({ success: false, data: { error: err instanceof Error ? err.message : "Connection error" } });
     } finally {
       setLoading(false);
     }
   }, [careerId, userId, clubName, clubLeague, clubLogo, clubId, coachName, coachNationality, coachFlag, coachAge]);
 
+  const t = useT();
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-white font-bold text-base">Recuperação de Carreira</h2>
-        <p className="text-white/40 text-xs mt-0.5">
-          Recupera uma carreira órfã (sem user_id) associando-a a um usuário existente.
-        </p>
+        <h2 className="text-white font-bold text-base">{t.careerRecovery}</h2>
+        <p className="text-white/40 text-xs mt-0.5">{t.careerRecoverySub}</p>
       </div>
       <div className="rounded-2xl p-6 flex flex-col gap-5" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -1190,11 +1439,11 @@ function CareerRecoveryTab() {
                 className="w-full px-4 py-3 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)" }}
               />
-              <p className="text-white/30 text-xs">ID da carreira no banco de dados.</p>
+              <p className="text-white/30 text-xs">{t.dbIdHint}</p>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">
-                User ID <span className="text-white/30 font-normal normal-case">(opcional)</span>
+                User ID <span className="text-white/30 font-normal normal-case">({t.optional})</span>
               </label>
               <input
                 type="number"
@@ -1204,11 +1453,11 @@ function CareerRecoveryTab() {
                 className="w-full px-4 py-3 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)" }}
               />
-              <p className="text-white/30 text-xs">Dono da carreira a restaurar.</p>
+              <p className="text-white/30 text-xs">{t.ownerHint}</p>
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">
-                Nome do Clube <span className="text-white/30 font-normal normal-case">(opcional)</span>
+                {t.clubName} <span className="text-white/30 font-normal normal-case">({t.optional})</span>
               </label>
               <input
                 type="text"
@@ -1221,7 +1470,7 @@ function CareerRecoveryTab() {
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">
-                Liga <span className="text-white/30 font-normal normal-case">(opcional)</span>
+                {t.league} <span className="text-white/30 font-normal normal-case">({t.optional})</span>
               </label>
               <input
                 type="text"
@@ -1244,7 +1493,7 @@ function CareerRecoveryTab() {
                 className="w-full px-4 py-3 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20"
                 style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)" }}
               />
-              <p className="text-white/30 text-xs">Se informado, a logo é gerada automaticamente.</p>
+              <p className="text-white/30 text-xs">{t.clubLogoHint}</p>
             </div>
             <div className="flex flex-col gap-1.5 md:col-span-2">
               <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">
@@ -1262,10 +1511,10 @@ function CareerRecoveryTab() {
           </div>
 
           <div className="pt-1">
-            <p className="text-white/30 text-xs font-semibold uppercase tracking-wider mb-3">Técnico <span className="font-normal normal-case text-white/20">(opcional — preenchido com valores padrão se omitido)</span></p>
+            <p className="text-white/30 text-xs font-semibold uppercase tracking-wider mb-3">{t.coachSection} <span className="font-normal normal-case text-white/20">({t.optional})</span></p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs text-white/40">Nome</label>
+                <label className="text-xs text-white/40">{t.coachName}</label>
                 <input
                   type="text"
                   value={coachName}
@@ -1276,7 +1525,7 @@ function CareerRecoveryTab() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs text-white/40">Nacionalidade</label>
+                <label className="text-xs text-white/40">{t.coachNationality}</label>
                 <input
                   type="text"
                   value={coachNationality}
@@ -1287,7 +1536,7 @@ function CareerRecoveryTab() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs text-white/40">Bandeira (emoji)</label>
+                <label className="text-xs text-white/40">{t.coachFlag}</label>
                 <input
                   type="text"
                   value={coachFlag}
@@ -1298,7 +1547,7 @@ function CareerRecoveryTab() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs text-white/40">Idade</label>
+                <label className="text-xs text-white/40">{t.coachAge}</label>
                 <input
                   type="number"
                   value={coachAge}
@@ -1321,7 +1570,7 @@ function CareerRecoveryTab() {
               boxShadow: loading || !careerId.trim() ? "none" : "0 4px 16px rgba(34,197,94,0.3)",
             }}
           >
-            {loading ? "Recuperando..." : "Recuperar Carreira"}
+            {loading ? t.recovering : t.recoverCareer}
           </button>
         </form>
 
@@ -1340,7 +1589,7 @@ function CareerRecoveryTab() {
 
             {result.success && result.data.warnings && result.data.warnings.length > 0 && (
               <div className="rounded-xl px-4 py-3 flex flex-col gap-2" style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}>
-                <span className="text-amber-400 text-xs font-bold uppercase tracking-wide">Avisos</span>
+                <span className="text-amber-400 text-xs font-bold uppercase tracking-wide">{t.warnings}</span>
                 {result.data.warnings.map((w, i) => (
                   <p key={i} className="text-amber-200/70 text-xs leading-relaxed">{w}</p>
                 ))}
@@ -1350,15 +1599,15 @@ function CareerRecoveryTab() {
             {result.success && (
               <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.08)" }}>
                 <div className="px-4 py-2 text-white/40 text-xs font-semibold uppercase tracking-wide" style={{ background: "rgba(255,255,255,0.04)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-                  Resultado detalhado
+                  {t.detailedResult}
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-px" style={{ background: "rgba(255,255,255,0.06)" }}>
                   {[
-                    { label: "Career criada", value: result.data.career_created ? "Sim" : "Não (já existia)" },
-                    { label: "Temporadas recuperadas", value: String(result.data.seasons_recovered ?? 0) },
-                    { label: "Temporada ativa", value: result.data.active_season_id ?? "—" },
-                    { label: "Chaves career_data", value: String(result.data.career_data_keys?.length ?? 0) },
-                    { label: "Competições inferidas", value: String(result.data.competitions_inferred?.length ?? 0) },
+                    { label: t.careerCreated, value: result.data.career_created ? t.yes : t.noAlreadyExisted },
+                    { label: t.seasonsRecovered, value: String(result.data.seasons_recovered ?? 0) },
+                    { label: t.activeSeason, value: result.data.active_season_id ?? "—" },
+                    { label: t.careerDataKeys, value: String(result.data.career_data_keys?.length ?? 0) },
+                    { label: t.competitionsInferred, value: String(result.data.competitions_inferred?.length ?? 0) },
                   ].map((item) => (
                     <div key={item.label} className="px-4 py-3 flex flex-col gap-0.5" style={{ background: "rgba(255,255,255,0.02)" }}>
                       <span className="text-white/35 text-xs">{item.label}</span>
@@ -1373,14 +1622,10 @@ function CareerRecoveryTab() {
       </div>
 
       <div className="rounded-2xl p-5 flex flex-col gap-3" style={{ background: "rgba(255,159,28,0.06)", border: "1px solid rgba(255,159,28,0.15)" }}>
-        <h3 className="text-amber-400 text-sm font-bold">Como usar</h3>
+        <h3 className="text-amber-400 text-sm font-bold">{t.howToUse}</h3>
         <ul className="flex flex-col gap-2">
           {[
-            "Consulte o banco para encontrar o career_id da carreira órfã (sem user_id).",
-            "Informe o career_id e o user_id do usuário que deve ser o dono.",
-            "Preencha nome do clube e liga se quiser sobrescrever os valores inferidos.",
-            "O sistema verifica os dados, reconstrói a carreira e ativa a temporada mais recente.",
-            "A carreira aparecerá automaticamente na tela do usuário após o próximo login.",
+            t.howToStep1, t.howToStep2, t.howToStep3, t.howToStep4, t.howToStep5,
           ].map((item, i) => (
             <li key={i} className="flex gap-2 text-amber-200/60 text-xs leading-relaxed">
               <span className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: "rgba(255,159,28,0.2)", color: "#fbbf24" }}>{i + 1}</span>
@@ -1452,9 +1697,9 @@ function NotificationsTab() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (!title.trim()) { setFormError("Título obrigatório."); return; }
-    if (!body.trim()) { setFormError("Corpo obrigatório."); return; }
-    if (!targetAll && selectedUserIds.length === 0) { setFormError("Selecione ao menos um usuário."); return; }
+    if (!title.trim()) { setFormError("Title required."); return; }
+    if (!body.trim()) { setFormError("Body required."); return; }
+    if (!targetAll && selectedUserIds.length === 0) { setFormError("Select at least one user."); return; }
     setSubmitting(true);
     try {
       await apiFetch("/admin-panel/notifications", {
@@ -1511,7 +1756,7 @@ function NotificationsTab() {
   const [wnError, setWnError] = useState("");
 
   async function handleWnGenerate() {
-    if (!wnRawNotes.trim()) { setWnError("Escreva as notas brutas primeiro."); return; }
+    if (!wnRawNotes.trim()) { setWnError("Write the raw notes first."); return; }
     setWnError("");
     setWnGenerating(true);
     setWnContent(null);
@@ -1522,7 +1767,7 @@ function NotificationsTab() {
       );
       setWnContent(res.content);
     } catch (err) {
-      setWnError("Erro ao gerar: " + String((err as Error).message));
+      setWnError("Error generating: " + String((err as Error).message));
     } finally {
       setWnGenerating(false);
     }
@@ -1540,7 +1785,7 @@ function NotificationsTab() {
       setWnPublished(true);
       setTimeout(() => setWnPublished(false), 5000);
     } catch (err) {
-      setWnError("Erro ao publicar: " + String((err as Error).message));
+      setWnError("Error publishing: " + String((err as Error).message));
     } finally {
       setWnPublishing(false);
     }
@@ -1560,11 +1805,12 @@ function NotificationsTab() {
     }
   }
 
+  const t = useT();
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
       <div>
-        <h2 className="text-white font-bold text-base">Notificações</h2>
-        <p className="text-white/40 text-xs mt-0.5">Envie pop-ups para usuários ao entrarem no app.</p>
+        <h2 className="text-white font-bold text-base">{t.notifications}</h2>
+        <p className="text-white/40 text-xs mt-0.5">{t.notifSub}</p>
       </div>
 
       {/* What's New publisher */}
@@ -1578,15 +1824,13 @@ function NotificationsTab() {
             🚀
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-white font-bold text-sm">Publicar nova atualização (What's New)</p>
-            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">
-              A IA organiza, complementa e traduz para PT/EN/DE/ES. O pop-up aparece automaticamente para todos os usuários.
-            </p>
+            <p className="text-white font-bold text-sm">{t.publishUpdate}</p>
+            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">{t.publishUpdateSub}</p>
           </div>
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-white/50 text-xs font-medium">Versão</label>
+          <label className="text-white/50 text-xs font-medium">{t.version}</label>
           <input
             value={wnVersion}
             onChange={(e) => setWnVersion(e.target.value)}
@@ -1597,7 +1841,7 @@ function NotificationsTab() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-white/50 text-xs font-medium">Notas brutas (qualquer idioma)</label>
+          <label className="text-white/50 text-xs font-medium">{t.rawNotes}</label>
           <textarea
             value={wnRawNotes}
             onChange={(e) => setWnRawNotes(e.target.value)}
@@ -1616,7 +1860,7 @@ function NotificationsTab() {
           className="self-start px-4 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-[0.98] disabled:opacity-40"
           style={{ background: "rgba(0,230,118,0.15)", color: "#00e676", border: "1px solid rgba(0,230,118,0.3)" }}
         >
-          {wnGenerating ? "Gerando..." : "Gerar com IA ✨"}
+          {wnGenerating ? t.generating : t.generateWithAI}
         </button>
 
         {wnContent && (
@@ -1660,7 +1904,7 @@ function NotificationsTab() {
                 border: `1px solid ${wnPublished ? "rgba(34,197,94,0.35)" : "rgba(0,230,118,0.35)"}`,
               }}
             >
-              {wnPublished ? "✓ Publicado!" : wnPublishing ? "Publicando..." : "Publicar ✓"}
+              {wnPublished ? t.published : wnPublishing ? t.publishing : t.publishBtn}
             </button>
           </div>
         )}
@@ -1677,10 +1921,8 @@ function NotificationsTab() {
             ✨
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-white font-bold text-sm">Pop-up de atualização</p>
-            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">
-              Exibe um banner no app de todos os usuários ativos pedindo para recarregar. O pop-up aparece no idioma de cada usuário (PT, EN, DE) em até 60 segundos.
-            </p>
+            <p className="text-white font-bold text-sm">{t.forceBanner}</p>
+            <p className="text-white/50 text-xs mt-0.5 leading-relaxed">{t.forceBannerSub}</p>
           </div>
         </div>
         <button
@@ -1693,16 +1935,16 @@ function NotificationsTab() {
             border: `1px solid ${forceUpdateDone ? "rgba(34,197,94,0.35)" : "rgba(139,92,246,0.35)"}`,
           }}
         >
-          {forceUpdateDone ? "✓ Pop-up disparado!" : forceUpdating ? "Enviando..." : "Gerar pop-up de atualização"}
+          {forceUpdateDone ? t.firePopupDone : forceUpdating ? t.firePopupSending : t.firePopup}
         </button>
       </div>
 
       {/* Create form */}
       <form onSubmit={handleSubmit} className="rounded-2xl p-5 flex flex-col gap-4" style={cardStyle}>
-        <h3 className="text-white/80 font-semibold text-sm">Nova Notificação</h3>
+        <h3 className="text-white/80 font-semibold text-sm">{t.newNotification}</h3>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">Título *</label>
+          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">{t.notifTitle}</label>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -1713,7 +1955,7 @@ function NotificationsTab() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">Corpo *</label>
+          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">{t.notifBody}</label>
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -1725,7 +1967,7 @@ function NotificationsTab() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">URL da Imagem (opcional)</label>
+          <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">{t.imageUrlOptional}</label>
           <input
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
@@ -1739,8 +1981,8 @@ function NotificationsTab() {
         <div className="flex flex-col gap-3">
           <label className="flex items-center justify-between cursor-pointer">
             <div>
-              <p className="text-white/70 text-sm font-medium">Solicitar resposta do usuário</p>
-              <p className="text-white/30 text-xs">Exibe uma caixinha de texto no pop-up</p>
+              <p className="text-white/70 text-sm font-medium">{t.requestResponse}</p>
+              <p className="text-white/30 text-xs">{t.requestResponseSub}</p>
             </div>
             <div
               className="w-11 h-6 rounded-full relative transition-colors duration-200 flex-shrink-0"
@@ -1756,8 +1998,8 @@ function NotificationsTab() {
 
           <label className="flex items-center justify-between cursor-pointer">
             <div>
-              <p className="text-white/70 text-sm font-medium">Enviar para todos</p>
-              <p className="text-white/30 text-xs">Todos os usuários verão essa notificação</p>
+              <p className="text-white/70 text-sm font-medium">{t.sendAll}</p>
+              <p className="text-white/30 text-xs">{t.sendAllSub}</p>
             </div>
             <div
               className="w-11 h-6 rounded-full relative transition-colors duration-200 flex-shrink-0"
@@ -1776,18 +2018,18 @@ function NotificationsTab() {
         {!targetAll && (
           <div className="flex flex-col gap-2 p-3 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
             <p className="text-white/50 text-xs font-semibold uppercase tracking-wider">
-              Selecionar usuários ({selectedUserIds.length} selecionados)
+              {t.selectUsers} ({selectedUserIds.length} {t.selected})
             </p>
             <input
               value={userSearch}
               onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="Buscar por email ou nome..."
+              placeholder={t.searchUsers}
               className="w-full px-3 py-2 rounded-lg text-white text-xs focus:outline-none placeholder:text-white/20"
               style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
             />
             <div className="flex flex-col gap-1 max-h-40 overflow-y-auto">
               {filteredUsers.length === 0 && (
-                <p className="text-white/30 text-xs text-center py-2">Nenhum usuário encontrado.</p>
+                <p className="text-white/30 text-xs text-center py-2">{t.noUsersFound2}</p>
               )}
               {filteredUsers.map((u) => {
                 const checked = selectedUserIds.includes(u.id);
@@ -1827,16 +2069,16 @@ function NotificationsTab() {
             boxShadow: submitting ? "none" : "0 4px 16px rgba(139,92,246,0.3)",
           }}
         >
-          {submitting ? "Enviando..." : "Enviar Notificação"}
+          {submitting ? t.sending : t.sendNotification}
         </button>
       </form>
 
       {/* Notifications list */}
       <div className="flex flex-col gap-3">
-        <h3 className="text-white/60 text-xs font-semibold uppercase tracking-wider">Enviadas</h3>
-        {isLoading && <div className="text-white/30 text-sm text-center py-4">Carregando...</div>}
+        <h3 className="text-white/60 text-xs font-semibold uppercase tracking-wider">{t.sent}</h3>
+        {isLoading && <div className="text-white/30 text-sm text-center py-4">{t.loading}</div>}
         {!isLoading && notifData?.notifications.length === 0 && (
-          <div className="text-white/30 text-sm text-center py-6">Nenhuma notificação enviada ainda.</div>
+          <div className="text-white/30 text-sm text-center py-6">{t.noNotifSent}</div>
         )}
         {(notifData?.notifications ?? []).map((n) => (
           <div key={n.id} className="rounded-2xl p-4 flex flex-col gap-2" style={cardStyle}>
@@ -1846,7 +2088,7 @@ function NotificationsTab() {
                 <p className="text-white/50 text-xs line-clamp-2">{n.body}</p>
               </div>
               <button
-                onClick={() => { if (confirm("Excluir esta notificação?")) deleteMutation.mutate(n.id); }}
+                onClick={() => { if (confirm(t.deleteNotif)) deleteMutation.mutate(n.id); }}
                 className="flex-shrink-0 p-1.5 rounded-lg hover:bg-red-500/15 transition-colors"
                 style={{ color: "rgba(248,113,113,0.6)" }}
                 title="Excluir"
@@ -1867,15 +2109,15 @@ function NotificationsTab() {
                   ? { background: "rgba(74,222,128,0.12)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)" }
                   : { background: "rgba(139,92,246,0.12)", color: "#a78bfa", border: "1px solid rgba(139,92,246,0.2)" }}
               >
-                {n.targetAll ? "Todos" : `${n.targetCount} usuários`}
+                {n.targetAll ? t.all : `${n.targetCount} ${t.users}`}
               </span>
               {n.requiresResponse && (
                 <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: "rgba(251,191,36,0.12)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.2)" }}>
-                  Pede resposta
+                  {t.asksResponse}
                 </span>
               )}
               <span className="text-white/30 text-xs ml-auto">
-                {n.readCount}/{n.targetAll ? "todos" : n.targetCount} leram
+                {n.readCount}/{n.targetAll ? t.all.toLowerCase() : n.targetCount} {t.read}
               </span>
             </div>
 
@@ -1908,6 +2150,7 @@ function ReferralsTab() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-referrals"] }),
   });
 
+  const t = useT();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editNotes, setEditNotes] = useState("");
 
@@ -1915,13 +2158,13 @@ function ReferralsTab() {
     if (status === "rewarded") {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" style={{ background: "rgba(74,222,128,0.15)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.3)" }}>
-          Recompensado
+          {t.rewarded}
         </span>
       );
     }
     return (
       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" style={{ background: "rgba(251,191,36,0.12)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.25)" }}>
-        Pendente
+        {t.pending}
       </span>
     );
   };
@@ -1931,17 +2174,15 @@ function ReferralsTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-white">Convites (Referrals)</h2>
-        <p className="text-white/40 text-sm mt-0.5">
-          Convites registrados — marque como recompensado após aplicar o benefício manualmente.
-        </p>
+        <h2 className="text-xl font-bold text-white">{t.referrals}</h2>
+        <p className="text-white/40 text-sm mt-0.5">{t.referralsSub}</p>
       </div>
 
       {isLoading ? (
-        <div className="text-white/40 text-sm">Carregando...</div>
+        <div className="text-white/40 text-sm">{t.loading}</div>
       ) : referrals.length === 0 ? (
         <div className="rounded-xl px-6 py-8 text-center" style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
-          <p className="text-white/30 text-sm">Nenhum convite registrado ainda.</p>
+          <p className="text-white/30 text-sm">{t.noReferrals}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -1954,12 +2195,12 @@ function ReferralsTab() {
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex flex-col gap-0.5">
                   <p className="text-white text-sm font-semibold">
-                    <span className="text-white/40 font-normal">De: </span>
+                    <span className="text-white/40 font-normal">{t.from} </span>
                     {r.referrerEmail ?? `ID ${r.referrerId}`}
                     {r.referrerName ? <span className="text-white/50 font-normal ml-1">({r.referrerName})</span> : null}
                   </p>
                   <p className="text-white/60 text-xs">
-                    <span className="text-white/30">Para: </span>
+                    <span className="text-white/30">{t.to} </span>
                     {r.referredEmail ?? (r.referredId ? `ID ${r.referredId}` : "—")}
                     {r.referredName ? <span className="text-white/35 ml-1">({r.referredName})</span> : null}
                     {r.referredPlan ? <span className="ml-2 font-semibold text-white/50">[{r.referredPlan.toUpperCase()}]</span> : null}
@@ -1972,7 +2213,7 @@ function ReferralsTab() {
               </div>
 
               {r.notes && (
-                <p className="text-white/40 text-xs italic">Nota: {r.notes}</p>
+                <p className="text-white/40 text-xs italic">{t.note} {r.notes}</p>
               )}
 
               {r.status === "pending" && (
@@ -1997,14 +2238,14 @@ function ReferralsTab() {
                         className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                         style={{ background: "rgba(74,222,128,0.2)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.3)" }}
                       >
-                        {rewardMutation.isPending ? "Salvando..." : "Confirmar recompensa"}
+                        {rewardMutation.isPending ? t.saving : t.confirmReward}
                       </button>
                       <button
                         onClick={() => { setEditingId(null); setEditNotes(""); }}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all"
                         style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)" }}
                       >
-                        Cancelar
+                        {t.cancel}
                       </button>
                     </div>
                   </div>
@@ -2014,7 +2255,7 @@ function ReferralsTab() {
                     className="self-start px-3 py-1.5 rounded-lg text-xs font-bold transition-all active:scale-95"
                     style={{ background: "rgba(74,222,128,0.1)", color: "#4ade80", border: "1px solid rgba(74,222,128,0.2)" }}
                   >
-                    Marcar como recompensado
+                    {t.markRewarded}
                   </button>
                 )
               )}
@@ -2102,7 +2343,7 @@ function SofifaTab() {
       });
       const body = await res.json() as { error?: string; job?: SquadRefreshJob };
       if (!res.ok) {
-        setRefreshError(body.error ?? "Erro ao iniciar atualização");
+        setRefreshError(body.error ?? "Error starting update");
         return;
       }
       refetchRefreshStatus();
@@ -2146,7 +2387,7 @@ function SofifaTab() {
       });
       const body = await res.json() as { error?: string; job?: SquadRefreshJob };
       if (!res.ok) {
-        setLeagueRefreshError(body.error ?? "Erro ao iniciar atualização");
+        setLeagueRefreshError(body.error ?? "Error starting update");
         return;
       }
       refetchRefreshStatus();
@@ -2208,6 +2449,7 @@ function SofifaTab() {
   const leagues = leaguesData?.leagues ?? [];
   const selectedLeague = leagues.find((l) => l.leagueId === selectedLeagueId) ?? null;
 
+  const t = useT();
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
 
@@ -2216,15 +2458,12 @@ function SofifaTab() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-white font-bold text-base flex items-center gap-2">
-              <span>⚽</span> Atualizar Elencos
+              <span>⚽</span> {t.sofifaTitle}
             </h2>
-            <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">
-              Busca os dados mais recentes da API Football e sobrescreve <strong className="text-white/60">todos</strong> os elencos cacheados.
-              Esta é a única forma de atualizar os elencos — eles ficam permanentes até este botão ser acionado novamente.
-            </p>
+            <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">{t.sofifaSub}</p>
           </div>
           <div className="flex-shrink-0 text-right">
-            <p className="text-white/25 text-xs">Times cacheados</p>
+            <p className="text-white/25 text-xs">{t.cachedTeams}</p>
             <p className="text-white font-black text-2xl tabular-nums">{refreshStatus?.cachedTeams ?? "—"}</p>
           </div>
         </div>
@@ -2233,7 +2472,7 @@ function SofifaTab() {
         {isRefreshing && refreshJob && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-white/60 font-semibold animate-pulse">Atualizando elencos…</span>
+              <span className="text-white/60 font-semibold animate-pulse">{t.updating}</span>
               <span className="text-white/40 tabular-nums">{refreshJob.done + refreshJob.failed} / {refreshJob.total} ({pct}%)</span>
             </div>
             <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
@@ -2243,7 +2482,7 @@ function SofifaTab() {
               />
             </div>
             {refreshJob.failed > 0 && (
-              <p className="text-amber-400 text-xs">{refreshJob.failed} falha(s) — continuando…</p>
+              <p className="text-amber-400 text-xs">{refreshJob.failed} {t.failures}</p>
             )}
           </div>
         )}
@@ -2254,11 +2493,11 @@ function SofifaTab() {
             <span className="text-green-400 text-lg">✓</span>
             <div>
               <p className="text-green-400 font-semibold">
-                {refreshJob.done} elencos atualizados
-                {refreshJob.failed > 0 && <span className="text-amber-400"> · {refreshJob.failed} falhas</span>}
+                {refreshJob.done} {t.squadsUpdated}
+                {refreshJob.failed > 0 && <span className="text-amber-400"> · {refreshJob.failed} {t.failures}</span>}
               </p>
               <p className="text-white/35 text-xs">
-                Concluído em {refreshDuration}s · {new Date(refreshJob.finishedAt).toLocaleString("pt-BR")}
+                {t.completedIn} {refreshDuration}s · {new Date(refreshJob.finishedAt).toLocaleString("pt-BR")}
               </p>
             </div>
           </div>
@@ -2274,11 +2513,9 @@ function SofifaTab() {
         {/* Confirm dialog */}
         {refreshConfirm ? (
           <div className="flex flex-col gap-3 p-4 rounded-xl" style={{ background: "rgba(255,200,0,0.06)", border: "1px solid rgba(255,200,0,0.2)" }}>
-            <p className="text-amber-300 text-sm font-semibold">⚠️ Confirmar atualização de todos os elencos?</p>
+            <p className="text-amber-300 text-sm font-semibold">{t.confirmUpdateAll}</p>
             <p className="text-white/40 text-xs leading-relaxed">
-              Isso vai chamar a API Football para <strong className="text-white/60">cada um dos {refreshStatus?.cachedTeams ?? "?"} times</strong> cacheados.
-              O processo roda em background a ~2,5 req/s — pode levar alguns minutos.
-              Os elencos serão permanentemente substituídos pelos dados do dia de hoje.
+              {t.confirmUpdateAllBody.replace("{n}", String(refreshStatus?.cachedTeams ?? "?"))}
             </p>
             <div className="flex gap-2">
               <button
@@ -2286,14 +2523,14 @@ function SofifaTab() {
                 className="flex-1 py-2 rounded-xl text-sm font-bold transition-all hover:opacity-90"
                 style={{ background: "#00e676", color: "#0b0d0b" }}
               >
-                Confirmar — Atualizar agora
+                {t.confirmUpdate}
               </button>
               <button
                 onClick={() => setRefreshConfirm(false)}
                 className="px-4 py-2 rounded-xl text-sm font-semibold text-white/50 hover:text-white/80 transition-colors"
                 style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
               >
-                Cancelar
+                {t.cancel}
               </button>
             </div>
           </div>
@@ -2304,7 +2541,7 @@ function SofifaTab() {
             className="self-start px-5 py-2.5 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
             style={{ background: "#00e676", color: "#0b0d0b" }}
           >
-            {isRefreshing ? "⏳ Atualizando…" : "⚽ Atualizar Elencos"}
+            {isRefreshing ? t.refreshing : t.updateSquads}
           </button>
         )}
       </div>
@@ -2313,19 +2550,17 @@ function SofifaTab() {
       <div className="flex flex-col gap-4 p-5 rounded-xl" style={{ background: "rgba(0,180,255,0.04)", border: "1px solid rgba(0,180,255,0.18)" }}>
         <div>
           <h2 className="text-white font-bold text-base flex items-center gap-2">
-            <span>🏆</span> Atualizar Liga
+            <span>🏆</span> {t.updateLeague}
           </h2>
-          <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">
-            Atualiza apenas os elencos dos times de uma liga específica. Os times de outras ligas já cacheados <strong className="text-white/60">não são tocados</strong>.
-          </p>
+          <p className="text-white/40 text-xs mt-1 leading-relaxed max-w-md">{t.updateLeagueSub}</p>
         </div>
 
         {/* League selector */}
         {leagues.length === 0 ? (
-          <p className="text-white/30 text-xs">Nenhuma liga com elencos cacheados encontrada.</p>
+          <p className="text-white/30 text-xs">{t.noLeagues}</p>
         ) : (
           <div className="flex flex-col gap-2">
-            <label className="text-white/40 text-xs font-semibold">Selecionar liga</label>
+            <label className="text-white/40 text-xs font-semibold">{t.selectLeague}</label>
             <div ref={leagueDropdownRef} className="relative">
               {/* Trigger */}
               <button
@@ -2334,7 +2569,7 @@ function SofifaTab() {
                 className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm text-left transition-colors"
                 style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: selectedLeague ? "#fff" : "rgba(255,255,255,0.35)" }}
               >
-                <span>{selectedLeague ? `${selectedLeague.league} (${selectedLeague.teamCount} time${selectedLeague.teamCount !== 1 ? "s" : ""})` : "— escolha uma liga —"}</span>
+                <span>{selectedLeague ? `${selectedLeague.league} (${selectedLeague.teamCount} ${selectedLeague.teamCount !== 1 ? t.teamPlural : t.teamSingular})` : t.chooseLeague}</span>
                 <span className="text-white/30 ml-2">{leagueDropdownOpen ? "▲" : "▼"}</span>
               </button>
 
@@ -2349,7 +2584,7 @@ function SofifaTab() {
                     <input
                       autoFocus
                       type="text"
-                      placeholder="Buscar liga..."
+                      placeholder={t.searchLeague}
                       value={leagueSearch}
                       onChange={(e) => setLeagueSearch(e.target.value)}
                       className="w-full bg-transparent text-white text-sm outline-none placeholder:text-white/30"
@@ -2379,11 +2614,11 @@ function SofifaTab() {
                           onMouseLeave={(e) => { if (l.leagueId !== selectedLeagueId) (e.currentTarget as HTMLButtonElement).style.background = "transparent"; }}
                         >
                           {l.league}
-                          <span className="text-white/30 text-xs ml-1">({l.teamCount} time{l.teamCount !== 1 ? "s" : ""})</span>
+                          <span className="text-white/30 text-xs ml-1">({l.teamCount} {l.teamCount !== 1 ? t.teamPlural : t.teamSingular})</span>
                         </button>
                       ))}
                     {leagues.filter((l) => l.league.toLowerCase().includes(leagueSearch.toLowerCase())).length === 0 && (
-                      <p className="px-3 py-3 text-sm text-white/30">Nenhuma liga encontrada.</p>
+                      <p className="px-3 py-3 text-sm text-white/30">{t.noLeaguesFound}</p>
                     )}
                   </div>
                 </div>
@@ -2396,7 +2631,7 @@ function SofifaTab() {
         {isLeagueRefreshing && leagueJob && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-sky-400/80 font-semibold animate-pulse">Atualizando {leagueJob.leagueName}…</span>
+              <span className="text-sky-400/80 font-semibold animate-pulse">{t.updating.replace("elencos", leagueJob.leagueName ?? "")}</span>
               <span className="text-white/40 tabular-nums">{leagueJob.done + leagueJob.failed} / {leagueJob.total} ({leaguePct}%)</span>
             </div>
             <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
@@ -2406,7 +2641,7 @@ function SofifaTab() {
               />
             </div>
             {leagueJob.failed > 0 && (
-              <p className="text-amber-400 text-xs">{leagueJob.failed} falha(s) — continuando…</p>
+              <p className="text-amber-400 text-xs">{leagueJob.failed} {t.failures}</p>
             )}
           </div>
         )}
@@ -2417,11 +2652,11 @@ function SofifaTab() {
             <span className="text-sky-400 text-lg">✓</span>
             <div>
               <p className="text-sky-400 font-semibold">
-                {leagueJob.done} elencos de <strong>{leagueJob.leagueName}</strong> atualizados
-                {leagueJob.failed > 0 && <span className="text-amber-400"> · {leagueJob.failed} falhas</span>}
+                {leagueJob.done} {t.squadsUpdated} — <strong>{leagueJob.leagueName}</strong>
+                {leagueJob.failed > 0 && <span className="text-amber-400"> · {leagueJob.failed} {t.failures}</span>}
               </p>
               <p className="text-white/35 text-xs">
-                Concluído em {leagueDuration}s · {new Date(leagueJob.finishedAt).toLocaleString("pt-BR")}
+                {t.completedIn} {leagueDuration}s · {new Date(leagueJob.finishedAt).toLocaleString("pt-BR")}
               </p>
             </div>
           </div>
@@ -2438,10 +2673,9 @@ function SofifaTab() {
         {selectedLeagueId && (
           leagueRefreshConfirm ? (
             <div className="flex flex-col gap-3 p-4 rounded-xl" style={{ background: "rgba(255,200,0,0.06)", border: "1px solid rgba(255,200,0,0.2)" }}>
-              <p className="text-amber-300 text-sm font-semibold">⚠️ Confirmar atualização de {selectedLeague?.league}?</p>
+              <p className="text-amber-300 text-sm font-semibold">{t.confirmUpdateLeague} {selectedLeague?.league}?</p>
               <p className="text-white/40 text-xs leading-relaxed">
-                Vai chamar a API Football para os <strong className="text-white/60">{selectedLeague?.teamCount ?? "?"} times</strong> desta liga.
-                Outras ligas não são afetadas.
+                {t.confirmUpdateLeagueBody.replace("{n}", String(selectedLeague?.teamCount ?? "?"))}
               </p>
               <div className="flex gap-2">
                 <button
@@ -2450,14 +2684,14 @@ function SofifaTab() {
                   className="flex-1 py-2 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40"
                   style={{ background: "#00b4ff", color: "#0b0d0b" }}
                 >
-                  Confirmar — Atualizar liga
+                  {t.confirmUpdateLeagueBtn}
                 </button>
                 <button
                   onClick={() => setLeagueRefreshConfirm(false)}
                   className="px-4 py-2 rounded-xl text-sm font-semibold text-white/50 hover:text-white/80 transition-colors"
                   style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
                 >
-                  Cancelar
+                  {t.cancel}
                 </button>
               </div>
             </div>
@@ -2468,24 +2702,22 @@ function SofifaTab() {
               className="self-start px-5 py-2.5 rounded-xl text-sm font-bold transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
               style={{ background: "#00b4ff", color: "#0b0d0b" }}
             >
-              {isLeagueRefreshing ? "⏳ Atualizando…" : "🏆 Atualizar Liga"}
+              {isLeagueRefreshing ? t.refreshing : `🏆 ${t.updateLeague}`}
             </button>
           )
         )}
       </div>
 
       <div>
-        <h2 className="text-white font-bold text-base">SoFIFA / EA FC 26 — Dados de Jogadores</h2>
-        <p className="text-white/40 text-xs mt-0.5">
-          Importe o CSV do Kaggle EA FC 26 para popular OVR, POT e pé preferido automaticamente nos cards de jogadores.
-        </p>
+        <h2 className="text-white font-bold text-base">{t.sofifaData}</h2>
+        <p className="text-white/40 text-xs mt-0.5">{t.sofifaDataSub}</p>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3">
         {[
-          { label: "Jogadores importados", value: statsLoading ? "..." : (stats?.totalPlayers ?? 0).toLocaleString("pt-BR") },
-          { label: "Mapeamentos ativos", value: statsLoading ? "..." : (stats?.totalMappings ?? 0).toLocaleString("pt-BR") },
+          { label: t.importedPlayers, value: statsLoading ? "..." : (stats?.totalPlayers ?? 0).toLocaleString("pt-BR") },
+          { label: t.activeMappings, value: statsLoading ? "..." : (stats?.totalMappings ?? 0).toLocaleString("pt-BR") },
         ].map(({ label, value }) => (
           <div
             key={label}
@@ -2546,7 +2778,7 @@ function SofifaTab() {
             }}
           >
             {uploadResult.ok
-              ? `✓ ${(uploadResult.inserted ?? 0).toLocaleString("pt-BR")} jogadores importados com sucesso.`
+              ? `✓ ${(uploadResult.inserted ?? 0).toLocaleString()} ${t.importedSuccess}`
               : `Erro: ${uploadResult.error}`}
           </div>
         )}
@@ -2557,7 +2789,7 @@ function SofifaTab() {
         className="flex flex-col gap-3 p-5 rounded-xl"
         style={{ background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.15)" }}
       >
-        <p className="text-red-400/70 text-xs font-semibold uppercase tracking-wider">Zona de Perigo</p>
+        <p className="text-red-400/70 text-xs font-semibold uppercase tracking-wider">{t.dangerZone}</p>
         <div className="flex gap-3 flex-wrap">
           {clearConfirm === null ? (
             <>
@@ -2566,34 +2798,34 @@ function SofifaTab() {
                 className="px-3 py-1.5 rounded-lg text-xs font-bold text-orange-400 hover:opacity-80 transition-opacity"
                 style={{ background: "rgba(251,146,60,0.12)", border: "1px solid rgba(251,146,60,0.25)" }}
               >
-                Limpar Mapeamentos
+                {t.clearMappings}
               </button>
               <button
                 onClick={() => setClearConfirm("all")}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-400 hover:opacity-80 transition-opacity"
                 style={{ background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.25)" }}
               >
-                Apagar Todos os Dados SoFIFA
+                {t.deleteAllSofifa}
               </button>
             </>
           ) : (
             <div className="flex items-center gap-3">
               <span className="text-white/60 text-xs">
-                {clearConfirm === "maps" ? "Limpar todos os mapeamentos (jogadores serão re-mapeados automaticamente)?" : "Apagar TODOS os dados SoFIFA? Isso requer nova importação."}
+                {clearConfirm === "maps" ? t.confirmClearMaps : t.confirmDeleteAll}
               </span>
               <button
                 onClick={() => handleClear(clearConfirm)}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold text-red-400 hover:opacity-80"
                 style={{ background: "rgba(239,68,68,0.18)", border: "1px solid rgba(239,68,68,0.3)" }}
               >
-                Confirmar
+                {t.confirm}
               </button>
               <button
                 onClick={() => setClearConfirm(null)}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white/50 hover:text-white/80"
                 style={{ background: "rgba(255,255,255,0.06)" }}
               >
-                Cancelar
+                {t.cancel}
               </button>
             </div>
           )}
@@ -2604,6 +2836,7 @@ function SofifaTab() {
 }
 
 function FinanceiroTab() {
+  const t = useT();
   const [subTab, setSubTab] = useState<"active" | "canceled">("active");
 
   const { data: financial, isLoading: finLoading } = useQuery<{
@@ -2645,20 +2878,20 @@ function FinanceiroTab() {
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div>
-        <h2 className="text-white font-bold text-base mb-1">Financeiro</h2>
-        <p className="text-white/40 text-xs">Dados de assinatura via Stripe</p>
+        <h2 className="text-white font-bold text-base mb-1">{t.financial}</h2>
+        <p className="text-white/40 text-xs">{t.financialSub}</p>
       </div>
 
       {/* MRR card */}
       <div className="rounded-2xl p-5 flex flex-col gap-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
         {finLoading ? (
-          <div className="text-white/30 text-sm py-4 text-center">Carregando dados financeiros...</div>
+          <div className="text-white/30 text-sm py-4 text-center">{t.loadingFinancial}</div>
         ) : (
           <>
-            <span className="text-xs text-white/40 font-medium uppercase tracking-wider">Receita Mensal Recorrente</span>
+            <span className="text-xs text-white/40 font-medium uppercase tracking-wider">{t.mrr}</span>
             <span className="text-4xl font-bold" style={{ color: "#4ade80" }}>€{mrrFormatted}</span>
             <span className="text-xs text-white/35">
-              Pro: {financial?.proCount ?? 0} assinantes · Ultra: {financial?.ultraCount ?? 0} assinantes · Total ativos: {financial?.activeSubscribers ?? 0}
+              Pro: {financial?.proCount ?? 0} {t.subscribers.toLowerCase()} · Ultra: {financial?.ultraCount ?? 0} {t.subscribers.toLowerCase()} · Total {t.activeSubscribers.toLowerCase()}: {financial?.activeSubscribers ?? 0}
             </span>
           </>
         )}
@@ -2667,7 +2900,7 @@ function FinanceiroTab() {
       {/* Subscribers section */}
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-white font-semibold text-sm">Assinantes</h3>
+          <h3 className="text-white font-semibold text-sm">{t.subscribers}</h3>
           <div className="flex gap-1">
             {(["active", "canceled"] as const).map((s) => (
               <button
@@ -2679,14 +2912,14 @@ function FinanceiroTab() {
                   color: subTab === s ? "#4ade80" : "rgba(255,255,255,0.55)",
                 }}
               >
-                {s === "active" ? "Ativos" : "Cancelados"}
+                {s === "active" ? t.activeSubscribers : t.canceledSubscribers}
               </button>
             ))}
           </div>
         </div>
 
         {subsLoading && (
-          <div className="text-white/30 text-sm py-8 text-center">Carregando assinantes...</div>
+          <div className="text-white/30 text-sm py-8 text-center">{t.loadingSubscribers}</div>
         )}
 
         {subsData?.error && (
@@ -2698,7 +2931,7 @@ function FinanceiroTab() {
         {!subsLoading && subsData && !subsData.error && (
           <div className="flex flex-col gap-2">
             {subsData.subscriptions.length === 0 && (
-              <div className="text-white/20 text-xs text-center py-8">Nenhum assinante encontrado</div>
+              <div className="text-white/20 text-xs text-center py-8">{t.noSubscribers}</div>
             )}
             {subsData.subscriptions.map((sub) => (
               <div
@@ -2713,7 +2946,7 @@ function FinanceiroTab() {
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <PlanBadge plan={sub.plan} />
-                    <span className="text-white/70 text-xs font-bold">€{sub.amount.toFixed(2)}<span className="text-white/30 font-normal">/mês</span></span>
+                    <span className="text-white/70 text-xs font-bold">€{sub.amount.toFixed(2)}<span className="text-white/30 font-normal">{t.perMonth}</span></span>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-[10px] text-white/30">
@@ -2721,14 +2954,14 @@ function FinanceiroTab() {
                     <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: sub.status === "active" ? "#4ade80" : "#f87171" }} />
                     {sub.status}
                   </span>
-                  <span>Criado: {formatDate(sub.createdAt)}</span>
-                  {sub.cancelAt && <span className="text-red-400">Cancela: {formatDate(sub.cancelAt)}</span>}
-                  <span>Renova: {formatDate(sub.currentPeriodEnd)}</span>
+                  <span>{t.created} {formatDate(sub.createdAt)}</span>
+                  {sub.cancelAt && <span className="text-red-400">{t.cancels} {formatDate(sub.cancelAt)}</span>}
+                  <span>{t.renews} {formatDate(sub.currentPeriodEnd)}</span>
                 </div>
               </div>
             ))}
             {subsData.hasMore && (
-              <p className="text-white/25 text-xs text-center py-2">Há mais assinantes não exibidos</p>
+              <p className="text-white/25 text-xs text-center py-2">{t.moreSubscribers}</p>
             )}
           </div>
         )}
@@ -2737,10 +2970,10 @@ function FinanceiroTab() {
   );
 }
 
-const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
+const TABS: { id: Tab; labelKey: TKeys; icon: React.ReactNode }[] = [
   {
     id: "overview",
-    label: "Visão Geral",
+    labelKey: "tabOverview",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -2749,7 +2982,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "users",
-    label: "Usuários",
+    labelKey: "tabUsers",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -2758,7 +2991,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "bug-reports",
-    label: "Bug Reports",
+    labelKey: "tabBugReports",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -2767,7 +3000,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "career-recovery",
-    label: "Recuperar Carreira",
+    labelKey: "tabCareerRecovery",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -2776,7 +3009,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "notifications",
-    label: "Notificações",
+    labelKey: "tabNotifications",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -2785,7 +3018,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "community-reports",
-    label: "Comunidade",
+    labelKey: "tabCommunity",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -2794,7 +3027,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "referrals",
-    label: "Convites",
+    labelKey: "tabReferrals",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -2803,7 +3036,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "sofifa",
-    label: "SoFIFA",
+    labelKey: "tabSofifa",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -2812,7 +3045,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "financeiro",
-    label: "Financeiro",
+    labelKey: "tabFinancial",
     icon: (
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2822,6 +3055,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 ];
 
 function LoginPage({ onLogin }: { onLogin: () => void }) {
+  const t = useT();
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -2862,12 +3096,12 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
             </svg>
           </div>
-          <h1 className="text-white font-bold text-xl">Admin Panel</h1>
-          <p className="text-white/40 text-sm">FC Career Manager — acesso restrito.</p>
+          <h1 className="text-white font-bold text-xl">{t.loginTitle}</h1>
+          <p className="text-white/40 text-sm">{t.loginSub}</p>
         </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">Senha de Admin</label>
+            <label className="text-xs font-semibold text-white/50 uppercase tracking-wider">{t.adminPassword}</label>
             <input
               type="password"
               value={secret}
@@ -2898,7 +3132,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
               boxShadow: loading || !secret ? "none" : "0 4px 16px rgba(34,197,94,0.3)",
             }}
           >
-            {loading ? "Entrando..." : "Entrar"}
+            {loading ? t.enteringBtn : t.enterBtn}
           </button>
         </form>
       </div>
@@ -2909,6 +3143,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
 function AdminApp() {
   const [authed, setAuthed] = useState(() => !!getToken());
   const [tab, setTab] = useState<Tab>("overview");
+  const [lang, setLang] = useState<AdminLang>("pt");
 
   const handleLogout = () => {
     clearToken();
@@ -2916,8 +3151,36 @@ function AdminApp() {
     queryClient.clear();
   };
 
+  return (
+    <LangContext.Provider value={{ lang, setLang }}>
+      <AdminAppContent
+        authed={authed}
+        tab={tab}
+        lang={lang}
+        setLang={setLang}
+        setTab={setTab}
+        onLogin={() => setAuthed(true)}
+        onLogout={handleLogout}
+      />
+    </LangContext.Provider>
+  );
+}
+
+function AdminAppContent({
+  authed, tab, lang, setLang, setTab, onLogin, onLogout,
+}: {
+  authed: boolean;
+  tab: Tab;
+  lang: AdminLang;
+  setLang: (l: AdminLang) => void;
+  setTab: (t: Tab) => void;
+  onLogin: () => void;
+  onLogout: () => void;
+}) {
+  const t = useT();
+
   if (!authed) {
-    return <LoginPage onLogin={() => setAuthed(true)} />;
+    return <LoginPage onLogin={onLogin} />;
   }
 
   return (
@@ -2938,13 +3201,29 @@ function AdminApp() {
             <span className="text-white/30 text-xs ml-2">FC Career Manager</span>
           </div>
         </div>
-        <button
-          onClick={handleLogout}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:opacity-80"
-          style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}
-        >
-          Sair
-        </button>
+        <div className="flex items-center gap-2">
+          {(["pt", "en"] as AdminLang[]).map((l) => (
+            <button
+              key={l}
+              onClick={() => setLang(l)}
+              className="px-2 py-1 rounded-lg text-xs font-bold transition-all"
+              style={{
+                background: lang === l ? "rgba(74,222,128,0.15)" : "rgba(255,255,255,0.04)",
+                color: lang === l ? "#4ade80" : "rgba(255,255,255,0.4)",
+                border: `1px solid ${lang === l ? "rgba(74,222,128,0.3)" : "rgba(255,255,255,0.08)"}`,
+              }}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+          <button
+            onClick={onLogout}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:opacity-80 ml-1"
+            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}
+          >
+            {t.logout}
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-1 min-h-0">
@@ -2953,12 +3232,12 @@ function AdminApp() {
           className="w-56 flex-shrink-0 flex flex-col gap-1 p-3 hidden md:flex"
           style={{ background: "hsl(222 22% 9%)", borderRight: "1px solid rgba(255,255,255,0.06)" }}
         >
-          {TABS.map((t) => {
-            const active = tab === t.id;
+          {TABS.map((tabItem) => {
+            const active = tab === tabItem.id;
             return (
               <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
+                key={tabItem.id}
+                onClick={() => setTab(tabItem.id)}
                 className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-left transition-all duration-150"
                 style={{
                   background: active ? "rgba(74,222,128,0.12)" : "transparent",
@@ -2966,8 +3245,8 @@ function AdminApp() {
                   border: active ? "1px solid rgba(74,222,128,0.2)" : "1px solid transparent",
                 }}
               >
-                {t.icon}
-                {t.label}
+                {tabItem.icon}
+                {t[tabItem.labelKey]}
               </button>
             );
           })}
@@ -2975,17 +3254,17 @@ function AdminApp() {
 
         {/* Mobile tab bar */}
         <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex" style={{ background: "hsl(222 22% 10%)", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-          {TABS.map((t) => {
-            const active = tab === t.id;
+          {TABS.map((tabItem) => {
+            const active = tab === tabItem.id;
             return (
               <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
+                key={tabItem.id}
+                onClick={() => setTab(tabItem.id)}
                 className="flex-1 flex flex-col items-center gap-1 py-2.5 text-xs font-medium transition-colors"
                 style={{ color: active ? "#4ade80" : "rgba(255,255,255,0.35)" }}
               >
-                {t.icon}
-                <span className="text-[10px] leading-none">{t.label.split(" ")[0]}</span>
+                {tabItem.icon}
+                <span className="text-[10px] leading-none">{t[tabItem.labelKey].split(" ")[0]}</span>
               </button>
             );
           })}
