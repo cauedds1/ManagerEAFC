@@ -502,6 +502,7 @@ function TransferCard({
 }) {
   const [lang] = useLang();
   const t = TRANSFERENCIAS[lang];
+  const currency = useCurrency();
   const [showPermanentModal, setShowPermanentModal] = useState(false);
   const [permanentFee, setPermanentFee] = useState("");
   const [permanentSalary, setPermanentSalary] = useState("");
@@ -845,7 +846,7 @@ function TransferCard({
         )}
         <p className="text-white font-black text-base tabular-nums">{formatFee(transfer.fee, t.freeLabel, currency)}</p>
         {transfer.salary > 0 && !isVenda && !isEmprestimo && (
-          <p className="text-white/35 text-xs tabular-nums">€{transfer.salary}{t.wagePerWeek}</p>
+          <p className="text-white/35 text-xs tabular-nums">{formatCurrency(transfer.salary, currency)}{t.wagePerWeek}</p>
         )}
         <p className="text-white/20 text-xs mt-0.5">{transfer.transferDate ? formatDateFromIso(transfer.transferDate) : formatDate(transfer.transferredAt)}</p>
       </div>

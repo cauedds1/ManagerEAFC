@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import type { PlayerContractInfo } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -29,6 +31,8 @@ const EMPTY_FORM = { currentClub: "", marketValue: "", weeklyWage: "", contractU
 
 export function PlayerContractCard({ careerId, lang }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
+  const currency = useCurrency();
+  const sym = currencySymbol(currency);
   const [contract, setContract] = useState<PlayerContractInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -99,11 +103,11 @@ export function PlayerContractCard({ careerId, lang }: Props) {
             </div>
             <div>
               <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.marketValue}</label>
-              <input value={form.marketValue} onChange={e => setForm(f => ({ ...f, marketValue: e.target.value }))} placeholder="€120M" style={inputStyle} />
+              <input value={form.marketValue} onChange={e => setForm(f => ({ ...f, marketValue: e.target.value }))} placeholder={`${sym}120M`} style={inputStyle} />
             </div>
             <div>
               <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.wage}</label>
-              <input value={form.weeklyWage} onChange={e => setForm(f => ({ ...f, weeklyWage: e.target.value }))} placeholder="€350,000" style={inputStyle} />
+              <input value={form.weeklyWage} onChange={e => setForm(f => ({ ...f, weeklyWage: e.target.value }))} placeholder={`${sym}350,000`} style={inputStyle} />
             </div>
             <div>
               <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.until}</label>

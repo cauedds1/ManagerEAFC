@@ -17,6 +17,8 @@ import { stepPlayerMood, stepPlayerFanMoral } from "@/lib/playerPerformanceEngin
 import { getMomentos, type Momento } from "@/lib/momentoStorage";
 import { getMatches } from "@/lib/matchStorage";
 import { useLang } from "@/hooks/useLang";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 import { PLAYER_DETAIL, PLAYER_PROFILE, POSITION_DISPLAY, MOOD_LABELS_I18N, FAN_MORAL_LABELS_I18N } from "@/lib/i18n";
 
 const POS_STYLE: Record<PositionPtBr, { bg: string; color: string }> = {
@@ -119,6 +121,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
   const [lang] = useLang();
   const t = PLAYER_DETAIL[lang];
   const tp = PLAYER_PROFILE[lang];
+  const currency = useCurrency();
   const [tab, setTab] = useState<Tab>("stats");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const effectiveSeasonId = seasonId ?? careerId;
@@ -348,7 +351,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
                     className="text-xs font-semibold px-2.5 py-0.5 rounded-lg"
                     style={{ background: "rgba(96,165,250,0.12)", color: "#60a5fa" }}
                   >
-                    €{override.salary.toLocaleString(t.dateLocale)}{t.editSalaryUnit}
+                    {currencySymbol(currency)}{override.salary.toLocaleString(t.dateLocale)}{t.editSalaryUnit}
                   </span>
                 )}
               </div>

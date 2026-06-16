@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import type { PlayerTransferInterest } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -37,6 +39,8 @@ const inputStyle = { width: "100%", padding: "9px 12px", borderRadius: 9, backgr
 
 export function PlayerTransferInterests({ careerId, lang }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
+  const currency = useCurrency();
+  const sym = currencySymbol(currency);
   const [interests, setInterests] = useState<PlayerTransferInterest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -128,7 +132,7 @@ export function PlayerTransferInterests({ careerId, lang }: Props) {
                     {i.leagueName && <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, marginTop: 2 }}>{i.leagueName}</p>}
                     <div style={{ display: "flex", gap: 12, marginTop: 6, flexWrap: "wrap" }}>
                       {i.offerAmount && <span style={{ color: G, fontSize: 12, fontWeight: 700 }}>{i.offerAmount}</span>}
-                      {i.wagePerWeek && <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 11 }}>€{i.wagePerWeek}/wk</span>}
+                      {i.wagePerWeek && <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 11 }}>{sym}{i.wagePerWeek}/wk</span>}
                       {i.contractYears > 0 && <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 11 }}>{i.contractYears}y</span>}
                       {i.date && <span style={{ color: "rgba(255,255,255,0.25)", fontSize: 10 }}>{i.date}</span>}
                     </div>
@@ -161,7 +165,7 @@ export function PlayerTransferInterests({ careerId, lang }: Props) {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
                 <div>
                   <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 9, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.offer}</label>
-                  <input value={form.offerAmount} onChange={e => setForm(f => ({ ...f, offerAmount: e.target.value }))} placeholder="€80M" style={inputStyle} />
+                  <input value={form.offerAmount} onChange={e => setForm(f => ({ ...f, offerAmount: e.target.value }))} placeholder={`${sym}80M`} style={inputStyle} />
                 </div>
                 <div>
                   <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 9, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.wage}</label>

@@ -9,6 +9,8 @@ import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
 import { computePlayerTrophies, type PlayerTrophyEntry } from "@/lib/playerTrophies";
 import { useLang } from "@/hooks/useLang";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 import { isCria, getCriaRecord } from "@/lib/criaStorage";
 import { PLAYER_PROFILE, POSITION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n";
 import { MatchDetailPage } from "./MatchDetailPage";
@@ -380,6 +382,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
 }: PlayerProfileModalProps) {
   const [lang] = useLang();
   const t = PLAYER_PROFILE[lang];
+  const currency = useCurrency();
 
   const [tab, setTab] = useState<ProfileTab>("details");
   const [allSeasons, setAllSeasons] = useState<Array<{ id: string; label: string }>>([]);
@@ -766,8 +769,8 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
     { label: t.preferredFoot, value: override?.preferredFoot
       ? (override.preferredFoot === "right" ? t.footRight : override.preferredFoot === "left" ? t.footLeft : t.footBoth)
       : "—" },
-    { label: t.salary,        value: override?.salary && override.salary > 0 ? `€${fmt(override.salary)}/sem` : "—" },
-    { label: t.marketValue,   value: override?.marketValue && override.marketValue > 0 ? `€${fmt(override.marketValue)}` : "—" },
+    { label: t.salary,        value: override?.salary && override.salary > 0 ? `${currencySymbol(currency)}${fmt(override.salary)}/sem` : "—" },
+    { label: t.marketValue,   value: override?.marketValue && override.marketValue > 0 ? `${currencySymbol(currency)}${fmt(override.marketValue)}` : "—" },
     { label: t.shirtNumber,   value: override?.shirtNumber != null ? `#${override.shirtNumber}` : (player as { number?: number }).number != null ? `#${(player as { number?: number }).number}` : "—" },
   ];
 
@@ -987,13 +990,13 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                     <div className="flex flex-col gap-0.5">
                       <span className="text-white/30 text-[10px] font-medium">{t.salary} {t.weekly}</span>
                       <span className="text-white/75 text-xs font-semibold">
-                        {override?.salary && override.salary > 0 ? `€${fmt(override.salary)}` : "—"}
+                        {override?.salary && override.salary > 0 ? `${currencySymbol(currency)}${fmt(override.salary)}` : "—"}
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-white/30 text-[10px] font-medium">{t.salary} {t.annual}</span>
                       <span className="text-white/75 text-xs font-semibold">
-                        {override?.salary && override.salary > 0 ? `€${fmt(override.salary * 52)}` : "—"}
+                        {override?.salary && override.salary > 0 ? `${currencySymbol(currency)}${fmt(override.salary * 52)}` : "—"}
                       </span>
                     </div>
                   </div>
@@ -1241,7 +1244,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
 
                     {/* Market value */}
                     <div>
-                      <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.newMarketValue} (€)</label>
+                      <label className="text-white/35 text-[11px] font-medium mb-1 block">{t.newMarketValue} ({currencySymbol(currency)})</label>
                       <input
                         type="number"
                         min={0}

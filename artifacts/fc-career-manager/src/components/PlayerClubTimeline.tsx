@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import type { PlayerClubEntry } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -31,6 +33,8 @@ const inputStyle = { width: "100%", padding: "9px 12px", borderRadius: 9, backgr
 
 export function PlayerClubTimeline({ careerId, lang }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
+  const currency = useCurrency();
+  const sym = currencySymbol(currency);
   const [clubs, setClubs] = useState<PlayerClubEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -192,7 +196,7 @@ export function PlayerClubTimeline({ careerId, lang }: Props) {
               </div>
               <div>
                 <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 600, display: "block", marginBottom: 5 }}>{t.fee}</label>
-                <input value={form.transferFee} onChange={e => setForm(f => ({ ...f, transferFee: e.target.value }))} placeholder="€50M" style={inputStyle} />
+                <input value={form.transferFee} onChange={e => setForm(f => ({ ...f, transferFee: e.target.value }))} placeholder={`${sym}50M`} style={inputStyle} />
               </div>
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 16 }}>

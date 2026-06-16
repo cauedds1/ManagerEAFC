@@ -1,6 +1,8 @@
 import { useState, useCallback, useRef, useEffect, useMemo, memo } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "@/hooks/useLang";
+import { useCurrency } from "@/hooks/useCurrency";
+import { currencySymbol } from "@/lib/currency";
 import { CLUBE, BASE as BASE_I18N } from "@/lib/i18n";
 import { getCriaIds, buildCriaTooltipMap } from "@/lib/criaStorage";
 import { SectionHelp } from "./SectionHelp";
@@ -335,6 +337,7 @@ export function ElencoView({
   const [lang] = useLang();
   const t = CLUBE[lang];
   const baseT = BASE_I18N[lang];
+  const currency = useCurrency();
   const criaSet = useMemo(() => new Set(getCriaIds(careerId)), [careerId]);
   const criaTooltips = useMemo(
     () => buildCriaTooltipMap(careerId, baseT.criaBadgeTooltip, baseT.criaBadge),
@@ -1216,7 +1219,7 @@ export function ElencoView({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {exitsList.map(({ player, reason }) => {
                     const badgeColors: Record<string, { bg: string; text: string; icon: string }> = {
-                      "Vendido":           { bg: "rgba(34,197,94,0.15)",   text: "#4ade80", icon: "€" },
+                      "Vendido":           { bg: "rgba(34,197,94,0.15)",   text: "#4ade80", icon: currencySymbol(currency) },
                       "Emprestado":        { bg: "rgba(251,191,36,0.15)",  text: "#fbbf24", icon: "↑" },
                       "Removido do elenco":{ bg: "rgba(248,113,113,0.15)", text: "#f87171", icon: "✕" },
                     };
@@ -1619,7 +1622,7 @@ export function ElencoView({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {exitsList.map(({ player, reason }) => {
                   const badgeColors: Record<string, { bg: string; text: string; icon: string }> = {
-                    "Vendido":           { bg: "rgba(34,197,94,0.15)",   text: "#4ade80", icon: "€" },
+                    "Vendido":           { bg: "rgba(34,197,94,0.15)",   text: "#4ade80", icon: currencySymbol(currency) },
                     "Emprestado":        { bg: "rgba(251,191,36,0.15)",  text: "#fbbf24", icon: "↑" },
                     "Removido do elenco":{ bg: "rgba(248,113,113,0.15)", text: "#f87171", icon: "✕" },
                   };
