@@ -1037,7 +1037,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
               {/* Competition filter — only shown when there are ≥2 distinct tournaments */}
               {availableComps.length >= 2 && (
                 <div ref={compDropdownRef} className="relative glass rounded-2xl p-4 flex flex-col gap-1 min-w-[120px]" style={{ flex: "0 0 auto" }}>
-                  <span className="text-white/40 text-xs font-medium uppercase tracking-wider">Competição</span>
+                  <span className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.tournamentLabel}</span>
                   <button
                     onClick={() => setShowCompDropdown((v) => !v)}
                     className="flex items-center gap-1.5 text-left"
@@ -1046,7 +1046,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
                       className="text-sm font-black truncate max-w-[120px]"
                       style={{ color: compFilter ? "var(--club-primary)" : "white" }}
                     >
-                      {compFilter ?? "Todas"}
+                      {compFilter ?? t.filterAll}
                     </span>
                     <svg
                       className="w-3.5 h-3.5 flex-shrink-0 transition-transform duration-150"

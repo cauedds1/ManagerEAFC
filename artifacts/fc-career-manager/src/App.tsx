@@ -31,7 +31,7 @@ import {
 } from "@/lib/clubListCache";
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
 import { sessionClear } from "@/lib/sessionStore";
-import { PLAN_PROMOTION, type Lang, isLang } from "@/lib/i18n";
+import { PLAN_PROMOTION, DASHBOARD, type Lang, isLang } from "@/lib/i18n";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -52,7 +52,8 @@ function parseJwtPayload(token: string): Record<string, unknown> | null {
   }
 }
 
-function ImpersonationBanner({ userName, onEnd }: { userName: string; onEnd: () => void }) {
+function ImpersonationBanner({ userName, onEnd, lang }: { userName: string; onEnd: () => void; lang: Lang }) {
+  const tD = DASHBOARD[lang];
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"
@@ -64,7 +65,7 @@ function ImpersonationBanner({ userName, onEnd }: { userName: string; onEnd: () 
           <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
         <span className="text-yellow-900 font-bold text-xs truncate">
-          Modo Admin — Visualizando como <span className="underline">{userName}</span>
+          {tD.adminBannerTitle} <span className="underline">{userName}</span>
         </span>
       </div>
       <button
@@ -72,7 +73,7 @@ function ImpersonationBanner({ userName, onEnd }: { userName: string; onEnd: () 
         className="flex-shrink-0 px-3 py-1 rounded-lg text-xs font-bold transition-all hover:opacity-80"
         style={{ background: "rgba(0,0,0,0.2)", color: "#713f12" }}
       >
-        Encerrar visualização
+        {tD.adminBannerEnd}
       </button>
     </div>
   );
@@ -91,6 +92,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
   }
   render() {
     if (this.state.error) {
+      const l = (localStorage.getItem("fc_lang") ?? "pt") as Lang;
+      const tD = DASHBOARD[l];
       return (
         <div className="h-full flex flex-col items-center justify-center gap-4 px-6 text-center" style={{ background: "#0a0814" }}>
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center" style={{ background: "rgba(248,113,113,0.15)", border: "1px solid rgba(248,113,113,0.3)" }}>
@@ -99,7 +102,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
             </svg>
           </div>
           <div>
-            <p className="text-white font-bold text-base mb-1">Algo deu errado</p>
+            <p className="text-white font-bold text-base mb-1">{tD.errBoundaryTitle}</p>
             <p className="text-white/40 text-xs font-mono leading-relaxed max-w-sm" style={{ wordBreak: "break-all" }}>
               {this.state.error.message}
             </p>
@@ -109,7 +112,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
             className="mt-2 px-5 py-2 rounded-xl text-sm font-bold text-white"
             style={{ background: "rgba(0,230,118,0.15)", border: "1px solid rgba(0,230,118,0.35)" }}
           >
-            Recarregar
+            {tD.errBoundaryReload}
           </button>
         </div>
       );
@@ -216,7 +219,8 @@ async function resolveTheme(club: {
   return { primary: "#00e676", secondary: "#00c853" };
 }
 
-function ClubListLoader({ progress }: { progress: LoadingProgress }) {
+function ClubListLoader({ progress, lang }: { progress: LoadingProgress; lang: Lang }) {
+  const tD = DASHBOARD[lang];
   const pct = progress.total > 0 ? Math.round((progress.loaded / progress.total) * 100) : 0;
   return (
     <div className="relative h-full flex flex-col items-center justify-center p-8">
@@ -228,9 +232,9 @@ function ClubListLoader({ progress }: { progress: LoadingProgress }) {
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
         </div>
-        <h2 className="text-white font-black text-xl mb-2">Carregando clubes</h2>
+        <h2 className="text-white font-black text-xl mb-2">{tD.loadingClubs}</h2>
         <p className="text-white/40 text-sm mb-8 min-h-5 truncate">
-          {progress.leagueName ? `${progress.leagueName}...` : "Buscando dados..."}
+          {progress.leagueName ? `${progress.leagueName}...` : tD.fetchingData}
         </p>
         <div className="mb-3">
           <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.06)" }}>
@@ -239,14 +243,15 @@ function ClubListLoader({ progress }: { progress: LoadingProgress }) {
           </div>
         </div>
         {pct > 0 && (
-          <p className="text-white/25 text-xs tabular-nums">{progress.loaded} / {progress.total} ligas</p>
+          <p className="text-white/25 text-xs tabular-nums">{progress.loaded} / {progress.total} {tD.leaguesUnit}</p>
         )}
       </div>
     </div>
   );
 }
 
-function FetchErrorScreen({ onRetry }: { onRetry: () => void }) {
+function FetchErrorScreen({ onRetry, lang }: { onRetry: () => void; lang: Lang }) {
+  const tD = DASHBOARD[lang];
   return (
     <div className="relative h-full flex flex-col items-center justify-center p-8">
       <div className="w-full max-w-sm text-center">
@@ -256,12 +261,12 @@ function FetchErrorScreen({ onRetry }: { onRetry: () => void }) {
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
         </div>
-        <h2 className="text-white font-black text-xl mb-2">Erro ao carregar clubes</h2>
-        <p className="text-white/40 text-sm mb-8 leading-relaxed">Não foi possível buscar a lista de clubes. Verifique a conexão e tente novamente.</p>
+        <h2 className="text-white font-black text-xl mb-2">{tD.errLoadClubs}</h2>
+        <p className="text-white/40 text-sm mb-8 leading-relaxed">{tD.errLoadClubsDesc}</p>
         <div className="flex flex-col gap-3">
           <button onClick={onRetry} className="w-full py-3 rounded-xl font-bold text-sm text-white transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
             style={{ background: "var(--club-gradient)", boxShadow: "0 4px 20px rgba(var(--club-primary-rgb),0.25)" }}>
-            Tentar novamente
+            {tD.retryBtn}
           </button>
         </div>
       </div>
@@ -1037,20 +1042,20 @@ export default function App() {
     }
 
     if (view === "loading-clubs") {
-      return <ClubListLoader progress={progress} />;
+      return <ClubListLoader progress={progress} lang={lang} />;
     }
 
     if (view === "squad-loading") {
       return (
         <div className="h-full flex flex-col items-center justify-center gap-4">
           <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #00e676)", borderTopColor: "transparent" }} />
-          <p className="text-white/60 text-sm">{activeCareer ? `Abrindo ${activeCareer.clubName}…` : "Carregando…"}</p>
+          <p className="text-white/60 text-sm">{activeCareer ? `${DASHBOARD[lang].squadLoading} ${activeCareer.clubName}…` : DASHBOARD[lang].loading}</p>
         </div>
       );
     }
 
     if (view === "fetch-error") {
-      return <FetchErrorScreen onRetry={() => startFetching(listCareers().length > 0)} />;
+      return <FetchErrorScreen onRetry={() => startFetching(listCareers().length > 0)} lang={lang} />;
     }
 
     if (view === "career-selection") {
@@ -1139,7 +1144,7 @@ export default function App() {
         </div>
       }>
       {isImpersonating && (
-        <ImpersonationBanner userName={impersonatedUserName} onEnd={handleEndImpersonation} />
+        <ImpersonationBanner userName={impersonatedUserName} onEnd={handleEndImpersonation} lang={lang} />
       )}
       {isDemo && !isImpersonating && view !== "landing" && (
         <DemoBanner
@@ -1201,8 +1206,8 @@ export default function App() {
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
             </div>
-            <h2 className="text-white font-black text-lg mb-2">Confirmando pagamento...</h2>
-            <p className="text-white/40 text-sm leading-relaxed">Estamos aguardando a confirmação do Stripe. Isso pode levar alguns segundos.</p>
+            <h2 className="text-white font-black text-lg mb-2">{DASHBOARD[lang].checkoutTitle}</h2>
+            <p className="text-white/40 text-sm leading-relaxed">{DASHBOARD[lang].checkoutDesc}</p>
           </div>
         </div>
       )}
@@ -1214,7 +1219,7 @@ export default function App() {
             style={{ color: "#34d399" }}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
-          <span className="text-white font-bold text-sm">Plano ativado com sucesso!</span>
+          <span className="text-white font-bold text-sm">{DASHBOARD[lang].planActivated}</span>
         </div>
       )}
       </Suspense>

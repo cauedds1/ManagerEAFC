@@ -250,6 +250,8 @@ function getCurrentUserId(): number | undefined {
 }
 
 function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (coach: Career["coach"]) => void; onClose: () => void }) {
+  const [lang] = useLang();
+  const tD = DASHBOARD[lang];
   const [name, setName] = useState(career.coach.name);
   const [age, setAge] = useState(String(career.coach.age));
   const [nationality, setNationality] = useState(career.coach.nationality);
@@ -274,9 +276,9 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
 
   const handleSave = () => {
     const errs: { name?: string; age?: string } = {};
-    if (!name.trim()) errs.name = "Nome obrigatório";
+    if (!name.trim()) errs.name = tD.errNameRequired;
     const ageNum = parseInt(age, 10);
-    if (!age.trim() || isNaN(ageNum) || ageNum < 18 || ageNum > 80) errs.age = "Idade inválida (18–80)";
+    if (!age.trim() || isNaN(ageNum) || ageNum < 18 || ageNum > 80) errs.age = tD.errAgeInvalid;
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     onSave({ name: name.trim(), nationality, nationalityFlag, age: parseInt(age, 10), photo });
   };
@@ -294,7 +296,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
         style={{ background: "rgba(12,12,20,0.98)", border: "1px solid rgba(255,255,255,0.1)" }}
       >
         <div className="px-6 pt-6 pb-4 flex items-center justify-between" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-          <h2 className="text-white font-black text-lg">Editar técnico</h2>
+          <h2 className="text-white font-black text-lg">{tD.editCoachTitle}</h2>
           <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-xl text-white/40 hover:text-white hover:bg-white/10 transition-colors">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
@@ -2530,7 +2532,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 <button
                   onClick={() => !isDemo && setShowCoachEdit(true)}
                   className="flex items-center gap-1.5 min-w-0 group"
-                  title={isDemo ? undefined : "Editar técnico"}
+                  title={isDemo ? undefined : t.editCoachTooltip}
                   style={{ cursor: isDemo ? "default" : "pointer" }}
                 >
                   <CoachAvatar career={career} />
