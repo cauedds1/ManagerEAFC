@@ -1,5 +1,13 @@
 import { useState } from "react";
 import { getAiHeaders } from "@/lib/apiStorage";
+import { useLang } from "@/hooks/useLang";
+
+const STRINGS = {
+  pt: { closing: "Fechando...", close: "Fechar", sending: "Enviando...", send: "Enviar" },
+  en: { closing: "Closing...", close: "Close", sending: "Sending...", send: "Send" },
+  de: { closing: "Wird geschlossen...", close: "Schließen", sending: "Wird gesendet...", send: "Senden" },
+  es: { closing: "Cerrando...", close: "Cerrar", sending: "Enviando...", send: "Enviar" },
+};
 
 interface PendingNotification {
   id: number;
@@ -21,6 +29,8 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
 
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState("");
+  const [lang] = useLang();
+  const s = STRINGS[lang] ?? STRINGS.pt;
 
   async function markRead(responseText?: string): Promise<boolean> {
     try {
@@ -156,7 +166,7 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
                 cursor: submitting || closing ? "not-allowed" : "pointer",
               }}
             >
-              {closing ? "Fechando..." : "Fechar"}
+              {closing ? s.closing : s.close}
             </button>
             {notification.requiresResponse && (
               <button
@@ -174,7 +184,7 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
                     submitting || closing || !response.trim() ? "none" : "0 4px 16px rgba(139,92,246,0.35)",
                 }}
               >
-                {submitting ? "Enviando..." : "Enviar"}
+                {submitting ? s.sending : s.send}
               </button>
             )}
           </div>

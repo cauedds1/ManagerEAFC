@@ -62,11 +62,13 @@ function EditLabelInline({
   onSave,
   onCancel,
   placeholder,
+  t,
 }: {
   currentLabel: string;
   onSave: (label: string) => void;
   onCancel: () => void;
   placeholder: string;
+  t: Record<string, string>;
 }) {
   const [value, setValue] = useState(currentLabel);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +107,7 @@ function EditLabelInline({
       <button
         onClick={commit}
         className="w-6 h-6 flex items-center justify-center rounded text-emerald-400 hover:bg-emerald-400/10 transition-colors flex-shrink-0"
-        title="Salvar"
+        title={t.btnSave}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
           <path d="M2 6L5 9L10 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -114,7 +116,7 @@ function EditLabelInline({
       <button
         onClick={onCancel}
         className="w-6 h-6 flex items-center justify-center rounded text-white/30 hover:bg-white/10 transition-colors flex-shrink-0"
-        title="Cancelar"
+        title={t.btnCancel}
       >
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
           <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -200,6 +202,7 @@ export function SeasonSelectModal({
                     <EditLabelInline
                       currentLabel={season.label}
                       placeholder={t.renamePlaceholder}
+                      t={t}
                       onSave={(newLabel) => {
                         onRenameSeason(season.id, newLabel);
                         setEditingId(null);

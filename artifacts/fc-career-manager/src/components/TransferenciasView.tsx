@@ -789,7 +789,7 @@ function TransferCard({
                   className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all hover:opacity-80"
                   style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
                 >
-                  {lang === "pt" ? "Cancelar" : "Cancel"}
+                  {t.btnCancel}
                 </button>
                 <button
                   type="button"
@@ -1118,7 +1118,7 @@ function EditTransferModal({
 
             {/* Position */}
             <div className="mt-3">
-              <label className="block text-white/40 text-xs font-semibold mb-1.5">{"Posição"}</label>
+              <label className="block text-white/40 text-xs font-semibold mb-1.5">{t.tradePosLabel}</label>
               <div className="flex gap-2">
                 {ALL_POSITIONS.map((pos) => {
                   const style = POS_STYLE[pos];

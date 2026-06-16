@@ -200,7 +200,7 @@ export function DefineObjectivesModal({ seasonLabel, currentCompetitions, onConf
             className="flex-1 py-3 rounded-xl font-bold text-sm text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40"
             style={{ background: "var(--club-gradient)" }}
           >
-            {isDe ? "Ziele speichern" : isEn ? "Save Objectives" : isEs ? "Guardar Objetivos" : "Salvar Objetivos"}
+            {t.btnSaveObjectives}
           </button>
         </div>
       </div>

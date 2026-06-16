@@ -7,6 +7,31 @@ import { advanceBaseSeason, setLastAdvanceSeasonId, getLastAdvanceSeasonId } fro
 import { emitAcademyDeparturesNews } from "@/lib/basePromotionNews";
 import { useLang } from "@/hooks/useLang";
 
+const STR: Record<string, {
+  title: string;
+  warning: string;
+  leaguePerf: string;
+  leagueHint: string;
+  finalPos: string;
+  numTeams: string;
+  wins: string;
+  draws: string;
+  losses: string;
+  pointsAuto: string;
+  optional: string;
+  goalsFor: string;
+  goalsAgainst: string;
+  cancel: string;
+  finalizing: string;
+  finalizeBtn: string;
+  errMsg: string;
+}> = {
+  pt: { title: "Finalizar Temporada", warning: "Após finalizar, um Resumo será criado e ficará disponível como a aba principal desta temporada.", leaguePerf: "Desempenho na liga", leagueHint: "Posição obrigatória — V/E/D e gols são opcionais", finalPos: "Posição final", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", pointsAuto: "Pontos calculados automaticamente:", optional: "opcional", goalsFor: "Gols feitos", goalsAgainst: "Gols sofridos", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁", errMsg: "Não foi possível finalizar a temporada. Verifique a conexão e tente novamente." },
+  en: { title: "Finalize Season", warning: "After finalizing, a Summary will be created and will be available as the main tab for this season.", leaguePerf: "League performance", leagueHint: "Final position required — W/D/L and goals are optional", finalPos: "Final position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", pointsAuto: "Points calculated automatically:", optional: "optional", goalsFor: "Goals scored", goalsAgainst: "Goals conceded", cancel: "Cancel", finalizing: "Finalizing...", finalizeBtn: "Finalize Season 🏁", errMsg: "Could not finalize the season. Check your connection and try again." },
+  de: { title: "Saison abschließen", warning: "Nach dem Abschluss wird eine Zusammenfassung erstellt und als Hauptreiter dieser Saison verfügbar.", leaguePerf: "Ligaleistung", leagueHint: "Abschlussplatz erforderlich — S/U/N und Tore sind optional", finalPos: "Abschlussplatz", numTeams: "Anzahl Teams", wins: "Siege", draws: "Unentschieden", losses: "Niederlagen", pointsAuto: "Punkte automatisch berechnet:", optional: "optional", goalsFor: "Tore erzielt", goalsAgainst: "Tore kassiert", cancel: "Abbrechen", finalizing: "Wird abgeschlossen...", finalizeBtn: "Saison abschließen 🏁", errMsg: "Saison konnte nicht abgeschlossen werden. Verbindung prüfen und erneut versuchen." },
+  es: { title: "Finalizar Temporada", warning: "Al finalizar, se creará un Resumen que estará disponible como la pestaña principal de esta temporada.", leaguePerf: "Rendimiento en la liga", leagueHint: "Posición final obligatoria — V/E/D y goles son opcionales", finalPos: "Posición final", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", pointsAuto: "Puntos calculados automáticamente:", optional: "opcional", goalsFor: "Goles marcados", goalsAgainst: "Goles encajados", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁", errMsg: "No se pudo finalizar la temporada. Verifica la conexión e inténtalo de nuevo." },
+};
+
 interface FinalizeSeasonModalProps {
   seasonId: string;
   seasonLabel: string;
@@ -17,6 +42,7 @@ interface FinalizeSeasonModalProps {
 
 export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinalize, onCancel }: FinalizeSeasonModalProps) {
   const [lang] = useLang();
+  const s = STR[lang] ?? STR.pt;
   const existing = getLeaguePosition(seasonId);
 
   const [position, setPosition] = useState(existing?.position ?? 1);
@@ -48,7 +74,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
 
       const ok = await finalizeSeasonApi(seasonId);
       if (!ok) {
-        setApiError("Não foi possível finalizar a temporada. Verifique a conexão e tente novamente.");
+        setApiError(s.errMsg);
         return;
       }
 
@@ -73,7 +99,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
 
       onFinalize();
     } catch {
-      setApiError("Não foi possível finalizar a temporada. Tente novamente.");
+      setApiError(s.errMsg);
     } finally {
       setSaving(false);
     }
@@ -110,7 +136,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
     placeholder: string,
   ) => (
     <div className="flex flex-col gap-1.5">
-      <label className="text-white/40 text-xs font-medium">{label} <span className="text-white/20">(opcional)</span></label>
+      <label className="text-white/40 text-xs font-medium">{label} <span className="text-white/20">({s.optional})</span></label>
       <input
         type="number"
         min={0}
@@ -145,7 +171,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
           style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
         >
           <div>
-            <h2 className="text-white font-black text-base">Finalizar Temporada</h2>
+            <h2 className="text-white font-black text-base">{s.title}</h2>
             <p className="text-white/40 text-xs mt-0.5">{seasonLabel}</p>
           </div>
           <button
@@ -167,24 +193,24 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             <span className="text-yellow-400/80 text-xs leading-relaxed">
-              Após finalizar, um <strong>Resumo</strong> será criado e ficará disponível como a aba principal desta temporada.
+              {s.warning}
             </span>
           </div>
 
           <div>
-            <span className="text-white/70 text-sm font-semibold">Desempenho na liga</span>
-            <p className="text-white/30 text-xs mt-0.5">Posição obrigatória — W/E/D e gols são opcionais</p>
+            <span className="text-white/70 text-sm font-semibold">{s.leaguePerf}</span>
+            <p className="text-white/30 text-xs mt-0.5">{s.leagueHint}</p>
           </div>
 
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
-              {numInput("Posição final", position, setPosition, 1, 40)}
-              {numInput("Nº de times", totalTeams, setTotalTeams, 2, 40)}
+              {numInput(s.finalPos, position, setPosition, 1, 40)}
+              {numInput(s.numTeams, totalTeams, setTotalTeams, 2, 40)}
             </div>
             <div className="grid grid-cols-3 gap-3">
-              {numInput("Vitórias", wins, setWins, 0, 99)}
-              {numInput("Empates", draws, setDraws, 0, 99)}
-              {numInput("Derrotas", losses, setLosses, 0, 99)}
+              {numInput(s.wins, wins, setWins, 0, 99)}
+              {numInput(s.draws, draws, setDraws, 0, 99)}
+              {numInput(s.losses, losses, setLosses, 0, 99)}
             </div>
             <div
               className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs"
@@ -194,12 +220,12 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01" />
               </svg>
               <span style={{ color: "var(--club-primary)" }}>
-                Pontos calculados automaticamente: <strong>{points} pts</strong>
+                {s.pointsAuto} <strong>{points} pts</strong>
               </span>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {optNumInput("Gols feitos", goalsFor, setGoalsFor, "ex: 68")}
-              {optNumInput("Gols sofridos", goalsAgainst, setGoalsAgainst, "ex: 32")}
+              {optNumInput(s.goalsFor, goalsFor, setGoalsFor, "ex: 68")}
+              {optNumInput(s.goalsAgainst, goalsAgainst, setGoalsAgainst, "ex: 32")}
             </div>
           </div>
 
@@ -221,7 +247,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
             onClick={onCancel}
             className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/06 transition-all"
           >
-            Cancelar
+            {s.cancel}
           </button>
           <button
             onClick={handleFinalize}
@@ -229,7 +255,7 @@ export function FinalizeSeasonModal({ seasonId, seasonLabel, careerId, onFinaliz
             className="flex-1 py-2.5 rounded-xl text-sm font-black text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
             style={{ background: "var(--club-gradient)" }}
           >
-            {saving ? "Finalizando..." : "Finalizar Temporada 🏁"}
+            {saving ? s.finalizing : s.finalizeBtn}
           </button>
         </div>
       </div>

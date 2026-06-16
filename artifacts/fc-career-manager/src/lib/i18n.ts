@@ -7424,6 +7424,14 @@ export const DASHBOARD: Record<Lang, Record<string, string>> = {
     errBoundaryTitle: "Algo deu errado",
     errBoundaryReload: "Recarregar",
     sourceCustomLabel: "Portal Customizado",
+    coachName: "Nome",
+    coachNamePlaceholder: "Nome completo",
+    coachAge: "Idade",
+    coachNationality: "Nacionalidade",
+    coachSearchCountry: "Buscar país...",
+    coachRemovePhoto: "Remover foto",
+    coachSave: "Salvar",
+    coachPhotoLabel: "FOTO",
   },
   en: {
     // breadcrumb
@@ -7487,6 +7495,14 @@ export const DASHBOARD: Record<Lang, Record<string, string>> = {
     errBoundaryTitle: "Something went wrong",
     errBoundaryReload: "Reload",
     sourceCustomLabel: "Custom Portal",
+    coachName: "Name",
+    coachNamePlaceholder: "Full name",
+    coachAge: "Age",
+    coachNationality: "Nationality",
+    coachSearchCountry: "Search country...",
+    coachRemovePhoto: "Remove photo",
+    coachSave: "Save",
+    coachPhotoLabel: "PHOTO",
   },
   de: {
     breadcrumb: "Karrieren",
@@ -7542,6 +7558,14 @@ export const DASHBOARD: Record<Lang, Record<string, string>> = {
     errBoundaryTitle: "Etwas ist schiefgelaufen",
     errBoundaryReload: "Neu laden",
     sourceCustomLabel: "Benutzerdefiniertes Portal",
+    coachName: "Name",
+    coachNamePlaceholder: "Vollständiger Name",
+    coachAge: "Alter",
+    coachNationality: "Nationalität",
+    coachSearchCountry: "Land suchen...",
+    coachRemovePhoto: "Foto entfernen",
+    coachSave: "Speichern",
+    coachPhotoLabel: "FOTO",
   },
   es: {
     breadcrumb: "Carreras",
@@ -7597,6 +7621,14 @@ export const DASHBOARD: Record<Lang, Record<string, string>> = {
     errBoundaryTitle: "Algo salió mal",
     errBoundaryReload: "Recargar",
     sourceCustomLabel: "Portal personalizado",
+    coachName: "Nombre",
+    coachNamePlaceholder: "Nombre completo",
+    coachAge: "Edad",
+    coachNationality: "Nacionalidad",
+    coachSearchCountry: "Buscar país...",
+    coachRemovePhoto: "Eliminar foto",
+    coachSave: "Guardar",
+    coachPhotoLabel: "FOTO",
   },
 } satisfies Record<Lang, Record<string, string>>;
 
@@ -9481,6 +9513,7 @@ export const NEW_SEASON_WIZARD: Record<Lang, Record<string, string>> = {
     objSeverityModerate: "Moderada (-10)",
     objSeverityMajor: "Grave (-15)",
     objSkip: "Pular por agora",
+    btnSaveObjectives: "Salvar Objetivos",
   },
   en: {
     step1Title: "New Season",
@@ -9525,6 +9558,7 @@ export const NEW_SEASON_WIZARD: Record<Lang, Record<string, string>> = {
     objSeverityModerate: "Moderate (-10)",
     objSeverityMajor: "Major (-15)",
     objSkip: "Skip for now",
+    btnSaveObjectives: "Save Objectives",
   },
   de: {
     step1Title: "Neue Saison",
@@ -9569,6 +9603,7 @@ export const NEW_SEASON_WIZARD: Record<Lang, Record<string, string>> = {
     objSeverityModerate: "Mittel (-10)",
     objSeverityMajor: "Hoch (-15)",
     objSkip: "Für jetzt überspringen",
+    btnSaveObjectives: "Ziele speichern",
   },
   es: {
     step1Title: "Nueva Temporada",
@@ -9613,6 +9648,7 @@ export const NEW_SEASON_WIZARD: Record<Lang, Record<string, string>> = {
     objSeverityModerate: "Moderada (-10)",
     objSeverityMajor: "Grave (-15)",
     objSkip: "Omitir por ahora",
+    btnSaveObjectives: "Guardar Objetivos",
   },
 };
 
@@ -9638,6 +9674,8 @@ export const SEASON_SELECT_MODAL: Record<Lang, Record<string, string>> = {
     btnNewSeason: "Nova Temporada",
     renameTitle: "Renomear temporada",
     renamePlaceholder: "ex: 2025/26",
+    btnSave: "Salvar",
+    btnCancel: "Cancelar",
   },
   en: {
     title: "Seasons",
@@ -9657,6 +9695,8 @@ export const SEASON_SELECT_MODAL: Record<Lang, Record<string, string>> = {
     btnNewSeason: "New Season",
     renameTitle: "Rename season",
     renamePlaceholder: "e.g. 2025/26",
+    btnSave: "Save",
+    btnCancel: "Cancel",
   },
   de: {
     title: "Saisons",
@@ -9676,6 +9716,8 @@ export const SEASON_SELECT_MODAL: Record<Lang, Record<string, string>> = {
     btnNewSeason: "Neue Saison",
     renameTitle: "Saison umbenennen",
     renamePlaceholder: "z.B. 2025/26",
+    btnSave: "Speichern",
+    btnCancel: "Abbrechen",
   },
   es: {
     title: "Temporadas",
@@ -9695,6 +9737,8 @@ export const SEASON_SELECT_MODAL: Record<Lang, Record<string, string>> = {
     btnNewSeason: "Nueva Temporada",
     renameTitle: "Renombrar temporada",
     renamePlaceholder: "ej: 2025/26",
+    btnSave: "Guardar",
+    btnCancel: "Cancelar",
   },
 };
 

@@ -1899,7 +1899,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                 className="px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200"
                 style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.45)" }}
               >
-                {lang === "pt" ? "Cancelar" : "Cancel"}
+                {t.cancelBtn}
               </button>
               <button
                 disabled={!bugDesc.trim() || bugState === "sending"}

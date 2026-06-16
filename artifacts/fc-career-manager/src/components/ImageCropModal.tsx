@@ -1,6 +1,14 @@
 import { useState, useCallback } from "react";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
+import { useLang } from "@/hooks/useLang";
+
+const STRINGS = {
+  pt: { cancel: "Cancelar", title: "Enquadrar foto", cutting: "Cortando...", confirm: "Confirmar", aspectLabel: "Proporção", free: "Livre", hint: "Arraste para reposicionar · Pinça ou slider para zoom" },
+  en: { cancel: "Cancel", title: "Crop photo", cutting: "Cropping...", confirm: "Confirm", aspectLabel: "Ratio", free: "Free", hint: "Drag to reposition · Pinch or slider to zoom" },
+  de: { cancel: "Abbrechen", title: "Foto zuschneiden", cutting: "Wird zugeschnitten...", confirm: "Bestätigen", aspectLabel: "Format", free: "Frei", hint: "Ziehen zum Neupositionieren · Pinch oder Slider zum Zoomen" },
+  es: { cancel: "Cancelar", title: "Recortar foto", cutting: "Recortando...", confirm: "Confirmar", aspectLabel: "Proporción", free: "Libre", hint: "Arrastra para reposicionar · Pellizca o slider para zoom" },
+};
 
 interface ImageCropModalProps {
   imageSrc: string;
@@ -24,6 +32,8 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
   const [aspect, setAspect]     = useState<number | undefined>(16 / 9);
   const [pixelCrop, setPixelCrop] = useState<Area | null>(null);
   const [loading, setLoading]   = useState(false);
+  const [lang] = useLang();
+  const s = STRINGS[lang] ?? STRINGS.pt;
 
   const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
     setPixelCrop(croppedAreaPixels);
@@ -60,10 +70,10 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
-          Cancelar
+          {s.cancel}
         </button>
 
-        <p className="text-white/70 text-xs font-bold uppercase tracking-widest">Enquadrar foto</p>
+        <p className="text-white/70 text-xs font-bold uppercase tracking-widest">{s.title}</p>
 
         <button
           onClick={handleConfirm}
@@ -81,7 +91,7 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           )}
-          {loading ? "Cortando..." : "Confirmar"}
+          {loading ? s.cutting : s.confirm}
         </button>
       </div>
 
@@ -113,7 +123,7 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
       >
         {/* Aspect ratio pills */}
         <div className="flex items-center gap-2 justify-center">
-          <span className="text-white/30 text-xs font-semibold mr-1">Proporção</span>
+          <span className="text-white/30 text-xs font-semibold mr-1">{s.aspectLabel}</span>
           {ASPECT_OPTIONS.map((opt) => {
             const active = aspect === opt.value;
             return (
@@ -127,7 +137,7 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
                   border: `1px solid ${active ? "rgba(var(--club-primary-rgb),0.5)" : "rgba(255,255,255,0.1)"}`,
                 }}
               >
-                {opt.label}
+                {opt.label === "Livre" ? s.free : opt.label}
               </button>
             );
           })}
@@ -154,7 +164,7 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
           </svg>
         </div>
 
-        <p className="text-center text-white/20 text-xs">Arraste para reposicionar · Pinça ou slider para zoom</p>
+        <p className="text-center text-white/20 text-xs">{s.hint}</p>
       </div>
     </div>
   );

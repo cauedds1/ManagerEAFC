@@ -319,7 +319,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-1">
                   <span className="text-white/60 text-xl font-black">{initials}</span>
-                  <span className="text-white/30 text-[10px] font-bold">FOTO</span>
+                  <span className="text-white/30 text-[10px] font-bold">{tD.coachPhotoLabel}</span>
                 </div>
               )}
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -330,13 +330,13 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
           </div>
           {photo && (
             <div className="flex justify-center">
-              <button onClick={() => setPhoto(undefined)} className="text-[11px] text-white/30 hover:text-red-400 transition-colors">Remover foto</button>
+              <button onClick={() => setPhoto(undefined)} className="text-[11px] text-white/30 hover:text-red-400 transition-colors">{tD.coachRemovePhoto}</button>
             </div>
           )}
 
           {/* Name */}
           <div>
-            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Nome</label>
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">{tD.coachName}</label>
             <input
               type="text"
               value={name}
@@ -346,14 +346,14 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
                 background: "rgba(255,255,255,0.06)",
                 border: errors.name ? "1px solid rgba(239,68,68,0.5)" : "1px solid rgba(255,255,255,0.1)",
               }}
-              placeholder="Nome completo"
+              placeholder={tD.coachNamePlaceholder}
             />
             {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
           </div>
 
           {/* Age */}
           <div>
-            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Idade</label>
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">{tD.coachAge}</label>
             <input
               type="number"
               min={18} max={80}
@@ -371,7 +371,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
 
           {/* Nationality */}
           <div className="relative">
-            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">Nacionalidade</label>
+            <label className="block text-[11px] font-bold tracking-widest uppercase text-white/40 mb-1.5">{tD.coachNationality}</label>
             <button
               type="button"
               onClick={() => setShowCountryList((v) => !v)}
@@ -389,7 +389,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
                     type="text"
                     value={countrySearch}
                     onChange={(e) => setCountrySearch(e.target.value)}
-                    placeholder="Buscar país..."
+                    placeholder={tD.coachSearchCountry}
                     className="w-full px-3 py-1.5 rounded-lg text-white text-xs focus:outline-none"
                     style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.08)" }}
                   />
@@ -417,7 +417,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
             className="w-full py-3 rounded-xl text-sm font-black transition-all"
             style={{ background: "var(--club-primary)", color: "#000" }}
           >
-            Salvar
+            {tD.coachSave}
           </button>
         </div>
       </div>
