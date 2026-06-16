@@ -42,6 +42,7 @@ import {
 import {
   type FormationKey,
   FORMATION_GROUPS,
+  getFormationGroupsByLang,
   getFormationLabel,
   DEFAULT_FORMATION,
   isFormationKey,
@@ -1377,7 +1378,7 @@ export function ElencoView({
                 <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
                 </svg>
-                <span className="flex-1 text-left">{getFormationLabel(formation)}</span>
+                <span className="flex-1 text-left">{getFormationLabel(formation, lang)}</span>
                 <svg
                   className={`w-3 h-3 flex-shrink-0 transition-transform duration-200 ${showFormationPicker ? "rotate-180" : ""}`}
                   fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
@@ -1392,7 +1393,7 @@ export function ElencoView({
                   style={{ background: "#141024", border: "1px solid rgba(255,255,255,0.1)" }}
                 >
                   <div className="max-h-72 overflow-y-auto overflow-x-hidden">
-                    {FORMATION_GROUPS.map((group) => (
+                    {getFormationGroupsByLang(lang).map((group) => (
                       <div key={group.label}>
                         <div
                           className="px-3 py-1.5 text-[10px] font-bold tracking-widest uppercase"

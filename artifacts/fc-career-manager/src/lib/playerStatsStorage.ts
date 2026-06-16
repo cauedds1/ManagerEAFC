@@ -239,6 +239,22 @@ export function setPlayerOverride(
   void putCareerData(careerId, "overrides", all);
 }
 
+export function deletePlayerOverrideField(
+  careerId: string,
+  playerId: number,
+  field: keyof Omit<PlayerOverride, "playerId">,
+): void {
+  const all = getAllPlayerOverrides(careerId);
+  const existing = all[playerId];
+  if (!existing || !(field in existing)) return;
+  const next = { ...existing };
+  delete next[field];
+  all[playerId] = next;
+  sessionSet(overridesKey(careerId), all);
+  try { localStorage.setItem(overridesKey(careerId), JSON.stringify(all)); } catch {}
+  void putCareerData(careerId, "overrides", all);
+}
+
 export function addMarketValueEntry(
   careerId: string,
   playerId: number,

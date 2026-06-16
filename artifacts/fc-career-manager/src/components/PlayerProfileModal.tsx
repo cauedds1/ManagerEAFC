@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
 import type { PlayerOverride } from "@/types/playerStats";
-import { setPlayerOverride, getAllPlayerOverrides, addMarketValueEntry, getPlayerStats, setPlayerStats, aggregatePlayerStats, defaultStats } from "@/lib/playerStatsStorage";
+import { setPlayerOverride, deletePlayerOverrideField, getAllPlayerOverrides, addMarketValueEntry, getPlayerStats, setPlayerStats, aggregatePlayerStats, defaultStats } from "@/lib/playerStatsStorage";
 import { getMatches } from "@/lib/matchStorage";
 import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
@@ -703,13 +703,14 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
 
   const saveEdit = () => {
     setPlayerOverride(careerId, player.id, {
-      preferredFoot: (editFoot as "right" | "left" | "both") || undefined,
+      ...(editFoot ? { preferredFoot: editFoot as "right" | "left" | "both" } : {}),
       contractStart: editContractStart.trim() || undefined,
       contractEnd: editContractEnd.trim() || undefined,
       nationality: editNationality.trim() || undefined,
       height: editHeight.trim() || undefined,
       weight: editWeight.trim() || undefined,
     });
+    if (!editFoot) deletePlayerOverrideField(careerId, player.id, "preferredFoot");
     const mvNum = parseFloat(editMv.replace(/[^0-9.]/g, ""));
     const currentMv = override?.marketValue ?? 0;
     if (!isNaN(mvNum) && mvNum > 0 && mvNum !== currentMv) {

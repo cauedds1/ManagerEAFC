@@ -167,6 +167,151 @@ const LABELS: Record<BuiltinFormationKey, string> = {
   "5-4-1-los": "5-4-1 Losango",
 };
 
+const LABELS_EN: Record<BuiltinFormationKey, string> = {
+  "4-3-3": "4-3-3 Standard",
+  "4-3-3-cont": "4-3-3 Containment",
+  "4-3-3-of": "4-3-3 Attacking",
+  "4-3-3-f9": "4-3-3 False 9",
+  "4-3-3-def": "4-3-3 Defensive",
+  "4-4-2": "4-4-2 Standard",
+  "4-4-2-seg": "4-4-2 Hold",
+  "4-2-3-1": "4-2-3-1 Wide",
+  "4-2-3-1-fech": "4-2-3-1 Narrow",
+  "4-1-2-1-2": "4-1-2-1-2 Wide",
+  "4-1-2-1-2-fech": "4-1-2-1-2 Narrow",
+  "4-4-1-1": "4-4-1-1 Standard",
+  "4-4-1-1-ma": "4-4-1-1 Attacking Mid",
+  "4-5-1": "4-5-1 Standard",
+  "4-5-1-at": "4-5-1 Attacking",
+  "4-2-2-2": "4-2-2-2",
+  "4-2-4": "4-2-4",
+  "4-1-4-1": "4-1-4-1",
+  "4-1-3-2": "4-1-3-2",
+  "3-4-1-2": "3-4-1-2",
+  "3-4-2-1": "3-4-2-1",
+  "3-4-3": "3-4-3 Standard",
+  "3-4-3-los": "3-4-3 Diamond",
+  "3-1-4-2": "3-1-4-2",
+  "3-5-2": "3-5-2",
+  "3-5-1-1": "3-5-1-1",
+  "5-2-1-2": "5-2-1-2",
+  "5-2-2-1": "5-2-2-1",
+  "5-3-2": "5-3-2",
+  "5-4-1": "5-4-1 Standard",
+  "5-4-1-los": "5-4-1 Diamond",
+};
+
+const LABELS_DE: Record<BuiltinFormationKey, string> = {
+  "4-3-3": "4-3-3 Standard",
+  "4-3-3-cont": "4-3-3 Kontrollierend",
+  "4-3-3-of": "4-3-3 Offensiv",
+  "4-3-3-f9": "4-3-3 Falsche 9",
+  "4-3-3-def": "4-3-3 Defensiv",
+  "4-4-2": "4-4-2 Standard",
+  "4-4-2-seg": "4-4-2 Halten",
+  "4-2-3-1": "4-2-3-1 Breit",
+  "4-2-3-1-fech": "4-2-3-1 Eng",
+  "4-1-2-1-2": "4-1-2-1-2 Breit",
+  "4-1-2-1-2-fech": "4-1-2-1-2 Eng",
+  "4-4-1-1": "4-4-1-1 Standard",
+  "4-4-1-1-ma": "4-4-1-1 Off. Mittelfeld",
+  "4-5-1": "4-5-1 Standard",
+  "4-5-1-at": "4-5-1 Angriff",
+  "4-2-2-2": "4-2-2-2",
+  "4-2-4": "4-2-4",
+  "4-1-4-1": "4-1-4-1",
+  "4-1-3-2": "4-1-3-2",
+  "3-4-1-2": "3-4-1-2",
+  "3-4-2-1": "3-4-2-1",
+  "3-4-3": "3-4-3 Standard",
+  "3-4-3-los": "3-4-3 Raute",
+  "3-1-4-2": "3-1-4-2",
+  "3-5-2": "3-5-2",
+  "3-5-1-1": "3-5-1-1",
+  "5-2-1-2": "5-2-1-2",
+  "5-2-2-1": "5-2-2-1",
+  "5-3-2": "5-3-2",
+  "5-4-1": "5-4-1 Standard",
+  "5-4-1-los": "5-4-1 Raute",
+};
+
+const LABELS_ES: Record<BuiltinFormationKey, string> = {
+  "4-3-3": "4-3-3 Estándar",
+  "4-3-3-cont": "4-3-3 Contención",
+  "4-3-3-of": "4-3-3 Ofensivo",
+  "4-3-3-f9": "4-3-3 Falso 9",
+  "4-3-3-def": "4-3-3 Defensivo",
+  "4-4-2": "4-4-2 Estándar",
+  "4-4-2-seg": "4-4-2 Defensivo",
+  "4-2-3-1": "4-2-3-1 Abierto",
+  "4-2-3-1-fech": "4-2-3-1 Cerrado",
+  "4-1-2-1-2": "4-1-2-1-2 Abierto",
+  "4-1-2-1-2-fech": "4-1-2-1-2 Cerrado",
+  "4-4-1-1": "4-4-1-1 Estándar",
+  "4-4-1-1-ma": "4-4-1-1 Mediapunta",
+  "4-5-1": "4-5-1 Estándar",
+  "4-5-1-at": "4-5-1 Ataque",
+  "4-2-2-2": "4-2-2-2",
+  "4-2-4": "4-2-4",
+  "4-1-4-1": "4-1-4-1",
+  "4-1-3-2": "4-1-3-2",
+  "3-4-1-2": "3-4-1-2",
+  "3-4-2-1": "3-4-2-1",
+  "3-4-3": "3-4-3 Estándar",
+  "3-4-3-los": "3-4-3 Rombo",
+  "3-1-4-2": "3-1-4-2",
+  "3-5-2": "3-5-2",
+  "3-5-1-1": "3-5-1-1",
+  "5-2-1-2": "5-2-1-2",
+  "5-2-2-1": "5-2-2-1",
+  "5-3-2": "5-3-2",
+  "5-4-1": "5-4-1 Estándar",
+  "5-4-1-los": "5-4-1 Rombo",
+};
+
+const GROUP_LABELS: Record<string, Record<string, string>> = {
+  "4 Defensores": { pt: "4 Defensores", en: "4 Defenders", de: "4 Verteidiger", es: "4 Defensores" },
+  "3 Defensores": { pt: "3 Defensores", en: "3 Defenders", de: "3 Verteidiger", es: "3 Defensores" },
+  "5 Defensores": { pt: "5 Defensores", en: "5 Defenders", de: "5 Verteidiger", es: "5 Defensores" },
+};
+
+function labelsForLang(lang: string): Record<BuiltinFormationKey, string> {
+  if (lang === "en") return LABELS_EN;
+  if (lang === "de") return LABELS_DE;
+  if (lang === "es") return LABELS_ES;
+  return LABELS;
+}
+
+export function getFormationGroupsByLang(lang: string): FormationGroup[] {
+  const lbls = labelsForLang(lang);
+  return [
+    {
+      label: GROUP_LABELS["4 Defensores"][lang] ?? "4 Defensores",
+      formations: (
+        ["4-3-3","4-3-3-cont","4-3-3-of","4-3-3-f9","4-3-3-def",
+         "4-4-2","4-4-2-seg",
+         "4-2-3-1","4-2-3-1-fech",
+         "4-1-2-1-2","4-1-2-1-2-fech",
+         "4-4-1-1","4-4-1-1-ma",
+         "4-5-1","4-5-1-at",
+         "4-2-2-2","4-2-4","4-1-4-1","4-1-3-2"] as BuiltinFormationKey[]
+      ).map((k) => ({ key: k, label: lbls[k], positions: FORMATION_POSITIONS[k] })),
+    },
+    {
+      label: GROUP_LABELS["3 Defensores"][lang] ?? "3 Defensores",
+      formations: (
+        ["3-4-1-2","3-4-2-1","3-4-3","3-4-3-los","3-1-4-2","3-5-2","3-5-1-1"] as BuiltinFormationKey[]
+      ).map((k) => ({ key: k, label: lbls[k], positions: FORMATION_POSITIONS[k] })),
+    },
+    {
+      label: GROUP_LABELS["5 Defensores"][lang] ?? "5 Defensores",
+      formations: (
+        ["5-2-1-2","5-2-2-1","5-3-2","5-4-1","5-4-1-los"] as BuiltinFormationKey[]
+      ).map((k) => ({ key: k, label: lbls[k], positions: FORMATION_POSITIONS[k] })),
+    },
+  ];
+}
+
 export const FORMATION_GROUPS: FormationGroup[] = [
   {
     label: "4 Defensores",
@@ -202,11 +347,11 @@ export function getFormationPositions(key: FormationKey): [number, number][] {
   return FORMATION_POSITIONS[key];
 }
 
-export function getFormationLabel(key: FormationKey): string {
+export function getFormationLabel(key: FormationKey, lang?: string): string {
   if (isCustomFormationKey(key)) {
-    return CUSTOM_REGISTRY.get(key)?.label ?? "Personalizada";
+    return CUSTOM_REGISTRY.get(key)?.label ?? (lang === "en" ? "Custom" : lang === "de" ? "Benutzerdefiniert" : lang === "es" ? "Personalizada" : "Personalizada");
   }
-  return LABELS[key];
+  return labelsForLang(lang ?? "pt")[key];
 }
 
 export const DEFAULT_FORMATION: BuiltinFormationKey = "4-3-3";
