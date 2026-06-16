@@ -17,6 +17,8 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { useLang } from "@/hooks/useLang";
+import { useCurrency } from "@/hooks/useCurrency";
+import { formatCurrency, type AppCurrency } from "@/lib/currency";
 import { TRANSFERENCIAS, LOAN_DURATION_LABELS, LOAN_DURATION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n";
 import { isCria as isCriaCheck, buildCriaTooltipMap } from "@/lib/criaStorage";
 import { SectionHelp } from "./SectionHelp";
@@ -55,9 +57,9 @@ function formatDateFromIso(iso: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function formatFee(fee: number, freeLabel: string): string {
+function formatFee(fee: number, freeLabel: string, c: AppCurrency = "eur"): string {
   if (fee === 0) return freeLabel;
-  return `€${fee.toLocaleString("pt-BR")}`;
+  return formatCurrency(fee, c);
 }
 
 function parseFeeInput(raw: string): number {
@@ -841,7 +843,7 @@ function TransferCard({
             </svg>
           </button>
         )}
-        <p className="text-white font-black text-base tabular-nums">{formatFee(transfer.fee, t.freeLabel)}</p>
+        <p className="text-white font-black text-base tabular-nums">{formatFee(transfer.fee, t.freeLabel, currency)}</p>
         {transfer.salary > 0 && !isVenda && !isEmprestimo && (
           <p className="text-white/35 text-xs tabular-nums">€{transfer.salary}{t.wagePerWeek}</p>
         )}
@@ -1421,6 +1423,7 @@ export function TransferenciasView({
   isReadOnly,
 }: TransferenciasViewProps) {
   const [lang] = useLang();
+  const currency = useCurrency();
   const t = TRANSFERENCIAS[lang];
   const loanDurationLabels = LOAN_DURATION_LABELS[lang];
 

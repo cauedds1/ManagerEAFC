@@ -9,6 +9,8 @@ import {
 } from "@/lib/financeiroStorage";
 import { getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { useLang } from "@/hooks/useLang";
+import { useCurrency } from "@/hooks/useCurrency";
+import { formatCurrency, currencySymbol, type AppCurrency } from "@/lib/currency";
 import { SectionHelp } from "./SectionHelp";
 import { CLUBE } from "@/lib/i18n";
 
@@ -25,14 +27,8 @@ function parseBudgetInput(raw: string): number {
   return isNaN(num) ? 0 : num;
 }
 
-function formatMoney(n: number, unit: "k" | "M" | "auto" = "auto", locale = "pt-BR"): string {
-  if (unit === "auto") {
-    if (Math.abs(n) >= 1_000_000) return `€${(n / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1 })}M`;
-    if (Math.abs(n) >= 1_000) return `€${(n / 1_000).toLocaleString(locale, { maximumFractionDigits: 1 })}k`;
-    return `€${n.toLocaleString(locale)}`;
-  }
-  if (unit === "M") return `€${(n / 1_000_000).toLocaleString(locale, { maximumFractionDigits: 1 })}M`;
-  return `€${n.toLocaleString(locale)}k`;
+function formatMoney(n: number, unit: "k" | "M" | "auto" = "auto", locale = "pt-BR", c: AppCurrency = "eur"): string {
+  return formatCurrency(n, c, { unit, locale });
 }
 
 function ProgressBar({ value, max, color }: { value: number; max: number; color: string }) {
@@ -117,7 +113,9 @@ export function FinanceiroView({ careerId, seasonId, transfers, season, isReadOn
   const [lang] = useLang();
   const t = CLUBE[lang];
   const locale = lang === "pt" ? "pt-BR" : lang === "de" ? "de-DE" : "en-US";
-  const fmt = (n: number, unit: "k" | "M" | "auto" = "auto") => formatMoney(n, unit, locale);
+  const currency = useCurrency();
+  const sym = currencySymbol(currency);
+  const fmt = (n: number, unit: "k" | "M" | "auto" = "auto") => formatMoney(n, unit, locale, currency);
 
   const [settings, setSettings] = useState<FinanceiroSettings>(() => getFinanceiroSettings(seasonId));
   const overrides = useMemo(() => getAllPlayerOverrides(careerId), [careerId]);
@@ -189,9 +187,9 @@ export function FinanceiroView({ careerId, seasonId, transfers, season, isReadOn
     },
     {
       label: t.weeklyWages,
-      value: snapshot.currentWageBill > 0 ? `€${snapshot.currentWageBill.toLocaleString(locale)}k` : "—",
+      value: snapshot.currentWageBill > 0 ? `${sym}${snapshot.currentWageBill.toLocaleString(locale)}k` : "—",
       sub: settings.salaryBudget > 0
-        ? `${t.ofTotal.replace("{n}", `€${settings.salaryBudget.toLocaleString(locale)}k`)} ${t.wageMaxSuffix}`
+        ? `${t.ofTotal.replace("{n}", `${sym}${settings.salaryBudget.toLocaleString(locale)}k`)} ${t.wageMaxSuffix}`
         : t.budgetNotSet,
       color: settings.salaryBudget > 0 && snapshot.wageRoom < 0 ? "#f87171" : "#60a5fa",
       icon: "💼",
@@ -199,7 +197,7 @@ export function FinanceiroView({ careerId, seasonId, transfers, season, isReadOn
     {
       label: t.wageRoom,
       value: settings.salaryBudget > 0
-        ? `€${Math.abs(snapshot.wageRoom).toLocaleString(locale)}k`
+        ? `${sym}${Math.abs(snapshot.wageRoom).toLocaleString(locale)}k`
         : "—",
       sub: settings.salaryBudget > 0
         ? snapshot.wageRoom >= 0 ? t.availablePerWeek : t.aboveLimit

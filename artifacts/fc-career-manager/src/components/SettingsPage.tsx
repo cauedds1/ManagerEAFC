@@ -23,6 +23,7 @@ import {
   type PortalTone,
 } from "@/lib/customPortalStorage";
 import { isSoundEnabled, setSoundEnabled, playNotificationSound } from "@/lib/notificationSound";
+import { getCurrencyPref, setCurrencyPref, CURRENCY_EVENT, type AppCurrency } from "@/lib/currency";
 import { RivaisView } from "./RivaisView";
 import { getUserPlan, getPlanLimits, getPlanLabel, getPlanColor, type Plan } from "@/lib/userPlan";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -372,6 +373,12 @@ const API_BASE = "/api";
 export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer, userPlan }: SettingsPageProps) {
   const [lang, setLang] = useLang();
   const t = SETTINGS[lang];
+  const [currencyPref, setCurrencyPrefState] = useState<AppCurrency>(getCurrencyPref);
+  useEffect(() => {
+    const h = () => setCurrencyPrefState(getCurrencyPref());
+    window.addEventListener(CURRENCY_EVENT, h);
+    return () => window.removeEventListener(CURRENCY_EVENT, h);
+  }, []);
   const TONE_LABELS: Record<string, string> = {
     humoristico: t.toneHumoristico, apaixonado: t.toneApaixonado, critico: t.toneCritico,
     ironico: t.toneIronico, jornalistico: t.toneJornalistico, serio: t.toneSerio, agressivo: t.toneAgressivo,
@@ -1483,6 +1490,32 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                         background: lang === code ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
                         color: lang === code ? "#fff" : "rgba(255,255,255,0.45)",
                         border: lang === code ? "none" : "1px solid rgba(255,255,255,0.08)",
+                      }}
+                    >
+                      {flag} {label}
+                    </button>
+                  ))}
+                </div>
+              </SectionCard>
+
+              <SectionCard
+                title={lang === "pt" ? "Moeda" : lang === "de" ? "Währung" : lang === "es" ? "Moneda" : "Currency"}
+                subtitle={lang === "pt" ? "Escolha como os valores são exibidos no app" : lang === "de" ? "Wählen Sie, wie Werte im App angezeigt werden" : lang === "es" ? "Elige cómo se muestran los valores en la app" : "Choose how monetary values are displayed in the app"}
+              >
+                <div className="flex gap-3 flex-wrap">
+                  {([
+                    { code: "eur" as const, flag: "🇪🇺", label: "EUR (€)" },
+                    { code: "usd" as const, flag: "🇺🇸", label: "USD ($)" },
+                    { code: "gbp" as const, flag: "🇬🇧", label: "GBP (£)" },
+                  ]).map(({ code, flag, label }) => (
+                    <button
+                      key={code}
+                      onClick={() => setCurrencyPref(code)}
+                      className="flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-200 active:scale-95"
+                      style={{
+                        background: currencyPref === code ? "var(--club-gradient)" : "rgba(255,255,255,0.06)",
+                        color: currencyPref === code ? "#fff" : "rgba(255,255,255,0.45)",
+                        border: currencyPref === code ? "none" : "1px solid rgba(255,255,255,0.08)",
                       }}
                     >
                       {flag} {label}
