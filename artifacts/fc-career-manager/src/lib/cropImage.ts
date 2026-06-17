@@ -43,7 +43,12 @@ export async function getCroppedBlob(
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    // blob: and data: URLs are same-origin — setting crossOrigin on them
+    // causes iOS Safari to treat them as CORS requests, which fail because
+    // blob URLs don't serve CORS headers. Only set it for external http(s) URLs.
+    if (src.startsWith("http://") || src.startsWith("https://")) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = src;
