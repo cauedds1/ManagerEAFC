@@ -247,11 +247,19 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
   const [menuOpen, setMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
+  const blobUrlToRevokeRef = useRef<string | null>(null);
   // Once the parent prop catches up with the uploaded URL, clear localImageUrl
-  // so we stop holding a redundant reference. This prevents the flash that
-  // occurred when localImageUrl was cleared eagerly (before the parent re-rendered).
+  // and revoke the blob URL. We defer revocation until here so that React has
+  // already updated the DOM away from the blob src before the browser frees it —
+  // revoking while the blob is still in <img src> causes Chrome to blank the image.
   useEffect(() => {
-    if (localImageUrl && localImageUrl === post.imageUrl) setLocalImageUrl(null);
+    if (localImageUrl && localImageUrl === post.imageUrl) {
+      setLocalImageUrl(null);
+      if (blobUrlToRevokeRef.current) {
+        URL.revokeObjectURL(blobUrlToRevokeRef.current);
+        blobUrlToRevokeRef.current = null;
+      }
+    }
   }, [post.imageUrl, localImageUrl]);
   const [communityPostId, setCommunityPostId] = useState<string | null>(null);
   const [communityBusy, setCommunityBusy] = useState(false);
@@ -319,10 +327,12 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
       if (!url) throw new Error("no url");
       // Transition to the final URL before notifying the parent so there is
       // no flash when post.imageUrl hasn't been updated by the parent yet.
-      // The useEffect above clears localImageUrl once the prop catches up.
+      // The useEffect above clears localImageUrl and revokes the blob once
+      // the parent prop catches up — deferring the revoke prevents Chrome
+      // from blanking the image while the blob src is still in the DOM.
+      blobUrlToRevokeRef.current = blobUrl;
       setLocalImageUrl(url);
       onUpdateImage?.(post.id, url, key ?? null);
-      URL.revokeObjectURL(blobUrl);
     } catch {
       URL.revokeObjectURL(blobUrl);
       setLocalImageUrl(null);
