@@ -247,6 +247,12 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
   const [menuOpen, setMenuOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
+  // Once the parent prop catches up with the uploaded URL, clear localImageUrl
+  // so we stop holding a redundant reference. This prevents the flash that
+  // occurred when localImageUrl was cleared eagerly (before the parent re-rendered).
+  useEffect(() => {
+    if (localImageUrl && localImageUrl === post.imageUrl) setLocalImageUrl(null);
+  }, [post.imageUrl, localImageUrl]);
   const [communityPostId, setCommunityPostId] = useState<string | null>(null);
   const [communityBusy, setCommunityBusy] = useState(false);
 
@@ -279,6 +285,7 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
 
   const handleRemoveImage = () => {
     setMenuOpen(false);
+    setLocalImageUrl(null);
     onUpdateImage?.(post.id, null, null);
   };
 
@@ -310,10 +317,14 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
       if (!res.ok) throw new Error("upload failed");
       const { url, key } = (await res.json()) as { url: string; key?: string };
       if (!url) throw new Error("no url");
+      // Transition to the final URL before notifying the parent so there is
+      // no flash when post.imageUrl hasn't been updated by the parent yet.
+      // The useEffect above clears localImageUrl once the prop catches up.
+      setLocalImageUrl(url);
       onUpdateImage?.(post.id, url, key ?? null);
       URL.revokeObjectURL(blobUrl);
-      setLocalImageUrl(null);
     } catch {
+      URL.revokeObjectURL(blobUrl);
       setLocalImageUrl(null);
     } finally {
       setUploading(false);
