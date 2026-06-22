@@ -362,7 +362,15 @@ function RatingBar({ value, onChange }: { value: number; onChange: (v: number) =
                 inputMode="decimal"
                 value={rawInput}
                 autoFocus
-                onChange={(e) => setRawInput(e.target.value.replace(/[^0-9.,]/g, ""))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/[^0-9.,]/g, "");
+                  setRawInput(raw);
+                  // Commit immediately on every keystroke so the rating is
+                  // always saved to the draft even if blur never fires
+                  // (e.g., iOS does not fire blur when the app is backgrounded).
+                  const n = parseFloat(raw.replace(",", "."));
+                  if (!isNaN(n)) onChange(Math.max(0, Math.min(10, Math.round(n * 10) / 10)));
+                }}
                 onBlur={(e) => commitEdit(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); }
@@ -1632,6 +1640,11 @@ export function RegistrarPartidaModal({
   const [showTeamScanner, setShowTeamScanner] = useState(false);
   const [teamStatsMode, setTeamStatsMode] = useState<"simples" | "completo">("simples");
   const [scannerTriggerPlayerId, setScannerTriggerPlayerId] = useState<number | null>(null);
+  // Refs so the unmount cleanup always sees the latest draft/formation values
+  // even if a state update is still in-flight when the modal closes.
+  const latestDraftRef = useRef<MatchDraft | null>(null);
+  const latestFormationRef = useRef<FormationKey | null>(null);
+  const matchSavedRef = useRef(false);
 
   const getPlayerSector = useCallback((playerId: number): "GOL" | "DEF" | "MID" | "ATA" => {
     if (sectorMap[playerId]) return sectorMap[playerId];
@@ -1774,6 +1787,8 @@ export function RegistrarPartidaModal({
 
   useEffect(() => {
     if (isEditMode) return;
+    latestDraftRef.current = draft;
+    latestFormationRef.current = pitchFormation;
     const payload = JSON.stringify({ ...draft, formation: pitchFormation });
     try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
     const timer = setTimeout(() => {
@@ -1781,6 +1796,23 @@ export function RegistrarPartidaModal({
     }, 600);
     return () => clearTimeout(timer);
   }, [draft, pitchFormation, isEditMode, careerId, seasonId]);
+
+  // Safety net: flush the very latest draft to localStorage on unmount.
+  // Covers the edge case where a state update (e.g. from the last slider move)
+  // was still in-flight when the modal closed, so the regular save effect
+  // above may not have run for the final value.
+  useEffect(() => {
+    if (isEditMode) return;
+    return () => {
+      if (matchSavedRef.current) return; // match was submitted — draft already cleared
+      const d = latestDraftRef.current;
+      const f = latestFormationRef.current;
+      if (!d) return;
+      const payload = JSON.stringify({ ...d, formation: f ?? pitchFormation });
+      try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditMode, careerId, seasonId]);
 
   useEffect(() => {
     if (isEditMode) return;
@@ -2435,6 +2467,7 @@ export function RegistrarPartidaModal({
       };
       addMatch(seasonId, match);
       applyMatchToPlayerStats(seasonId, denseStarterIds, draft.subIds, draft.playerStats, draft.motmPlayerId);
+      matchSavedRef.current = true;
       clearSavedDraft(careerId, seasonId);
       onMatchAdded(match);
       onClose();
