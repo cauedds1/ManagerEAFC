@@ -125,7 +125,7 @@ export function OnboardingEntry({ plan, clubName, clubLogoUrl, onDone }: Onboard
                 className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-white/40 hover:text-white/60 transition-colors"
                 style={{ background: "rgba(255,255,255,0.04)" }}
               >
-                {lang === "pt" ? "Voltar" : "Back"}
+                {lang === "pt" ? "Voltar" : lang === "de" ? "Zurück" : lang === "es" ? "Atrás" : "Back"}
               </button>
               <button
                 onClick={onDone}
@@ -282,7 +282,7 @@ export function PlanUpgradeEntry({ oldPlan, newPlan, onDone }: PlanUpgradeEntryP
                 className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-white/40 hover:text-white/60 transition-colors"
                 style={{ background: "rgba(255,255,255,0.04)" }}
               >
-                {lang === "pt" ? "Voltar" : "Back"}
+                {lang === "pt" ? "Voltar" : lang === "de" ? "Zurück" : lang === "es" ? "Atrás" : "Back"}
               </button>
               <button
                 onClick={onDone}

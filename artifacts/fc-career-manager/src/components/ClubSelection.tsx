@@ -3,6 +3,7 @@ import { ClubEntry } from "@/types/club";
 import { ClubCard } from "./ClubCard";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES, LeagueInfo } from "@/lib/footballApiMap";
 import { getClubsByLeague, searchClubs } from "@/lib/clubListCache";
+import { useLang } from "@/hooks/useLang";
 
 interface ClubSelectionProps {
   allClubs: ClubEntry[];
@@ -64,6 +65,7 @@ function LeagueCard({ league, count, onClick, index }: LeagueCardProps) {
 }
 
 export function ClubSelection({ allClubs, onSelectClub, selecting }: ClubSelectionProps) {
+  const [lang] = useLang();
   const [selectedLeague, setSelectedLeague] = useState<LeagueInfo | null>(null);
   const [search, setSearch] = useState("");
 
@@ -128,7 +130,7 @@ export function ClubSelection({ allClubs, onSelectClub, selecting }: ClubSelecti
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
-              Voltar às ligas
+              {lang === "pt" ? "Voltar às ligas" : lang === "de" ? "Zurück zu den Ligen" : lang === "es" ? "Volver a las ligas" : "Back to leagues"}
             </button>
           ) : (
             <p

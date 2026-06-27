@@ -1168,8 +1168,8 @@ export function ElencoView({
                   </svg>
                 </div>
                 <div className="flex flex-col items-center gap-1 text-center max-w-xs">
-                  <p className="text-white/70 text-sm font-semibold">{t.customClubEmptySquad ?? "Nenhum jogador cadastrado ainda"}</p>
-                  <p className="text-white/30 text-xs leading-relaxed">{t.customClubEmptySquadDesc ?? "Este clube foi criado do zero — adicione os jogadores manualmente"}</p>
+                  <p className="text-white/70 text-sm font-semibold">{t.customClubEmptySquad}</p>
+                  <p className="text-white/30 text-xs leading-relaxed">{t.customClubEmptySquadDesc}</p>
                 </div>
                 {!isDemo && (
                 <button
@@ -1177,7 +1177,7 @@ export function ElencoView({
                   className="px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 active:scale-95"
                   style={{ background: "var(--club-gradient)" }}
                 >
-                  {t.addPlayerLabel ?? t.addManualPlayer}
+                  {t.addPlayerLabel}
                 </button>
                 )}
               </>

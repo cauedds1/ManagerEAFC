@@ -577,11 +577,11 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
       } else {
         const d = await res.json() as { error?: string };
         setBugState("error");
-        showBugToast(d.error ?? (lang === "pt" ? "Erro ao enviar." : "Failed to send."), false);
+        showBugToast(d.error ?? t.bugSendError, false);
       }
     } catch {
       setBugState("error");
-      showBugToast(lang === "pt" ? "Erro de conexão." : "Connection error.", false);
+      showBugToast(t.bugConnectionError, false);
     }
   };
 
@@ -1591,7 +1591,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                 {referralLoading ? (
                   <div className="flex items-center gap-2 text-white/40 text-sm">
                     <div className="w-4 h-4 border-2 border-white/20 border-t-white/40 rounded-full animate-spin" />
-                    {lang === "pt" ? "Carregando..." : "Loading..."}
+                    {t.referralLoading}
                   </div>
                 ) : referralLink ? (
                   <div className="flex flex-col gap-3">
@@ -1634,13 +1634,13 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3">
-                    <p className="text-white/35 text-sm">{lang === "pt" ? "Não foi possível carregar o link." : "Could not load the link."}</p>
+                    <p className="text-white/35 text-sm">{t.referralNoLink}</p>
                     <button
                       onClick={() => void fetchReferralLink()}
                       className="self-start px-4 py-2 rounded-xl text-xs font-semibold transition-all hover:opacity-80"
                       style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.1)" }}
                     >
-                      {lang === "pt" ? "Tentar novamente" : "Retry"}
+                      {t.referralRetry}
                     </button>
                   </div>
                 )}

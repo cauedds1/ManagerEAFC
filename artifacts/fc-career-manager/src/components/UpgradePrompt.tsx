@@ -14,11 +14,46 @@ interface UpgradePromptProps {
 
 const API_BASE = "/api";
 
-function readEffectiveLang(): "pt" | "en" {
+const UPGRADE_I18N: Record<"pt" | "en" | "de" | "es", Record<string, string>> = {
+  pt: {
+    errLoadPlans: "Não foi possível obter os planos disponíveis.",
+    errCreateSession: "Erro ao criar sessão de pagamento.",
+    errUnexpected: "Erro inesperado. Tente novamente.",
+    loading: "Aguarde...",
+    errCompact: "Erro. Tente novamente.",
+  },
+  en: {
+    errLoadPlans: "Could not load available plans.",
+    errCreateSession: "Error creating payment session.",
+    errUnexpected: "Unexpected error. Try again.",
+    loading: "Please wait...",
+    errCompact: "Error. Try again.",
+  },
+  de: {
+    errLoadPlans: "Pläne konnten nicht geladen werden.",
+    errCreateSession: "Fehler beim Erstellen der Zahlungssitzung.",
+    errUnexpected: "Unerwarteter Fehler. Erneut versuchen.",
+    loading: "Bitte warten...",
+    errCompact: "Fehler. Erneut versuchen.",
+  },
+  es: {
+    errLoadPlans: "No se pudieron cargar los planes disponibles.",
+    errCreateSession: "Error al crear sesión de pago.",
+    errUnexpected: "Error inesperado. Intentar de nuevo.",
+    loading: "Espera...",
+    errCompact: "Error. Intentar de nuevo.",
+  },
+};
+
+function readEffectiveLang(): "pt" | "en" | "de" | "es" {
   try {
     const s = localStorage.getItem("fc_lang");
-    if (s === "pt" || s === "en") return s;
-    return navigator.language?.startsWith("pt") ? "pt" : "en";
+    if (s === "pt" || s === "en" || s === "de" || s === "es") return s;
+    const nav = navigator.language ?? "";
+    if (nav.startsWith("pt")) return "pt";
+    if (nav.startsWith("de")) return "de";
+    if (nav.startsWith("es")) return "es";
+    return "en";
   } catch { return "pt"; }
 }
 
@@ -30,16 +65,18 @@ async function startStripeCheckout(requiredPlan: "pro" | "ultra"): Promise<void>
     headers: { Authorization: `Bearer ${token}` },
   });
 
-  if (!pricesRes.ok) { throw new Error(readEffectiveLang() === "en" ? "Could not retrieve available plans." : "Não foi possível obter os planos disponíveis."); }
+  const effectiveLang = readEffectiveLang();
+  const ts = UPGRADE_I18N[effectiveLang];
+  if (!pricesRes.ok) { throw new Error(ts.errLoadPlans); }
 
   const prices = await pricesRes.json() as Array<{ planTier: string; priceId: string; currency: string }>;
-  const targetCurrency = readEffectiveLang() === "en" ? "usd" : "brl";
+  const targetCurrency = effectiveLang === "en" ? "usd" : effectiveLang === "de" ? "eur" : effectiveLang === "es" ? "eur" : "brl";
   const exactMatch = prices.find((p) => p.planTier === requiredPlan && p.currency === targetCurrency);
   if (!exactMatch && targetCurrency === "usd") {
     console.warn(`[UpgradePrompt] No USD price found for ${requiredPlan}, falling back to BRL`);
   }
   const match = exactMatch ?? prices.find((p) => p.planTier === requiredPlan);
-  if (!match?.priceId) { throw new Error(readEffectiveLang() === "en" ? "Plan not found. Check your connection." : "Plano não encontrado. Verifique sua conexão."); }
+  if (!match?.priceId) { throw new Error(ts.errLoadPlans); }
 
   const checkoutRes = await fetch(`${API_BASE}/stripe/checkout`, {
     method: "POST",
@@ -47,10 +84,10 @@ async function startStripeCheckout(requiredPlan: "pro" | "ultra"): Promise<void>
     body: JSON.stringify({ priceId: match.priceId }),
   });
 
-  if (!checkoutRes.ok) { throw new Error(readEffectiveLang() === "en" ? "Error creating payment session." : "Erro ao criar sessão de pagamento."); }
+  if (!checkoutRes.ok) { throw new Error(ts.errCreateSession); }
 
   const { url } = await checkoutRes.json() as { url?: string };
-  if (!url) { throw new Error(readEffectiveLang() === "en" ? "Invalid payment URL." : "URL de pagamento inválida."); }
+  if (!url) { throw new Error(ts.errCreateSession); }
 
   window.location.href = url;
 }
@@ -63,6 +100,7 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
   onUpgrade?: () => void;
 }) {
   const [lang] = useLang();
+  const ts = UPGRADE_I18N[lang];
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -73,7 +111,7 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
     try {
       await startStripeCheckout(requiredPlan);
     } catch (e) {
-      setError(e instanceof Error ? e.message : (lang === "de" ? "Unerwarteter Fehler. Bitte erneut versuchen." : lang === "en" ? "Unexpected error. Try again." : "Erro inesperado. Tente novamente."));
+      setError(e instanceof Error ? e.message : ts.errUnexpected);
       setLoading(false);
     }
   };
@@ -96,7 +134,7 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            {lang === "de" ? "Bitte warten..." : lang === "en" ? "Please wait..." : "Aguarde..."}
+            {ts.loading}
           </>
         ) : (
           <>
@@ -114,6 +152,7 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
 
 export function UpgradePrompt({ currentPlan, requiredPlan, featureName, description, compact = false, onUpgrade }: UpgradePromptProps) {
   const [lang] = useLang();
+  const ts = UPGRADE_I18N[lang];
   const [compactLoading, setCompactLoading] = useState(false);
   const [compactError, setCompactError] = useState("");
   const requiredLabel = getPlanLabel(requiredPlan);
@@ -127,7 +166,7 @@ export function UpgradePrompt({ currentPlan, requiredPlan, featureName, descript
     try {
       await startStripeCheckout(requiredPlan);
     } catch (e) {
-      setCompactError(e instanceof Error ? e.message : (lang === "de" ? "Fehler. Bitte erneut versuchen." : lang === "en" ? "Error. Try again." : "Erro. Tente novamente."));
+      setCompactError(e instanceof Error ? e.message : ts.errCompact);
       setCompactLoading(false);
     }
   };
