@@ -160,6 +160,41 @@ const CANCEL_REASONS: Record<Lang, Array<{ value: string; label: string }>> = {
   ],
 };
 
+const MODAL_I18N: Record<"pt" | "en" | "de" | "es", Record<string, string>> = {
+  pt: {
+    loadingPlans: "Carregando planos...",
+    back: "Voltar",
+    errCreateSession: "Erro ao criar sessão.",
+    errUnexpected: "Erro inesperado.",
+    errCreatePaypal: "Erro ao criar sessão PayPal.",
+    errOpenPortal: "Erro ao abrir portal.",
+  },
+  en: {
+    loadingPlans: "Loading plans...",
+    back: "Back",
+    errCreateSession: "Error creating session.",
+    errUnexpected: "Unexpected error.",
+    errCreatePaypal: "Error creating PayPal session.",
+    errOpenPortal: "Error opening portal.",
+  },
+  de: {
+    loadingPlans: "Pläne werden geladen...",
+    back: "Zurück",
+    errCreateSession: "Fehler beim Erstellen der Sitzung.",
+    errUnexpected: "Unerwarteter Fehler.",
+    errCreatePaypal: "Fehler beim Erstellen der PayPal-Sitzung.",
+    errOpenPortal: "Fehler beim Öffnen des Portals.",
+  },
+  es: {
+    loadingPlans: "Cargando planes...",
+    back: "Volver",
+    errCreateSession: "Error al crear sesión.",
+    errUnexpected: "Error inesperado.",
+    errCreatePaypal: "Error al crear sesión PayPal.",
+    errOpenPortal: "Error al abrir el portal.",
+  },
+};
+
 export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [lang] = useLang();
   const { currency: regionCurrency } = useRegionCurrency(lang);
@@ -175,6 +210,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [cancelFeedbackLoading, setCancelFeedbackLoading] = useState(false);
 
   const features = PLAN_FEATURES[lang];
+  const ts = MODAL_I18N[lang];
 
   useEffect(() => {
     const token = getEffectiveToken();
@@ -223,10 +259,10 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
         body: JSON.stringify({ priceId }),
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? (lang === "pt" ? "Erro ao criar sessão." : "Error creating session."));
+      if (!res.ok || !data.url) throw new Error(data.error ?? ts.errCreateSession);
       window.location.href = data.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : (lang === "pt" ? "Erro inesperado." : "Unexpected error."));
+      setError(e instanceof Error ? e.message : ts.errUnexpected);
       setActionLoading(null);
     }
   };
@@ -245,10 +281,10 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
         body: JSON.stringify({ planTier: tier }),
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? (lang === "pt" ? "Erro ao criar sessão PayPal." : "Error creating PayPal session."));
+      if (!res.ok || !data.url) throw new Error(data.error ?? ts.errCreatePaypal);
       window.location.href = data.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : (lang === "pt" ? "Erro inesperado." : "Unexpected error."));
+      setError(e instanceof Error ? e.message : ts.errUnexpected);
       setActionLoading(null);
     }
   };
@@ -266,10 +302,10 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
         },
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw new Error(data.error ?? (lang === "pt" ? "Erro ao abrir portal." : "Error opening portal."));
+      if (!res.ok || !data.url) throw new Error(data.error ?? ts.errOpenPortal);
       window.location.href = data.url;
     } catch (e) {
-      setError(e instanceof Error ? e.message : (lang === "pt" ? "Erro inesperado." : "Unexpected error."));
+      setError(e instanceof Error ? e.message : ts.errUnexpected);
     } finally {
       setPortalLoading(false);
     }
@@ -340,7 +376,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              {lang === "pt" ? "Carregando planos..." : "Loading plans..."}
+              {ts.loadingPlans}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -605,7 +641,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
                 className="flex-1 py-2.5 rounded-xl text-sm font-semibold"
                 style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
               >
-                {lang === "pt" ? "Voltar" : lang === "de" ? "Zurück" : lang === "es" ? "Volver" : "Back"}
+                {ts.back}
               </button>
               <button
                 onClick={handleSubmitCancelFeedback}

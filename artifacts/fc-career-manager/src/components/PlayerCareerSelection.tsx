@@ -73,7 +73,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser }: Prop
       setShowCreate(false);
       setForm({ playerName: "", position: "ST", nationality: "", birthYear: "" });
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Erro desconhecido");
+      setCreateError(err instanceof Error ? err.message : (lang === "pt" ? "Erro desconhecido" : lang === "de" ? "Unbekannter Fehler" : lang === "es" ? "Error desconocido" : "Unknown error"));
     } finally { setCreating(false); }
   };
 

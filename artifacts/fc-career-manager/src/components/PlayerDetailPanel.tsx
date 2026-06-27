@@ -413,7 +413,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
                       <div className="px-3 py-3 flex items-center gap-2">
                         <span className="text-white/30 text-[10px] font-bold uppercase tracking-widest shrink-0">EA FC 26</span>
                         <span className="text-white/25 text-xs">
-                          {lang === "pt" ? "Buscando dados..." : lang === "de" ? "Daten werden geladen..." : "Loading data..."}
+                          {lang === "pt" ? "Buscando dados..." : lang === "de" ? "Daten werden geladen..." : lang === "es" ? "Buscando datos..." : "Loading data..."}
                         </span>
                       </div>
                     ) : (

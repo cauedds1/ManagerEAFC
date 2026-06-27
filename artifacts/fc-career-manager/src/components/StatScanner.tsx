@@ -63,6 +63,10 @@ const UI = {
     nextPlayerBtn: (name: string) => `Próximo: ${name} →`,
     goNext: "Ir",
     exitHere: "Sair",
+    captureErr: "Erro ao capturar",
+    scanErr: "Erro ao escanear",
+    fileReadErr: "Erro ao ler arquivo",
+    frameErr: "Não foi possível capturar o frame. Verifique as permissões da câmera e recarregue o app.",
   },
   en: {
     beta: "Scanner Beta",
@@ -73,7 +77,7 @@ const UI = {
     processingHint: "AI is analyzing the captured images. Please wait a few seconds.",
     skip: "Skip",
     screenshot: "🖼️ Screenshot",
-    cameraErr: "Could not access camera. Check browser permissions.",
+    cameraErr: "Could not access camera. Check permissions.",
     uploadBtn: "🖼️ Upload screenshot",
     reviewTitle: "Review scanned data",
     reviewSub: (n: number) => `${n} field${n !== 1 ? "s" : ""} detected`,
@@ -92,17 +96,21 @@ const UI = {
     nextPlayerBtn: (name: string) => `Next: ${name} →`,
     goNext: "Go",
     exitHere: "Exit",
+    captureErr: "Capture error",
+    scanErr: "Scan error",
+    fileReadErr: "File read error",
+    frameErr: "Could not capture frame. Check camera permissions and reload the app.",
   },
   de: {
     beta: "Scanner Beta",
     instruction: (label: string) => `Öffne "${label}" im Spiel und rahme die Stats ein`,
     captureBtn: "📷 Aufnehmen",
     scanAllBtn: (n: number) => `✨ ${n} Registerkarte${n !== 1 ? "n" : ""} scannen`,
-    processing: "KI analysiert…",
+    processing: "Analyse mit KI…",
     processingHint: "Die KI analysiert die aufgenommenen Bilder. Bitte warten.",
     skip: "Überspringen",
     screenshot: "🖼️ Screenshot",
-    cameraErr: "Kamerazugriff fehlgeschlagen. Browserberechtigungen prüfen.",
+    cameraErr: "Kamera konnte nicht geöffnet werden. Berechtigungen prüfen.",
     uploadBtn: "🖼️ Screenshot hochladen",
     reviewTitle: "Gescannte Daten prüfen",
     reviewSub: (n: number) => `${n} Feld${n !== 1 ? "er" : ""} erkannt`,
@@ -121,6 +129,10 @@ const UI = {
     nextPlayerBtn: (name: string) => `Nächster: ${name} →`,
     goNext: "Weiter",
     exitHere: "Beenden",
+    captureErr: "Erfassungsfehler",
+    scanErr: "Scan-Fehler",
+    fileReadErr: "Dateilesefehler",
+    frameErr: "Frame konnte nicht erfasst werden. Kameraberechtigungen prüfen und App neu laden.",
   },
   es: {
     beta: "Scanner Beta",
@@ -143,13 +155,17 @@ const UI = {
     captureReady: "📷 Listo — pulsa Capturar",
     captured: "📷 Capturado",
     nextPlayer: "Siguiente jugador →",
-    retryBtn: "Reintentar",
-    errTitle: "Error de escaneo",
+    retryBtn: "Intentar de nuevo",
+    errTitle: "Error en el escaneo",
     tabRead: (name: string) => `✓ ${name} capturado`,
     goToPlayer: (name: string) => `¿Seguir con ${name}?`,
     nextPlayerBtn: (name: string) => `Siguiente: ${name} →`,
     goNext: "Ir",
     exitHere: "Salir",
+    captureErr: "Error al capturar",
+    scanErr: "Error al escanear",
+    fileReadErr: "Error al leer archivo",
+    frameErr: "No se pudo capturar el fotograma. Verifica los permisos de la cámara y recarga la app.",
   },
 };
 
@@ -476,9 +492,7 @@ export function StatScanner({
         const dataUrl = cropped.toDataURL("image/jpeg", 0.92);
         base64 = dataUrl.split(",")[1] ?? "";
       } catch {
-        throw new Error(
-          "Não foi possível capturar o frame. Verifique as permissões da câmera e recarregue o app.",
-        );
+        throw new Error(t.frameErr);
       }
 
       if (!base64 || base64.length < 500) {
@@ -494,9 +508,9 @@ export function StatScanner({
         window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
       }
     } catch (err) {
-      setCameraError(err instanceof Error ? err.message : "Erro ao capturar");
+      setCameraError(err instanceof Error ? err.message : t.captureErr);
     }
-  }, [currentTab.id, tabIdx, tabs.length, processing, t.cameraErr]);
+  }, [currentTab.id, tabIdx, tabs.length, processing, t.cameraErr, t.frameErr, t.captureErr]);
 
   // ── Scan all captured images in parallel ──────────────────────────────────
 
@@ -538,13 +552,13 @@ export function StatScanner({
       setPhase("review");
     } catch (err) {
       console.error("[StatScanner] scan error:", err);
-      setCameraError(err instanceof Error ? err.message : "Erro ao escanear");
+      setCameraError(err instanceof Error ? err.message : t.scanErr);
       setPhase("capture");
       await startCamera();
     } finally {
       setProcessing(false);
     }
-  }, [capturedImages, capturedCount, tabs, processing, stopCamera, startCamera, onPartialSave]);
+  }, [capturedImages, capturedCount, tabs, processing, stopCamera, startCamera, onPartialSave, t.scanErr]);
 
   // ── Upload / screenshot ───────────────────────────────────────────────────
 
@@ -578,7 +592,7 @@ export function StatScanner({
           window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
         }
       } catch (err) {
-        setCameraError(err instanceof Error ? err.message : "Erro ao ler arquivo");
+        setCameraError(err instanceof Error ? err.message : t.fileReadErr);
       } finally {
         setProcessing(false);
       }

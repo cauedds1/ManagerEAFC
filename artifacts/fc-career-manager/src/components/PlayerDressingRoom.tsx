@@ -104,7 +104,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
   };
 
   const handleDeleteSave = async (id: number) => {
-    if (!confirm(lang === "en" ? "Delete dressing room?" : "Excluir vestiário?")) return;
+    if (!confirm(lang === "en" ? "Delete dressing room?" : lang === "de" ? "Kabine löschen?" : lang === "es" ? "¿Eliminar vestuario?" : "Excluir vestiário?")) return;
     try {
       await fetch(`/api/player/${careerId}/squad/saves/${id}`, { method: "DELETE", headers: authHeader() });
       setSaves(p => p.filter(s => s.id !== id));
@@ -217,7 +217,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
         {/* Seed from cache (for base preset) */}
         {activeSave.preset === "base" && members.length === 0 && (
           <div style={{ padding: "12px 14px", borderRadius: 12, background: `rgba(${G_RGB},0.05)`, border: `1px solid rgba(${G_RGB},0.12)`, marginBottom: 14 }}>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginBottom: 8 }}>Carregar elenco do cache por Team ID:</p>
+            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, marginBottom: 8 }}>{lang === "en" ? "Load squad from cache by Team ID:" : lang === "de" ? "Kader aus Cache laden per Team-ID:" : lang === "es" ? "Cargar plantilla del caché por Team ID:" : "Carregar elenco do cache por Team ID:"}</p>
             <div style={{ display: "flex", gap: 8 }}>
               <input value={teamId} onChange={e => setTeamId(e.target.value)} placeholder="Team ID (ex: 50)" style={{ ...inputStyle, flex: 1 }} />
               <button onClick={() => void handleSeedFromCache()} disabled={saving || !teamId} style={{ padding: "9px 14px", borderRadius: 9, background: G, color: "#09090f", fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", opacity: saving || !teamId ? 0.6 : 1 }}>

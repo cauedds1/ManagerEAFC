@@ -1,5 +1,65 @@
 import { useState, useRef, useEffect } from "react";
 import type { MatchStats } from "@/types/match";
+import { useLang } from "@/hooks/useLang";
+
+const SCANNER_I18N: Record<"pt" | "en" | "de" | "es", Record<string, string>> = {
+  pt: {
+    title: "Scanner de Estatísticas",
+    subtitle: "Tela de resumo da partida",
+    uploadHint: "Tire um print da tela de resumo da partida no EA FC e faça o upload abaixo.",
+    pickGallery: "Selecionar imagem da galeria",
+    useCamera: "Usar câmera",
+    analyzing: "Analisando estatísticas...",
+    aiRead: "Lido por IA",
+    statHeader: "Estatística",
+    noValues: "Nenhum valor foi reconhecido. Tente novamente com uma imagem mais nítida.",
+    retry: "Tentar novamente",
+    cancel: "Cancelar",
+    confirm: "Confirmar",
+  },
+  en: {
+    title: "Stats Scanner",
+    subtitle: "Match summary screen",
+    uploadHint: "Take a screenshot of the EA FC match summary screen and upload it below.",
+    pickGallery: "Select image from gallery",
+    useCamera: "Use camera",
+    analyzing: "Analyzing stats...",
+    aiRead: "AI read",
+    statHeader: "Stat",
+    noValues: "No values were recognized. Try again with a clearer image.",
+    retry: "Try again",
+    cancel: "Cancel",
+    confirm: "Confirm",
+  },
+  de: {
+    title: "Statistik-Scanner",
+    subtitle: "Spielzusammenfassung",
+    uploadHint: "Mach einen Screenshot der EA FC-Spielzusammenfassung und lade ihn unten hoch.",
+    pickGallery: "Bild aus Galerie auswählen",
+    useCamera: "Kamera verwenden",
+    analyzing: "Statistiken werden analysiert...",
+    aiRead: "KI gelesen",
+    statHeader: "Statistik",
+    noValues: "Keine Werte erkannt. Versuche es erneut mit einem klareren Bild.",
+    retry: "Erneut versuchen",
+    cancel: "Abbrechen",
+    confirm: "Bestätigen",
+  },
+  es: {
+    title: "Escáner de Estadísticas",
+    subtitle: "Pantalla de resumen del partido",
+    uploadHint: "Toma una captura de pantalla del resumen del partido en EA FC y súbela abajo.",
+    pickGallery: "Seleccionar imagen de la galería",
+    useCamera: "Usar cámara",
+    analyzing: "Analizando estadísticas...",
+    aiRead: "Leído por IA",
+    statHeader: "Estadística",
+    noValues: "No se reconoció ningún valor. Intenta de nuevo con una imagen más clara.",
+    retry: "Intentar de nuevo",
+    cancel: "Cancelar",
+    confirm: "Confirmar",
+  },
+};
 
 interface ScannedStats {
   homePossession?: number;
@@ -24,21 +84,24 @@ interface ScannedStats {
 
 interface StatRow {
   labelPt: string;
+  labelEn: string;
+  labelDe: string;
+  labelEs: string;
   homeKey: keyof ScannedStats;
   awayKey: keyof ScannedStats;
   isPct?: boolean;
 }
 
 const STAT_ROWS: StatRow[] = [
-  { labelPt: "Posse de bola %", homeKey: "homePossession",    awayKey: "awayPossession",    isPct: true },
-  { labelPt: "Finalizações",     homeKey: "homeShots",          awayKey: "awayShots" },
-  { labelPt: "Fin. no alvo",     homeKey: "homeShotsOnTarget",  awayKey: "awayShotsOnTarget" },
-  { labelPt: "Tent. de passe",   homeKey: "homePassAttempts",   awayKey: "awayPassAttempts" },
-  { labelPt: "Precisão passe %", homeKey: "homePassAccuracy",   awayKey: "awayPassAccuracy",  isPct: true },
-  { labelPt: "Divididas",        homeKey: "homeDuels",          awayKey: "awayDuels" },
-  { labelPt: "Escanteios",       homeKey: "homeCorners",        awayKey: "awayCorners" },
-  { labelPt: "Faltas",           homeKey: "homeFouls",          awayKey: "awayFouls" },
-  { labelPt: "Impedimentos",     homeKey: "homeOffsides",       awayKey: "awayOffsides" },
+  { labelPt: "Posse de bola %", labelEn: "Possession",       labelDe: "Ballbesitz",           labelEs: "Posesión",         homeKey: "homePossession",    awayKey: "awayPossession",    isPct: true },
+  { labelPt: "Finalizações",    labelEn: "Shots",             labelDe: "Schüsse",              labelEs: "Tiros",            homeKey: "homeShots",          awayKey: "awayShots" },
+  { labelPt: "Fin. no alvo",    labelEn: "Shots on Target",   labelDe: "Schüsse aufs Tor",     labelEs: "Tiros a puerta",   homeKey: "homeShotsOnTarget",  awayKey: "awayShotsOnTarget" },
+  { labelPt: "Tent. de passe",  labelEn: "Pass Attempts",     labelDe: "Passversuche",         labelEs: "Intentos de pase", homeKey: "homePassAttempts",   awayKey: "awayPassAttempts" },
+  { labelPt: "Precisão passe %",labelEn: "Pass Accuracy",     labelDe: "Passgenauigkeit",      labelEs: "% de pase",        homeKey: "homePassAccuracy",   awayKey: "awayPassAccuracy",  isPct: true },
+  { labelPt: "Divididas",       labelEn: "Duels",             labelDe: "Zweikämpfe",           labelEs: "Duelos",           homeKey: "homeDuels",          awayKey: "awayDuels" },
+  { labelPt: "Escanteios",      labelEn: "Corners",           labelDe: "Ecken",                labelEs: "Córners",          homeKey: "homeCorners",        awayKey: "awayCorners" },
+  { labelPt: "Faltas",          labelEn: "Fouls",             labelDe: "Fouls",                labelEs: "Faltas",           homeKey: "homeFouls",          awayKey: "awayFouls" },
+  { labelPt: "Impedimentos",    labelEn: "Offsides",          labelDe: "Abseits",              labelEs: "Fuera de juego",   homeKey: "homeOffsides",       awayKey: "awayOffsides" },
 ];
 
 function NumInput({
@@ -91,6 +154,9 @@ interface Props {
 type Phase = "idle" | "loading" | "review" | "error";
 
 export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, onClose }: Props) {
+  const [lang] = useLang();
+  const ts = SCANNER_I18N[lang];
+
   const fileRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState("");
@@ -221,8 +287,8 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
           <div className="flex items-center gap-2.5">
             <span className="text-xl">📸</span>
             <div>
-              <p className="text-white font-semibold text-sm">Scanner de Estatísticas</p>
-              <p className="text-white/35 text-xs">Tela de resumo da partida</p>
+              <p className="text-white font-semibold text-sm">{ts.title}</p>
+              <p className="text-white/35 text-xs">{ts.subtitle}</p>
             </div>
           </div>
           <button
@@ -249,7 +315,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 </div>
               )}
               <p className="text-white/40 text-xs text-center">
-                Tire um print da tela de resumo da partida no EA FC e faça o upload abaixo.
+                {ts.uploadHint}
               </p>
               <button
                 onClick={() => fileRef.current?.click()}
@@ -257,7 +323,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px dashed rgba(var(--club-primary-rgb),0.35)", color: "var(--club-primary)" }}
               >
                 <span className="text-lg">🖼️</span>
-                Selecionar imagem da galeria
+                {ts.pickGallery}
               </button>
               <button
                 onClick={() => {
@@ -270,7 +336,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.55)" }}
               >
                 <span className="text-lg">📷</span>
-                Usar câmera
+                {ts.useCamera}
               </button>
               <input
                 ref={fileRef}
@@ -294,8 +360,8 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 className="w-10 h-10 rounded-full border-2 border-t-transparent animate-spin"
                 style={{ borderColor: "var(--club-primary)", borderTopColor: "transparent" }}
               />
-              <p className="text-white/50 text-sm">Analisando estatísticas...</p>
-              <p className="text-white/25 text-xs">IA lendo os valores do print</p>
+              <p className="text-white/50 text-sm">{ts.analyzing}</p>
+              <p className="text-white/25 text-xs">{ts.aiRead}</p>
             </div>
           )}
 
@@ -304,14 +370,14 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
             <div className="space-y-3">
               {provider && (
                 <div className="flex items-center justify-between">
-                  <p className="text-white/35 text-xs">Lido por IA</p>
+                  <p className="text-white/35 text-xs">{ts.aiRead}</p>
                   <span className="text-white/25 text-[10px] font-mono">{provider}</span>
                 </div>
               )}
               {/* Column headers */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                 <p className="text-center text-xs font-semibold truncate" style={{ color: "var(--club-primary)" }}>{myName}</p>
-                <p className="text-white/20 text-xs text-center w-24">Estatística</p>
+                <p className="text-white/20 text-xs text-center w-24">{ts.statHeader}</p>
                 <p className="text-center text-xs font-semibold text-white/40 truncate">{oppName}</p>
               </div>
               {/* Stat rows */}
@@ -329,7 +395,9 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                           isPct={row.isPct}
                         />
                       </div>
-                      <p className="text-white/35 text-xs text-center w-24 leading-tight">{row.labelPt}</p>
+                      <p className="text-white/35 text-xs text-center w-24 leading-tight">
+                        {lang === "en" ? row.labelEn : lang === "de" ? row.labelDe : lang === "es" ? row.labelEs : row.labelPt}
+                      </p>
                       <div className="flex justify-center">
                         <NumInput
                           value={isHome ? oppVal : myVal}
@@ -342,7 +410,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 })}
               </div>
               {!hasAnyData && (
-                <p className="text-white/35 text-xs text-center">Nenhum valor foi reconhecido. Tente novamente com uma imagem mais nítida.</p>
+                <p className="text-white/35 text-xs text-center">{ts.noValues}</p>
               )}
               {/* Retry button */}
               <button
@@ -350,7 +418,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
                 className="w-full py-2.5 rounded-xl text-sm font-medium transition-all"
                 style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.45)" }}
               >
-                Tentar novamente
+                {ts.retry}
               </button>
             </div>
           )}
@@ -364,7 +432,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
               className="flex-1 py-3 rounded-2xl text-sm font-medium transition-all"
               style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.5)" }}
             >
-              Cancelar
+              {ts.cancel}
             </button>
             <button
               onClick={handleConfirm}
@@ -372,7 +440,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
               className="flex-1 py-3 rounded-2xl text-sm font-bold transition-all disabled:opacity-40"
               style={{ background: "var(--club-primary)", color: "#fff" }}
             >
-              Confirmar
+              {ts.confirm}
             </button>
           </div>
         )}

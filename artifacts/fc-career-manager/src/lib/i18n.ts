@@ -7829,6 +7829,11 @@ export const SETTINGS: Record<Lang, Record<string, string>> = {
     toneJornalisticoDesc: "Reportagens elaboradas com contexto e profundidade.",
     toneSerioDesc: "Cobertura factual, objetiva e sem exageros.",
     toneAgressivoDesc: "Sem filtro. Xinga, se exalta, briga — mas também celebra quando merece.",
+    bugSendError: "Erro ao enviar.",
+    bugConnectionError: "Erro de conexão.",
+    referralLoading: "Carregando...",
+    referralNoLink: "Não foi possível carregar o link.",
+    referralRetry: "Tentar novamente",
   },
   en: {
     pageTitle: "Settings",
@@ -8023,6 +8028,11 @@ export const SETTINGS: Record<Lang, Record<string, string>> = {
     toneJornalisticoDesc: "In-depth reports with context and analysis.",
     toneSerioDesc: "Factual, objective coverage without exaggeration.",
     toneAgressivoDesc: "No filter. Criticises, gets emotional — but also celebrates when deserved.",
+    bugSendError: "Error sending.",
+    bugConnectionError: "Connection error.",
+    referralLoading: "Loading...",
+    referralNoLink: "Could not load the link.",
+    referralRetry: "Try again",
   },
   de: {
     pageTitle: "Einstellungen",
@@ -8217,6 +8227,11 @@ export const SETTINGS: Record<Lang, Record<string, string>> = {
     toneJornalisticoDesc: "Tiefgehende Berichte mit Kontext und Analyse.",
     toneSerioDesc: "Faktische, objektive Berichterstattung ohne Übertreibung.",
     toneAgressivoDesc: "Kein Filter. Kritisiert, wird emotional – feiert aber auch, wenn es verdient ist.",
+    bugSendError: "Fehler beim Senden.",
+    bugConnectionError: "Verbindungsfehler.",
+    referralLoading: "Laden...",
+    referralNoLink: "Link konnte nicht geladen werden.",
+    referralRetry: "Erneut versuchen",
   },
   es: {
     pageTitle: "Ajustes",
@@ -8411,6 +8426,11 @@ export const SETTINGS: Record<Lang, Record<string, string>> = {
     toneJornalisticoDesc: "Reportajes en profundidad con contexto y análisis.",
     toneSerioDesc: "Cobertura factual y objetiva sin exageraciones.",
     toneAgressivoDesc: "Sin filtros. Critica, se emociona — pero también celebra cuando se merece.",
+    bugSendError: "Error al enviar.",
+    bugConnectionError: "Error de conexión.",
+    referralLoading: "Cargando...",
+    referralNoLink: "No se pudo cargar el enlace.",
+    referralRetry: "Intentar de nuevo",
   },
 };
 

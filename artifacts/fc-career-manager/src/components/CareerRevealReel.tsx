@@ -26,9 +26,10 @@ const SCENES = [
 const TOTAL_MS = SCENES.reduce((a, s) => a + s.ms, 0);
 
 const STRINGS = {
-  pt: { skip: "Pular", prev: "Voltar", next: "Avançar", season: "TEMPORADA", pos: "COLOCADO", pts: "PTS", board: "DIRETORIA", fans: "TORCIDA", room: "VESTIÁRIO", forecast: "PREVISÃO", soundOn: "🔊", soundOff: "🔇" },
-  en: { skip: "Skip",  prev: "Back",   next: "Next",    season: "SEASON",    pos: "PLACE",    pts: "PTS", board: "BOARD",     fans: "FANS",    room: "DRESSING ROOM", forecast: "FORECAST", soundOn: "🔊", soundOff: "🔇" },
-  de: { skip: "Überspringen", prev: "Zurück", next: "Weiter", season: "SAISON", pos: "PLATZ", pts: "PTS", board: "VORSTAND", fans: "FANS", room: "KABINE", forecast: "PROGNOSE", soundOn: "🔊", soundOff: "🔇" },
+  pt: { skip: "Pular", prev: "Voltar", next: "Avançar", season: "TEMPORADA", pos: "COLOCADO", pts: "PTS", board: "DIRETORIA", fans: "TORCIDA", room: "VESTIÁRIO", forecast: "PREVISÃO", soundOn: "🔊", soundOff: "🔇", boardLetter: "Carta da Diretoria", welcome: "Bem-vindo ao clube.", futureMsg: "O futuro está nas suas mãos." },
+  en: { skip: "Skip",  prev: "Back",   next: "Next",    season: "SEASON",    pos: "PLACE",    pts: "PTS", board: "BOARD",     fans: "FANS",    room: "DRESSING ROOM", forecast: "FORECAST", soundOn: "🔊", soundOff: "🔇", boardLetter: "Board Letter", welcome: "Welcome to the club.", futureMsg: "The future is in your hands." },
+  de: { skip: "Überspringen", prev: "Zurück", next: "Weiter", season: "SAISON", pos: "PLATZ", pts: "PTS", board: "VORSTAND", fans: "FANS", room: "KABINE", forecast: "PROGNOSE", soundOn: "🔊", soundOff: "🔇", boardLetter: "Vorstandsbrief", welcome: "Willkommen im Verein.", futureMsg: "Die Zukunft liegt in deinen Händen." },
+  es: { skip: "Saltar", prev: "Atrás", next: "Siguiente", season: "TEMPORADA", pos: "PUESTO", pts: "PTS", board: "DIRECTIVA", fans: "AFICIÓN", room: "VESTUARIO", forecast: "PRONÓSTICO", soundOn: "🔊", soundOff: "🔇", boardLetter: "Carta de la Directiva", welcome: "Bienvenido al club.", futureMsg: "El futuro está en tus manos." },
 };
 
 function normalize(s: string) {
@@ -91,7 +92,7 @@ class SfxPlayer {
 
 export function CareerRevealReel({ context, club, onComplete, onSkip }: Props) {
   const [lang] = useLang();
-  const s = STRINGS[lang];
+  const s = STRINGS[lang] ?? STRINGS.en;
   const [sceneIdx, setSceneIdx] = useState(0);
   const [manualMode, setManualMode] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -375,9 +376,9 @@ export function CareerRevealReel({ context, club, onComplete, onSkip }: Props) {
 
         {scene === "letter" && (
           <div key="lt" className="max-w-2xl text-center reveal-fade px-4">
-            <p className="text-white/50 text-[10px] font-bold uppercase tracking-[0.4em] mb-4">✉ {lang === "pt" ? "Carta da Diretoria" : "Board Letter"}</p>
+            <p className="text-white/50 text-[10px] font-bold uppercase tracking-[0.4em] mb-4">✉ {s.boardLetter}</p>
             <p className="text-white text-xl sm:text-2xl leading-relaxed italic reveal-letter" style={{ fontFamily: "Georgia, serif" }}>
-              "{context.boardLetter || context.narrativeSummary || context.storyArc || (lang === "pt" ? "Bem-vindo ao clube." : "Welcome to the club.")}"
+              "{context.boardLetter || context.narrativeSummary || context.storyArc || s.welcome}"
             </p>
           </div>
         )}
@@ -386,7 +387,7 @@ export function CareerRevealReel({ context, club, onComplete, onSkip }: Props) {
           <div key="pr" className="text-center reveal-fade">
             <p className="text-white/60 text-sm font-bold uppercase tracking-[0.4em] mb-4">{s.forecast}</p>
             <p className="text-white text-3xl sm:text-5xl font-black tracking-tight max-w-3xl mx-auto" style={{ textShadow: "0 0 50px rgba(var(--club-primary-rgb),0.7)" }}>
-              {context.prediction.endOfSeason || context.projeto || (lang === "pt" ? "O futuro está nas suas mãos." : "The future is in your hands.")}
+              {context.prediction.endOfSeason || context.projeto || s.futureMsg}
             </p>
           </div>
         )}

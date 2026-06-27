@@ -3,10 +3,10 @@ import { getAiHeaders } from "@/lib/apiStorage";
 import { useLang } from "@/hooks/useLang";
 
 const STRINGS = {
-  pt: { closing: "Fechando...", close: "Fechar", sending: "Enviando...", send: "Enviar" },
-  en: { closing: "Closing...", close: "Close", sending: "Sending...", send: "Send" },
-  de: { closing: "Wird geschlossen...", close: "Schließen", sending: "Wird gesendet...", send: "Senden" },
-  es: { closing: "Cerrando...", close: "Cerrar", sending: "Enviando...", send: "Enviar" },
+  pt: { closing: "Fechando...", close: "Fechar", sending: "Enviando...", send: "Enviar", readError: "Erro ao registrar leitura. Tente novamente.", sendError: "Erro ao enviar resposta. Tente novamente.", adminNotice: "Aviso do Admin" },
+  en: { closing: "Closing...", close: "Close", sending: "Sending...", send: "Send", readError: "Error marking as read. Try again.", sendError: "Error sending response. Try again.", adminNotice: "Admin Notice" },
+  de: { closing: "Wird geschlossen...", close: "Schließen", sending: "Wird gesendet...", send: "Senden", readError: "Fehler beim Markieren als gelesen. Erneut versuchen.", sendError: "Fehler beim Senden der Antwort. Erneut versuchen.", adminNotice: "Admin-Hinweis" },
+  es: { closing: "Cerrando...", close: "Cerrar", sending: "Enviando...", send: "Enviar", readError: "Error al marcar como leído. Intentar de nuevo.", sendError: "Error al enviar respuesta. Intentar de nuevo.", adminNotice: "Aviso del Admin" },
 };
 
 interface PendingNotification {
@@ -52,7 +52,7 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
     const ok = await markRead();
     setClosing(false);
     if (!ok) {
-      setCloseError("Erro ao registrar leitura. Tente novamente.");
+      setCloseError(s.readError);
       return;
     }
     onDismiss();
@@ -65,7 +65,7 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
     const ok = await markRead(response.trim());
     setSubmitting(false);
     if (!ok) {
-      setCloseError("Erro ao enviar resposta. Tente novamente.");
+      setCloseError(s.sendError);
       return;
     }
     onDismiss();
@@ -109,7 +109,7 @@ export function NotificationPopup({ notification, onDismiss }: NotificationPopup
                 border: "1px solid rgba(139,92,246,0.25)",
               }}
             >
-              📢 Aviso do Admin
+              📢 {s.adminNotice}
             </span>
           </div>
 
