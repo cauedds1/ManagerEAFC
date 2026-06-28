@@ -42,6 +42,11 @@ const CAT_LABEL: Record<string, Record<Lang, string>> = {
   geral: { pt: "Geral", en: "General", de: "Allgemein", es: "General" },
 };
 
+const CAT_COLOR: Record<string, string> = {
+  resultado: "#34d399", lesao: "#f87171", transferencia: "#60a5fa", renovacao: "#c084fc",
+  treino: "#22d3ee", conquista: "#fbbf24", base: "#2dd4bf", geral: "rgba(255,255,255,0.45)",
+};
+
 // Custom portals (per career, localStorage) + tones — like the manager.
 interface CustomPortal { id: string; name: string; handle: string; tone: string }
 const TONES = ["jornalistico", "apaixonado", "critico", "humoristico", "ironico", "serio", "agressivo"];
@@ -102,7 +107,8 @@ function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onF
   const ss = SOURCE_STYLE[p.source] ?? SOURCE_STYLE.fanpage;
   const [open, setOpen] = useState(false);
   const comments = useMemo<PlayerNewsComment[]>(() => { try { return JSON.parse(p.commentsJson || "[]") as PlayerNewsComment[]; } catch { return []; } }, [p.commentsJson]);
-  const shown = open ? comments : comments.slice(0, 2);
+  const catColor = CAT_COLOR[p.category] ?? CAT_COLOR.geral;
+  const catLabel = CAT_LABEL[p.category]?.[lang] ?? p.category;
 
   return (
     <article className="rounded-2xl overflow-hidden" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
@@ -117,9 +123,7 @@ function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onF
           </div>
           <span className="text-white/30 text-xs">{p.sourceHandle} · {timeAgo(p.createdAt, lang)}</span>
         </div>
-        <button onClick={onFav} className="w-7 h-7 flex items-center justify-center rounded-lg flex-shrink-0" style={{ background: p.favorited ? "rgba(234,179,8,0.18)" : "transparent" }}>
-          <svg viewBox="0 0 24 24" className="w-4 h-4" fill={p.favorited ? "#fbbf24" : "none"} stroke={p.favorited ? "#fbbf24" : "rgba(255,255,255,0.3)"} strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.5a.56.56 0 011.04 0l2.12 5.11a.56.56 0 00.48.35l5.52.44c.5.04.7.66.32.99l-4.2 3.6a.56.56 0 00-.18.56l1.28 5.38a.56.56 0 01-.84.61l-4.72-2.88a.56.56 0 00-.59 0l-4.72 2.88a.56.56 0 01-.84-.61l1.28-5.38a.56.56 0 00-.18-.56l-4.2-3.6a.56.56 0 01.32-.99l5.52-.44a.56.56 0 00.48-.35L11.48 3.5z" /></svg>
-        </button>
+        {p.category && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold flex-shrink-0" style={{ background: `${catColor}1f`, color: catColor }}>{catLabel}</span>}
       </div>
 
       {/* Image / Video */}
@@ -133,20 +137,20 @@ function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onF
       </div>
 
       {/* Engagement */}
-      <div className="flex items-center gap-4 px-4 py-3 mt-1 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+      <div className="flex items-center gap-5 px-4 py-3 mt-1 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
         <span>❤ {fmt(p.likes)}</span>
-        <span>💬 {fmt(p.commentsCount)}</span>
+        <button onClick={() => comments.length && setOpen((o) => !o)} className="flex items-center gap-1.5 hover:text-white/70 transition-colors">💬 {fmt(p.commentsCount)}</button>
         <span>🔁 {fmt(p.sharesCount)}</span>
-        <button onClick={onDelete} className="ml-auto text-white/20 hover:text-red-400 text-base leading-none">🗑</button>
+        <div className="ml-auto flex items-center gap-3">
+          <button onClick={onFav} className="text-base leading-none" style={{ color: p.favorited ? "#fbbf24" : "rgba(255,255,255,0.3)" }}>{p.favorited ? "★" : "☆"}</button>
+          <button onClick={onDelete} className="text-white/20 hover:text-red-400 text-base leading-none">🗑</button>
+        </div>
       </div>
 
-      {/* Comments */}
-      {comments.length > 0 && (
+      {/* Comments (collapsed by default — open via 💬) */}
+      {open && comments.length > 0 && (
         <div className="px-4 pb-4 flex flex-col gap-3" style={{ borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 12 }}>
-          {shown.map((c, i) => <Comment key={i} c={c} />)}
-          {!open && comments.length > 2 && (
-            <button onClick={() => setOpen(true)} className="text-left text-xs font-semibold" style={{ color: ss.color }}>{t.viewAll} {p.commentsCount} {t.comments}</button>
-          )}
+          {comments.map((c, i) => <Comment key={i} c={c} />)}
         </div>
       )}
     </article>
@@ -160,6 +164,8 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const [modal, setModal] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("todos");
   // generate form
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [desc, setDesc] = useState("");
@@ -252,24 +258,68 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
     try { await fetch(`/api/player/${careerId}/news/${p.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
   };
 
+  const lAll = lang === "en" ? "All" : lang === "de" ? "Alle" : "Todos";
+  const lFav = lang === "en" ? "Favorites" : lang === "de" ? "Favoriten" : lang === "es" ? "Favoritos" : "Favoritas";
+  const lSearch = lang === "en" ? "Search by title or description…" : lang === "de" ? "Nach Titel oder Beschreibung suchen…" : lang === "es" ? "Buscar por título o descripción…" : "Buscar por título ou descrição…";
+  const chips = [
+    { key: "favoritas", label: `⭐ ${lFav}` },
+    { key: "todos", label: lAll },
+    { key: "fanpage", label: SOURCE_STYLE.fanpage.name },
+    { key: "tnt", label: SOURCE_STYLE.tnt.name },
+    { key: "espn", label: SOURCE_STYLE.espn.name },
+    ...portals.map((p) => ({ key: `custom:${p.name}`, label: p.name })),
+  ];
+  const filtered = useMemo(() => {
+    let arr = posts;
+    if (filter === "favoritas") arr = arr.filter((p) => p.favorited);
+    else if (filter !== "todos") {
+      if (filter.startsWith("custom:")) { const n = filter.slice(7); arr = arr.filter((p) => p.source === "custom" && p.sourceName === n); }
+      else arr = arr.filter((p) => p.source === filter);
+    }
+    const q = search.trim().toLowerCase();
+    if (q) arr = arr.filter((p) => p.headline.toLowerCase().includes(q) || p.body.toLowerCase().includes(q));
+    return arr;
+  }, [posts, filter, search]);
+
   return (
     <div className="px-4 sm:px-5 py-5 max-w-2xl mx-auto">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-white font-black text-lg">{t.title}</h2>
-        <button onClick={openModal} className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm" style={{ background: G, color: "#09090f" }}>✨ {t.generate}</button>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4 gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-white font-black text-lg uppercase tracking-wide">{t.title}</h2>
+          {posts.length > 0 && <span className="px-2 py-0.5 rounded-full text-xs font-black" style={{ background: `rgba(${G_RGB},0.14)`, color: G }}>{posts.length}</span>}
+        </div>
+        <button onClick={openModal} className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm flex-shrink-0" style={{ background: G, color: "#09090f" }}>✨ {t.modalTitle}</button>
+      </div>
+
+      {/* Search */}
+      <div className="relative mb-3">
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30 text-sm">🔍</span>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={lSearch} className="w-full pl-9 pr-3 py-2.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }} />
+      </div>
+
+      {/* Filter chips */}
+      <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" as const }}>
+        {chips.map((c) => {
+          const active = filter === c.key;
+          const isFav = c.key === "favoritas";
+          return (
+            <button key={c.key} onClick={() => setFilter(c.key)} className="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap flex-shrink-0" style={{ background: active ? (isFav ? "rgba(234,179,8,0.18)" : `rgba(${G_RGB},0.18)`) : "rgba(255,255,255,0.05)", color: active ? (isFav ? "#fbbf24" : G) : "rgba(255,255,255,0.4)", border: active ? `1px solid ${isFav ? "rgba(234,179,8,0.35)" : `rgba(${G_RGB},0.3)`}` : "1px solid transparent" }}>{c.label}</button>
+          );
+        })}
       </div>
 
       {loading ? (
         <div className="flex justify-center p-10"><div className="animate-spin" style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} /></div>
-      ) : posts.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="text-center py-16">
           <div className="text-4xl mb-3">📰</div>
-          <p className="text-white/40 text-sm font-semibold">{t.noData}</p>
-          <p className="text-white/25 text-xs mt-1">{t.noDataSub}</p>
+          <p className="text-white/40 text-sm font-semibold">{posts.length === 0 ? t.noData : t.noFilter ?? t.noData}</p>
+          {posts.length === 0 && <p className="text-white/25 text-xs mt-1">{t.noDataSub}</p>}
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {posts.map((p) => <Post key={p.id} p={p} lang={lang} onFav={() => void toggleFav(p)} onDelete={() => void handleDelete(p.id)} />)}
+          {filtered.map((p) => <Post key={p.id} p={p} lang={lang} onFav={() => void toggleFav(p)} onDelete={() => void handleDelete(p.id)} />)}
         </div>
       )}
 
