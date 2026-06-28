@@ -5,6 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { playerApiFetch } from "@/lib/playerApi";
 import { COUNTRIES } from "@/lib/countryList";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { getLeagueLogoUrl } from "@/lib/footballApiMap";
 
 const BG = "#09090f";
 const G = "#00e676";
@@ -108,6 +109,22 @@ function flagCode(country: { name: string; flag: string }): string | null {
     .filter((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff)
     .map((cp) => String.fromCharCode(cp - 0x1f1e6 + 97)); // lowercase a–z
   return letters.length === 2 ? letters.join("") : null;
+}
+
+function LeagueLogo({ leagueId, size = 30 }: { leagueId: number; size?: number }) {
+  const [err, setErr] = useState(false);
+  if (leagueId > 0 && !err) {
+    return (
+      <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 8, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <img src={getLeagueLogoUrl(leagueId)} alt="" style={{ maxWidth: size - 8, maxHeight: size - 8, objectFit: "contain" }} onError={() => setErr(true)} />
+      </div>
+    );
+  }
+  return (
+    <div style={{ width: size, height: size, flexShrink: 0, borderRadius: 8, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <svg width={size * 0.5} height={size * 0.5} fill="none" viewBox="0 0 24 24" stroke={G} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 3h14M5 3a2 2 0 00-2 2v3a7 7 0 0014 0V5a2 2 0 00-2-2M9 21h6m-3-6v6M12 15a5 5 0 010-10" /></svg>
+    </div>
+  );
 }
 
 function FlagIcon({ country, size = 24 }: { country: { name: string; flag: string }; size?: number }) {
@@ -426,10 +443,10 @@ function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, 
   const [q, setQ] = useState("");
 
   const leagues = useMemo(() => {
-    const map = new Map<string, { name: string; country?: string; logo: string; count: number }>();
+    const map = new Map<string, { name: string; country?: string; leagueId: number; count: number }>();
     for (const c of clubs) {
       if (!c.league) continue;
-      const e = map.get(c.league) ?? { name: c.league, country: c.country, logo: c.logo, count: 0 };
+      const e = map.get(c.league) ?? { name: c.league, country: c.country, leagueId: c.leagueId, count: 0 };
       e.count++;
       map.set(c.league, e);
     }
@@ -472,9 +489,7 @@ function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, 
               <button key={l.name} onClick={() => { setLeague(l.name); setQ(""); }} style={rowStyle}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
-                <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke={G} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 3h14M5 3a2 2 0 00-2 2v3a7 7 0 0014 0V5a2 2 0 00-2-2M9 21h6m-3-6v6M12 15a5 5 0 010-10" /></svg>
-                </div>
+                <LeagueLogo leagueId={l.leagueId} size={30} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</p>
                   <p style={{ fontSize: 10, color: "rgba(255,255,255,0.32)" }}>{l.count} {t.teams}{l.country ? ` · ${l.country}` : ""}</p>
