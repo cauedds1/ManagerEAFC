@@ -105,6 +105,9 @@ export interface PlayerMatch {
   dribbleSuccess: number;
   recoveries: number;
   losses: number;
+  tackleSuccess: number;
+  saves: number;
+  penaltiesSaved: number;
 }
 
 export interface PlayerAttributeSnapshot {

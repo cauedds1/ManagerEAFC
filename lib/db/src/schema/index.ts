@@ -417,6 +417,10 @@ export const playerMatchesTable = pgTable("player_matches", {
   dribbleSuccess:       integer("dribble_success").notNull().default(0),
   recoveries:           integer("recoveries").notNull().default(0),
   losses:               integer("losses").notNull().default(0),
+  // Position-specific: defenders (tackle success %), goalkeepers (saves)
+  tackleSuccess:        integer("tackle_success").notNull().default(0),
+  saves:                integer("saves").notNull().default(0),
+  penaltiesSaved:       integer("penalties_saved").notNull().default(0),
 }, (table) => [
   index("idx_player_matches_career").on(table.playerCareerId),
   index("idx_player_matches_season").on(table.playerCareerId, table.seasonYear),

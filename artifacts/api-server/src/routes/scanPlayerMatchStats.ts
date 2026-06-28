@@ -65,6 +65,7 @@ const INT_KEYS = [
   "goals", "assists", "yellowCards", "redCards",
   "shots", "shotAccuracy", "passes", "passesAccuracy", "keyPasses",
   "dribbles", "dribbleSuccess", "recoveries", "losses",
+  "tackles", "tackleSuccess", "saves", "penaltiesSaved",
 ];
 
 const PROMPT = `You are reading a post-match PLAYER PERFORMANCE screen from the EA FC / FIFA video game — the individual statistics of ONE player for a SINGLE match (player match report / performance summary).
@@ -87,6 +88,10 @@ dribbles = Dribles / Dribbles / Regates / Dribblings (total dribbles)
 dribbleSuccess = Sucesso em dribles % / Dribble success % / Éxito en regates % / Dribbling-Erfolg % (integer 0-100, number only)
 recoveries = Recuperações / Recuperações de bola / Ball recoveries / Recuperaciones / Balleroberungen
 losses = Perdas de posse / Perdas / Possession lost / Pérdidas de balón / Ballverluste
+tackles = Divididas / Desarmes / Tackles / Entradas / Tacklings (total — defenders)
+tackleSuccess = Taxa de divididas ganhas % / Divididas certas % / Tackle success % / Entradas ganadas % / Zweikampfquote % (integer 0-100, number only — defenders)
+saves = Defesas / Saves / Paradas / Paraden (goalkeepers)
+penaltiesSaved = Pênaltis defendidos / Penalties saved / Penaltis parados / Gehaltene Elfmeter (goalkeepers)
 
 Only include keys whose value you can clearly read. Do not invent or guess values. For percentages output the number only (e.g. 87 not "87%").
 Output JSON only, no extra text.`;
@@ -105,7 +110,7 @@ router.post("/player/match-stats/scan", async (req, res) => {
     const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
     const stats: Record<string, number> = {};
 
-    const pctKeys = new Set(["shotAccuracy", "passesAccuracy", "dribbleSuccess"]);
+    const pctKeys = new Set(["shotAccuracy", "passesAccuracy", "dribbleSuccess", "tackleSuccess"]);
     for (const k of INT_KEYS) {
       const v = parsed[k];
       if (v != null && !isNaN(Number(v))) {
