@@ -23,7 +23,7 @@ router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
 router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
-    const { playerName, position, nationality, birthYear, photo, clubName, clubLogo, clubLeague } = req.body as {
+    const { playerName, position, nationality, birthYear, photo, clubName, clubLogo, clubLeague, personality } = req.body as {
       playerName: string;
       position?: string;
       nationality?: string;
@@ -32,6 +32,7 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
       clubName?: string;
       clubLogo?: string;
       clubLeague?: string;
+      personality?: string;
     };
     if (!playerName?.trim()) {
       res.status(400).json({ error: "playerName é obrigatório" });
@@ -49,6 +50,7 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
         clubName: clubName ?? "",
         clubLogo: clubLogo ?? "",
         clubLeague: clubLeague ?? "",
+        personality: personality ?? "",
         createdAt: Date.now(),
       })
       .returning();

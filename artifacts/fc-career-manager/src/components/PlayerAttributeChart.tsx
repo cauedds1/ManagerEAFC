@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import type { PlayerAttributeSnapshot } from "@/types/player";
+import type { PlayerAttributeSnapshot, PlayerCareer } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+import { getPersonality } from "@/lib/playerPersonalities";
+import { PersonalityLogo } from "@/components/PersonalityLogo";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -11,18 +13,39 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface Props { careerId: number; lang: Lang }
+interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null }
 
 const LABELS: Record<Lang, {
   title: string; add: string; noData: string; overall: string;
   pace: string; shooting: string; passing: string; dribbling: string; defending: string; physical: string;
-  season: string; date: string; history: string; save: string; cancel: string; edit: string; delete: string;
+  season: string; date: string; history: string; save: string; cancel: string; edit: string; delete: string; personality: string; recFor: string;
 }> = {
-  pt: { title: "Evolução de Atributos", add: "Registrar Snapshot", noData: "Nenhum snapshot registrado", overall: "Overall", pace: "Velocidade", shooting: "Finalização", passing: "Passe", dribbling: "Drible", defending: "Defesa", physical: "Físico", season: "Temporada", date: "Data", history: "Histórico", save: "Salvar", cancel: "Cancelar", edit: "Editar", delete: "Excluir" },
-  en: { title: "Attribute Evolution", add: "Add Snapshot", noData: "No snapshots recorded", overall: "Overall", pace: "Pace", shooting: "Shooting", passing: "Passing", dribbling: "Dribbling", defending: "Defending", physical: "Physical", season: "Season", date: "Date", history: "History", save: "Save", cancel: "Cancel", edit: "Edit", delete: "Delete" },
-  de: { title: "Attribut-Entwicklung", add: "Snapshot erfassen", noData: "Keine Snapshots erfasst", overall: "Gesamt", pace: "Tempo", shooting: "Schuss", passing: "Passen", dribbling: "Dribbling", defending: "Verteidigung", physical: "Physis", season: "Saison", date: "Datum", history: "Verlauf", save: "Speichern", cancel: "Abbrechen", edit: "Bearbeiten", delete: "Löschen" },
-  es: { title: "Evolución de Atributos", add: "Añadir Snapshot", noData: "Sin snapshots registrados", overall: "Overall", pace: "Ritmo", shooting: "Tiro", passing: "Pase", dribbling: "Regate", defending: "Defensa", physical: "Físico", season: "Temporada", date: "Fecha", history: "Historial", save: "Guardar", cancel: "Cancelar", edit: "Editar", delete: "Eliminar" },
+  pt: { title: "Evolução de Atributos", add: "Registrar Snapshot", noData: "Nenhum snapshot registrado", overall: "Overall", pace: "Velocidade", shooting: "Finalização", passing: "Passe", dribbling: "Drible", defending: "Defesa", physical: "Físico", season: "Temporada", date: "Data", history: "Histórico", save: "Salvar", cancel: "Cancelar", edit: "Editar", delete: "Excluir", personality: "Personalidade", recFor: "Recomendado para" },
+  en: { title: "Attribute Evolution", add: "Add Snapshot", noData: "No snapshots recorded", overall: "Overall", pace: "Pace", shooting: "Shooting", passing: "Passing", dribbling: "Dribbling", defending: "Defending", physical: "Physical", season: "Season", date: "Date", history: "History", save: "Save", cancel: "Cancel", edit: "Edit", delete: "Delete", personality: "Personality", recFor: "Recommended for" },
+  de: { title: "Attribut-Entwicklung", add: "Snapshot erfassen", noData: "Keine Snapshots erfasst", overall: "Gesamt", pace: "Tempo", shooting: "Schuss", passing: "Passen", dribbling: "Dribbling", defending: "Verteidigung", physical: "Physis", season: "Saison", date: "Datum", history: "Verlauf", save: "Speichern", cancel: "Abbrechen", edit: "Bearbeiten", delete: "Löschen", personality: "Persönlichkeit", recFor: "Empfohlen für" },
+  es: { title: "Evolución de Atributos", add: "Añadir Snapshot", noData: "Sin snapshots registrados", overall: "Overall", pace: "Ritmo", shooting: "Tiro", passing: "Pase", dribbling: "Regate", defending: "Defensa", physical: "Físico", season: "Temporada", date: "Fecha", history: "Historial", save: "Guardar", cancel: "Cancelar", edit: "Editar", delete: "Eliminar", personality: "Personalidad", recFor: "Recomendado para" },
 };
+
+function PersonalityCard({ id, lang, t }: { id: string; lang: Lang; t: { personality: string; recFor: string } }) {
+  const p = getPersonality(id);
+  if (!p) return null;
+  return (
+    <div style={{ borderRadius: 16, padding: "16px 18px", marginBottom: 16, background: `rgba(${p.rgb},0.07)`, border: `1px solid rgba(${p.rgb},0.22)` }}>
+      <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>{t.personality}</p>
+      <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 10 }}>
+        <PersonalityLogo id={p.id} size={30} />
+        <span style={{ color: "white", fontWeight: 900, fontSize: 17 }}>{p.name[lang] ?? p.name.pt}</span>
+      </div>
+      <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>{p.desc[lang] ?? p.desc.pt}</p>
+      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ fontSize: 9, color: "rgba(255,255,255,0.3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>{t.recFor}:</span>
+        {p.recommended.map((r) => (
+          <span key={r} style={{ fontSize: 10, fontWeight: 800, color: p.color, background: `rgba(${p.rgb},0.15)`, padding: "3px 8px", borderRadius: 6 }}>{r}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const ATTR_KEYS = ["pace", "shooting", "passing", "dribbling", "defending", "physical"] as const;
 
@@ -48,7 +71,7 @@ function AttrBar({ label, value, prev }: { label: string; value: number; prev?: 
   );
 }
 
-export function PlayerAttributeChart({ careerId, lang }: Props) {
+export function PlayerAttributeChart({ careerId, lang, career }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [snapshots, setSnapshots] = useState<PlayerAttributeSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -143,6 +166,8 @@ export function PlayerAttributeChart({ careerId, lang }: Props) {
           + {t.add}
         </button>
       </div>
+
+      {career?.personality && <PersonalityCard id={career.personality} lang={lang} t={t} />}
 
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>

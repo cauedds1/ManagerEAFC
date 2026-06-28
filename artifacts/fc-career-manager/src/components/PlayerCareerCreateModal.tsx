@@ -6,6 +6,8 @@ import { playerApiFetch } from "@/lib/playerApi";
 import { COUNTRIES } from "@/lib/countryList";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { getLeagueLogoUrl } from "@/lib/footballApiMap";
+import { PERSONALITIES, type PersonalityId } from "@/lib/playerPersonalities";
+import { PersonalityLogo } from "@/components/PersonalityLogo";
 
 const BG = "#09090f";
 const G = "#00e676";
@@ -28,7 +30,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     add: "Adicionar foto", change: "Trocar", remove: "Remover", uploading: "Enviando…",
     name: "Nome do jogador", namePh: "Lionel Messi",
     position: "Posição", birth: "Nascimento", birthPh: "2000",
-    nationality: "Nacionalidade", club: "Primeiro clube",
+    nationality: "Nacionalidade", club: "Primeiro clube", personality: "Personalidade", recFor: "Recomendado para",
     pickCountry: "Selecionar país", pickClub: "Selecionar clube",
     searchCountry: "Buscar país…", searchLeague: "Buscar liga ou time…", searchClub: "Buscar time…", teams: "times", leaguesHdr: "Ligas", teamsHdr: "Times",
     noClub: "Agente livre", freeAgent: "Sem clube",
@@ -43,7 +45,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     add: "Add photo", change: "Change", remove: "Remove", uploading: "Uploading…",
     name: "Player name", namePh: "Lionel Messi",
     position: "Position", birth: "Birth year", birthPh: "2000",
-    nationality: "Nationality", club: "First club",
+    nationality: "Nationality", club: "First club", personality: "Personality", recFor: "Recommended for",
     pickCountry: "Select country", pickClub: "Select club",
     searchCountry: "Search country…", searchLeague: "Search league or team…", searchClub: "Search team…", teams: "teams", leaguesHdr: "Leagues", teamsHdr: "Teams",
     noClub: "Free agent", freeAgent: "No club",
@@ -58,7 +60,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     add: "Foto hinzufügen", change: "Ändern", remove: "Entfernen", uploading: "Lädt…",
     name: "Spielername", namePh: "Lionel Messi",
     position: "Position", birth: "Geburtsjahr", birthPh: "2000",
-    nationality: "Nationalität", club: "Erster Verein",
+    nationality: "Nationalität", club: "Erster Verein", personality: "Persönlichkeit", recFor: "Empfohlen für",
     pickCountry: "Land wählen", pickClub: "Verein wählen",
     searchCountry: "Land suchen…", searchLeague: "Liga oder Team suchen…", searchClub: "Team suchen…", teams: "Teams", leaguesHdr: "Ligen", teamsHdr: "Teams",
     noClub: "Vereinslos", freeAgent: "Kein Verein",
@@ -73,7 +75,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     add: "Agregar foto", change: "Cambiar", remove: "Quitar", uploading: "Subiendo…",
     name: "Nombre del jugador", namePh: "Lionel Messi",
     position: "Posición", birth: "Año de nacimiento", birthPh: "2000",
-    nationality: "Nacionalidad", club: "Primer club",
+    nationality: "Nacionalidad", club: "Primer club", personality: "Personalidad", recFor: "Recomendado para",
     pickCountry: "Seleccionar país", pickClub: "Seleccionar club",
     searchCountry: "Buscar país…", searchLeague: "Buscar liga o equipo…", searchClub: "Buscar equipo…", teams: "equipos", leaguesHdr: "Ligas", teamsHdr: "Equipos",
     noClub: "Agente libre", freeAgent: "Sin club",
@@ -189,6 +191,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
   const [nationality, setNationality] = useState("");
   const [nationFlag, setNationFlag] = useState("");
   const [club, setClub] = useState<ClubEntry | null>(null);
+  const [personality, setPersonality] = useState<PersonalityId | "">("");
   const [photo, setPhoto] = useState("");
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -235,6 +238,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
           clubName: club?.name ?? "",
           clubLogo: club?.logo ?? "",
           clubLeague: club?.league ?? "",
+          personality,
         }),
       });
       onCreated(data.career);
@@ -370,6 +374,42 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
               )}
               <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(255,255,255,0.3)" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
             </button>
+          </div>
+
+          {/* ── Personality ── */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={labelStyle}>{t.personality}</label>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {PERSONALITIES.map((p) => {
+                const sel = personality === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setPersonality(sel ? "" : p.id)}
+                    style={{
+                      textAlign: "left", padding: "11px 13px", borderRadius: 12, cursor: "pointer", width: "100%",
+                      background: sel ? `rgba(${p.rgb},0.12)` : "rgba(255,255,255,0.03)",
+                      border: sel ? `1.5px solid rgba(${p.rgb},0.55)` : "1px solid rgba(255,255,255,0.08)",
+                      transition: "background 0.15s, border-color 0.15s",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <PersonalityLogo id={p.id} size={22} />
+                      <span style={{ flex: 1, color: "white", fontWeight: 700, fontSize: 13 }}>{p.name[lang] ?? p.name.pt}</span>
+                      {sel && <span style={{ color: p.color, fontWeight: 900, fontSize: 13 }}>✓</span>}
+                    </div>
+                    <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", marginTop: 7 }}>
+                      <span style={{ fontSize: 8.5, color: "rgba(255,255,255,0.3)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em" }}>{t.recFor}:</span>
+                      {p.recommended.map((r) => (
+                        <span key={r} style={{ fontSize: 8.5, fontWeight: 800, color: p.color, background: `rgba(${p.rgb},0.14)`, padding: "2px 6px", borderRadius: 5 }}>{r}</span>
+                      ))}
+                    </div>
+                    {sel && <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 11, lineHeight: 1.55, marginTop: 8 }}>{p.desc[lang] ?? p.desc.pt}</p>}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {error && (
