@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import type { PlayerAgentObjective, PlayerCareer } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
+import { evaluateObjectives } from "@/lib/playerObjectivesApi";
 import type { Lang } from "@/lib/i18n";
 
 const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(m => ({ default: m.PlayerAgentIntroModal })));
@@ -45,7 +46,9 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [showAgent, setShowAgent] = useState(false);
+  const [checking, setChecking] = useState(false);
   const askLabel = lang === "en" ? "Ask the agent" : lang === "es" ? "Pedir al agente" : lang === "de" ? "Berater fragen" : "Pedir ao agente";
+  const checkingLabel = lang === "en" ? "Checking objectives…" : lang === "es" ? "Verificando objetivos…" : lang === "de" ? "Ziele werden geprüft…" : "Verificando objetivos…";
 
   const fetchObjectives = useCallback(async () => {
     setLoading(true);
@@ -60,6 +63,20 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   }, [careerId]);
 
   useEffect(() => { void fetchObjectives(); }, [fetchObjectives]);
+
+  // Auto-detect achieved/failed objectives from the player's real season stats,
+  // once per visit (only when there's something still pending to update).
+  const evaluatedRef = useRef(false);
+  useEffect(() => {
+    if (evaluatedRef.current || loading || !career || objectives.length === 0) return;
+    evaluatedRef.current = true;
+    if (!objectives.some((o) => o.status === "pending")) return;
+    setChecking(true);
+    evaluateObjectives(careerId, career.currentSeason, lang)
+      .then(setObjectives)
+      .catch(() => {})
+      .finally(() => setChecking(false));
+  }, [loading, objectives, career, careerId, lang]);
 
   const openCreate = () => { setEditing(null); setForm(EMPTY_FORM); setShowForm(true); };
   const openEdit = (o: PlayerAgentObjective) => {
@@ -140,7 +157,15 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   return (
     <div style={{ padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-        <h2 style={{ color: "white", fontWeight: 900, fontSize: 18 }}>{t.title}</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <h2 style={{ color: "white", fontWeight: 900, fontSize: 18 }}>{t.title}</h2>
+          {checking && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: G, fontSize: 11, fontWeight: 600 }}>
+              <span style={{ width: 12, height: 12, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} className="animate-spin" />
+              {checkingLabel}
+            </span>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 8 }}>
           {career && (
             <button onClick={() => setShowAgent(true)} style={{ padding: "8px 14px", borderRadius: 10, background: G, border: "none", color: "#09090f", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>🧑‍💼 {askLabel}</button>

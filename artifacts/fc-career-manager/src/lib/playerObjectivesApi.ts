@@ -15,6 +15,19 @@ export interface GenerateObjectivesBody extends SquadOvrContext {
   replace?: boolean;
 }
 
+/** Auto-evaluate this season's objectives against the player's real stats. */
+export async function evaluateObjectives(
+  careerId: number,
+  seasonYear?: string,
+  lang = "pt",
+): Promise<PlayerAgentObjective[]> {
+  const { objectives } = await playerApiFetch<{ objectives: PlayerAgentObjective[] }>(
+    `/player/${careerId}/objectives/evaluate`,
+    { method: "POST", body: JSON.stringify({ seasonYear, lang }) },
+  );
+  return objectives;
+}
+
 export async function generateObjectives(
   careerId: number,
   body: GenerateObjectivesBody,

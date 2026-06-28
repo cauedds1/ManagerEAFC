@@ -280,4 +280,146 @@ Responda APENAS com um objeto JSON válido, sem texto extra, no formato:
   }
 });
 
+// ── Auto-evaluation: compute the season's real numbers deterministically, then
+// let the AI map each objective to a verdict (achieved / failed / pending).
+// "failed" is only allowed once the season is finalized. ──
+router.post("/player/:careerId/objectives/evaluate", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    const [career] = await db
+      .select()
+      .from(playerCareersTable)
+      .where(and(eq(playerCareersTable.id, careerId), eq(playerCareersTable.userId, req.user!.id)))
+      .limit(1);
+    if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
+
+    const { seasonYear = career.currentSeason ?? "", lang = "pt" } = req.body as { seasonYear?: string; lang?: string };
+
+    // Objectives in scope: this season's (legacy ones with empty season count as current).
+    const all = await db
+      .select()
+      .from(playerAgentObjectivesTable)
+      .where(eq(playerAgentObjectivesTable.playerCareerId, careerId));
+    const targets = all.filter((o) => (o.seasonYear || seasonYear) === seasonYear);
+    if (targets.length === 0) { res.json({ objectives: all }); return; }
+
+    // Season facts from match data.
+    const matches = await db
+      .select({
+        competition: playerMatchesTable.competition,
+        stage: playerMatchesTable.stage,
+        result: playerMatchesTable.result,
+        myGoals: playerMatchesTable.myGoals,
+        opponentGoals: playerMatchesTable.opponentGoals,
+        goals: playerMatchesTable.goals,
+        assists: playerMatchesTable.assists,
+        rating: playerMatchesTable.rating,
+        minutes: playerMatchesTable.minutesPlayed,
+        motm: playerMatchesTable.motm,
+        seasonYear: playerMatchesTable.seasonYear,
+      })
+      .from(playerMatchesTable)
+      .where(eq(playerMatchesTable.playerCareerId, careerId));
+    const seasonMatches = matches.filter((m) => (m.seasonYear || "") === seasonYear);
+
+    const myName = career.playerName.trim().toLowerCase();
+    const agg = { apps: 0, goals: 0, assists: 0, minutes: 0, starts: 0, motm: 0, cleanSheets: 0, wins: 0, draws: 0, losses: 0, ratingSum: 0, ratingN: 0 };
+    const byComp: Record<string, { apps: number; goals: number; assists: number; minutes: number; starts: number; stages: Set<string> }> = {};
+    for (const m of seasonMatches) {
+      const mins = m.minutes ?? 0;
+      agg.apps++; agg.goals += m.goals ?? 0; agg.assists += m.assists ?? 0; agg.minutes += mins;
+      if (mins >= 60) agg.starts++;
+      if (m.opponentGoals === 0) agg.cleanSheets++;
+      if (m.result === "vitoria") agg.wins++; else if (m.result === "empate") agg.draws++; else if (m.result === "derrota") agg.losses++;
+      const r = parseFloat(m.rating); if (!isNaN(r) && r > 0) { agg.ratingSum += r; agg.ratingN++; }
+      if (myName && (m.motm ?? "").trim().toLowerCase() === myName) agg.motm++;
+      const comp = (m.competition || "—").trim();
+      const c = (byComp[comp] ??= { apps: 0, goals: 0, assists: 0, minutes: 0, starts: 0, stages: new Set() });
+      c.apps++; c.goals += m.goals ?? 0; c.assists += m.assists ?? 0; c.minutes += mins; if (mins >= 60) c.starts++;
+      if (m.stage && m.stage.trim()) c.stages.add(m.stage.trim());
+    }
+    const avgRating = agg.ratingN ? (agg.ratingSum / agg.ratingN).toFixed(2) : "—";
+
+    // League finish + finalized flag from the season row.
+    let leagueLine = "Posição final na liga: não disponível (temporada não finalizada)";
+    let finalized = false;
+    if (seasonYear) {
+      const [row] = await db
+        .select({ summaryJson: playerSeasonsTable.summaryJson, finalized: playerSeasonsTable.finalized })
+        .from(playerSeasonsTable)
+        .where(and(eq(playerSeasonsTable.playerCareerId, careerId), eq(playerSeasonsTable.label, seasonYear)))
+        .limit(1);
+      finalized = !!row?.finalized;
+      if (row?.summaryJson) {
+        try {
+          const lg = (JSON.parse(row.summaryJson) as { league?: { position?: number; totalTeams?: number } }).league;
+          if (lg?.position) leagueLine = `Posição final na liga: ${lg.position}º${lg.totalTeams ? ` de ${lg.totalTeams}` : ""}`;
+        } catch { /* ignore */ }
+      }
+    }
+
+    const compLines = Object.entries(byComp)
+      .map(([comp, c]) => `  • ${comp}: ${c.apps} jogos, ${c.goals} gols, ${c.assists} assist., ${c.minutes} min, ${c.starts} como titular (≥60min)${c.stages.size ? `, fases disputadas: ${Array.from(c.stages).join(", ")}` : ""}`)
+      .join("\n") || "  (sem partidas registradas)";
+
+    const facts = `FATOS DA TEMPORADA ${seasonYear} (números reais, já calculados — use exatamente estes, não recalcule):
+TOTAIS: ${agg.apps} jogos | ${agg.goals} gols | ${agg.assists} assistências | ${agg.minutes} minutos | ${agg.starts} como titular (≥60min) | ${agg.motm}x melhor em campo | ${agg.cleanSheets} jogos sem sofrer gol | nota média ${avgRating} | ${agg.wins}V ${agg.draws}E ${agg.losses}D
+POR COMPETIÇÃO:
+${compLines}
+${leagueLine}
+TEMPORADA FINALIZADA: ${finalized ? "SIM" : "NÃO"}`;
+
+    const objList = targets.map((o) => `{"id":${o.id},"objetivo":${JSON.stringify(o.title)}}`).join(",\n");
+
+    const sys = `Você avalia os OBJETIVOS de um jogador de futebol comparando-os com os FATOS reais da temporada. Para cada objetivo, decida o status:
+- "achieved" (cumprido): os fatos mostram CLARAMENTE que a meta foi atingida (ex.: meta "5 gols na liga" e ele fez 6+ naquela competição; meta "chegar às oitavas da Champions" e há fases de mata-mata disputadas naquela competição).
+- "failed" (falhou): SOMENTE se TEMPORADA FINALIZADA = SIM e a meta NÃO foi atingida.
+- "pending" (pendente): a meta ainda não foi atingida MAS a temporada NÃO está finalizada (ainda dá tempo).
+
+Regras: use SOMENTE os números dos fatos, não invente. Se um objetivo for sobre uma competição específica, use os números daquela competição. Na dúvida entre pendente e falhou, escolha "pending" se a temporada não estiver finalizada.
+
+${facts}
+
+OBJETIVOS:
+[${objList}]
+
+Responda APENAS com JSON válido: {"verdicts":[{"id":<id>,"status":"achieved|failed|pending"}]}`;
+
+    const messages: ChatCompletionMessageParam[] = [
+      { role: "system", content: sys },
+      { role: "user", content: "Avalie agora." },
+    ];
+    void lang;
+
+    const raw = await callDiretoriaChatWithPlan(req.user!.plan ?? "free", messages, 600);
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!match) { res.status(502).json({ error: "Falha ao avaliar", raw }); return; }
+    const parsed = JSON.parse(match[0]) as { verdicts?: Array<{ id?: number; status?: string }> };
+
+    const validStatus = new Set(["achieved", "failed", "pending"]);
+    const byId = new Map(targets.map((o) => [o.id, o]));
+    for (const v of parsed.verdicts ?? []) {
+      if (v.id == null || !validStatus.has(v.status ?? "")) continue;
+      let status = v.status as string;
+      if (status === "failed" && !finalized) status = "pending"; // never fail mid-season
+      const current = byId.get(v.id);
+      if (current && current.status !== status) {
+        await db.update(playerAgentObjectivesTable)
+          .set({ status })
+          .where(and(eq(playerAgentObjectivesTable.id, v.id), eq(playerAgentObjectivesTable.playerCareerId, careerId)));
+      }
+    }
+
+    const objectives = await db
+      .select()
+      .from(playerAgentObjectivesTable)
+      .where(eq(playerAgentObjectivesTable.playerCareerId, careerId))
+      .orderBy(desc(playerAgentObjectivesTable.createdAt));
+    res.json({ objectives });
+  } catch (err) {
+    console.error("[playerObjectives] evaluate:", err);
+    res.status(500).json({ error: "Erro ao avaliar objetivos" });
+  }
+});
+
 export default router;

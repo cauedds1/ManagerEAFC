@@ -3,6 +3,7 @@ import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, Playe
 import { playerApiFetch } from "@/lib/playerApi";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
+import { evaluateObjectives } from "@/lib/playerObjectivesApi";
 import type { Lang } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
 
@@ -234,6 +235,8 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
     try {
       const summary: PlayerSeasonSummary = { league, finalizedAt: Date.now() };
       await finalizeSeason(finalizeTarget.id, summary);
+      // Season is now closed → settle objectives (unmet ones become "failed").
+      await evaluateObjectives(careerId, finalizeTarget.label, lang).catch(() => []);
       await loadSeasonData();
       const done = finalizeTarget;
       setFinalizeTarget(null);
