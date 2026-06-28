@@ -122,6 +122,44 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
     const interests = await db.select({ club: playerTransferInterestsTable.clubName, league: playerTransferInterestsTable.leagueName, status: playerTransferInterestsTable.status }).from(playerTransferInterestsTable).where(eq(playerTransferInterestsTable.playerCareerId, careerId)).limit(5);
     const interestStr = interests.length > 0 ? `Clubes interessados/sondando: ${interests.map((i) => `${i.club}${i.league ? ` (${i.league})` : ""} [${i.status}]`).join(", ")}.` : "";
 
+    // ── Recent form → fan mood (drives the praise/criticism ratio) ──
+    const last5 = matches.slice(0, 5);
+    let fw = 0, fd = 0, fl = 0, fg = 0, fa = 0, frs = 0, frn = 0;
+    for (const m of last5) {
+      if (m.result === "vitoria") fw++; else if (m.result === "empate") fd++; else fl++;
+      fg += m.goals; fa += m.assists; const r = parseFloat(m.rating); if (!isNaN(r) && r > 0) { frs += r; frn++; }
+    }
+    const favg = frn ? frs / frn : 0;
+    const mood = last5.length === 0 ? ""
+      : (favg >= 7.5 && fg >= 3) || (favg >= 7.8) ? "EM ALTA — torcida empolizada: PREDOMINE elogios e hype (60-70%), com 1-2 céticos que ainda duvidam."
+      : (favg > 0 && favg < 6) || (fg === 0 && fl >= 2) ? "EM BAIXA — torcida cobrando: PREDOMINE críticas/cobrança e zoeira (60-70%), com 1-2 que ainda defendem."
+      : "OSCILANDO — torcida dividida: EQUILIBRE elogios, cobranças e debate (gente discordando entre si).";
+    const formStr = last5.length ? `FORMA RECENTE (últimos ${last5.length} jogos): ${fw}V ${fd}E ${fl}D | jogador: ${fg} gols, ${fa} assist., nota média ${favg ? favg.toFixed(2) : "—"}.\nCLIMA DA TORCIDA: ${mood}` : "";
+
+    // ── Recurring personas + continuity from the last posts ──
+    const priorPosts = await db
+      .select({ headline: playerNewsFeedTable.headline, category: playerNewsFeedTable.category, commentsJson: playerNewsFeedTable.commentsJson })
+      .from(playerNewsFeedTable).where(eq(playerNewsFeedTable.playerCareerId, careerId)).orderBy(desc(playerNewsFeedTable.createdAt)).limit(6);
+    const personaMap = new Map<string, { displayName: string; personality: string; last: string; count: number }>();
+    for (const p of priorPosts) {
+      try {
+        const cs = JSON.parse(p.commentsJson || "[]") as Array<{ username?: string; displayName?: string; personality?: string; content?: string; replies?: Array<{ username?: string; displayName?: string; personality?: string; content?: string }> }>;
+        const consume = (u?: string, dn?: string, pers?: string, content?: string) => {
+          if (!u) return; const ex = personaMap.get(u);
+          if (ex) { ex.count++; if (content) ex.last = content; }
+          else personaMap.set(u, { displayName: dn || u, personality: pers || "neutro", last: content || "", count: 1 });
+        };
+        for (const c of cs) { consume(c.username, c.displayName, c.personality, c.content); if (Array.isArray(c.replies)) for (const r of c.replies) consume(r.username, r.displayName, r.personality, r.content); }
+      } catch { /* ignore */ }
+    }
+    const personas = [...personaMap.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8);
+    const personaStr = personas.length
+      ? `SEGUIDORES RECORRENTES (reutilize EXATAMENTE estes @handles e mantenha a VOZ/personalidade de cada um — mas eles PODEM mudar de opinião conforme a forma acima; quem elogiava pode cobrar se o jogador caiu, e vice-versa):\n${personas.map(([u, p]) => `- ${u} (${p.displayName}, ${p.personality}) — última fala: "${p.last}"`).join("\n")}`
+      : "";
+    const recentHeadlinesStr = priorPosts.length
+      ? `ÚLTIMAS MANCHETES (continuidade — um comentário pode referenciar uma delas):\n${priorPosts.slice(0, 3).map((p) => `- [${p.category}] ${p.headline}`).join("\n")}`
+      : "";
+
     // ── Attached match: pull ALL data from that specific match ──
     let attachedMatchStr = "";
     if (matchId && matchId > 0) {
@@ -163,12 +201,18 @@ PERFIL DO JOGADOR:
 ${seasonStr ? "- " + seasonStr + "\n" : ""}${injuryStr ? "- " + injuryStr + "\n" : ""}${interestStr ? "- " + interestStr + "\n" : ""}
 PARTIDAS RECENTES (mais recente primeiro):
 ${recentStr}${attachedMatchStr}
-
+${formStr ? "\n" + formStr + "\n" : ""}${personaStr ? "\n" + personaStr + "\n" : ""}${recentHeadlinesStr ? "\n" + recentHeadlinesStr + "\n" : ""}
 REGRAS:
 - ${sourceRule} Se a fonte for "espn" ou "tnt", use tom JORNALÍSTICO (factual, análise, sem torcer). Se for "fanpage", use tom de TORCEDOR (emocional, gírias, hype ou cobrança).
 - Use os dados reais acima. NÃO invente números absurdos. NUNCA cite "overall"/"OVR"/ratings numéricos do jogo.
-- Os comentários reagem AO JOGADOR: misture torcedores do clube (otimistas, corneteiros, zoeiros, saudosistas), jornalistas neutros e torcedores rivais (provocando ou reconhecendo). Dê personalidades distintas e consistentes.
-- Cada post deve ser único; varie formato, emojis e ângulo.${langInstruction(lang)}`;
+
+REALISMO DOS COMENTÁRIOS (MUITO IMPORTANTE — comentários precisam parecer pessoas REAIS, nunca robóticos):
+- Cada comentário deve ser ESPECÍFICO: cite o número, o adversário, o lance, a situação. PROIBIDO frase genérica vazia tipo "Que jogador incrível!", "Grande atuação!", "Vamos time!". Se não disser algo concreto, não escreva.
+- Varie DE VERDADE: alguns com 2-3 palavras ("vendido kkk", "tá ligado"), outros com 1-2 frases. Use gírias, abreviações (vc, pq, tmj, kkk), emojis na medida certa, às vezes sem maiúscula/pontuação, um ou outro erro leve de digitação. Nada de todos os comentários no mesmo formato.
+- Tons DISTINTOS e CONSISTENTES por usuário (otimista, corneteiro, zoeiro, saudosista, rival, jornalista, neutro). Inclua DISCORDÂNCIA: gente debatendo entre si nas replies, um respondendo o outro, sarcasmo, ironia, provocação de rival.
+- Siga o CLIMA DA TORCIDA (acima), que reflete a forma e as notas recentes: em alta = mais elogio/hype; em baixa = mais cobrança/zoeira; oscilando = debate dividido. A proporção elogio/crítica DEVE refletir isso.
+- SEGUIDORES RECORRENTES: reutilize os mesmos @handles entre posts, mantendo a personalidade — mas eles evoluem e PODEM mudar de ideia conforme o jogador sobe ou cai de rendimento (ex.: quem defendia agora cobra, ou vice-versa). É natural a mesma pessoa aparecer em vários posts.
+- Cada post é único; varie formato, emojis e ângulo.${langInstruction(lang)}`;
 
     const userPrompt = `Crie um post de notícia sobre ${career.playerName}.
 ${description.trim() ? `Contexto/ângulo pedido pelo usuário: "${description.trim()}"` : "Escolha um ângulo interessante com base nos dados recentes do jogador."}
@@ -190,7 +234,7 @@ Responda APENAS com JSON válido (sem markdown):
     { "username": "@handle", "displayName": "Nome Sobrenome", "content": "comentário único com personalidade", "likes": <1-3000>, "personality": "otimista|corneteiro|zoeiro|saudosista|rival|neutro|jornalista", "replies": [ { "username": "@h", "displayName": "Nome", "content": "resposta", "likes": <1-800>, "personality": "..." } ] }
   ]
 }
-Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies.`;
+Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies (com gente respondendo/debatendo). Reaproveite os SEGUIDORES RECORRENTES (mesmos @handles) quando houver, evoluindo a opinião deles conforme a forma atual. Comentários ESPECÍFICOS e variados — nada genérico ou robótico.`;
 
     const raw = await callNewsWithPlan(plan, systemPrompt, userPrompt);
     const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
