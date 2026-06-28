@@ -405,6 +405,21 @@ export default function App() {
   }, []);
 
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
+    // Restore Player Mode across reloads: the /jogador123 gate (or the
+    // "Player Mode" button) sets this flag and the URL is cleaned to "/",
+    // so on refresh we must re-enter Player Mode instead of falling back to
+    // the manager career selection.
+    if (sessionStorage.getItem("fc_player_mode_enabled") === "1") {
+      const storedCareer = sessionStorage.getItem("fc_player_active_career");
+      const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
+      if (!isNaN(careerId)) {
+        setActivePlayerCareerId(careerId);
+        setView("player-dashboard");
+      } else {
+        setView("player-career-selection");
+      }
+      return;
+    }
     setView("career-selection");
   }, []);
 
@@ -1112,8 +1127,8 @@ export default function App() {
     if (view === "player-career-selection") {
       return (
         <PlayerCareerSelection
-          onSelectCareer={(id) => { setActivePlayerCareerId(id); setView("player-dashboard"); }}
-          onBack={() => setView("career-selection")}
+          onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setView("player-dashboard"); }}
+          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); setView("career-selection"); }}
           authUser={authUser}
         />
       );
@@ -1123,7 +1138,7 @@ export default function App() {
       return (
         <PlayerDashboard
           careerId={activePlayerCareerId}
-          onBack={() => setView("player-career-selection")}
+          onBack={() => { sessionStorage.removeItem("fc_player_active_career"); setView("player-career-selection"); }}
           lang={lang}
           setLang={setLang}
         />
