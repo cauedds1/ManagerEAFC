@@ -8,10 +8,10 @@ const G = "#00e676";
 const G_RGB = "0,230,118";
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { agent: "Seu Agente", greet: "Bem-vindo ao clube!", intro: "Vou montar suas metas para a temporada. Antes, confirme seu overall atual:", ovr: "Seu overall", analyzing: "Analisando seu elenco…", squad: "Média do elenco", generate: "Definir meus objetivos", generating: "Pensando nas suas metas…", objectives: "Seus objetivos da temporada", go: "Vamos lá!", season: "Temporada", retry: "Tentar de novo", fail: "Não consegui gerar agora. Tente de novo." },
-  en: { agent: "Your Agent", greet: "Welcome to the club!", intro: "I'll set your goals for the season. First, confirm your current overall:", ovr: "Your overall", analyzing: "Analyzing your squad…", squad: "Squad average", generate: "Set my objectives", generating: "Thinking about your goals…", objectives: "Your season objectives", go: "Let's go!", season: "Season", retry: "Try again", fail: "Couldn't generate right now. Try again." },
-  de: { agent: "Dein Berater", greet: "Willkommen im Verein!", intro: "Ich lege deine Saisonziele fest. Bestätige zuerst dein aktuelles Overall:", ovr: "Dein Overall", analyzing: "Analysiere deinen Kader…", squad: "Kaderschnitt", generate: "Ziele festlegen", generating: "Denke über deine Ziele nach…", objectives: "Deine Saisonziele", go: "Los geht's!", season: "Saison", retry: "Erneut versuchen", fail: "Konnte gerade nicht generieren. Versuch es erneut." },
-  es: { agent: "Tu Agente", greet: "¡Bienvenido al club!", intro: "Voy a fijar tus metas para la temporada. Antes, confirma tu media actual:", ovr: "Tu media", analyzing: "Analizando tu plantilla…", squad: "Media de la plantilla", generate: "Definir mis objetivos", generating: "Pensando en tus metas…", objectives: "Tus objetivos de la temporada", go: "¡Vamos!", season: "Temporada", retry: "Reintentar", fail: "No pude generar ahora. Inténtalo de nuevo." },
+  pt: { agent: "Seu Agente", welcome: "Bem-vindo ao {club}!", seasonGreet: "Nova temporada no {club}!", club: "clube", intro: "Vou montar suas metas para a temporada. Antes, confirme seu overall atual:", ovr: "Seu overall", analyzing: "Analisando seu elenco…", squad: "Média do elenco", generate: "Definir meus objetivos", generating: "Pensando nas suas metas…", objectives: "Seus objetivos da temporada", go: "Vamos lá!", season: "Temporada", retry: "Tentar de novo", fail: "Não consegui gerar agora. Tente de novo." },
+  en: { agent: "Your Agent", welcome: "Welcome to {club}!", seasonGreet: "New season at {club}!", club: "the club", intro: "I'll set your goals for the season. First, confirm your current overall:", ovr: "Your overall", analyzing: "Analyzing your squad…", squad: "Squad average", generate: "Set my objectives", generating: "Thinking about your goals…", objectives: "Your season objectives", go: "Let's go!", season: "Season", retry: "Try again", fail: "Couldn't generate right now. Try again." },
+  de: { agent: "Dein Berater", welcome: "Willkommen bei {club}!", seasonGreet: "Neue Saison bei {club}!", club: "dem Verein", intro: "Ich lege deine Saisonziele fest. Bestätige zuerst dein aktuelles Overall:", ovr: "Dein Overall", analyzing: "Analysiere deinen Kader…", squad: "Kaderschnitt", generate: "Ziele festlegen", generating: "Denke über deine Ziele nach…", objectives: "Deine Saisonziele", go: "Los geht's!", season: "Saison", retry: "Erneut versuchen", fail: "Konnte gerade nicht generieren. Versuch es erneut." },
+  es: { agent: "Tu Agente", welcome: "¡Bienvenido al {club}!", seasonGreet: "¡Nueva temporada en el {club}!", club: "club", intro: "Voy a fijar tus metas para la temporada. Antes, confirma tu media actual:", ovr: "Tu media", analyzing: "Analizando tu plantilla…", squad: "Media de la plantilla", generate: "Definir mis objetivos", generating: "Pensando en tus metas…", objectives: "Tus objetivos de la temporada", go: "¡Vamos!", season: "Temporada", retry: "Reintentar", fail: "No pude generar ahora. Inténtalo de nuevo." },
 };
 
 const CAT_STYLE: Record<string, { color: string; emoji: string }> = {
@@ -25,12 +25,14 @@ const CAT_STYLE: Record<string, { color: string; emoji: string }> = {
 interface Props {
   career: PlayerCareer;
   lang: Lang;
+  mode?: "welcome" | "season";
   onClose: () => void;
   onGenerated: (objectives: PlayerAgentObjective[]) => void;
 }
 
-export function PlayerAgentIntroModal({ career, lang, onClose, onGenerated }: Props) {
+export function PlayerAgentIntroModal({ career, lang, mode = "welcome", onClose, onGenerated }: Props) {
   const t = T[lang] ?? T.pt;
+  const greeting = (mode === "season" ? t.seasonGreet : t.welcome).replace("{club}", career.clubName || t.club);
   const knownOvr = hasAttributes(career.attributesDetail);
   // Free-typed string so the user can clear/edit; clamped to 40–99 on blur/use.
   const [ovr, setOvr] = useState<string>(String(knownOvr ? computeOverall(career.attributesDetail) : 70));
@@ -83,7 +85,7 @@ export function PlayerAgentIntroModal({ career, lang, onClose, onGenerated }: Pr
           <div style={{ width: 46, height: 46, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.25)` }}>🧑‍💼</div>
           <div style={{ minWidth: 0 }}>
             <p style={{ color: G, fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t.agent}</p>
-            <h2 style={{ color: "white", fontWeight: 900, fontSize: 17 }}>{t.greet}</h2>
+            <h2 style={{ color: "white", fontWeight: 900, fontSize: 17 }}>{greeting}</h2>
           </div>
         </div>
 

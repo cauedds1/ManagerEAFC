@@ -175,6 +175,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
   // Agent intro: on a brand-new career (no objectives yet, not shown before),
   // the agent comes in to propose the season's objectives.
   const [showAgentIntro, setShowAgentIntro] = useState(false);
+  const [agentIntroMode, setAgentIntroMode] = useState<"welcome" | "season">("welcome");
   const introCheckedRef = useRef(false);
   useEffect(() => {
     if (!career || introCheckedRef.current) return;
@@ -211,6 +212,10 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
       await createSeason(careerId, label);
       await Promise.all([fetchCareer(), loadSeasonData()]);
       setShowNewSeason(false);
+      setShowSeasons(false);
+      // New season started → the agent returns with goals based on last season.
+      setAgentIntroMode("season");
+      setShowAgentIntro(true);
     } catch { /* ignore */ }
     finally { setSeasonBusy(false); }
   };
@@ -458,6 +463,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
           <PlayerAgentIntroModal
             career={career}
             lang={lang}
+            mode={agentIntroMode}
             onClose={() => setShowAgentIntro(false)}
             onGenerated={() => setActiveTab("craque")}
           />

@@ -217,6 +217,7 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
           <PlayerAgentIntroModal
             career={career}
             lang={lang}
+            mode="season"
             onClose={() => setShowAgent(false)}
             onGenerated={() => void fetchObjectives()}
           />
