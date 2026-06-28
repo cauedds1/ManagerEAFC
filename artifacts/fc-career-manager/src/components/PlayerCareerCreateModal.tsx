@@ -30,7 +30,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Posição", birth: "Nascimento", birthPh: "2000",
     nationality: "Nacionalidade", club: "Primeiro clube",
     pickCountry: "Selecionar país", pickClub: "Selecionar clube",
-    searchCountry: "Buscar país…", searchLeague: "Buscar liga…", searchClub: "Buscar time…", teams: "times",
+    searchCountry: "Buscar país…", searchLeague: "Buscar liga ou time…", searchClub: "Buscar time…", teams: "times", leaguesHdr: "Ligas", teamsHdr: "Times",
     noClub: "Agente livre", freeAgent: "Sem clube",
     cancel: "Cancelar", create: "Criar carreira", creating: "Criando…",
     err: "Erro ao criar carreira", noResults: "Nenhum resultado",
@@ -45,7 +45,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Position", birth: "Birth year", birthPh: "2000",
     nationality: "Nationality", club: "First club",
     pickCountry: "Select country", pickClub: "Select club",
-    searchCountry: "Search country…", searchLeague: "Search league…", searchClub: "Search team…", teams: "teams",
+    searchCountry: "Search country…", searchLeague: "Search league or team…", searchClub: "Search team…", teams: "teams", leaguesHdr: "Leagues", teamsHdr: "Teams",
     noClub: "Free agent", freeAgent: "No club",
     cancel: "Cancel", create: "Create career", creating: "Creating…",
     err: "Failed to create career", noResults: "No results",
@@ -60,7 +60,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Position", birth: "Geburtsjahr", birthPh: "2000",
     nationality: "Nationalität", club: "Erster Verein",
     pickCountry: "Land wählen", pickClub: "Verein wählen",
-    searchCountry: "Land suchen…", searchLeague: "Liga suchen…", searchClub: "Team suchen…", teams: "Teams",
+    searchCountry: "Land suchen…", searchLeague: "Liga oder Team suchen…", searchClub: "Team suchen…", teams: "Teams", leaguesHdr: "Ligen", teamsHdr: "Teams",
     noClub: "Vereinslos", freeAgent: "Kein Verein",
     cancel: "Abbrechen", create: "Karriere erstellen", creating: "Erstelle…",
     err: "Fehler beim Erstellen", noResults: "Keine Ergebnisse",
@@ -75,7 +75,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Posición", birth: "Año de nacimiento", birthPh: "2000",
     nationality: "Nacionalidad", club: "Primer club",
     pickCountry: "Seleccionar país", pickClub: "Seleccionar club",
-    searchCountry: "Buscar país…", searchLeague: "Buscar liga…", searchClub: "Buscar equipo…", teams: "equipos",
+    searchCountry: "Buscar país…", searchLeague: "Buscar liga o equipo…", searchClub: "Buscar equipo…", teams: "equipos", leaguesHdr: "Ligas", teamsHdr: "Equipos",
     noClub: "Agente libre", freeAgent: "Sin club",
     cancel: "Cancelar", create: "Crear carrera", creating: "Creando…",
     err: "Error al crear la carrera", noResults: "Sin resultados",
@@ -465,7 +465,34 @@ function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, 
     return (s ? base.filter((c) => c.name.toLowerCase().includes(s)) : base).sort((a, b) => a.name.localeCompare(b.name));
   }, [league, q, clubs]);
 
+  // On the league step, a search also surfaces teams across every league,
+  // so typing "manchester united" finds the club without picking a league first.
+  const matchedClubs = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return [];
+    return clubs.filter((c) => c.name.toLowerCase().includes(s)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 60);
+  }, [q, clubs]);
+
+  const searching = q.trim().length > 0;
   const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 11, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "white", cursor: "pointer", textAlign: "left", width: "100%" };
+
+  const sectionLabel = (txt: string) => (
+    <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "rgba(255,255,255,0.28)", margin: "8px 2px 2px" }}>{txt}</p>
+  );
+
+  const renderClub = (c: ClubEntry, withLeague: boolean) => (
+    <button key={`${c.id}-${c.name}`} onClick={() => onPick(c)} style={rowStyle}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
+      <div style={{ width: 30, height: 30, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <img src={proxyImageUrl(c.logo)} alt="" style={{ maxWidth: 28, maxHeight: 28, objectFit: "contain" }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</p>
+        {withLeague && <p style={{ fontSize: 10, color: "rgba(255,255,255,0.32)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.league}</p>}
+      </div>
+    </button>
+  );
 
   return (
     <PickerShell
@@ -484,7 +511,7 @@ function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, 
       <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, scrollbarWidth: "none" as const, paddingBottom: 4 }}>
         {!league ? (
           <>
-            {filteredLeagues.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
+            {searching && filteredLeagues.length > 0 && matchedClubs.length > 0 && sectionLabel(t.leaguesHdr)}
             {filteredLeagues.map((l) => (
               <button key={l.name} onClick={() => { setLeague(l.name); setQ(""); }} style={rowStyle}
                 onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
@@ -497,20 +524,18 @@ function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, 
                 <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(255,255,255,0.25)" strokeWidth={2} style={{ flexShrink: 0 }}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
               </button>
             ))}
+            {searching && matchedClubs.length > 0 && (
+              <>
+                {filteredLeagues.length > 0 && sectionLabel(t.teamsHdr)}
+                {matchedClubs.map((c) => renderClub(c, true))}
+              </>
+            )}
+            {filteredLeagues.length === 0 && matchedClubs.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
           </>
         ) : (
           <>
             {leagueClubs.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
-            {leagueClubs.map((c) => (
-              <button key={`${c.id}-${c.name}`} onClick={() => onPick(c)} style={rowStyle}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
-                onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
-                <div style={{ width: 30, height: 30, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <img src={proxyImageUrl(c.logo)} alt="" style={{ maxWidth: 28, maxHeight: 28, objectFit: "contain" }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
-                </div>
-                <span style={{ flex: 1, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-              </button>
-            ))}
+            {leagueClubs.map((c) => renderClub(c, false))}
           </>
         )}
       </div>
