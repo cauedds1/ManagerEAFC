@@ -696,14 +696,27 @@ export default function App() {
   useEffect(() => {
     migrateFromLegacy();
 
-    // Player mode URL gate — enables player mode for logged-in users, or auto-auths via demo
+    // Player mode URL gate — enables player mode for logged-in users, or auto-auths via demo.
+    // We intentionally KEEP /jogador123 in the URL (no replaceState) so a refresh
+    // re-enters Player Mode — for demo sessions the token is wiped on reload, so the
+    // URL is the only durable signal. The "Careers" back button restores the URL to "/".
     if (window.location.pathname === "/jogador123") {
       sessionStorage.setItem("fc_player_mode_enabled", "1");
-      window.history.replaceState({}, "", "/");
+      // Restore the exact player career if one was open, otherwise land on the list.
+      const goToPlayer = () => {
+        const storedCareer = sessionStorage.getItem("fc_player_active_career");
+        const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
+        if (!isNaN(careerId)) {
+          setActivePlayerCareerId(careerId);
+          setView("player-dashboard");
+        } else {
+          setView("player-career-selection");
+        }
+      };
       // If user is already authenticated, just enter player mode with their token
       const existingToken = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY);
       if (existingToken && authUser) {
-        setView("player-career-selection");
+        goToPlayer();
         return;
       }
       // Otherwise fall back to demo auth
@@ -714,7 +727,7 @@ export default function App() {
           setAuthUser(user);
         })
         .catch(() => {})
-        .finally(() => { setView("player-career-selection"); });
+        .finally(() => { goToPlayer(); });
       return;
     }
 
@@ -1128,7 +1141,7 @@ export default function App() {
       return (
         <PlayerCareerSelection
           onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setView("player-dashboard"); }}
-          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); setView("career-selection"); }}
+          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); if (window.location.pathname === "/jogador123") window.history.replaceState({}, "", "/"); setView("career-selection"); }}
           authUser={authUser}
         />
       );
