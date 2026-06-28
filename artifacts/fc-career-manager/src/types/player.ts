@@ -33,6 +33,19 @@ export interface PlayerClubEntry {
   squadPreset: "base" | "empty";
 }
 
+export interface PlayerInjury {
+  id: number;
+  playerCareerId: number;
+  matchId: number;
+  seasonYear: string;
+  date: string;
+  opponent: string;
+  minute: number;
+  status: "active" | "recovered";
+  createdAt: number;
+  recoveredAt: number;
+}
+
 export interface PlayerSeason {
   id: number;
   playerCareerId: number;

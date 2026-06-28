@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerMatchesTable } from "@workspace/db";
+import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 
 const router = Router();
@@ -12,6 +12,45 @@ async function ownedCareer(careerId: number, userId: number): Promise<boolean> {
     .where(and(eq(playerCareersTable.id, careerId), eq(playerCareersTable.userId, userId)))
     .limit(1);
   return !!c;
+}
+
+// Keep the injuries list in sync with a match's "Lesionado" event: create an
+// injury when the match flags one (preserving an existing recovered status),
+// or remove the auto-injury when the flag is cleared.
+async function syncInjuryFromMatch(match: typeof playerMatchesTable.$inferSelect): Promise<void> {
+  let injured = false; let minute = 0;
+  try {
+    if (match.eventsJson) {
+      const e = JSON.parse(match.eventsJson) as { injured?: boolean; injuryMinute?: string | number };
+      injured = !!e.injured;
+      minute = Math.max(0, Math.min(120, parseInt(String(e.injuryMinute ?? ""), 10) || 0));
+    }
+  } catch { /* ignore */ }
+
+  const [existing] = await db
+    .select({ id: playerInjuriesTable.id })
+    .from(playerInjuriesTable)
+    .where(and(eq(playerInjuriesTable.playerCareerId, match.playerCareerId), eq(playerInjuriesTable.matchId, match.id)))
+    .limit(1);
+
+  if (injured && !existing) {
+    await db.insert(playerInjuriesTable).values({
+      playerCareerId: match.playerCareerId,
+      matchId: match.id,
+      seasonYear: match.seasonYear,
+      date: match.date,
+      opponent: match.opponentName,
+      minute,
+      status: "active",
+      createdAt: Date.now(),
+    });
+  } else if (injured && existing) {
+    await db.update(playerInjuriesTable)
+      .set({ seasonYear: match.seasonYear, date: match.date, opponent: match.opponentName, minute })
+      .where(eq(playerInjuriesTable.id, existing.id));
+  } else if (!injured && existing) {
+    await db.delete(playerInjuriesTable).where(eq(playerInjuriesTable.id, existing.id));
+  }
 }
 
 router.get("/player/:careerId/matches", requireAuth, async (req: AuthRequest, res) => {
@@ -47,6 +86,7 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
       .insert(playerMatchesTable)
       .values({ ...body, playerCareerId: careerId })
       .returning();
+    await syncInjuryFromMatch(match).catch(() => {});
     res.json({ match });
   } catch (err) {
     console.error("[playerMatches] POST:", err);
@@ -70,6 +110,7 @@ router.patch("/player/:careerId/matches/:id", requireAuth, async (req: AuthReque
       .where(and(eq(playerMatchesTable.id, id), eq(playerMatchesTable.playerCareerId, careerId)))
       .returning();
     if (!updated) { res.status(404).json({ error: "Partida não encontrada" }); return; }
+    await syncInjuryFromMatch(updated).catch(() => {});
     res.json({ match: updated });
   } catch (err) {
     console.error("[playerMatches] PATCH:", err);
@@ -87,6 +128,7 @@ router.delete("/player/:careerId/matches/:id", requireAuth, async (req: AuthRequ
     await db
       .delete(playerMatchesTable)
       .where(and(eq(playerMatchesTable.id, id), eq(playerMatchesTable.playerCareerId, careerId)));
+    await db.delete(playerInjuriesTable).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.matchId, id))).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     console.error("[playerMatches] DELETE:", err);

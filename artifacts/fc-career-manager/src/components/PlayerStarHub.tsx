@@ -2,6 +2,7 @@ import React, { useState, lazy, Suspense } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 
+const PlayerSeasonTab = lazy(() => import("./PlayerSeasonTab").then(m => ({ default: m.PlayerSeasonTab })));
 const PlayerAttributeChart = lazy(() => import("./PlayerAttributeChart").then(m => ({ default: m.PlayerAttributeChart })));
 const PlayerContractCard = lazy(() => import("./PlayerContractCard").then(m => ({ default: m.PlayerContractCard })));
 const PlayerStatLeaders = lazy(() => import("./PlayerStatLeaders").then(m => ({ default: m.PlayerStatLeaders })));
@@ -11,9 +12,14 @@ const PlayerAgentObjectives = lazy(() => import("./PlayerAgentObjectives").then(
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type SubTab = "attributes" | "contract" | "stats" | "awards" | "agent";
+type SubTab = "season" | "attributes" | "contract" | "stats" | "awards" | "agent";
 
 const SUBTABS: Array<{ id: SubTab; icon: React.ReactNode; label: Record<Lang, string> }> = [
+  {
+    id: "season",
+    icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
+    label: { pt: "Temporada", en: "Season", de: "Saison", es: "Temporada" },
+  },
   {
     id: "attributes",
     icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>,
@@ -52,7 +58,7 @@ function Loader() {
 }
 
 export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props) {
-  const [sub, setSub] = useState<SubTab>("attributes");
+  const [sub, setSub] = useState<SubTab>("season");
   const common = { careerId, lang };
 
   return (
@@ -89,6 +95,7 @@ export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props
 
       {/* Sub-tab content */}
       <Suspense fallback={<Loader />}>
+        {sub === "season" && <PlayerSeasonTab careerId={careerId} career={career} lang={lang} />}
         {sub === "attributes" && <PlayerAttributeChart careerId={careerId} career={career} lang={lang} onCareerUpdated={onCareerUpdated} />}
         {sub === "contract" && <PlayerContractCard {...common} />}
         {sub === "stats" && <PlayerStatLeaders {...common} currentSeason={career?.currentSeason} />}
