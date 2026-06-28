@@ -3,6 +3,7 @@ import type { PlayerMatch } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { RegistrarPartidaJogadorModal } from "./RegistrarPartidaJogadorModal";
+import { playerAggregateInfo } from "@/lib/playerMatchAutoFill";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -118,10 +119,17 @@ export function PlayerMatchLog({ careerId, lang }: Props) {
                   </span>
                   <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>{m.myGoals}–{m.opponentGoals}</span>
                 </div>
-                <div style={{ display: "flex", gap: 8, marginTop: 3 }}>
+                <div style={{ display: "flex", gap: 8, marginTop: 3, alignItems: "center", flexWrap: "wrap" }}>
                   <span style={{ color: "rgba(255,255,255,0.25)", fontSize: 10 }}>{m.date}</span>
                   {m.competition && <span style={{ color: "rgba(255,255,255,0.25)", fontSize: 10 }}>· {m.competition}</span>}
+                  {m.stage && <span style={{ color: "rgba(255,255,255,0.2)", fontSize: 10 }}>· {m.stage}</span>}
                   {m.seasonYear && <span style={{ color: "rgba(255,255,255,0.2)", fontSize: 10 }}>· {m.seasonYear}</span>}
+                  {m.legType === "second_leg" && (() => {
+                    const agg = playerAggregateInfo(m, matches);
+                    if (!agg) return null;
+                    const c = agg.myTotal > agg.opponentTotal ? "#00e676" : agg.myTotal < agg.opponentTotal ? "#f87171" : "#fbbf24";
+                    return <span style={{ color: c, fontSize: 10, fontWeight: 800, background: c + "14", border: `1px solid ${c}30`, borderRadius: 5, padding: "1px 5px" }}>🔗 {agg.myTotal}–{agg.opponentTotal}</span>;
+                  })()}
                 </div>
               </div>
 
@@ -155,6 +163,7 @@ export function PlayerMatchLog({ careerId, lang }: Props) {
         <RegistrarPartidaJogadorModal
           careerId={careerId}
           editMatch={editing}
+          allMatches={matches}
           lang={lang}
           onClose={() => { setShowModal(false); setEditing(null); }}
           onSaved={(match) => {

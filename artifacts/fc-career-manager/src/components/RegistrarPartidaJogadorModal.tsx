@@ -4,10 +4,12 @@ import { playerApiFetch } from "@/lib/playerApi";
 import type { Lang } from "@/lib/i18n";
 import { ClubBadge, ScoreInput, OpponentAutocomplete } from "@/components/PlayerMatchPickers";
 import { MatchLineupEditor } from "@/components/MatchLineupEditor";
+import { playerAutoFillForCompetition, findFirstLegInfo, recentCompetitions, type FirstLegInfo } from "@/lib/playerMatchAutoFill";
 
 interface Props {
   careerId: number;
   editMatch: PlayerMatch | null;
+  allMatches?: PlayerMatch[];
   lang: Lang;
   onClose: () => void;
   onSaved: (match: PlayerMatch) => void;
@@ -19,7 +21,7 @@ interface OppGoal { minute: string; name: string }
 
 type MatchForm = {
   date: string; clubName: string; clubLogo: string; opponentName: string; opponentLogo: string;
-  competition: string; stage: string; location: Loc; legType: Leg; tablePosition: string; motm: string;
+  competition: string; stage: string; location: Loc; legType: Leg; tieId: string; tablePosition: string; motm: string;
   myGoals: string; opponentGoals: string; minutesPlayed: string; rating: string;
   goals: string; assists: string; yellowCards: string; redCards: string; seasonYear: string; notes: string;
   shots: string; shotsOnTarget: string; keyPasses: string; dribblesAttempted: string; dribblesCompleted: string;
@@ -29,7 +31,7 @@ type MatchForm = {
 
 const defaultForm: MatchForm = {
   date: new Date().toISOString().slice(0, 10),
-  clubName: "", clubLogo: "", opponentName: "", opponentLogo: "", competition: "", stage: "", location: "casa", legType: "single", tablePosition: "", motm: "",
+  clubName: "", clubLogo: "", opponentName: "", opponentLogo: "", competition: "", stage: "", location: "casa", legType: "single", tieId: "", tablePosition: "", motm: "",
   myGoals: "0", opponentGoals: "0", minutesPlayed: "90", rating: "7", goals: "0", assists: "0",
   yellowCards: "0", redCards: "0", seasonYear: "", notes: "", shots: "0", shotsOnTarget: "0", keyPasses: "0",
   dribblesAttempted: "0", dribblesCompleted: "0", passesAccuracy: "0", tackles: "0", interceptions: "0",
@@ -39,7 +41,7 @@ const defaultForm: MatchForm = {
 function toForm(m: PlayerMatch): MatchForm {
   return {
     date: m.date, clubName: m.clubName, clubLogo: m.clubLogo ?? "", opponentName: m.opponentName, opponentLogo: m.opponentLogo ?? "",
-    competition: m.competition, stage: m.stage ?? "", location: (m.location as Loc) ?? "casa", legType: (m.legType as Leg) ?? "single", tablePosition: m.tablePosition ?? "", motm: m.motm ?? "",
+    competition: m.competition, stage: m.stage ?? "", location: (m.location as Loc) ?? "casa", legType: (m.legType as Leg) ?? "single", tieId: m.tieId ?? "", tablePosition: m.tablePosition ?? "", motm: m.motm ?? "",
     myGoals: String(m.myGoals), opponentGoals: String(m.opponentGoals), minutesPlayed: String(m.minutesPlayed), rating: m.rating,
     goals: String(m.goals), assists: String(m.assists), yellowCards: String(m.yellowCards), redCards: String(m.redCards),
     seasonYear: m.seasonYear, notes: m.notes, shots: String(m.shots), shotsOnTarget: String(m.shotsOnTarget),
@@ -54,15 +56,15 @@ function N(v: string): number { return parseInt(v, 10) || 0; }
 const LOC_ICON: Record<Loc, string> = { casa: "🏟️", fora: "✈️", neutro: "🏳️" };
 
 const T = {
-  pt: { title: "Registrar Partida", edit: "Editar Partida", save: "Salvar Partida", saving: "Salvando…", missing: "Preencha o nome do adversário para salvar", opponent: "Adversário", opponentPH: "Ex: Real Madrid", extra: "Prorrogação", pens: "Pênaltis", date: "Data", local: "Local", casa: "Casa", fora: "Fora", neutro: "Neutro", tournament: "Torneio", tournamentPH: "Ex: Premier League", stage: "Estágio / Rodada", stagePH: "Rodada 8", legLabel: "Tipo de jogo", single: "Jogo único", first: "Jogo de ida", second: "Jogo de volta", tablePos: "Posição na tabela", tablePH: "Ex: 3", perf: "Seu desempenho", minutes: "Minutos", rating: "Nota", goals: "Gols", assists: "Assist.", yellow: "Amarelos", red: "Vermelho", showStats: "Mostrar stats detalhados", hideStats: "Ocultar stats detalhados", starters: "Titulares", formation: "Formação", bench: "Banco", subs: "Substitutos", oppGoals: "Gols do adversário", addGoal: "Adicionar gol", motm: "Melhor em campo (MOTM)", motmPH: "Buscar ou digitar nome do jogador…", notes: "Observações", min: "min", shots: "Chutes", shotsOT: "No alvo", keyPass: "Passes-chave", dribAtt: "Dribles tent.", dribComp: "Dribles comp.", passAcc: "Precisão (%)", tackles: "Desarmes", intercep: "Intercep.", duelsW: "Duelos venc.", duelsT: "Duelos tot.", foulsC: "Faltas com.", foulsS: "Faltas sof.", win: "Vitória", draw: "Empate", loss: "Derrota" },
-  en: { title: "Register Match", edit: "Edit Match", save: "Save Match", saving: "Saving…", missing: "Fill in the opponent name to save", opponent: "Opponent", opponentPH: "e.g. Real Madrid", extra: "Extra time", pens: "Penalties", date: "Date", local: "Venue", casa: "Home", fora: "Away", neutro: "Neutral", tournament: "Tournament", tournamentPH: "e.g. Premier League", stage: "Stage / Round", stagePH: "Round 8", legLabel: "Match type", single: "Single", first: "First leg", second: "Second leg", tablePos: "Table position", tablePH: "e.g. 3", perf: "Your performance", minutes: "Minutes", rating: "Rating", goals: "Goals", assists: "Assists", yellow: "Yellow", red: "Red", showStats: "Show detailed stats", hideStats: "Hide detailed stats", starters: "Starters", formation: "Formation", bench: "Bench", subs: "Substitutes", oppGoals: "Opponent goals", addGoal: "Add goal", motm: "Man of the match (MOTM)", motmPH: "Search or type player name…", notes: "Notes", min: "min", shots: "Shots", shotsOT: "On target", keyPass: "Key passes", dribAtt: "Drib. att.", dribComp: "Drib. comp.", passAcc: "Accuracy (%)", tackles: "Tackles", intercep: "Intercep.", duelsW: "Duels won", duelsT: "Duels tot.", foulsC: "Fouls com.", foulsS: "Fouls suf.", win: "Win", draw: "Draw", loss: "Loss" },
-  de: { title: "Spiel erfassen", edit: "Spiel bearbeiten", save: "Spiel speichern", saving: "Speichern…", missing: "Gib den Gegner ein, um zu speichern", opponent: "Gegner", opponentPH: "z.B. Real Madrid", extra: "Verlängerung", pens: "Elfmeter", date: "Datum", local: "Ort", casa: "Heim", fora: "Auswärts", neutro: "Neutral", tournament: "Wettbewerb", tournamentPH: "z.B. Premier League", stage: "Phase / Runde", stagePH: "Runde 8", legLabel: "Spieltyp", single: "Einzelspiel", first: "Hinspiel", second: "Rückspiel", tablePos: "Tabellenplatz", tablePH: "z.B. 3", perf: "Deine Leistung", minutes: "Minuten", rating: "Note", goals: "Tore", assists: "Vorlagen", yellow: "Gelb", red: "Rot", showStats: "Detailstats anzeigen", hideStats: "Detailstats ausblenden", starters: "Startelf", formation: "Formation", bench: "Bank", subs: "Auswechsl.", oppGoals: "Gegentore", addGoal: "Tor hinzufügen", motm: "Spieler des Spiels", motmPH: "Spieler suchen oder eingeben…", notes: "Notizen", min: "Min", shots: "Schüsse", shotsOT: "Aufs Tor", keyPass: "Schlüsselp.", dribAtt: "Dribbl. vers.", dribComp: "Dribbl. erf.", passAcc: "Quote (%)", tackles: "Zweik.", intercep: "Abfang.", duelsW: "Duelle gew.", duelsT: "Duelle ges.", foulsC: "Fouls", foulsS: "Gefoult", win: "Sieg", draw: "Unent.", loss: "Niederl." },
-  es: { title: "Registrar Partido", edit: "Editar Partido", save: "Guardar Partido", saving: "Guardando…", missing: "Completa el nombre del rival para guardar", opponent: "Rival", opponentPH: "Ej: Real Madrid", extra: "Prórroga", pens: "Penaltis", date: "Fecha", local: "Sede", casa: "Local", fora: "Visitante", neutro: "Neutral", tournament: "Torneo", tournamentPH: "Ej: Premier League", stage: "Fase / Jornada", stagePH: "Jornada 8", legLabel: "Tipo de partido", single: "Único", first: "Ida", second: "Vuelta", tablePos: "Posición en tabla", tablePH: "Ej: 3", perf: "Tu desempeño", minutes: "Minutos", rating: "Nota", goals: "Goles", assists: "Asist.", yellow: "Amarillas", red: "Roja", showStats: "Mostrar stats detalladas", hideStats: "Ocultar stats detalladas", starters: "Titulares", formation: "Formación", bench: "Banca", subs: "Suplentes", oppGoals: "Goles del rival", addGoal: "Agregar gol", motm: "Mejor del partido", motmPH: "Buscar o escribir nombre…", notes: "Notas", min: "min", shots: "Disparos", shotsOT: "A puerta", keyPass: "Pases clave", dribAtt: "Regates int.", dribComp: "Regates comp.", passAcc: "Precisión (%)", tackles: "Entradas", intercep: "Intercep.", duelsW: "Duelos gan.", duelsT: "Duelos tot.", foulsC: "Faltas com.", foulsS: "Faltas rec.", win: "Victoria", draw: "Empate", loss: "Derrota" },
+  pt: { title: "Registrar Partida", edit: "Editar Partida", save: "Salvar Partida", saving: "Salvando…", missing: "Preencha o nome do adversário para salvar", opponent: "Adversário", opponentPH: "Ex: Real Madrid", extra: "Prorrogação", pens: "Pênaltis", date: "Data", local: "Local", casa: "Casa", fora: "Fora", neutro: "Neutro", tournament: "Torneio", tournamentPH: "Ex: Premier League", stage: "Estágio / Rodada", stagePH: "Rodada 8", legLabel: "Tipo de jogo", single: "Jogo único", first: "Jogo de ida", second: "Jogo de volta", tablePos: "Posição na tabela", tablePH: "Ex: 3", perf: "Seu desempenho", minutes: "Minutos", rating: "Nota", goals: "Gols", assists: "Assist.", yellow: "Amarelos", red: "Vermelho", showStats: "Mostrar stats detalhados", hideStats: "Ocultar stats detalhados", starters: "Titulares", formation: "Formação", bench: "Banco", subs: "Substitutos", oppGoals: "Gols do adversário", addGoal: "Adicionar gol", motm: "Melhor em campo (MOTM)", motmPH: "Buscar ou digitar nome do jogador…", notes: "Observações", min: "min", shots: "Chutes", shotsOT: "No alvo", keyPass: "Passes-chave", dribAtt: "Dribles tent.", dribComp: "Dribles comp.", passAcc: "Precisão (%)", tackles: "Desarmes", intercep: "Intercep.", duelsW: "Duelos venc.", duelsT: "Duelos tot.", foulsC: "Faltas com.", foulsS: "Faltas sof.", win: "Vitória", draw: "Empate", loss: "Derrota", aggFirstLeg: "Placar da ida", aggTotal: "Agregado" },
+  en: { title: "Register Match", edit: "Edit Match", save: "Save Match", saving: "Saving…", missing: "Fill in the opponent name to save", opponent: "Opponent", opponentPH: "e.g. Real Madrid", extra: "Extra time", pens: "Penalties", date: "Date", local: "Venue", casa: "Home", fora: "Away", neutro: "Neutral", tournament: "Tournament", tournamentPH: "e.g. Premier League", stage: "Stage / Round", stagePH: "Round 8", legLabel: "Match type", single: "Single", first: "First leg", second: "Second leg", tablePos: "Table position", tablePH: "e.g. 3", perf: "Your performance", minutes: "Minutes", rating: "Rating", goals: "Goals", assists: "Assists", yellow: "Yellow", red: "Red", showStats: "Show detailed stats", hideStats: "Hide detailed stats", starters: "Starters", formation: "Formation", bench: "Bench", subs: "Substitutes", oppGoals: "Opponent goals", addGoal: "Add goal", motm: "Man of the match (MOTM)", motmPH: "Search or type player name…", notes: "Notes", min: "min", shots: "Shots", shotsOT: "On target", keyPass: "Key passes", dribAtt: "Drib. att.", dribComp: "Drib. comp.", passAcc: "Accuracy (%)", tackles: "Tackles", intercep: "Intercep.", duelsW: "Duels won", duelsT: "Duels tot.", foulsC: "Fouls com.", foulsS: "Fouls suf.", win: "Win", draw: "Draw", loss: "Loss", aggFirstLeg: "First leg", aggTotal: "Agg." },
+  de: { title: "Spiel erfassen", edit: "Spiel bearbeiten", save: "Spiel speichern", saving: "Speichern…", missing: "Gib den Gegner ein, um zu speichern", opponent: "Gegner", opponentPH: "z.B. Real Madrid", extra: "Verlängerung", pens: "Elfmeter", date: "Datum", local: "Ort", casa: "Heim", fora: "Auswärts", neutro: "Neutral", tournament: "Wettbewerb", tournamentPH: "z.B. Premier League", stage: "Phase / Runde", stagePH: "Runde 8", legLabel: "Spieltyp", single: "Einzelspiel", first: "Hinspiel", second: "Rückspiel", tablePos: "Tabellenplatz", tablePH: "z.B. 3", perf: "Deine Leistung", minutes: "Minuten", rating: "Note", goals: "Tore", assists: "Vorlagen", yellow: "Gelb", red: "Rot", showStats: "Detailstats anzeigen", hideStats: "Detailstats ausblenden", starters: "Startelf", formation: "Formation", bench: "Bank", subs: "Auswechsl.", oppGoals: "Gegentore", addGoal: "Tor hinzufügen", motm: "Spieler des Spiels", motmPH: "Spieler suchen oder eingeben…", notes: "Notizen", min: "Min", shots: "Schüsse", shotsOT: "Aufs Tor", keyPass: "Schlüsselp.", dribAtt: "Dribbl. vers.", dribComp: "Dribbl. erf.", passAcc: "Quote (%)", tackles: "Zweik.", intercep: "Abfang.", duelsW: "Duelle gew.", duelsT: "Duelle ges.", foulsC: "Fouls", foulsS: "Gefoult", win: "Sieg", draw: "Unent.", loss: "Niederl.", aggFirstLeg: "Hinspiel", aggTotal: "Gesamt" },
+  es: { title: "Registrar Partido", edit: "Editar Partido", save: "Guardar Partido", saving: "Guardando…", missing: "Completa el nombre del rival para guardar", opponent: "Rival", opponentPH: "Ej: Real Madrid", extra: "Prórroga", pens: "Penaltis", date: "Fecha", local: "Sede", casa: "Local", fora: "Visitante", neutro: "Neutral", tournament: "Torneo", tournamentPH: "Ej: Premier League", stage: "Fase / Jornada", stagePH: "Jornada 8", legLabel: "Tipo de partido", single: "Único", first: "Ida", second: "Vuelta", tablePos: "Posición en tabla", tablePH: "Ej: 3", perf: "Tu desempeño", minutes: "Minutos", rating: "Nota", goals: "Goles", assists: "Asist.", yellow: "Amarillas", red: "Roja", showStats: "Mostrar stats detalladas", hideStats: "Ocultar stats detalladas", starters: "Titulares", formation: "Formación", bench: "Banca", subs: "Suplentes", oppGoals: "Goles del rival", addGoal: "Agregar gol", motm: "Mejor del partido", motmPH: "Buscar o escribir nombre…", notes: "Notas", min: "min", shots: "Disparos", shotsOT: "A puerta", keyPass: "Pases clave", dribAtt: "Regates int.", dribComp: "Regates comp.", passAcc: "Precisión (%)", tackles: "Entradas", intercep: "Intercep.", duelsW: "Duelos gan.", duelsT: "Duelos tot.", foulsC: "Faltas com.", foulsS: "Faltas rec.", win: "Victoria", draw: "Empate", loss: "Derrota", aggFirstLeg: "Marcador ida", aggTotal: "Global" },
 };
 
 const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 
-export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClose, onSaved }: Props) {
+export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, onClose, onSaved }: Props) {
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : defaultForm);
   const [saving, setSaving] = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -70,6 +72,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
   const [pens, setPens] = useState(false);
   const [oppGoals, setOppGoals] = useState<OppGoal[]>([]);
   const [career, setCareer] = useState<PlayerCareer | null>(null);
+  // First-leg result shown in the aggregate banner when this is a second leg.
+  const [firstLegInfo, setFirstLegInfo] = useState<FirstLegInfo | null>(() =>
+    editMatch && editMatch.legType === "second_leg"
+      ? findFirstLegInfo({ tieId: editMatch.tieId, competition: editMatch.competition, opponent: editMatch.opponentName, excludeId: editMatch.id }, allMatches)
+      : null,
+  );
   const t = T[lang] ?? T.pt;
 
   useEffect(() => {
@@ -90,6 +98,35 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
     setForm((f) => ({ ...f, [field]: e.target.value }));
   const patch = (p: Partial<MatchForm>) => setForm((f) => ({ ...f, ...p }));
 
+  // Picking/typing a competition auto-fills the next stage (last round + 1 /
+  // next knockout phase) and detects when the next match is a second leg.
+  const handleCompetitionChange = (competition: string) => {
+    const af = playerAutoFillForCompetition(allMatches, competition, editMatch?.id);
+    setFirstLegInfo(af.firstLeg);
+    patch({ competition, stage: af.stage, legType: af.legType, tieId: af.tieId ?? "" });
+  };
+
+  // Flipping the leg type: a second leg gets a tie id + looks up its first leg.
+  const handleLegChange = (lt: Leg) => {
+    if (lt === "second_leg") {
+      const tieId = form.tieId || `tie_${Date.now().toString(36)}`;
+      setFirstLegInfo(findFirstLegInfo({ tieId, competition: form.competition, opponent: form.opponentName, excludeId: editMatch?.id }, allMatches));
+      patch({ legType: lt, tieId });
+    } else {
+      setFirstLegInfo(null);
+      patch({ legType: lt, tieId: "" });
+    }
+  };
+
+  const compChips = (() => {
+    const recent = recentCompetitions(allMatches);
+    const merged: string[] = [];
+    for (const c of [...recent, ...CHIPS]) {
+      if (!merged.some((x) => x.toLowerCase() === c.toLowerCase())) merged.push(c);
+    }
+    return merged.slice(0, 6);
+  })();
+
   const my = N(form.myGoals), op = N(form.opponentGoals);
   const isHome = form.location !== "fora";
   const result = my > op ? "vitoria" : my < op ? "derrota" : "empate";
@@ -107,7 +144,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
     try {
       const body = {
         date: form.date, clubName: form.clubName, clubLogo: form.clubLogo, opponentName: form.opponentName, opponentLogo: form.opponentLogo,
-        competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tablePosition: form.tablePosition, motm: form.motm,
+        competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
         result, myGoals: my, opponentGoals: op, minutesPlayed: N(form.minutesPlayed), rating: form.rating,
         goals: N(form.goals), assists: N(form.assists), yellowCards: N(form.yellowCards), redCards: N(form.redCards),
         seasonYear: form.seasonYear, notes: form.notes, shots: N(form.shots), shotsOnTarget: N(form.shotsOnTarget),
@@ -210,10 +247,10 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className={lblCls}>{t.tournament}</label>
-              <input value={form.competition} onChange={set("competition")} placeholder={t.tournamentPH} className={inputCls} style={inputSt} />
+              <input value={form.competition} onChange={(e) => handleCompetitionChange(e.target.value)} placeholder={t.tournamentPH} className={inputCls} style={inputSt} />
               <div className="flex flex-wrap gap-1">
-                {CHIPS.map((c) => (
-                  <button key={c} type="button" onClick={() => patch({ competition: c })} className="px-2 py-0.5 rounded-full text-xs" style={{ background: form.competition === c ? "rgba(0,230,118,0.2)" : "rgba(255,255,255,0.05)", color: form.competition === c ? "#00e676" : "rgba(255,255,255,0.3)" }}>{c}</button>
+                {compChips.map((c) => (
+                  <button key={c} type="button" onClick={() => handleCompetitionChange(c)} className="px-2 py-0.5 rounded-full text-xs" style={{ background: form.competition === c ? "rgba(0,230,118,0.2)" : "rgba(255,255,255,0.05)", color: form.competition === c ? "#00e676" : "rgba(255,255,255,0.3)" }}>{c}</button>
                 ))}
               </div>
             </div>
@@ -224,11 +261,24 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
                 <label className={lblCls}>{t.legLabel}</label>
                 <div className="flex gap-1.5 flex-wrap">
                   {(["single", "first_leg", "second_leg"] as Leg[]).map((lt) => (
-                    <button key={lt} type="button" onClick={() => patch({ legType: lt })} className="px-2.5 py-1 rounded-xl text-xs font-semibold" style={chip(form.legType === lt)}>
+                    <button key={lt} type="button" onClick={() => handleLegChange(lt)} className="px-2.5 py-1 rounded-xl text-xs font-semibold" style={chip(form.legType === lt)}>
                       {lt === "single" ? t.single : lt === "first_leg" ? t.first : t.second}
                     </button>
                   ))}
                 </div>
+                {/* Second-leg aggregate banner */}
+                {form.legType === "second_leg" && firstLegInfo && (
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs" style={{ background: "rgba(0,230,118,0.08)", border: "1px solid rgba(0,230,118,0.2)" }}>
+                    <span style={{ color: "#00e676" }}>🔗 {t.aggFirstLeg}:</span>
+                    <span className="text-white font-bold tabular-nums">{firstLegInfo.myScore} – {firstLegInfo.opponentScore}</span>
+                    <span className="text-white/40 truncate">vs {firstLegInfo.opponent}</span>
+                    {(() => {
+                      const aggMine = firstLegInfo.myScore + my;
+                      const aggOpp = firstLegInfo.opponentScore + op;
+                      return <span className="ml-auto whitespace-nowrap" style={{ color: aggMine > aggOpp ? "#10b981" : aggMine < aggOpp ? "#ef4444" : "#94a3b8", fontWeight: 800 }}>{t.aggTotal} {aggMine}–{aggOpp}</span>;
+                    })()}
+                  </div>
+                )}
               </div>
             </div>
           </div>

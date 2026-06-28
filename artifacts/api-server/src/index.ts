@@ -349,6 +349,7 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "location" text NOT NULL DEFAULT 'casa'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "stage" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "leg_type" text NOT NULL DEFAULT 'single'`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "tie_id" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "table_position" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "motm" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);

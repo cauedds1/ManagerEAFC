@@ -44,6 +44,7 @@ export interface PlayerMatch {
   location?: string;
   stage?: string;
   legType?: string;
+  tieId?: string;
   tablePosition?: string;
   motm?: string;
   competition: string;

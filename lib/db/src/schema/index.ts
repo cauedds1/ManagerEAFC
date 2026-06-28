@@ -383,6 +383,7 @@ export const playerMatchesTable = pgTable("player_matches", {
   location:             text("location").notNull().default("casa"),
   stage:                text("stage").notNull().default(""),
   legType:              text("leg_type").notNull().default("single"),
+  tieId:                text("tie_id").notNull().default(""),
   tablePosition:        text("table_position").notNull().default(""),
   motm:                 text("motm").notNull().default(""),
   competition:          text("competition").notNull().default(""),
