@@ -18,11 +18,12 @@ const PlayerContractCard = lazy(() => import("./PlayerContractCard").then(m => (
 const PlayerChatView = lazy(() => import("./PlayerChatView").then(m => ({ default: m.PlayerChatView })));
 const PlayerStatLeaders = lazy(() => import("./PlayerStatLeaders").then(m => ({ default: m.PlayerStatLeaders })));
 const PlayerDressingRoom = lazy(() => import("./PlayerDressingRoom").then(m => ({ default: m.PlayerDressingRoom })));
+const PlayerSquadView = lazy(() => import("./PlayerSquadView").then(m => ({ default: m.PlayerSquadView })));
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type TabId = "overview" | "matches" | "attributes" | "clubs" | "awards" | "agent" | "transfers" | "news" | "social" | "contract" | "chat" | "stats" | "dressing";
+type TabId = "overview" | "matches" | "attributes" | "elenco" | "clubs" | "awards" | "agent" | "transfers" | "news" | "social" | "contract" | "chat" | "stats" | "dressing";
 
 interface Props {
   careerId: number;
@@ -74,6 +75,15 @@ const TABS: Array<{
       </svg>
     ),
     label: { pt: "Atributos", en: "Attributes", de: "Attribute", es: "Atributos" },
+  },
+  {
+    id: "elenco",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+      </svg>
+    ),
+    label: { pt: "Elenco", en: "Squad", de: "Kader", es: "Plantilla" },
   },
   {
     id: "clubs",
@@ -206,6 +216,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
       case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} />;
       case "matches":     return <PlayerMatchLog {...commonProps} />;
       case "attributes":  return <PlayerAttributeChart careerId={careerId} career={career} lang={lang} />;
+      case "elenco":      return <PlayerSquadView career={career} lang={lang} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
       case "awards":      return <PlayerAwards {...commonProps} />;
       case "agent":       return <PlayerAgentObjectives {...commonProps} />;

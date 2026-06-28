@@ -238,6 +238,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
           clubName: club?.name ?? "",
           clubLogo: club?.logo ?? "",
           clubLeague: club?.league ?? "",
+          clubId: club?.id ?? 0,
           personality,
         }),
       });

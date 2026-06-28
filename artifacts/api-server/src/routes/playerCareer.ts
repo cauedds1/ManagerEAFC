@@ -23,7 +23,7 @@ router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
 router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
-    const { playerName, position, nationality, birthYear, photo, clubName, clubLogo, clubLeague, personality } = req.body as {
+    const { playerName, position, nationality, birthYear, photo, clubName, clubLogo, clubLeague, clubId, personality } = req.body as {
       playerName: string;
       position?: string;
       nationality?: string;
@@ -32,6 +32,7 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
       clubName?: string;
       clubLogo?: string;
       clubLeague?: string;
+      clubId?: number;
       personality?: string;
     };
     if (!playerName?.trim()) {
@@ -50,6 +51,7 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
         clubName: clubName ?? "",
         clubLogo: clubLogo ?? "",
         clubLeague: clubLeague ?? "",
+        clubId: clubId ?? 0,
         personality: personality ?? "",
         createdAt: Date.now(),
       })
