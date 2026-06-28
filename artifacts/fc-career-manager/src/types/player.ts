@@ -33,6 +33,34 @@ export interface PlayerClubEntry {
   squadPreset: "base" | "empty";
 }
 
+export interface PlayerSeason {
+  id: number;
+  playerCareerId: number;
+  label: string;
+  isActive: boolean;
+  finalized: boolean;
+  summaryJson: string;
+  createdAt: number;
+}
+
+// League performance the user reports when finalizing a season (their team's
+// final standing), persisted inside PlayerSeason.summaryJson.
+export interface PlayerSeasonLeague {
+  position: number;
+  totalTeams: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  goalsFor?: number;
+  goalsAgainst?: number;
+}
+
+export interface PlayerSeasonSummary {
+  league?: PlayerSeasonLeague;
+  finalizedAt: number;
+}
+
 export interface PlayerMatch {
   id: number;
   playerCareerId: number;

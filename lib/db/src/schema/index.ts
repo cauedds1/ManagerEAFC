@@ -415,6 +415,18 @@ export const playerMatchesTable = pgTable("player_matches", {
   index("idx_player_matches_season").on(table.playerCareerId, table.seasonYear),
 ]);
 
+export const playerSeasonsTable = pgTable("player_seasons", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  label:          text("label").notNull(),
+  isActive:       boolean("is_active").notNull().default(false),
+  finalized:      boolean("finalized").notNull().default(false),
+  summaryJson:    text("summary_json").notNull().default(""),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_seasons_career").on(table.playerCareerId),
+]);
+
 export const playerAttributesTable = pgTable("player_attributes", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
