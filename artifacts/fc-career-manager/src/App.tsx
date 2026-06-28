@@ -681,10 +681,17 @@ export default function App() {
   useEffect(() => {
     migrateFromLegacy();
 
-    // Player mode URL gate — auto-auth via demo token, skip login
+    // Player mode URL gate — enables player mode for logged-in users, or auto-auths via demo
     if (window.location.pathname === "/jogador123") {
       sessionStorage.setItem("fc_player_mode_enabled", "1");
       window.history.replaceState({}, "", "/");
+      // If user is already authenticated, just enter player mode with their token
+      const existingToken = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY);
+      if (existingToken && authUser) {
+        setView("player-career-selection");
+        return;
+      }
+      // Otherwise fall back to demo auth
       fetch(`${API_BASE}/auth/demo`)
         .then(r => r.ok ? r.json() as Promise<{ token: string; user: AuthUser }> : Promise.reject())
         .then(({ token, user }) => {
@@ -1068,6 +1075,10 @@ export default function App() {
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
           userPlan={authUser?.plan ?? "free"}
+          onEnterPlayerMode={() => {
+            sessionStorage.setItem("fc_player_mode_enabled", "1");
+            setView("player-career-selection");
+          }}
         />
       );
     }
