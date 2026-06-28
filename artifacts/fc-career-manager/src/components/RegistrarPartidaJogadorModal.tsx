@@ -3,8 +3,7 @@ import type { PlayerMatch, PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import type { Lang } from "@/lib/i18n";
 import { ClubBadge, ScoreInput, OpponentAutocomplete } from "@/components/PlayerMatchPickers";
-import { FootballPitch } from "@/components/FootballPitch";
-import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import { MatchLineupEditor } from "@/components/MatchLineupEditor";
 
 interface Props {
   careerId: number;
@@ -69,19 +68,21 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
   const [showStats, setShowStats] = useState(false);
   const [extra, setExtra] = useState(false);
   const [pens, setPens] = useState(false);
-  const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
   const [oppGoals, setOppGoals] = useState<OppGoal[]>([]);
+  const [career, setCareer] = useState<PlayerCareer | null>(null);
   const t = T[lang] ?? T.pt;
 
   useEffect(() => {
-    if (editMatch) return;
     void playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`)
-      .then(({ career }) => setForm((f) => ({
-        ...f,
-        clubName: f.clubName || (career.clubName ?? ""),
-        clubLogo: f.clubLogo || (career.clubLogo ?? ""),
-        seasonYear: f.seasonYear || (career.currentSeason ?? ""),
-      })))
+      .then(({ career }) => {
+        setCareer(career);
+        if (!editMatch) setForm((f) => ({
+          ...f,
+          clubName: f.clubName || (career.clubName ?? ""),
+          clubLogo: f.clubLogo || (career.clubLogo ?? ""),
+          seasonYear: f.seasonYear || (career.currentSeason ?? ""),
+        }));
+      })
       .catch(() => {});
   }, [careerId, editMatch]);
 
@@ -267,23 +268,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
             )}
           </div>
 
-          {/* Lineup — pitch (visual; squad wiring later) */}
-          <div className="space-y-3">
-            <p className={lblCls}>{t.starters}</p>
-            <div className="flex items-center gap-2">
-              <span className="text-white/35 text-xs flex-shrink-0">{t.formation}</span>
-              <select value={formation} onChange={(e) => setFormation(e.target.value as FormationKey)} className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}>
-                {FORMATION_GROUPS.map((group) => (
-                  <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
-                    {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
-            <div style={{ height: "min(40vh, 270px)" }}>
-              <FootballPitch players={[]} starterIds={Array(11).fill(null)} formation={formation} className="h-full w-auto mx-auto" />
-            </div>
-          </div>
+          {/* Lineup — interactive (formation, fillable slots, auto-fill, bench) */}
+          <MatchLineupEditor career={career} lang={lang} />
 
           {/* Opponent goals */}
           <div className="space-y-2">
