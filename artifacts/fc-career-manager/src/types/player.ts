@@ -108,6 +108,7 @@ export interface PlayerMatch {
   tackleSuccess: number;
   saves: number;
   penaltiesSaved: number;
+  eventsJson?: string;
 }
 
 export interface PlayerAttributeSnapshot {

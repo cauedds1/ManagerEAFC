@@ -4,6 +4,7 @@ import { playerApiFetch } from "@/lib/playerApi";
 import type { Lang } from "@/lib/i18n";
 import { ClubBadge, ScoreInput, OpponentAutocomplete } from "@/components/PlayerMatchPickers";
 import { MatchLineupEditor } from "@/components/MatchLineupEditor";
+import { PlayerPerformanceCard, defaultPerf, perfMinutes, type PlayerPerf, type PosGroup } from "@/components/PlayerPerformanceCard";
 import { playerAutoFillForCompetition, findFirstLegInfo, recentCompetitions, type FirstLegInfo } from "@/lib/playerMatchAutoFill";
 
 interface Props {
@@ -19,46 +20,49 @@ type Leg = "single" | "first_leg" | "second_leg";
 type Loc = "casa" | "fora" | "neutro";
 interface OppGoal { minute: string; name: string }
 
+// Match-level fields. The player's personal performance lives in `perf`.
 type MatchForm = {
   date: string; clubName: string; clubLogo: string; opponentName: string; opponentLogo: string;
   competition: string; stage: string; location: Loc; legType: Leg; tieId: string; tablePosition: string; motm: string;
-  myGoals: string; opponentGoals: string; rating: string;
-  goals: string; assists: string; yellowCards: string; redCards: string; seasonYear: string; notes: string;
-  // Compact stat layout (Finalizações / Passes / Dribles / Rec.-Perdas)
-  shots: string; shotAccuracy: string; passes: string; passesAccuracy: string; keyPasses: string;
-  dribbles: string; dribbleSuccess: string; recoveries: string; losses: string;
-  // Position-specific: defenders (divididas), goalkeepers (defesas)
-  tackles: string; tackleSuccess: string; saves: string; penaltiesSaved: string;
+  myGoals: string; opponentGoals: string; seasonYear: string; notes: string;
 };
 
 const defaultForm: MatchForm = {
   date: new Date().toISOString().slice(0, 10),
   clubName: "", clubLogo: "", opponentName: "", opponentLogo: "", competition: "", stage: "", location: "casa", legType: "single", tieId: "", tablePosition: "", motm: "",
-  myGoals: "0", opponentGoals: "0", rating: "7", goals: "0", assists: "0",
-  yellowCards: "0", redCards: "0", seasonYear: "", notes: "",
-  shots: "0", shotAccuracy: "0", passes: "0", passesAccuracy: "0", keyPasses: "0",
-  dribbles: "0", dribbleSuccess: "0", recoveries: "0", losses: "0",
-  tackles: "0", tackleSuccess: "0", saves: "0", penaltiesSaved: "0",
+  myGoals: "0", opponentGoals: "0", seasonYear: "", notes: "",
 };
 
 function toForm(m: PlayerMatch): MatchForm {
   return {
     date: m.date, clubName: m.clubName, clubLogo: m.clubLogo ?? "", opponentName: m.opponentName, opponentLogo: m.opponentLogo ?? "",
     competition: m.competition, stage: m.stage ?? "", location: (m.location as Loc) ?? "casa", legType: (m.legType as Leg) ?? "single", tieId: m.tieId ?? "", tablePosition: m.tablePosition ?? "", motm: m.motm ?? "",
-    myGoals: String(m.myGoals), opponentGoals: String(m.opponentGoals), rating: m.rating,
-    goals: String(m.goals), assists: String(m.assists), yellowCards: String(m.yellowCards), redCards: String(m.redCards),
-    seasonYear: m.seasonYear, notes: m.notes,
-    shots: String(m.shots), shotAccuracy: String(m.shotAccuracy ?? 0), passes: String(m.passes ?? 0), passesAccuracy: String(m.passesAccuracy), keyPasses: String(m.keyPasses),
-    dribbles: String(m.dribbles ?? 0), dribbleSuccess: String(m.dribbleSuccess ?? 0), recoveries: String(m.recoveries ?? 0), losses: String(m.losses ?? 0),
-    tackles: String(m.tackles ?? 0), tackleSuccess: String(m.tackleSuccess ?? 0), saves: String(m.saves ?? 0), penaltiesSaved: String(m.penaltiesSaved ?? 0),
+    myGoals: String(m.myGoals), opponentGoals: String(m.opponentGoals), seasonYear: m.seasonYear, notes: m.notes,
   };
+}
+
+// Restore the performance card from a saved match: prefer the rich eventsJson,
+// otherwise reconstruct from the summary columns (older matches).
+function perfFromMatch(m: PlayerMatch): PlayerPerf {
+  if (m.eventsJson) { try { return { ...defaultPerf(), ...(JSON.parse(m.eventsJson) as Partial<PlayerPerf>) }; } catch { /* fall through */ } }
+  const p = defaultPerf(parseFloat(m.rating) || 7);
+  p.assists = String(m.assists);
+  p.shots = String(m.shots); p.shotAccuracy = String(m.shotAccuracy ?? 0); p.passes = String(m.passes ?? 0);
+  p.passesAccuracy = String(m.passesAccuracy); p.keyPasses = String(m.keyPasses);
+  p.dribbles = String(m.dribbles ?? 0); p.dribbleSuccess = String(m.dribbleSuccess ?? 0);
+  p.recoveries = String(m.recoveries ?? 0); p.losses = String(m.losses ?? 0);
+  p.tackles = String(m.tackles ?? 0); p.tackleSuccess = String(m.tackleSuccess ?? 0);
+  p.saves = String(m.saves ?? 0); p.penaltiesSaved = String(m.penaltiesSaved ?? 0);
+  p.goals = Array.from({ length: m.goals }, (_, i) => ({ id: `g-${i}`, minute: "", type: "normal" }));
+  p.yellowCard = m.yellowCards >= 1; p.yellowCard2 = m.yellowCards >= 2; p.redCard = m.redCards >= 1;
+  if (m.minutesPlayed < 90) { p.substituted = true; p.subDirection = "off"; p.subMinute = String(m.minutesPlayed); }
+  return p;
 }
 
 function N(v: string): number { return parseInt(v, 10) || 0; }
 
 const LOC_ICON: Record<Loc, string> = { casa: "🏟️", fora: "✈️", neutro: "🏳️" };
 
-type PosGroup = "GOL" | "DEF" | "MID" | "ATA";
 const POS_GROUP: Record<string, PosGroup> = {
   GK: "GOL", CB: "DEF", LB: "DEF", RB: "DEF",
   CDM: "MID", CM: "MID", CAM: "MID",
@@ -77,7 +81,6 @@ const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, onClose, onSaved }: Props) {
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : defaultForm);
   const [saving, setSaving] = useState(false);
-  const [showStats, setShowStats] = useState(false);
   const [extra, setExtra] = useState(false);
   const [pens, setPens] = useState(false);
   const [oppGoals, setOppGoals] = useState<OppGoal[]>([]);
@@ -85,8 +88,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const scanFileRef = useRef<HTMLInputElement>(null);
-  // Minutes are auto-detected from the lineup/substitution on the pitch.
-  const [autoMinutes, setAutoMinutes] = useState<number>(editMatch ? editMatch.minutesPlayed : 90);
+  // The player's personal performance (rating, goals, stats, events).
+  const [perf, setPerf] = useState<PlayerPerf>(editMatch ? perfFromMatch(editMatch) : defaultPerf());
   // First-leg result shown in the aggregate banner when this is a second leg.
   const [firstLegInfo, setFirstLegInfo] = useState<FirstLegInfo | null>(() =>
     editMatch && editMatch.legType === "second_leg"
@@ -158,15 +161,18 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     if (!canSave) return;
     setSaving(true);
     try {
+      const yc = perf.yellowCard2 ? 2 : perf.yellowCard ? 1 : 0;
+      const rc = perf.redCard || perf.yellowCard2 ? 1 : 0;
       const body = {
         date: form.date, clubName: form.clubName, clubLogo: form.clubLogo, opponentName: form.opponentName, opponentLogo: form.opponentLogo,
         competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
-        result, myGoals: my, opponentGoals: op, minutesPlayed: autoMinutes, rating: form.rating,
-        goals: N(form.goals), assists: N(form.assists), yellowCards: N(form.yellowCards), redCards: N(form.redCards),
+        result, myGoals: my, opponentGoals: op, minutesPlayed: perfMinutes(perf), rating: perf.rating.toFixed(1),
+        goals: perf.goals.length, assists: N(perf.assists), yellowCards: yc, redCards: rc,
         seasonYear: form.seasonYear, notes: form.notes,
-        shots: N(form.shots), shotAccuracy: N(form.shotAccuracy), passes: N(form.passes), passesAccuracy: N(form.passesAccuracy), keyPasses: N(form.keyPasses),
-        dribbles: N(form.dribbles), dribbleSuccess: N(form.dribbleSuccess), recoveries: N(form.recoveries), losses: N(form.losses),
-        tackles: N(form.tackles), tackleSuccess: N(form.tackleSuccess), saves: N(form.saves), penaltiesSaved: N(form.penaltiesSaved),
+        shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
+        dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
+        tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
+        eventsJson: JSON.stringify(perf),
       };
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
@@ -192,45 +198,31 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         "/player/match-stats/scan",
         { method: "POST", body: JSON.stringify({ image: base64, mimeType: file.type || "image/jpeg" }) },
       );
-      const patchObj: Record<string, string> = {};
-      for (const [k, v] of Object.entries(data.stats ?? {})) {
-        if (k in defaultForm) patchObj[k] = String(v);
-      }
-      if (data.rating != null) patchObj.rating = String(data.rating);
-      if (Object.keys(patchObj).length > 0) {
-        setForm((f) => ({ ...f, ...patchObj }));
-        setShowStats(true);
-        setScanMsg(t.scanned);
-      } else {
-        setScanMsg(t.scanFail);
-      }
+      // The numeric stat keys map 1:1 to perf fields; cards/goals/rating too.
+      const statKeys = new Set(["shots", "shotAccuracy", "passes", "passesAccuracy", "keyPasses", "dribbles", "dribbleSuccess", "recoveries", "losses", "tackles", "tackleSuccess", "saves", "penaltiesSaved", "assists"]);
+      const s = data.stats ?? {};
+      let filled = false;
+      setPerf((p) => {
+        const np = { ...p };
+        for (const [k, v] of Object.entries(s)) {
+          if (statKeys.has(k)) { (np as Record<string, unknown>)[k] = String(v); filled = true; }
+        }
+        if (data.rating != null) { np.rating = data.rating; filled = true; }
+        if (typeof s.goals === "number" && s.goals > 0) {
+          np.goals = Array.from({ length: s.goals }, (_, i) => ({ id: `g-scan-${i}`, minute: "", type: "normal" }));
+          filled = true;
+        }
+        if (typeof s.yellowCards === "number") { np.yellowCard = s.yellowCards >= 1; np.yellowCard2 = s.yellowCards >= 2; }
+        if (typeof s.redCards === "number" && s.redCards >= 1) np.redCard = true;
+        return np;
+      });
+      setScanMsg(filled ? t.scanned : t.scanFail);
     } catch {
       setScanMsg(t.scanFail);
     } finally {
       setScanning(false);
     }
   };
-
-  const stat = (label: string, field: keyof MatchForm, max?: number) => (
-    <div>
-      <label className="text-white/35 text-[10px] font-medium uppercase tracking-wide block mb-1">{label}</label>
-      <input type="number" min={0} max={max} value={form[field] as string} onChange={set(field)} className={inputCls} style={inputSt} />
-    </div>
-  );
-
-  // Compact stat layout (Finalizações / Passes / Dribles / Rec.-Perdas)
-  const mini = (caption: string, field: keyof MatchForm, isPct?: boolean) => (
-    <div className="flex-1 min-w-0">
-      <label className="text-white/30 text-[9px] font-medium uppercase tracking-wide block mb-1 truncate">{caption}{isPct ? " %" : ""}</label>
-      <input type="number" min={0} max={isPct ? 100 : 999} value={form[field] as string} onChange={set(field)} className="w-full px-2 py-2 rounded-xl text-white text-sm text-center glass" style={inputSt} />
-    </div>
-  );
-  const statGroup = (icon: string, label: string, children: React.ReactNode) => (
-    <div className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-      <div className="flex items-center gap-2 mb-2"><span style={{ fontSize: 13 }}>{icon}</span><span className="text-white/55 text-xs font-semibold">{label}</span></div>
-      <div className="flex gap-2">{children}</div>
-    </div>
-  );
 
   const chip = (active: boolean): React.CSSProperties => ({
     background: active ? "rgba(0,230,118,0.18)" : "rgba(255,255,255,0.05)",
@@ -355,7 +347,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
             <input type="number" min={1} max={99} value={form.tablePosition} onChange={set("tablePosition")} placeholder={t.tablePH} className={inputCls} style={inputSt} />
           </div>
 
-          {/* Player performance */}
+          {/* Player performance — manager-style card (rating, goals, stats, events) */}
           <div className="rounded-2xl p-4" style={{ background: "rgba(0,230,118,0.05)", border: "1px solid rgba(0,230,118,0.18)" }}>
             <div className="flex items-center justify-between mb-3 gap-2">
               <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#00e676" }}>⭐ {t.perf}</p>
@@ -371,40 +363,11 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
               </button>
             </div>
             {scanMsg && <p className="text-xs mb-3" style={{ color: scanMsg === t.scanned ? "#00e676" : "#f87171" }}>{scanMsg}</p>}
-            <div className="grid grid-cols-3 gap-3 mb-3">
-              <div>
-                <label className="text-white/35 text-[10px] font-medium uppercase tracking-wide block mb-1">{t.rating}</label>
-                <input value={form.rating} onChange={set("rating")} placeholder="7.5" className={inputCls} style={inputSt} />
-              </div>
-              {stat(t.goals, "goals")}
-              {stat(t.assists, "assists")}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {stat(t.yellow, "yellowCards", 2)}
-              {stat(t.red, "redCards", 1)}
-            </div>
-            <button onClick={() => setShowStats(!showStats)} className="w-full mt-3 px-3 py-2 rounded-xl text-left text-xs" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.45)" }}>
-              {showStats ? "▲" : "▼"} {showStats ? t.hideStats : t.showStats}
-            </button>
-            {showStats && (
-              <div className="space-y-2 mt-3">
-                {posGroup === "GOL" ? (
-                  statGroup("🧤", t.gkGrp, <>{mini(t.savesLabel, "saves")}{mini(t.pensSavedLabel, "penaltiesSaved")}</>)
-                ) : (
-                  <>
-                    {statGroup("⚽", t.shotsGrp, <>{mini(t.total, "shots")}{mini("", "shotAccuracy", true)}</>)}
-                    {statGroup("🎯", t.passesGrp, <>{mini(t.total, "passes")}{mini("", "passesAccuracy", true)}{mini(t.keyAbbr, "keyPasses")}</>)}
-                    {statGroup("⚡", t.dribblesGrp, <>{mini(t.dribAbbr, "dribbles")}{mini("", "dribbleSuccess", true)}</>)}
-                    {statGroup("🛡", t.recLossGrp, <>{mini(t.recAbbr, "recoveries")}{mini(t.lossAbbr, "losses")}</>)}
-                    {posGroup === "DEF" && statGroup("🦵", t.duelsGrp, <>{mini(t.total, "tackles")}{mini("", "tackleSuccess", true)}</>)}
-                  </>
-                )}
-              </div>
-            )}
+            <PlayerPerformanceCard perf={perf} setPerf={setPerf} posGroup={posGroup} lang={lang} />
           </div>
 
-          {/* Lineup — interactive; minutes auto-detected from substitution */}
-          <MatchLineupEditor career={career} lang={lang} initialMinutes={autoMinutes} onMinutesChange={setAutoMinutes} />
+          {/* Lineup — interactive (formation, fillable slots, auto-fill, bench) */}
+          <MatchLineupEditor career={career} lang={lang} />
 
           {/* Opponent goals */}
           <div className="space-y-2">
