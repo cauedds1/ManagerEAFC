@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { getSquad, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
@@ -11,6 +11,7 @@ const G_RGB = "0,230,118";
 const GOLD = "#ffd24a";
 const GOLD_RGB = "255,210,74";
 const MY_ID = -1;
+const SECTOR_ORDER: Record<PositionPtBr, number> = { GOL: 0, DEF: 1, MID: 2, ATA: 3 };
 
 const POS_STYLE: Record<PositionPtBr, { bg: string; color: string }> = {
   GOL: { bg: "rgba(245,158,11,0.18)", color: "#f59e0b" },
@@ -19,9 +20,6 @@ const POS_STYLE: Record<PositionPtBr, { bg: string; color: string }> = {
   ATA: { bg: "rgba(239,68,68,0.18)", color: "#f87171" },
 };
 
-const SECTORS: PositionPtBr[] = ["GOL", "DEF", "MID", "ATA"];
-
-// Career position (GK/CB/…/ST) → squad sector.
 const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
   GK: { group: "Goalkeeper", pt: "GOL" },
   CB: { group: "Defender", pt: "DEF" }, LB: { group: "Defender", pt: "DEF" }, RB: { group: "Defender", pt: "DEF" },
@@ -30,11 +28,18 @@ const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
 };
 
 const T = {
-  pt: { heading: "Elenco", players: "jogadores", years: "anos", noClub: "Selecione um clube ao criar a carreira para ver o elenco", empty: "Nenhum jogador encontrado para este clube", loadErr: "Não foi possível carregar o elenco", you: "Você", pitch: "Campinho", list: "Lista", formation: "Formação", GOL: "Goleiros", DEF: "Defensores", MID: "Meio-campistas", ATA: "Atacantes" },
-  en: { heading: "Squad", players: "players", years: "y.o.", noClub: "Pick a club when creating the career to see the squad", empty: "No players found for this club", loadErr: "Couldn't load the squad", you: "You", pitch: "Pitch", list: "List", formation: "Formation", GOL: "Goalkeepers", DEF: "Defenders", MID: "Midfielders", ATA: "Forwards" },
-  de: { heading: "Kader", players: "Spieler", years: "J.", noClub: "Wähle bei der Karriereerstellung einen Verein, um den Kader zu sehen", empty: "Keine Spieler für diesen Verein gefunden", loadErr: "Kader konnte nicht geladen werden", you: "Du", pitch: "Spielfeld", list: "Liste", formation: "Formation", GOL: "Torhüter", DEF: "Abwehr", MID: "Mittelfeld", ATA: "Angriff" },
-  es: { heading: "Plantilla", players: "jugadores", years: "años", noClub: "Elige un club al crear la carrera para ver la plantilla", empty: "No se encontraron jugadores para este club", loadErr: "No se pudo cargar la plantilla", you: "Tú", pitch: "Campo", list: "Lista", formation: "Formación", GOL: "Porteros", DEF: "Defensas", MID: "Centrocampistas", ATA: "Delanteros" },
+  pt: { heading: "Elenco", players: "jogadores", years: "anos", noClub: "Selecione um clube ao criar a carreira para ver o elenco", empty: "Nenhum jogador encontrado", loadErr: "Não foi possível carregar o elenco", you: "Você", starters: "Titulares", related: "Relacionados", formation: "Formação" },
+  en: { heading: "Squad", players: "players", years: "y.o.", noClub: "Pick a club when creating the career to see the squad", empty: "No players found", loadErr: "Couldn't load the squad", you: "You", starters: "Starters", related: "Squad", formation: "Formation" },
+  de: { heading: "Kader", players: "Spieler", years: "J.", noClub: "Wähle bei der Karriereerstellung einen Verein, um den Kader zu sehen", empty: "Keine Spieler gefunden", loadErr: "Kader konnte nicht geladen werden", you: "Du", starters: "Startelf", related: "Kader", formation: "Formation" },
+  es: { heading: "Plantilla", players: "jugadores", years: "años", noClub: "Elige un club al crear la carrera para ver la plantilla", empty: "No se encontraron jugadores", loadErr: "No se pudo cargar la plantilla", you: "Tú", starters: "Titulares", related: "Plantilla", formation: "Formación" },
 };
+
+function ovrStyle(ovr: number): { bg: string; color: string } {
+  if (ovr >= 84) return { bg: "rgba(168,85,247,0.2)", color: "#c084fc" };
+  if (ovr >= 75) return { bg: "rgba(16,185,129,0.2)", color: "#34d399" };
+  if (ovr >= 65) return { bg: "rgba(255,255,255,0.08)", color: "#d1d5db" };
+  return { bg: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" };
+}
 
 function PlayerPhoto({ src, name, size = 38, ring }: { src: string; name: string; size?: number; ring?: string }) {
   const [loaded, setLoaded] = useState(false);
@@ -53,24 +58,25 @@ function PlayerPhoto({ src, name, size = 38, ring }: { src: string; name: string
   );
 }
 
-function PlayerRow({ player, years, me, youLabel }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string }) {
+function OvrBadge({ ovr }: { ovr: number }) {
+  const s = ovrStyle(ovr);
+  return <span style={{ fontSize: 12, fontWeight: 900, padding: "2px 8px", borderRadius: 7, background: s.bg, color: s.color, flexShrink: 0, minWidth: 30, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{ovr}</span>;
+}
+
+function PlayerRow({ player, years, me, youLabel, ovr }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string; ovr?: number }) {
   const pos = POS_STYLE[player.positionPtBr] ?? POS_STYLE.MID;
   if (me) {
     return (
-      <div style={{
-        gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 13, padding: "13px 16px", borderRadius: 16,
-        background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`,
-        border: `2px solid rgba(${GOLD_RGB},0.6)`, boxShadow: `0 0 26px rgba(${GOLD_RGB},0.2)`,
-      }}>
-        <PlayerPhoto src={player.photo} name={player.name} size={50} ring={GOLD} />
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`, border: `2px solid rgba(${GOLD_RGB},0.6)`, boxShadow: `0 0 24px rgba(${GOLD_RGB},0.18)` }}>
+        <PlayerPhoto src={player.photo} name={player.name} size={46} ring={GOLD} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ color: "white", fontSize: 16, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</span>
-            <span style={{ fontSize: 9.5, fontWeight: 900, color: "#1a1206", background: GOLD, padding: "2px 8px", borderRadius: 6, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em", boxShadow: `0 0 12px rgba(${GOLD_RGB},0.5)` }}>★ {youLabel}</span>
+            <span style={{ color: "white", fontSize: 15, fontWeight: 900, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</span>
+            <span style={{ fontSize: 9, fontWeight: 900, color: "#1a1206", background: GOLD, padding: "2px 7px", borderRadius: 6, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>★ {youLabel}</span>
           </div>
-          {player.age > 0 && <p style={{ color: `rgba(${GOLD_RGB},0.75)`, fontSize: 12, marginTop: 3, fontWeight: 600 }}>{player.age} {years}</p>}
+          {player.age > 0 && <p style={{ color: `rgba(${GOLD_RGB},0.75)`, fontSize: 11, marginTop: 2, fontWeight: 600 }}>{player.age} {years}</p>}
         </div>
-        <span style={{ fontSize: 13, fontWeight: 800, padding: "4px 11px", borderRadius: 8, background: `rgba(${GOLD_RGB},0.18)`, color: GOLD, flexShrink: 0, border: `1px solid rgba(${GOLD_RGB},0.4)` }}>{player.positionPtBr}</span>
+        <span style={{ fontSize: 12, fontWeight: 800, padding: "3px 10px", borderRadius: 7, background: `rgba(${GOLD_RGB},0.18)`, color: GOLD, flexShrink: 0, border: `1px solid rgba(${GOLD_RGB},0.4)` }}>{player.positionPtBr}</span>
       </div>
     );
   }
@@ -81,10 +87,16 @@ function PlayerRow({ player, years, me, youLabel }: { player: SquadPlayer; years
         <p style={{ color: "white", fontSize: 13, fontWeight: 600, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</p>
         {player.age > 0 && <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, marginTop: 2 }}>{player.age} {years}</p>}
       </div>
+      {ovr != null && <OvrBadge ovr={ovr} />}
       <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: pos.bg, color: pos.color, flexShrink: 0 }}>{player.positionPtBr}</span>
       {player.number != null && <span style={{ color: "rgba(255,255,255,0.25)", fontSize: 11, fontFamily: "monospace", width: 22, textAlign: "right", flexShrink: 0 }}>#{player.number}</span>}
     </div>
   );
+}
+
+function ovrCacheKey(id: number) { return `fc_player_ovr_${id}`; }
+function readCachedOvr(id: number): number | null {
+  try { const v = localStorage.getItem(ovrCacheKey(id)); return v ? parseInt(v, 10) : null; } catch { return null; }
 }
 
 interface Props { career: PlayerCareer | null; lang: Lang; }
@@ -94,8 +106,9 @@ export function PlayerSquadView({ career, lang }: Props) {
   const [squad, setSquad] = useState<SquadResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [view, setView] = useState<"pitch" | "list">("pitch");
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
+  const [overalls, setOveralls] = useState<Record<number, number>>({});
+  const fetchedRef = useRef<Set<number>>(new Set());
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -112,7 +125,38 @@ export function PlayerSquadView({ career, lang }: Props) {
     return () => { cancelled = true; };
   }, [clubId, clubName]);
 
-  // The user's own player joins their club's squad automatically.
+  // Enrich overalls from SoFIFA (same source manager uses), cached + low concurrency.
+  useEffect(() => {
+    const players = squad?.players ?? [];
+    if (players.length === 0) return;
+    const seed: Record<number, number> = {};
+    for (const p of players) { const c = readCachedOvr(p.id); if (c) seed[p.id] = c; }
+    if (Object.keys(seed).length) setOveralls((prev) => ({ ...prev, ...seed }));
+
+    const missing = players.filter((p) => p.id > 0 && !seed[p.id] && !fetchedRef.current.has(p.id));
+    if (missing.length === 0) return;
+    let cancelled = false;
+    let idx = 0;
+    const worker = async () => {
+      while (idx < missing.length && !cancelled) {
+        const p = missing[idx++];
+        fetchedRef.current.add(p.id);
+        try {
+          const res = await fetch(`/api/sofifa/player/${p.id}?name=${encodeURIComponent(p.name)}&club=${encodeURIComponent(clubName)}&pos=${encodeURIComponent(p.positionPtBr)}`);
+          if (res.ok) {
+            const d = (await res.json()) as { overall?: number };
+            if (d?.overall && d.overall > 0) {
+              try { localStorage.setItem(ovrCacheKey(p.id), String(d.overall)); } catch { /* ignore */ }
+              if (!cancelled) setOveralls((prev) => ({ ...prev, [p.id]: d.overall as number }));
+            }
+          }
+        } catch { /* ignore */ }
+      }
+    };
+    Promise.all([worker(), worker(), worker()]).catch(() => {});
+    return () => { cancelled = true; };
+  }, [squad, clubName]);
+
   const myPlayer = useMemo<SquadPlayer | null>(() => {
     if (!career?.playerName) return null;
     const m = POS_MAP[career.position ?? ""] ?? { group: "Midfielder" as PositionGroup, pt: "MID" as PositionPtBr };
@@ -125,11 +169,15 @@ export function PlayerSquadView({ career, lang }: Props) {
     return myPlayer ? [myPlayer, ...base.filter((p) => p.id !== MY_ID)] : base;
   }, [squad, myPlayer]);
 
-  const grouped = useMemo(() => {
-    const map: Record<PositionPtBr, SquadPlayer[]> = { GOL: [], DEF: [], MID: [], ATA: [] };
-    for (const p of allPlayers) (map[p.positionPtBr] ?? map.MID).push(p);
-    return map;
-  }, [allPlayers]);
+  // Squad list: user first, then by sector, then by overall desc.
+  const sorted = useMemo(() => {
+    const rest = allPlayers.filter((p) => p.id !== MY_ID).sort((a, b) => {
+      const s = (SECTOR_ORDER[a.positionPtBr] ?? 9) - (SECTOR_ORDER[b.positionPtBr] ?? 9);
+      if (s !== 0) return s;
+      return (overalls[b.id] ?? 0) - (overalls[a.id] ?? 0) || a.name.localeCompare(b.name);
+    });
+    return myPlayer ? [myPlayer, ...rest] : rest;
+  }, [allPlayers, myPlayer, overalls]);
 
   const total = allPlayers.length;
   const hasClub = clubId > 0;
@@ -149,14 +197,6 @@ export function PlayerSquadView({ career, lang }: Props) {
             {career?.clubLeague ? `${career.clubLeague} · ` : ""}{total > 0 ? `${total} ${t.players}` : t.heading}
           </p>
         </div>
-        {/* View toggle */}
-        <div style={{ display: "flex", borderRadius: 10, overflow: "hidden", border: "1px solid rgba(255,255,255,0.08)", flexShrink: 0 }}>
-          {(["pitch", "list"] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)} style={{ padding: "6px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", border: "none", background: view === v ? G : "transparent", color: view === v ? "#09090f" : "rgba(255,255,255,0.4)" }}>
-              {v === "pitch" ? t.pitch : t.list}
-            </button>
-          ))}
-        </div>
       </div>
 
       {!hasClub && !myPlayer ? (
@@ -167,43 +207,35 @@ export function PlayerSquadView({ career, lang }: Props) {
         </div>
       ) : error ? (
         <div style={{ textAlign: "center", padding: "48px 20px", color: "rgba(248,113,113,0.7)", fontSize: 13 }}>{t.loadErr}</div>
-      ) : view === "pitch" ? (
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-            <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, flexShrink: 0 }}>{t.formation}</span>
-            <select value={formation} onChange={(e) => setFormation(e.target.value as FormationKey)} style={{ flex: 1, padding: "8px 10px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 13, outline: "none", colorScheme: "dark" }}>
-              {FORMATION_GROUPS.map((group) => (
-                <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
-                  {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <div style={{ height: "min(56vh, 440px)", display: "flex", justifyContent: "center" }}>
-            <FootballPitch players={allPlayers} formation={formation} highlightedPlayerId={MY_ID} className="h-full w-auto" />
-          </div>
-        </div>
       ) : total === 0 ? (
         <div style={{ textAlign: "center", padding: "48px 20px", color: "rgba(255,255,255,0.3)", fontSize: 13 }}>{t.empty}</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          {SECTORS.map((sector) => {
-            const list = grouped[sector];
-            if (list.length === 0) return null;
-            const ps = POS_STYLE[sector];
-            return (
-              <div key={sector}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                  <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: ps.color }}>{t[sector]}</span>
-                  <span style={{ fontSize: 10, color: "rgba(255,255,255,0.25)" }}>({list.length})</span>
-                  <div style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.05)" }} />
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 8 }}>
-                  {list.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} />)}
-                </div>
-              </div>
-            );
-          })}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+          {/* Pitch — left */}
+          <div style={{ width: 360, maxWidth: "100%", flexShrink: 0 }}>
+            <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.starters} (11)</p>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, flexShrink: 0 }}>{t.formation}</span>
+              <select value={formation} onChange={(e) => setFormation(e.target.value as FormationKey)} style={{ flex: 1, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 12, outline: "none", colorScheme: "dark" }}>
+                {FORMATION_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
+                    {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            <div style={{ height: "min(58vh, 460px)", display: "flex", justifyContent: "center" }}>
+              <FootballPitch players={allPlayers} formation={formation} highlightedPlayerId={MY_ID} className="h-full w-auto" />
+            </div>
+          </div>
+
+          {/* Squad list — right */}
+          <div style={{ flex: 1, minWidth: 280 }}>
+            <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({total})</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+              {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} />)}
+            </div>
+          </div>
         </div>
       )}
     </div>
