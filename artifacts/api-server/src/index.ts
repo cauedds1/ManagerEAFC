@@ -342,6 +342,11 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_league" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "club_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "opponent_logo" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "location" text NOT NULL DEFAULT 'casa'`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "stage" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "leg_type" text NOT NULL DEFAULT 'single'`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "table_position" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "motm" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);

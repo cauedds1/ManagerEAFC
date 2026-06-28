@@ -37,6 +37,11 @@ export interface PlayerMatch {
   opponentName: string;
   clubLogo?: string;
   opponentLogo?: string;
+  location?: string;
+  stage?: string;
+  legType?: string;
+  tablePosition?: string;
+  motm?: string;
   competition: string;
   result: "vitoria" | "derrota" | "empate";
   myGoals: number;
