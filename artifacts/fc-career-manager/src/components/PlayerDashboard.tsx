@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
+import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import type { Lang } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
 
@@ -175,6 +176,7 @@ const POSITION_INITIALS: Record<string, string> = {
 export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [advancing, setAdvancing] = useState(false);
 
   const fetchCareer = useCallback(async () => {
     try {
@@ -184,6 +186,19 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
   }, [careerId]);
 
   useEffect(() => { void fetchCareer(); }, [fetchCareer]);
+
+  const advanceSeason = async () => {
+    if (!career || advancing) return;
+    const next = nextSeasonLabel(career.currentSeason);
+    const msg = lang === "pt" ? `Avançar para a temporada ${next}?` : lang === "es" ? `¿Avanzar a la temporada ${next}?` : lang === "de" ? `Zur Saison ${next} wechseln?` : `Advance to season ${next}?`;
+    if (!confirm(msg)) return;
+    setAdvancing(true);
+    try {
+      const data = await playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`, { method: "PATCH", body: JSON.stringify({ currentSeason: next }) });
+      setCareer(data.career);
+    } catch { /* ignore */ }
+    finally { setAdvancing(false); }
+  };
 
   const renderTab = () => {
     const commonProps = { careerId, lang };
@@ -274,8 +289,29 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
                 </div>
               </div>
 
-              {/* Right: language toggle + "Player Mode" badge */}
+              {/* Right: season + language toggle + "Player Mode" badge */}
               <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                {/* Season control */}
+                <div
+                  className="flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg"
+                  style={{ background: `rgba(${G_RGB},0.08)`, border: `1px solid rgba(${G_RGB},0.2)` }}
+                  title={lang === "pt" ? "Temporada atual" : lang === "es" ? "Temporada actual" : lang === "de" ? "Aktuelle Saison" : "Current season"}
+                >
+                  <span style={{ fontSize: 11 }}>📅</span>
+                  <span className="text-xs font-black tabular-nums" style={{ color: G }}>{career?.currentSeason ?? FIRST_SEASON}</span>
+                  <button
+                    onClick={() => void advanceSeason()}
+                    disabled={advancing || !career}
+                    aria-label={lang === "pt" ? "Avançar temporada" : lang === "es" ? "Avanzar temporada" : lang === "de" ? "Saison weiter" : "Advance season"}
+                    title={career ? (lang === "pt" ? `Avançar para ${nextSeasonLabel(career.currentSeason)}` : `→ ${nextSeasonLabel(career.currentSeason)}`) : ""}
+                    className="w-6 h-6 rounded-md flex items-center justify-center transition-colors"
+                    style={{ background: "rgba(255,255,255,0.06)", color: G, cursor: advancing ? "default" : "pointer", opacity: advancing ? 0.5 : 1 }}
+                  >
+                    {advancing ? "…" : (
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+                    )}
+                  </button>
+                </div>
                 <div
                   className="px-1.5 py-1 rounded-lg"
                   style={{

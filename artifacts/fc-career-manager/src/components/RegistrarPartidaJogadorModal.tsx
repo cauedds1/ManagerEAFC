@@ -76,7 +76,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, lang, onClos
   useEffect(() => {
     if (editMatch) return;
     void playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`)
-      .then(({ career }) => setForm((f) => (f.clubName ? f : { ...f, clubName: career.clubName ?? "", clubLogo: career.clubLogo ?? "" })))
+      .then(({ career }) => setForm((f) => ({
+        ...f,
+        clubName: f.clubName || (career.clubName ?? ""),
+        clubLogo: f.clubLogo || (career.clubLogo ?? ""),
+        seasonYear: f.seasonYear || (career.currentSeason ?? ""),
+      })))
       .catch(() => {});
   }, [careerId, editMatch]);
 

@@ -89,14 +89,15 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { playerName, position, nationality, birthYear } = req.body as Partial<{
-      playerName: string; position: string; nationality: string; birthYear: number;
+    const { playerName, position, nationality, birthYear, currentSeason } = req.body as Partial<{
+      playerName: string; position: string; nationality: string; birthYear: number; currentSeason: string;
     }>;
     const updates: Record<string, unknown> = {};
     if (playerName !== undefined) updates.playerName = playerName;
     if (position !== undefined) updates.position = position;
     if (nationality !== undefined) updates.nationality = nationality;
     if (birthYear !== undefined) updates.birthYear = birthYear;
+    if (currentSeason !== undefined) updates.currentSeason = currentSeason;
     const [updated] = await db
       .update(playerCareersTable)
       .set(updates)

@@ -9,6 +9,7 @@ export interface PlayerCareer {
   clubName?: string;
   clubLogo?: string;
   clubLeague?: string;
+  currentSeason?: string;
   createdAt: number;
 }
 
