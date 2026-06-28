@@ -202,7 +202,9 @@ export interface PlayerNewsPost {
   sharesCount: number;
   commentsJson: string;
   imageUrl: string;
+  videoUrl: string;
   postTag: string;
+  matchId: number;
   favorited: boolean;
   createdAt: number;
 }

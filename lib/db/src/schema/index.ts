@@ -533,7 +533,9 @@ export const playerNewsFeedTable = pgTable("player_news_feed", {
   sharesCount:    integer("shares_count").notNull().default(0),
   commentsJson:   text("comments_json").notNull().default(""),
   imageUrl:       text("image_url").notNull().default(""),
+  videoUrl:       text("video_url").notNull().default(""),
   postTag:        text("post_tag").notNull().default(""),
+  matchId:        integer("match_id").notNull().default(0),
   favorited:      boolean("favorited").notNull().default(false),
   createdAt:      bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [

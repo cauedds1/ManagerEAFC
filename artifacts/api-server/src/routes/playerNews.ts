@@ -54,10 +54,41 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
     const career = await ownedCareer(careerId, req.user!.id);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
 
-    const { description = "", category = "auto", source = "auto", seasonYear = career.currentSeason ?? "", lang = "pt", imageUrl = "" } = req.body as {
-      description?: string; category?: string; source?: string; seasonYear?: string; lang?: string; imageUrl?: string;
+    const {
+      description = "", category = "auto", source = "auto", seasonYear = career.currentSeason ?? "", lang = "pt",
+      imageUrl = "", videoUrl = "", matchId = 0,
+      portalName = "", portalHandle = "", portalTone = "",
+      manual = false, title: manualTitle = "", content: manualContent = "",
+    } = req.body as {
+      description?: string; category?: string; source?: string; seasonYear?: string; lang?: string;
+      imageUrl?: string; videoUrl?: string; matchId?: number;
+      portalName?: string; portalHandle?: string; portalTone?: string;
+      manual?: boolean; title?: string; content?: string;
     };
     const plan = req.user!.plan ?? "free";
+
+    const isCustom = source === "custom";
+    const resolvedSource = isCustom ? "custom" : source;
+    const resolvedName = isCustom ? (portalName || "Portal") : "";
+    const resolvedHandle = isCustom ? (portalHandle || `@${(portalName || "portal").toLowerCase().replace(/\s+/g, "")}`) : "";
+
+    // ── Manual mode: store the post the user wrote, no AI ──
+    if (manual) {
+      const [post] = await db.insert(playerNewsFeedTable).values({
+        playerCareerId: careerId, seasonYear,
+        headline: (manualTitle || "Notícia").slice(0, 160),
+        body: manualContent,
+        category: category === "auto" ? "geral" : category,
+        lang,
+        source: isCustom ? "custom" : source,
+        sourceHandle: resolvedHandle, sourceName: resolvedName,
+        likes: 0, commentsCount: 0, sharesCount: 0, commentsJson: "[]",
+        imageUrl: imageUrl || "", videoUrl: videoUrl || "", postTag: "", matchId: matchId || 0,
+        createdAt: Date.now(),
+      }).returning();
+      res.json({ post });
+      return;
+    }
 
     // ── Build rich, player-focused context from the database ──
     const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
@@ -91,9 +122,36 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
     const interests = await db.select({ club: playerTransferInterestsTable.clubName, league: playerTransferInterestsTable.leagueName, status: playerTransferInterestsTable.status }).from(playerTransferInterestsTable).where(eq(playerTransferInterestsTable.playerCareerId, careerId)).limit(5);
     const interestStr = interests.length > 0 ? `Clubes interessados/sondando: ${interests.map((i) => `${i.club}${i.league ? ` (${i.league})` : ""} [${i.status}]`).join(", ")}.` : "";
 
-    const sourceRule = source === "auto"
-      ? `Escolha a fonte mais adequada entre: "tnt" (TNT Sports), "espn" (ESPN) ou "fanpage" (torcida do clube).`
-      : `A fonte do post é OBRIGATORIAMENTE "${source}".`;
+    // ── Attached match: pull ALL data from that specific match ──
+    let attachedMatchStr = "";
+    if (matchId && matchId > 0) {
+      const [am] = await db.select().from(playerMatchesTable).where(and(eq(playerMatchesTable.id, matchId), eq(playerMatchesTable.playerCareerId, careerId))).limit(1);
+      if (am) {
+        const r = am.result === "vitoria" ? "Vitória" : am.result === "derrota" ? "Derrota" : "Empate";
+        const isMotm = (am.motm || "").trim().toLowerCase() === career.playerName.trim().toLowerCase();
+        const events: string[] = [];
+        try {
+          const e = JSON.parse(am.eventsJson || "{}") as { goals?: Array<{ minute?: string; type?: string }>; ownGoal?: boolean; missedPenalty?: boolean; yellowCard?: boolean; redCard?: boolean; injured?: boolean; substituted?: boolean };
+          if (Array.isArray(e.goals) && e.goals.length) events.push(`${e.goals.length} gol(s) do jogador (minutos: ${e.goals.map((g) => g.minute || "?").join(", ")})`);
+          if (e.ownGoal) events.push("gol contra");
+          if (e.missedPenalty) events.push("pênalti perdido");
+          if (e.yellowCard) events.push("cartão amarelo");
+          if (e.redCard) events.push("cartão vermelho");
+          if (e.injured) events.push("saiu LESIONADO");
+          if (e.substituted) events.push("foi substituído");
+        } catch { /* ignore */ }
+        attachedMatchStr = `\n\nPARTIDA ANEXADA (baseie a notícia PRINCIPALMENTE nesta partida, combinando com a descrição do usuário):
+- ${r} ${am.myGoals}x${am.opponentGoals} vs ${am.opponentName} | ${am.competition || "—"}${am.stage ? ` (${am.stage})` : ""} | ${am.location === "fora" ? "fora de casa" : "em casa"} | ${am.date}
+- Atuação de ${career.playerName}: ${am.goals} gol(s), ${am.assists} assistência(s), nota ${am.rating}, ${am.minutesPlayed} min${isMotm ? ", MELHOR EM CAMPO" : ""}
+- Finalizações: ${am.shots} | Passes: ${am.passes} (${am.passesAccuracy}%) | Dribles: ${am.dribbles}${events.length ? `\n- Eventos: ${events.join("; ")}` : ""}`;
+      }
+    }
+
+    const sourceRule = isCustom
+      ? `A fonte é um portal CUSTOMIZADO chamado "${resolvedName}" (${resolvedHandle}). Use OBRIGATORIAMENTE este nome e handle. Tom do portal: ${portalTone || "livre"} — aplique esse tom ao título, à legenda e aos comentários.`
+      : source === "auto"
+        ? `Escolha a fonte mais adequada entre: "tnt" (TNT Sports), "espn" (ESPN) ou "fanpage" (torcida do clube).`
+        : `A fonte do post é OBRIGATORIAMENTE "${source}".`;
 
     const systemPrompt = `Você cria posts de NOTÍCIA estilo rede social (Instagram/Twitter) sobre a CARREIRA de um jogador de futebol específico. O foco é SEMPRE o jogador ${career.playerName} — a notícia, o título e os comentários giram em torno DELE.
 
@@ -104,7 +162,7 @@ PERFIL DO JOGADOR:
 - Status no elenco: ${role}
 ${seasonStr ? "- " + seasonStr + "\n" : ""}${injuryStr ? "- " + injuryStr + "\n" : ""}${interestStr ? "- " + interestStr + "\n" : ""}
 PARTIDAS RECENTES (mais recente primeiro):
-${recentStr}
+${recentStr}${attachedMatchStr}
 
 REGRAS:
 - ${sourceRule} Se a fonte for "espn" ou "tnt", use tom JORNALÍSTICO (factual, análise, sem torcer). Se for "fanpage", use tom de TORCEDOR (emocional, gírias, hype ou cobrança).
@@ -121,7 +179,7 @@ Responda APENAS com JSON válido (sem markdown):
   "source": "tnt|espn|fanpage",
   "sourceHandle": "@handle",
   "sourceName": "Nome do Portal",
-  "category": "desempenho|transferencia|lesao|premio|marco|renovacao|geral",
+  "category": "resultado|lesao|transferencia|renovacao|treino|conquista|base|geral",
   "title": "<título curto e impactante, MAIÚSCULAS, até 8 palavras>",
   "content": "<legenda estilo rede social, 2-4 parágrafos curtos, com emojis>",
   "postTag": "" ou "rumor",
@@ -153,15 +211,17 @@ Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies.`;
         body: parsed.content ?? "",
         category: parsed.category ?? (category === "auto" ? "geral" : category),
         lang,
-        source: parsed.source ?? (source === "auto" ? "fanpage" : source),
-        sourceHandle: (parsed.sourceHandle ?? "").slice(0, 60),
-        sourceName: (parsed.sourceName ?? "").slice(0, 80),
+        source: isCustom ? "custom" : (parsed.source ?? (source === "auto" ? "fanpage" : source)),
+        sourceHandle: isCustom ? resolvedHandle : (parsed.sourceHandle ?? "").slice(0, 60),
+        sourceName: isCustom ? resolvedName : (parsed.sourceName ?? "").slice(0, 80),
         likes: num(parsed.likes, 1200),
         commentsCount: num(parsed.commentsCount, 80),
         sharesCount: num(parsed.sharesCount, 120),
         commentsJson: JSON.stringify(Array.isArray(parsed.comments) ? parsed.comments.slice(0, 12) : []),
         imageUrl: typeof imageUrl === "string" ? imageUrl : "",
+        videoUrl: typeof videoUrl === "string" ? videoUrl : "",
         postTag: parsed.postTag === "rumor" ? "rumor" : "",
+        matchId: matchId || 0,
         createdAt: Date.now(),
       })
       .returning();

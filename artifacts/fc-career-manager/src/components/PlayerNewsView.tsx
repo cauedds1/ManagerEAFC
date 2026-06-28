@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import type { PlayerNewsPost, PlayerNewsComment, PlayerCareer } from "@/types/player";
+import type { PlayerNewsPost, PlayerNewsComment, PlayerCareer, PlayerMatch } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 
@@ -23,23 +23,40 @@ const PERSONA_COLOR: Record<string, string> = {
 };
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { title: "Notícias", generate: "Gerar Notícia", generating: "Gerando…", noData: "Nenhuma notícia ainda", noDataSub: "Gere a primeira notícia sobre a sua carreira", error: "Erro ao gerar. Tente novamente.", modalTitle: "Gerar notícia", desc: "Sobre o que? (opcional)", descPH: "Ex: minha atuação na última partida, rumores de transferência…", portal: "Portal", auto: "Automático", category: "Categoria", image: "Imagem (opcional)", addImage: "Adicionar imagem", uploading: "Enviando…", cancel: "Cancelar", create: "Gerar", comments: "comentários", viewAll: "Ver todos os", reply: "resposta", replies: "respostas", del: "Excluir", rumor: "RUMOR", verified: "✓" },
-  en: { title: "News", generate: "Generate News", generating: "Generating…", noData: "No news yet", noDataSub: "Generate the first story about your career", error: "Error generating. Try again.", modalTitle: "Generate news", desc: "About what? (optional)", descPH: "e.g. my last match, transfer rumours…", portal: "Outlet", auto: "Automatic", category: "Category", image: "Image (optional)", addImage: "Add image", uploading: "Uploading…", cancel: "Cancel", create: "Generate", comments: "comments", viewAll: "View all", reply: "reply", replies: "replies", del: "Delete", rumor: "RUMOUR", verified: "✓" },
-  de: { title: "Nachrichten", generate: "Nachricht erstellen", generating: "Wird erstellt…", noData: "Noch keine Nachrichten", noDataSub: "Erstelle die erste Story über deine Karriere", error: "Fehler. Versuch es erneut.", modalTitle: "Nachricht erstellen", desc: "Worüber? (optional)", descPH: "z.B. mein letztes Spiel, Transfergerüchte…", portal: "Medium", auto: "Automatisch", category: "Kategorie", image: "Bild (optional)", addImage: "Bild hinzufügen", uploading: "Lädt…", cancel: "Abbrechen", create: "Erstellen", comments: "Kommentare", viewAll: "Alle ansehen", reply: "Antwort", replies: "Antworten", del: "Löschen", rumor: "GERÜCHT", verified: "✓" },
-  es: { title: "Noticias", generate: "Generar Noticia", generating: "Generando…", noData: "Sin noticias aún", noDataSub: "Genera la primera noticia sobre tu carrera", error: "Error al generar. Inténtalo de nuevo.", modalTitle: "Generar noticia", desc: "¿Sobre qué? (opcional)", descPH: "Ej: mi último partido, rumores de fichaje…", portal: "Medio", auto: "Automático", category: "Categoría", image: "Imagen (opcional)", addImage: "Añadir imagen", uploading: "Subiendo…", cancel: "Cancelar", create: "Generar", comments: "comentarios", viewAll: "Ver todos", reply: "respuesta", replies: "respuestas", del: "Eliminar", rumor: "RUMOR", verified: "✓" },
+  pt: { title: "Notícias", generate: "Gerar Notícia", generating: "Gerando…", noData: "Nenhuma notícia ainda", noDataSub: "Gere a primeira notícia sobre a sua carreira", error: "Erro ao gerar. Tente novamente.", modalTitle: "Nova Notícia", desc: "Descreva a notícia", descPH: "Ex: minha atuação na última partida, rumores de transferência…", portal: "Portal", auto: "Automático", category: "Categoria (opcional)", image: "Foto (opcional)", addImage: "Adicionar foto ao post", uploading: "Enviando…", cancel: "Cancelar", create: "Gerar notícia", comments: "comentários", viewAll: "Ver todos os", reply: "resposta", replies: "respostas", del: "Excluir", rumor: "RUMOR", verified: "✓", modeAuto: "Automático (IA)", modeManual: "Manual", attachMatch: "Anexar partida", matchLabel: "Partida (opcional)", remove: "Remover", video: "Adicionar vídeo ao post (opcional)", uploadingVideo: "Enviando vídeo…", newPortal: "Novo portal", portalNamePH: "Nome do portal", handlePH: "@handle (opcional)", tone: "Tom", savePortal: "Criar", titleL: "Título (opcional)", contentL: "Conteúdo", contentPH: "Escreva a notícia…", publish: "Publicar", pickMatch: "Selecionar partida", noMatchesShort: "Sem partidas registradas" },
+  en: { title: "News", generate: "Generate News", generating: "Generating…", noData: "No news yet", noDataSub: "Generate the first story about your career", error: "Error generating. Try again.", modalTitle: "New Story", desc: "Describe the story", descPH: "e.g. my last match, transfer rumours…", portal: "Outlet", auto: "Automatic", category: "Category (optional)", image: "Photo (optional)", addImage: "Add photo to post", uploading: "Uploading…", cancel: "Cancel", create: "Generate", comments: "comments", viewAll: "View all", reply: "reply", replies: "replies", del: "Delete", rumor: "RUMOUR", verified: "✓", modeAuto: "Automatic (AI)", modeManual: "Manual", attachMatch: "Attach match", matchLabel: "Match (optional)", remove: "Remove", video: "Add video to post (optional)", uploadingVideo: "Uploading video…", newPortal: "New outlet", portalNamePH: "Outlet name", handlePH: "@handle (optional)", tone: "Tone", savePortal: "Create", titleL: "Title (optional)", contentL: "Content", contentPH: "Write the story…", publish: "Publish", pickMatch: "Select match", noMatchesShort: "No matches registered" },
+  de: { title: "Nachrichten", generate: "Nachricht erstellen", generating: "Wird erstellt…", noData: "Noch keine Nachrichten", noDataSub: "Erstelle die erste Story über deine Karriere", error: "Fehler. Versuch es erneut.", modalTitle: "Neue Nachricht", desc: "Beschreibe die Nachricht", descPH: "z.B. mein letztes Spiel, Transfergerüchte…", portal: "Medium", auto: "Automatisch", category: "Kategorie (optional)", image: "Foto (optional)", addImage: "Foto hinzufügen", uploading: "Lädt…", cancel: "Abbrechen", create: "Erstellen", comments: "Kommentare", viewAll: "Alle ansehen", reply: "Antwort", replies: "Antworten", del: "Löschen", rumor: "GERÜCHT", verified: "✓", modeAuto: "Automatisch (KI)", modeManual: "Manuell", attachMatch: "Spiel anhängen", matchLabel: "Spiel (optional)", remove: "Entfernen", video: "Video hinzufügen (optional)", uploadingVideo: "Video lädt…", newPortal: "Neues Medium", portalNamePH: "Medienname", handlePH: "@handle (optional)", tone: "Ton", savePortal: "Erstellen", titleL: "Titel (optional)", contentL: "Inhalt", contentPH: "Schreibe die Nachricht…", publish: "Posten", pickMatch: "Spiel wählen", noMatchesShort: "Keine Spiele erfasst" },
+  es: { title: "Noticias", generate: "Generar Noticia", generating: "Generando…", noData: "Sin noticias aún", noDataSub: "Genera la primera noticia sobre tu carrera", error: "Error al generar. Inténtalo de nuevo.", modalTitle: "Nueva Noticia", desc: "Describe la noticia", descPH: "Ej: mi último partido, rumores de fichaje…", portal: "Medio", auto: "Automático", category: "Categoría (opcional)", image: "Foto (opcional)", addImage: "Añadir foto al post", uploading: "Subiendo…", cancel: "Cancelar", create: "Generar", comments: "comentarios", viewAll: "Ver todos", reply: "respuesta", replies: "respuestas", del: "Eliminar", rumor: "RUMOR", verified: "✓", modeAuto: "Automático (IA)", modeManual: "Manual", attachMatch: "Adjuntar partido", matchLabel: "Partido (opcional)", remove: "Quitar", video: "Añadir vídeo al post (opcional)", uploadingVideo: "Subiendo vídeo…", newPortal: "Nuevo medio", portalNamePH: "Nombre del medio", handlePH: "@handle (opcional)", tone: "Tono", savePortal: "Crear", titleL: "Título (opcional)", contentL: "Contenido", contentPH: "Escribe la noticia…", publish: "Publicar", pickMatch: "Seleccionar partido", noMatchesShort: "Sin partidos registrados" },
 };
 
-const CATEGORIES = ["auto", "desempenho", "transferencia", "lesao", "premio", "marco", "renovacao", "geral"];
+const CATEGORIES = ["auto", "resultado", "lesao", "transferencia", "renovacao", "treino", "conquista", "base", "geral"];
 const CAT_LABEL: Record<string, Record<Lang, string>> = {
-  auto: { pt: "Automático", en: "Auto", de: "Auto", es: "Auto" },
-  desempenho: { pt: "Desempenho", en: "Performance", de: "Leistung", es: "Desempeño" },
-  transferencia: { pt: "Transferência", en: "Transfer", de: "Transfer", es: "Fichaje" },
+  auto: { pt: "IA escolhe", en: "AI picks", de: "KI wählt", es: "IA elige" },
+  resultado: { pt: "Resultado", en: "Result", de: "Ergebnis", es: "Resultado" },
   lesao: { pt: "Lesão", en: "Injury", de: "Verletzung", es: "Lesión" },
-  premio: { pt: "Prêmio", en: "Award", de: "Auszeichnung", es: "Premio" },
-  marco: { pt: "Marco", en: "Milestone", de: "Meilenstein", es: "Hito" },
+  transferencia: { pt: "Transferência", en: "Transfer", de: "Transfer", es: "Fichaje" },
   renovacao: { pt: "Renovação", en: "Renewal", de: "Verlängerung", es: "Renovación" },
+  treino: { pt: "Treino", en: "Training", de: "Training", es: "Entreno" },
+  conquista: { pt: "Conquista", en: "Achievement", de: "Erfolg", es: "Logro" },
+  base: { pt: "Base", en: "Youth", de: "Jugend", es: "Cantera" },
   geral: { pt: "Geral", en: "General", de: "Allgemein", es: "General" },
 };
+
+// Custom portals (per career, localStorage) + tones — like the manager.
+interface CustomPortal { id: string; name: string; handle: string; tone: string }
+const TONES = ["jornalistico", "apaixonado", "critico", "humoristico", "ironico", "serio", "agressivo"];
+const TONE_LABEL: Record<string, Record<Lang, string>> = {
+  jornalistico: { pt: "Jornalístico", en: "Journalistic", de: "Journalistisch", es: "Periodístico" },
+  apaixonado: { pt: "Apaixonado", en: "Passionate", de: "Leidenschaftlich", es: "Apasionado" },
+  critico: { pt: "Crítico", en: "Critical", de: "Kritisch", es: "Crítico" },
+  humoristico: { pt: "Humorístico", en: "Humorous", de: "Humorvoll", es: "Humorístico" },
+  ironico: { pt: "Irônico", en: "Ironic", de: "Ironisch", es: "Irónico" },
+  serio: { pt: "Sério", en: "Serious", de: "Ernst", es: "Serio" },
+  agressivo: { pt: "Agressivo", en: "Aggressive", de: "Aggressiv", es: "Agresivo" },
+};
+function portalsKey(careerId: number) { return `fc-player-news-portals-${careerId}`; }
+function loadPortals(careerId: number): CustomPortal[] { try { return JSON.parse(localStorage.getItem(portalsKey(careerId)) || "[]") as CustomPortal[]; } catch { return []; } }
+function savePortals(careerId: number, p: CustomPortal[]) { try { localStorage.setItem(portalsKey(careerId), JSON.stringify(p)); } catch { /* noop */ } }
 
 function fmt(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
@@ -105,8 +122,9 @@ function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onF
         </button>
       </div>
 
-      {/* Image */}
+      {/* Image / Video */}
       {p.imageUrl && <img src={p.imageUrl.startsWith("http") ? p.imageUrl : `/api/storage${p.imageUrl}`} alt="" className="w-full mt-3" style={{ maxHeight: 360, objectFit: "cover" }} loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />}
+      {p.videoUrl && <video src={p.videoUrl.startsWith("http") ? p.videoUrl : `/api/storage${p.videoUrl}`} controls className="w-full mt-3" style={{ maxHeight: 360 }} />}
 
       {/* Content */}
       <div className="px-4 pt-3">
@@ -143,11 +161,26 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   // generate form
+  const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [desc, setDesc] = useState("");
   const [src, setSrc] = useState("auto");
   const [cat, setCat] = useState("auto");
   const [imageUrl, setImageUrl] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualContent, setManualContent] = useState("");
+  // custom portals
+  const [portals, setPortals] = useState<CustomPortal[]>(() => loadPortals(careerId));
+  const [newPortal, setNewPortal] = useState(false);
+  const [npName, setNpName] = useState("");
+  const [npHandle, setNpHandle] = useState("");
+  const [npTone, setNpTone] = useState("jornalistico");
+  // match attach
+  const [matches, setMatches] = useState<PlayerMatch[]>([]);
+  const [matchPicker, setMatchPicker] = useState(false);
+  const [selMatch, setSelMatch] = useState<PlayerMatch | null>(null);
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
@@ -159,27 +192,51 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   }, [careerId]);
   useEffect(() => { void fetchPosts(); }, [fetchPosts]);
 
-  const handleImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (e.target) e.target.value = "";
-    if (!file) return;
-    setUploading(true);
+  const openModal = () => {
+    setModal(true); setError("");
+    // load the player's matches for the attach picker
+    fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {});
+  };
+
+  const upload = async (file: File, kind: "file" | "video"): Promise<string | null> => {
     try {
       const form = new FormData(); form.append("file", file);
-      const res = await fetch("/api/storage/uploads/file?folder=player-news", { method: "POST", headers: authHeader(), body: form });
-      if (res.ok) { const d = await res.json() as { url: string }; setImageUrl(d.url); }
+      const folder = kind === "video" ? "player-news-video" : "player-news";
+      const ep = kind === "video" ? "video" : "file";
+      const res = await fetch(`/api/storage/uploads/${ep}?folder=${folder}`, { method: "POST", headers: authHeader(), body: form });
+      if (res.ok) { const d = await res.json() as { url: string }; return d.url; }
     } catch { /* ignore */ }
-    finally { setUploading(false); }
+    return null;
   };
+  const handleImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; if (e.target) e.target.value = ""; if (!file) return;
+    setUploading(true); const url = await upload(file, "file"); if (url) setImageUrl(url); setUploading(false);
+  };
+  const handleVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; if (e.target) e.target.value = ""; if (!file) return;
+    setUploadingVideo(true); const url = await upload(file, "video"); if (url) setVideoUrl(url); setUploadingVideo(false);
+  };
+
+  const createPortal = () => {
+    if (!npName.trim()) return;
+    const p: CustomPortal = { id: `cp-${Date.now()}`, name: npName.trim(), handle: npHandle.trim() || `@${npName.trim().toLowerCase().replace(/\s+/g, "")}`, tone: npTone };
+    const next = [...portals, p]; setPortals(next); savePortals(careerId, next);
+    setSrc(p.id); setNewPortal(false); setNpName(""); setNpHandle(""); setNpTone("jornalistico");
+  };
+
+  const resetForm = () => { setDesc(""); setImageUrl(""); setVideoUrl(""); setSrc("auto"); setCat("auto"); setSelMatch(null); setManualTitle(""); setManualContent(""); setMode("auto"); };
 
   const handleGenerate = async () => {
     setGenerating(true); setError("");
+    const portal = portals.find(p => p.id === src);
+    const sourceField = portal ? "custom" : src;
+    const portalFields = portal ? { portalName: portal.name, portalHandle: portal.handle, portalTone: portal.tone } : {};
     try {
-      const res = await fetch(`/api/player/${careerId}/news/generate`, {
-        method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" },
-        body: JSON.stringify({ description: desc, source: src, category: cat, imageUrl, lang, seasonYear: career?.currentSeason ?? "" }),
-      });
-      if (res.ok) { const d = await res.json() as { post: PlayerNewsPost }; setPosts((p) => [d.post, ...p]); setModal(false); setDesc(""); setImageUrl(""); setSrc("auto"); setCat("auto"); }
+      const body = mode === "manual"
+        ? { manual: true, title: manualTitle, content: manualContent, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }
+        : { description: desc, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" };
+      const res = await fetch(`/api/player/${careerId}/news/generate`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (res.ok) { const d = await res.json() as { post: PlayerNewsPost }; setPosts((p) => [d.post, ...p]); setModal(false); resetForm(); }
       else setError(t.error);
     } catch { setError(t.error); }
     finally { setGenerating(false); }
@@ -199,7 +256,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
     <div className="px-4 sm:px-5 py-5 max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-white font-black text-lg">{t.title}</h2>
-        <button onClick={() => setModal(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm" style={{ background: G, color: "#09090f" }}>✨ {t.generate}</button>
+        <button onClick={openModal} className="flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm" style={{ background: G, color: "#09090f" }}>✨ {t.generate}</button>
       </div>
 
       {loading ? (
@@ -216,40 +273,108 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
         </div>
       )}
 
-      {/* Generate modal */}
+      {/* Generate modal — manager-style */}
       {modal && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.8)", backdropFilter: "blur(12px)" }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
-          <div className="w-full max-w-md rounded-2xl overflow-hidden" style={{ background: "#0b0b12", border: "1px solid rgba(255,255,255,0.1)" }}>
-            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-              <h3 className="text-white font-black">✨ {t.modalTitle}</h3>
+          <div className="w-full max-w-md rounded-2xl overflow-hidden flex flex-col" style={{ background: "#0b0b12", border: "1px solid rgba(255,255,255,0.1)", maxHeight: "calc(100vh - 32px)" }}>
+            <div className="flex items-center justify-between px-5 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+              <h3 className="text-white font-black">{t.modalTitle}</h3>
               <button onClick={() => setModal(false)} className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
-            <div className="px-5 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div>
-                <label className="text-white/45 text-xs font-medium block mb-1.5">{t.desc}</label>
-                <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} placeholder={t.descPH} className="w-full px-3 py-2.5 rounded-xl text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", resize: "none" }} />
+            <div className="px-5 py-4 space-y-4 overflow-y-auto flex-1">
+              {/* Mode toggle */}
+              <div className="flex gap-2">
+                {(["auto", "manual"] as const).map((m) => (
+                  <button key={m} onClick={() => setMode(m)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold" style={{ background: mode === m ? (m === "auto" ? "rgba(234,179,8,0.16)" : `rgba(${G_RGB},0.14)`) : "rgba(255,255,255,0.05)", color: mode === m ? (m === "auto" ? "#fbbf24" : G) : "rgba(255,255,255,0.4)", border: mode === m ? `1px solid ${m === "auto" ? "#fbbf2455" : `rgba(${G_RGB},0.3)`}` : "1px solid transparent" }}>
+                    {m === "auto" ? `✨ ${t.modeAuto}` : `✏️ ${t.modeManual}`}
+                  </button>
+                ))}
               </div>
+
+              {/* Description (auto) or title+content (manual) */}
+              {mode === "auto" ? (
+                <div>
+                  <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.desc}</label>
+                  <textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder={t.descPH} className="w-full px-3 py-2.5 rounded-xl text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", resize: "none" }} />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.titleL}</label>
+                    <input value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} className="w-full px-3 py-2.5 rounded-xl text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
+                  </div>
+                  <div>
+                    <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.contentL}</label>
+                    <textarea value={manualContent} onChange={(e) => setManualContent(e.target.value)} rows={4} placeholder={t.contentPH} className="w-full px-3 py-2.5 rounded-xl text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", resize: "none" }} />
+                  </div>
+                </>
+              )}
+
+              {/* Portal */}
               <div>
-                <label className="text-white/45 text-xs font-medium block mb-1.5">{t.portal}</label>
+                <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.portal}</label>
                 <div className="flex gap-1.5 flex-wrap">
                   {["auto", "fanpage", "tnt", "espn"].map((s) => {
                     const active = src === s; const ss = SOURCE_STYLE[s];
-                    return <button key={s} onClick={() => setSrc(s)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: active ? (ss?.bg ?? `rgba(${G_RGB},0.16)`) : "rgba(255,255,255,0.05)", color: active ? (ss?.color ?? G) : "rgba(255,255,255,0.4)", border: active ? `1px solid ${ss?.color ?? G}55` : "1px solid transparent" }}>{s === "auto" ? t.auto : (ss?.name ?? s)}</button>;
+                    return <button key={s} onClick={() => setSrc(s)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: active ? (ss?.bg ?? "rgba(234,179,8,0.16)") : "rgba(255,255,255,0.05)", color: active ? (ss?.color ?? "#fbbf24") : "rgba(255,255,255,0.4)", border: active ? `1px solid ${ss?.color ?? "#fbbf24"}55` : "1px solid transparent" }}>{s === "auto" ? `✨ ${t.auto}` : (ss?.name ?? s)}</button>;
                   })}
+                  {portals.map((p) => {
+                    const active = src === p.id;
+                    return <button key={p.id} onClick={() => setSrc(p.id)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: active ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.05)", color: active ? G : "rgba(255,255,255,0.55)", border: active ? `1px solid rgba(${G_RGB},0.4)` : "1px solid transparent" }}>{p.name}</button>;
+                  })}
+                  <button onClick={() => setNewPortal(v => !v)} className="px-3 py-1.5 rounded-lg text-xs font-semibold" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px dashed rgba(255,255,255,0.18)" }}>＋ {t.newPortal}</button>
                 </div>
+                {newPortal && (
+                  <div className="mt-2 p-3 rounded-xl space-y-2" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                    <input value={npName} onChange={(e) => setNpName(e.target.value)} placeholder={t.portalNamePH} className="w-full px-2.5 py-2 rounded-lg text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
+                    <input value={npHandle} onChange={(e) => setNpHandle(e.target.value)} placeholder={t.handlePH} className="w-full px-2.5 py-2 rounded-lg text-white text-sm" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
+                    <div className="flex gap-1 flex-wrap">
+                      {TONES.map((tn) => <button key={tn} onClick={() => setNpTone(tn)} className="px-2 py-1 rounded-md text-[11px] font-semibold" style={{ background: npTone === tn ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.05)", color: npTone === tn ? G : "rgba(255,255,255,0.4)" }}>{TONE_LABEL[tn][lang]}</button>)}
+                    </div>
+                    <button onClick={createPortal} disabled={!npName.trim()} className="w-full py-2 rounded-lg text-xs font-bold disabled:opacity-40" style={{ background: G, color: "#09090f" }}>{t.savePortal}</button>
+                  </div>
+                )}
               </div>
+
+              {/* Category */}
               <div>
-                <label className="text-white/45 text-xs font-medium block mb-1.5">{t.category}</label>
+                <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.category}</label>
                 <div className="flex gap-1.5 flex-wrap">
                   {CATEGORIES.map((c) => (
-                    <button key={c} onClick={() => setCat(c)} className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={{ background: cat === c ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.05)", color: cat === c ? G : "rgba(255,255,255,0.4)" }}>{CAT_LABEL[c][lang]}</button>
+                    <button key={c} onClick={() => setCat(c)} className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={{ background: cat === c ? (c === "auto" ? "rgba(234,179,8,0.16)" : `rgba(${G_RGB},0.16)`) : "rgba(255,255,255,0.05)", color: cat === c ? (c === "auto" ? "#fbbf24" : G) : "rgba(255,255,255,0.4)" }}>{CAT_LABEL[c][lang]}</button>
                   ))}
                 </div>
               </div>
+
+              {/* Attach match */}
               <div>
-                <label className="text-white/45 text-xs font-medium block mb-1.5">{t.image}</label>
+                <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.matchLabel}</label>
+                {selMatch ? (
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl" style={{ background: `rgba(${G_RGB},0.06)`, border: `1px solid rgba(${G_RGB},0.2)` }}>
+                    <span className="text-sm flex-shrink-0">⚽</span>
+                    <span className="text-white text-xs font-semibold flex-1 min-w-0 truncate">vs {selMatch.opponentName} · {selMatch.myGoals}–{selMatch.opponentGoals} · {selMatch.competition || ""}</span>
+                    <button onClick={() => setSelMatch(null)} className="text-white/30 hover:text-red-400 text-xs flex-shrink-0">{t.remove}</button>
+                  </div>
+                ) : matchPicker ? (
+                  <div className="rounded-xl max-h-44 overflow-y-auto" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                    {matches.length === 0 ? <p className="text-white/25 text-xs text-center py-4">{t.noMatchesShort}</p> : matches.slice(0, 40).map((m) => (
+                      <button key={m.id} onClick={() => { setSelMatch(m); setMatchPicker(false); }} className="w-full text-left px-3 py-2 text-xs hover:bg-white/5 flex items-center gap-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                        <span style={{ color: m.result === "vitoria" ? G : m.result === "derrota" ? "#f87171" : "#fbbf24", fontWeight: 900 }}>{m.myGoals}–{m.opponentGoals}</span>
+                        <span className="text-white/70 truncate">vs {m.opponentName}</span>
+                        <span className="text-white/25 ml-auto flex-shrink-0">{m.date}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button onClick={() => setMatchPicker(true)} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm text-white/40" style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.15)" }}>＋ {t.attachMatch}</button>
+                )}
+              </div>
+
+              {/* Photo */}
+              <div>
+                <label className="text-white/45 text-xs font-medium block mb-1.5 uppercase tracking-wider">{t.image}</label>
                 {imageUrl ? (
                   <div className="relative">
                     <img src={imageUrl.startsWith("http") ? imageUrl : `/api/storage${imageUrl}`} alt="" className="w-full rounded-xl" style={{ maxHeight: 160, objectFit: "cover" }} />
@@ -258,15 +383,31 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
                 ) : (
                   <label className="flex items-center justify-center gap-2 py-3 rounded-xl cursor-pointer text-sm text-white/40" style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.15)" }}>
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleImage(e)} />
-                    📷 {uploading ? t.uploading : t.addImage}
+                    🖼️ {uploading ? t.uploading : t.addImage}
                   </label>
                 )}
               </div>
+
+              {/* Video */}
+              <div>
+                {videoUrl ? (
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)" }}>
+                    <span>🎬</span><span className="text-white/60 text-xs flex-1 truncate">{videoUrl.split("/").pop()}</span>
+                    <button onClick={() => setVideoUrl("")} className="text-white/30 hover:text-red-400 text-xs">{t.remove}</button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 py-3 rounded-xl cursor-pointer text-sm text-white/40" style={{ background: "rgba(255,255,255,0.04)", border: "1px dashed rgba(255,255,255,0.15)" }}>
+                    <input type="file" accept="video/*" className="hidden" onChange={(e) => void handleVideo(e)} />
+                    🎥 {uploadingVideo ? t.uploadingVideo : t.video}
+                  </label>
+                )}
+              </div>
+
               {error && <p className="text-red-400 text-xs">{error}</p>}
             </div>
-            <div className="px-5 py-4 flex gap-3" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+            <div className="px-5 py-4 flex gap-3 flex-shrink-0" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
               <button onClick={() => setModal(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/5">{t.cancel}</button>
-              <button onClick={() => void handleGenerate()} disabled={generating || uploading} className="flex-1 py-2.5 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: G, color: "#09090f" }}>{generating ? t.generating : `✨ ${t.create}`}</button>
+              <button onClick={() => void handleGenerate()} disabled={generating || uploading || uploadingVideo || (mode === "manual" && !manualContent.trim())} className="flex-1 py-2.5 rounded-xl text-sm font-black disabled:opacity-50" style={{ background: G, color: "#09090f" }}>{generating ? t.generating : mode === "manual" ? `✏️ ${t.publish}` : `✨ ${t.create}`}</button>
             </div>
           </div>
         </div>
