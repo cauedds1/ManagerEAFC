@@ -122,6 +122,7 @@ export interface PlayerMatch {
   saves: number;
   penaltiesSaved: number;
   eventsJson?: string;
+  favorited?: boolean;
 }
 
 export interface PlayerAttributeSnapshot {

@@ -423,6 +423,7 @@ export const playerMatchesTable = pgTable("player_matches", {
   penaltiesSaved:       integer("penalties_saved").notNull().default(0),
   // Rich goal entries + match events (minutes, own goal, cards, injury, sub)
   eventsJson:           text("events_json").notNull().default(""),
+  favorited:            boolean("favorited").notNull().default(false),
 }, (table) => [
   index("idx_player_matches_career").on(table.playerCareerId),
   index("idx_player_matches_season").on(table.playerCareerId, table.seasonYear),

@@ -6,6 +6,9 @@ import { ClubBadge, ScoreInput, OpponentAutocomplete } from "@/components/Player
 import { MatchLineupEditor } from "@/components/MatchLineupEditor";
 import { PlayerPerformanceCard, defaultPerf, perfMinutes, type PlayerPerf, type PosGroup } from "@/components/PlayerPerformanceCard";
 import { playerAutoFillForCompetition, findFirstLegInfo, recentCompetitions, type FirstLegInfo } from "@/lib/playerMatchAutoFill";
+import { savePlayerDraft, loadPlayerDraft, clearPlayerDraft } from "@/lib/playerMatchDraft";
+
+interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[] }
 
 interface Props {
   careerId: number;
@@ -79,17 +82,19 @@ const T = {
 const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 
 export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, onClose, onSaved }: Props) {
-  const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : defaultForm);
+  // Restore an in-progress draft when registering a new match.
+  const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId);
+  const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
   const [saving, setSaving] = useState(false);
   const [extra, setExtra] = useState(false);
   const [pens, setPens] = useState(false);
-  const [oppGoals, setOppGoals] = useState<OppGoal[]>([]);
+  const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? [] : (draft0?.oppGoals ?? []));
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const scanFileRef = useRef<HTMLInputElement>(null);
   // The player's personal performance (rating, goals, stats, events).
-  const [perf, setPerf] = useState<PlayerPerf>(editMatch ? perfFromMatch(editMatch) : defaultPerf());
+  const [perf, setPerf] = useState<PlayerPerf>(editMatch ? perfFromMatch(editMatch) : (draft0?.perf ?? defaultPerf()));
   // First-leg result shown in the aggregate banner when this is a second leg.
   const [firstLegInfo, setFirstLegInfo] = useState<FirstLegInfo | null>(() =>
     editMatch && editMatch.legType === "second_leg"
@@ -111,6 +116,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
       })
       .catch(() => {});
   }, [careerId, editMatch]);
+
+  // Persist the in-progress draft so nothing is lost on minimize/close.
+  useEffect(() => {
+    if (editMatch) return;
+    savePlayerDraft(careerId, { form, perf, oppGoals });
+  }, [form, perf, oppGoals, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -176,6 +187,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
       };
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
+      if (!editMatch) clearPlayerDraft(careerId);
       onSaved(data.match);
     } catch { /* ignore */ }
     finally { setSaving(false); }

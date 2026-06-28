@@ -362,6 +362,7 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "saves" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "penalties_saved" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "events_json" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "favorited" boolean NOT NULL DEFAULT false`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS "player_seasons" (
         "id" serial PRIMARY KEY NOT NULL,
