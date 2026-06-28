@@ -98,39 +98,43 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
   const medals = ["🥇", "🥈", "🥉", "4", "5"];
 
   return (
-    <div className="px-4 sm:px-5 py-5 space-y-5 max-w-3xl mx-auto">
-      {/* Active injury banner */}
-      {activeInjuries.length > 0 && (
-        <div className="rounded-2xl p-4 space-y-3" style={{ background: "linear-gradient(135deg, rgba(239,68,68,0.14), rgba(0,0,0,0.1))", border: "1px solid rgba(239,68,68,0.3)" }}>
-          {activeInjuries.map((inj) => (
-            <div key={inj.id} className="flex items-center gap-3 flex-wrap">
-              <span style={{ fontSize: 22 }}>🩹</span>
-              <div className="flex-1 min-w-0">
-                <p className="text-white font-bold text-sm" style={{ color: "#fca5a5" }}>{t.injured}</p>
-                <p className="text-white/45 text-xs">{t.injuredSince} {inj.date}{inj.opponent ? ` · ${t.vs} ${inj.opponent}` : ""}{inj.minute ? ` · ${inj.minute}'` : ""}</p>
-              </div>
-              <button onClick={() => void recover(inj.id)} disabled={recovering === inj.id} className="px-3 py-1.5 rounded-lg text-xs font-bold flex-shrink-0" style={{ background: G, color: "#09090f", cursor: "pointer", opacity: recovering === inj.id ? 0.6 : 1 }}>
-                {recovering === inj.id ? t.recovering : `✓ ${t.markRecovered}`}
+    <div className="max-w-3xl mx-auto">
+      {/* Sub-tab bar */}
+      <div className="px-4 sm:px-5 pt-4">
+        <div className="flex gap-2 overflow-x-auto justify-center sm:justify-start pb-3" style={{ scrollbarWidth: "none" as const, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+          {([["stats", t.secStats, "📊"], ["streaks", t.secStreaks, "🔥"], ["best", t.secBest, "⭐"], ["injuries", t.secInjuries, "🩹"]] as const).map(([id, label, icon]) => {
+            const active = section === id;
+            return (
+              <button key={id} onClick={() => setSection(id)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex-shrink-0 transition-all" style={{ background: active ? `rgba(${G_RGB},0.14)` : "rgba(255,255,255,0.04)", color: active ? G : "rgba(255,255,255,0.45)", border: active ? `1px solid rgba(${G_RGB},0.3)` : "1px solid rgba(255,255,255,0.07)" }}>
+                <span>{icon}</span>{label}
               </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
-      )}
-
-      {/* Sub-tab nav */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" as const }}>
-        {([["stats", t.secStats, "📊"], ["streaks", t.secStreaks, "🔥"], ["best", t.secBest, "⭐"], ["injuries", t.secInjuries, "🩹"]] as const).map(([id, label, icon]) => {
-          const active = section === id;
-          return (
-            <button key={id} onClick={() => setSection(id)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all" style={{ background: active ? `rgba(${G_RGB},0.14)` : "rgba(255,255,255,0.04)", color: active ? G : "rgba(255,255,255,0.4)", border: active ? `1px solid rgba(${G_RGB},0.3)` : "1px solid rgba(255,255,255,0.06)" }}>
-              <span>{icon}</span>{label}
-            </button>
-          );
-        })}
       </div>
 
+      {/* Content */}
+      <div className="px-4 sm:px-5 py-5 space-y-5">
+        {/* Active injury banner */}
+        {activeInjuries.length > 0 && (
+          <div className="rounded-2xl p-4 space-y-3" style={{ background: "linear-gradient(135deg, rgba(239,68,68,0.14), rgba(0,0,0,0.1))", border: "1px solid rgba(239,68,68,0.3)" }}>
+            {activeInjuries.map((inj) => (
+              <div key={inj.id} className="flex items-center gap-3 flex-wrap">
+                <span style={{ fontSize: 22 }}>🩹</span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-white font-bold text-sm" style={{ color: "#fca5a5" }}>{t.injured}</p>
+                  <p className="text-white/45 text-xs">{t.injuredSince} {inj.date}{inj.opponent ? ` · ${t.vs} ${inj.opponent}` : ""}{inj.minute ? ` · ${inj.minute}'` : ""}</p>
+                </div>
+                <button onClick={() => void recover(inj.id)} disabled={recovering === inj.id} className="px-3 py-1.5 rounded-lg text-xs font-bold flex-shrink-0" style={{ background: G, color: "#09090f", cursor: "pointer", opacity: recovering === inj.id ? 0.6 : 1 }}>
+                  {recovering === inj.id ? t.recovering : `✓ ${t.markRecovered}`}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
       {section !== "injuries" && chrono.length === 0 ? (
-        <div className="text-center py-16">
+        <div className="text-center py-20">
           <div className="text-4xl mb-3">📅</div>
           <p className="text-white/30 text-sm">{t.noMatches}</p>
         </div>
@@ -267,6 +271,7 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }
