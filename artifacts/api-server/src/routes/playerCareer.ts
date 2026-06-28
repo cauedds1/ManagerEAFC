@@ -93,8 +93,9 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { playerName, position, nationality, birthYear, currentSeason, attributesDetail } = req.body as Partial<{
+    const { playerName, position, nationality, birthYear, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId } = req.body as Partial<{
       playerName: string; position: string; nationality: string; birthYear: number; currentSeason: string; attributesDetail: string;
+      clubName: string; clubLogo: string; clubLeague: string; clubId: number;
     }>;
     const updates: Record<string, unknown> = {};
     if (playerName !== undefined) updates.playerName = playerName;
@@ -103,6 +104,10 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
     if (birthYear !== undefined) updates.birthYear = birthYear;
     if (currentSeason !== undefined) updates.currentSeason = currentSeason;
     if (attributesDetail !== undefined) updates.attributesDetail = attributesDetail;
+    if (clubName !== undefined) updates.clubName = clubName;
+    if (clubLogo !== undefined) updates.clubLogo = clubLogo;
+    if (clubLeague !== undefined) updates.clubLeague = clubLeague;
+    if (clubId !== undefined) updates.clubId = clubId;
     const [updated] = await db
       .update(playerCareersTable)
       .set(updates)
@@ -113,6 +118,63 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   } catch (err) {
     console.error("[playerCareer] PATCH /player/careers/:id:", err);
     res.status(500).json({ error: "Erro ao atualizar carreira" });
+  }
+});
+
+// Athlete club transfer: change the player's current club. Updates the career's
+// club fields AND maintains the club-history timeline (closes the current spell,
+// opens a new one starting in the current season). The Squad/Matches/Competitions
+// tabs follow the new clubId automatically.
+router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const userId = req.user!.id;
+    const id = parseInt(req.params.id, 10);
+    const { clubName, clubLogo, clubLeague, clubId, transferType, transferFee } = req.body as Partial<{
+      clubName: string; clubLogo: string; clubLeague: string; clubId: number; transferType: string; transferFee: string;
+    }>;
+    if (!clubName?.trim()) { res.status(400).json({ error: "clubName é obrigatório" }); return; }
+
+    const [career] = await db
+      .select()
+      .from(playerCareersTable)
+      .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
+      .limit(1);
+    if (!career) { res.status(404).json({ error: "Carreira não encontrada" }); return; }
+
+    const season = career.currentSeason || "";
+
+    // Close the current open spell (the one without an end season), if any.
+    const history = await db
+      .select()
+      .from(playerClubHistoryTable)
+      .where(eq(playerClubHistoryTable.playerCareerId, id));
+    const open = history.filter((h) => !h.endSeason?.trim());
+    for (const h of open) {
+      await db.update(playerClubHistoryTable).set({ endSeason: season }).where(eq(playerClubHistoryTable.id, h.id));
+    }
+
+    // Open the new spell.
+    await db.insert(playerClubHistoryTable).values({
+      playerCareerId: id,
+      clubName: clubName.trim(),
+      clubLogo: clubLogo ?? "",
+      leagueName: clubLeague ?? "",
+      startSeason: season,
+      transferType: transferType ?? "",
+      transferFee: transferFee ?? "",
+    });
+
+    // Point the career at the new club.
+    const [updated] = await db
+      .update(playerCareersTable)
+      .set({ clubName: clubName.trim(), clubLogo: clubLogo ?? "", clubLeague: clubLeague ?? "", clubId: clubId ?? 0 })
+      .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
+      .returning();
+
+    res.json({ career: updated });
+  } catch (err) {
+    console.error("[playerCareer] POST /player/careers/:id/transfer:", err);
+    res.status(500).json({ error: "Erro ao transferir o atleta" });
   }
 });
 

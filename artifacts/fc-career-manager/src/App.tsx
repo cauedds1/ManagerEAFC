@@ -1165,6 +1165,7 @@ export default function App() {
           onBack={() => { sessionStorage.removeItem("fc_player_active_career"); setView("player-career-selection"); }}
           lang={lang}
           setLang={setLang}
+          allClubs={allClubs}
         />
       );
     }

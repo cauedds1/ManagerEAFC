@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, PlayerSeasonSummary } from "@/types/player";
+import type { ClubEntry } from "@/types/club";
 import { playerApiFetch } from "@/lib/playerApi";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
@@ -34,6 +35,7 @@ interface Props {
   onBack: () => void;
   lang: Lang;
   setLang: (l: Lang) => void;
+  allClubs: ClubEntry[];
 }
 
 function TabLoader() {
@@ -151,7 +153,7 @@ const POSITION_INITIALS: Record<string, string> = {
   CAM: "MEI", LW: "PE", RW: "PD", CF: "SA", ST: "CA",
 };
 
-export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
+export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: Props) {
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
 
@@ -251,7 +253,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
       case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} />;
       case "matches":     return <PlayerMatchLog {...commonProps} currentSeason={career?.currentSeason} />;
       case "craque":      return <PlayerStarHub careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
-      case "elenco":      return <PlayerSquadView career={career} lang={lang} />;
+      case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
       case "transfers":   return <PlayerTransferInterests {...commonProps} />;
       case "news":        return <PlayerNewsView careerId={careerId} career={career} lang={lang} />;

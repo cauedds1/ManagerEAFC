@@ -1,10 +1,14 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import type { PlayerCareer } from "@/types/player";
+import type { ClubEntry } from "@/types/club";
 import type { Lang } from "@/lib/i18n";
-import { getSquad, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
+import { getSquad, getAllCachedPlayers, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { playerApiFetch } from "@/lib/playerApi";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import { getAddedPlayers, getRemovedIds, addPlayer, removePlayer } from "@/lib/playerSquadOverrides";
+import { PlayerClubTransferModal } from "@/components/PlayerClubTransferModal";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -28,10 +32,10 @@ const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
 };
 
 const T = {
-  pt: { heading: "Elenco", players: "jogadores", years: "anos", noClub: "Selecione um clube ao criar a carreira para ver o elenco", empty: "Nenhum jogador encontrado", loadErr: "Não foi possível carregar o elenco", you: "Você", starters: "Titulares", related: "Relacionados", formation: "Formação" },
-  en: { heading: "Squad", players: "players", years: "y.o.", noClub: "Pick a club when creating the career to see the squad", empty: "No players found", loadErr: "Couldn't load the squad", you: "You", starters: "Starters", related: "Squad", formation: "Formation" },
-  de: { heading: "Kader", players: "Spieler", years: "J.", noClub: "Wähle bei der Karriereerstellung einen Verein, um den Kader zu sehen", empty: "Keine Spieler gefunden", loadErr: "Kader konnte nicht geladen werden", you: "Du", starters: "Startelf", related: "Kader", formation: "Formation" },
-  es: { heading: "Plantilla", players: "jugadores", years: "años", noClub: "Elige un club al crear la carrera para ver la plantilla", empty: "No se encontraron jugadores", loadErr: "No se pudo cargar la plantilla", you: "Tú", starters: "Titulares", related: "Plantilla", formation: "Formación" },
+  pt: { heading: "Elenco", players: "jogadores", years: "anos", noClub: "Selecione um clube ao criar a carreira para ver o elenco", empty: "Nenhum jogador encontrado", loadErr: "Não foi possível carregar o elenco", you: "Você", starters: "Titulares", related: "Relacionados", formation: "Formação", transfer: "Transferir", edit: "Editar elenco", done: "Concluir", addPlayer: "Adicionar companheiro", searchPh: "Digite o nome do jogador…", noResults: "Nenhum jogador encontrado", remove: "Remover", searching: "Buscando…" },
+  en: { heading: "Squad", players: "players", years: "y.o.", noClub: "Pick a club when creating the career to see the squad", empty: "No players found", loadErr: "Couldn't load the squad", you: "You", starters: "Starters", related: "Squad", formation: "Formation", transfer: "Transfer", edit: "Edit squad", done: "Done", addPlayer: "Add teammate", searchPh: "Type a player's name…", noResults: "No players found", remove: "Remove", searching: "Searching…" },
+  de: { heading: "Kader", players: "Spieler", years: "J.", noClub: "Wähle bei der Karriereerstellung einen Verein, um den Kader zu sehen", empty: "Keine Spieler gefunden", loadErr: "Kader konnte nicht geladen werden", you: "Du", starters: "Startelf", related: "Kader", formation: "Formation", transfer: "Wechsel", edit: "Kader bearbeiten", done: "Fertig", addPlayer: "Mitspieler hinzufügen", searchPh: "Spielernamen eingeben…", noResults: "Keine Spieler gefunden", remove: "Entfernen", searching: "Suche…" },
+  es: { heading: "Plantilla", players: "jugadores", years: "años", noClub: "Elige un club al crear la carrera para ver la plantilla", empty: "No se encontraron jugadores", loadErr: "No se pudo cargar la plantilla", you: "Tú", starters: "Titulares", related: "Plantilla", formation: "Formación", transfer: "Transferir", edit: "Editar plantilla", done: "Listo", addPlayer: "Agregar compañero", searchPh: "Escribe el nombre del jugador…", noResults: "No se encontraron jugadores", remove: "Quitar", searching: "Buscando…" },
 };
 
 function ovrStyle(ovr: number): { bg: string; color: string } {
@@ -63,7 +67,7 @@ function OvrBadge({ ovr }: { ovr: number }) {
   return <span style={{ fontSize: 12, fontWeight: 900, padding: "2px 8px", borderRadius: 7, background: s.bg, color: s.color, flexShrink: 0, minWidth: 30, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{ovr}</span>;
 }
 
-function PlayerRow({ player, years, me, youLabel, ovr, onClick, selected }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string; ovr?: number; onClick?: () => void; selected?: boolean }) {
+function PlayerRow({ player, years, me, youLabel, ovr, onClick, selected, onRemove, removeLabel }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string; ovr?: number; onClick?: () => void; selected?: boolean; onRemove?: () => void; removeLabel?: string }) {
   const pos = POS_STYLE[player.positionPtBr] ?? POS_STYLE.MID;
   if (me) {
     return (
@@ -89,6 +93,13 @@ function PlayerRow({ player, years, me, youLabel, ovr, onClick, selected }: { pl
       </div>
       {ovr != null && <OvrBadge ovr={ovr} />}
       <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: pos.bg, color: pos.color, flexShrink: 0 }}>{player.positionPtBr}</span>
+      {onRemove && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onRemove(); }}
+          title={removeLabel}
+          style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 7, background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.3)", color: "#f87171", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, lineHeight: 1, padding: 0 }}
+        >×</button>
+      )}
     </div>
   );
 }
@@ -98,9 +109,9 @@ function readCachedOvr(id: number): number | null {
   try { const v = localStorage.getItem(ovrCacheKey(id)); return v ? parseInt(v, 10) : null; } catch { return null; }
 }
 
-interface Props { career: PlayerCareer | null; lang: Lang; }
+interface Props { career: PlayerCareer | null; lang: Lang; allClubs?: ClubEntry[]; onCareerUpdated?: () => void; }
 
-export function PlayerSquadView({ career, lang }: Props) {
+export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -111,8 +122,22 @@ export function PlayerSquadView({ career, lang }: Props) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const fetchedRef = useRef<Set<number>>(new Set());
 
+  const careerId = career?.id ?? 0;
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
+
+  // Manual squad edits (Feature B): added teammates + removed base players,
+  // scoped to this career + club. `overridesVersion` forces a recompute on edit.
+  const [overridesVersion, setOverridesVersion] = useState(0);
+  const added = useMemo(() => (careerId && clubId ? getAddedPlayers(careerId, clubId) : []), [careerId, clubId, overridesVersion]);
+  const removedSet = useMemo(() => new Set(careerId && clubId ? getRemovedIds(careerId, clubId) : []), [careerId, clubId, overridesVersion]);
+
+  // Transfer + edit UI state.
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState<SquadPlayer[]>([]);
+  const [searchBusy, setSearchBusy] = useState(false);
 
   useEffect(() => {
     if (!clubId || clubId <= 0) { setSquad(null); return; }
@@ -166,9 +191,13 @@ export function PlayerSquadView({ career, lang }: Props) {
   }, [career?.playerName, career?.position, career?.birthYear, career?.photo]);
 
   const allPlayers = useMemo<SquadPlayer[]>(() => {
-    const base = squad?.players ?? [];
-    return myPlayer ? [myPlayer, ...base.filter((p) => p.id !== MY_ID)] : base;
-  }, [squad, myPlayer]);
+    const base = (squad?.players ?? []).filter((p) => p.id !== MY_ID && !removedSet.has(p.id));
+    // Added teammates not already present in the base roster.
+    const baseIds = new Set(base.map((p) => p.id));
+    const extras = added.filter((p) => !baseIds.has(p.id));
+    const roster = [...base, ...extras];
+    return myPlayer ? [myPlayer, ...roster] : roster;
+  }, [squad, myPlayer, added, removedSet]);
 
   // Squad list = reserves only (starters live on the pitch, not in the list).
   // Within it: the user first (if benched), then by sector, then by overall.
@@ -211,6 +240,57 @@ export function PlayerSquadView({ career, lang }: Props) {
     setSelectedId(null);
   };
 
+  // Funnel search (Feature B): local cache first, then the global DB search —
+  // same source the manager uses. Excludes players already in the roster.
+  const rosterIds = useMemo(() => new Set(allPlayers.map((p) => p.id)), [allPlayers]);
+  useEffect(() => {
+    if (!editMode) return;
+    const q = search.trim();
+    if (q.length < 2) { setResults([]); setSearchBusy(false); return; }
+    let cancelled = false;
+    setSearchBusy(true);
+    const lower = q.toLowerCase();
+    const local = getAllCachedPlayers().filter((p) => p.name.toLowerCase().includes(lower)).slice(0, 25);
+    setResults(local.filter((p) => !rosterIds.has(p.id)).slice(0, 12));
+    const handle = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/players/search?q=${encodeURIComponent(q)}`);
+          if (!res.ok || cancelled) return;
+          const data = (await res.json()) as { players?: SquadPlayer[] };
+          const remote = (data.players ?? []).map((p) => ({ ...p, photo: p.photo || (p.id > 0 ? `https://media.api-sports.io/football/players/${p.id}.png` : "") }));
+          const merged = new Map<number, SquadPlayer>();
+          for (const p of [...local, ...remote]) { if (!rosterIds.has(p.id)) merged.set(p.id, p); }
+          if (!cancelled) setResults(Array.from(merged.values()).slice(0, 12));
+        } catch { /* ignore */ }
+        finally { if (!cancelled) setSearchBusy(false); }
+      })();
+    }, 280);
+    return () => { cancelled = true; clearTimeout(handle); };
+  }, [search, editMode, rosterIds]);
+
+  const bumpOverrides = useCallback(() => setOverridesVersion((v) => v + 1), []);
+
+  const handleAdd = useCallback((p: SquadPlayer) => {
+    if (!careerId || !clubId) return;
+    addPlayer(careerId, clubId, { ...p, photo: proxyImageUrl(p.photo) });
+    setSearch("");
+    setResults([]);
+    bumpOverrides();
+  }, [careerId, clubId, bumpOverrides]);
+
+  const handleRemove = useCallback((id: number) => {
+    if (!careerId || !clubId || id === MY_ID) return;
+    removePlayer(careerId, clubId, id);
+    bumpOverrides();
+  }, [careerId, clubId, bumpOverrides]);
+
+  const handleTransferred = useCallback(() => {
+    setShowTransfer(false);
+    setEditMode(false);
+    onCareerUpdated?.();
+  }, [onCareerUpdated]);
+
   const total = allPlayers.length;
   const hasClub = clubId > 0;
 
@@ -229,7 +309,70 @@ export function PlayerSquadView({ career, lang }: Props) {
             {career?.clubLeague ? `${career.clubLeague} · ` : ""}{total > 0 ? `${total} ${t.players}` : t.heading}
           </p>
         </div>
+
+        {/* Transfer + Edit controls */}
+        {career && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            {hasClub && (
+              <button
+                onClick={() => { setEditMode((v) => !v); setSearch(""); setResults([]); setSelectedId(null); }}
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700, background: editMode ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.05)", border: editMode ? `1px solid rgba(${G_RGB},0.45)` : "1px solid rgba(255,255,255,0.1)", color: editMode ? G : "rgba(255,255,255,0.65)" }}
+              >
+                {editMode ? (
+                  <><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>{t.done}</>
+                ) : (
+                  <><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>{t.edit}</>
+                )}
+              </button>
+            )}
+            <button
+              onClick={() => setShowTransfer(true)}
+              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G }}
+            >
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+              {t.transfer}
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Edit mode: funnel-search to add a teammate (exactly like the manager) */}
+      {editMode && hasClub && (
+        <div style={{ marginBottom: 16, padding: "14px 14px 12px", borderRadius: 14, background: `rgba(${G_RGB},0.04)`, border: `1px solid rgba(${G_RGB},0.16)` }}>
+          <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: G, marginBottom: 9 }}>{t.addPlayer}</p>
+          <div style={{ position: "relative" }}>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.searchPh}
+              autoFocus
+              style={{ width: "100%", padding: "10px 13px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 13, outline: "none", boxSizing: "border-box" }}
+            />
+            {search.trim().length >= 2 && (
+              <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 5, maxHeight: 280, overflowY: "auto" }}>
+                {results.length === 0 ? (
+                  <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, padding: "10px 4px" }}>{searchBusy ? t.searching : t.noResults}</p>
+                ) : results.map((p) => {
+                  const pos = POS_STYLE[p.positionPtBr] ?? POS_STYLE.MID;
+                  return (
+                    <button key={p.id} onClick={() => handleAdd(p)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer", textAlign: "left", width: "100%" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
+                      <PlayerPhoto src={proxyImageUrl(p.photo)} name={p.name} size={32} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ color: "white", fontSize: 12.5, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</p>
+                        {p.age > 0 && <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 10.5, marginTop: 1 }}>{p.age} {t.years}</p>}
+                      </div>
+                      <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: pos.bg, color: pos.color, flexShrink: 0 }}>{p.positionPtBr}</span>
+                      <span style={{ color: G, fontSize: 18, fontWeight: 700, flexShrink: 0, lineHeight: 1 }}>+</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {!hasClub && !myPlayer ? (
         <div style={{ textAlign: "center", padding: "48px 20px", color: "rgba(255,255,255,0.3)", fontSize: 13 }}>{t.noClub}</div>
@@ -274,10 +417,20 @@ export function PlayerSquadView({ career, lang }: Props) {
           <div style={{ flex: 1, minWidth: 280 }}>
             <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({sorted.length})</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))", gap: 8 }}>
-              {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} onClick={() => handleSelect(p.id)} selected={selectedId === p.id} />)}
+              {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} onClick={() => handleSelect(p.id)} selected={selectedId === p.id} onRemove={editMode && p.id !== MY_ID ? () => handleRemove(p.id) : undefined} removeLabel={t.remove} />)}
             </div>
           </div>
         </div>
+      )}
+
+      {showTransfer && career && (
+        <PlayerClubTransferModal
+          career={career}
+          allClubs={allClubs}
+          lang={lang}
+          onClose={() => setShowTransfer(false)}
+          onTransferred={handleTransferred}
+        />
       )}
     </div>
   );
