@@ -1,0 +1,25 @@
+# Postgres 16 para desenvolvimento local.
+# Sobe só o banco — a API e o frontend você roda com pnpm (ver README.md).
+#
+#   docker compose -f scripts/dev/docker-compose.yml up -d
+#
+services:
+  postgres:
+    image: postgres:16
+    container_name: managereafc-dev-db
+    environment:
+      POSTGRES_USER: dev
+      POSTGRES_PASSWORD: dev
+      POSTGRES_DB: managereafc
+    ports:
+      - "5432:5432"
+    volumes:
+      - managereafc-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dev -d managereafc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  managereafc-dev-pgdata:
