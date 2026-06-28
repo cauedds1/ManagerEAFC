@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { playerApiFetch } from "@/lib/playerApi";
@@ -14,6 +14,69 @@ const UI = {
   de: { title: "Attribute", edit: "Bearbeiten", save: "Speichern", saving: "…", overall: "Gesamt", other: "Andere", improvement: "Kosten nächste Verbesserung", tapToEdit: "Auf Bearbeiten tippen zum Anpassen", aiFill: "Mit KI ausfüllen", scanning: "Bild wird gelesen…", scanned: "Attribute ausgefüllt — prüfen und speichern", scanFail: "Bild konnte nicht gelesen werden. Schärferes Foto versuchen." },
   es: { title: "Atributos", edit: "Editar", save: "Guardar", saving: "…", overall: "General", other: "Otras", improvement: "Coste de la próxima mejora", tapToEdit: "Toca editar para ajustar", aiFill: "Rellenar con IA", scanning: "Leyendo imagen…", scanned: "atributos rellenados — revisa y guarda", scanFail: "No pude leer la imagen. Prueba una foto más nítida." },
 };
+
+// Overall tier → color + label.
+function overallColor(v: number): string {
+  if (v >= 85) return "#22c55e";
+  if (v >= 75) return "#84cc16";
+  if (v >= 65) return "#eab308";
+  if (v >= 50) return "#f97316";
+  return "#ef4444";
+}
+const TIER: Record<Lang, string[]> = {
+  pt: ["Em formação", "Mediano", "Bom", "Muito bom", "Craque"],
+  en: ["Developing", "Average", "Good", "Very good", "Elite"],
+  de: ["In Entwicklung", "Mittelmaß", "Gut", "Sehr gut", "Weltklasse"],
+  es: ["En formación", "Medio", "Bueno", "Muy bueno", "Crack"],
+};
+function tierLabel(lang: Lang, v: number): string {
+  const arr = TIER[lang] ?? TIER.pt;
+  return v >= 85 ? arr[4] : v >= 75 ? arr[3] : v >= 65 ? arr[2] : v >= 50 ? arr[1] : arr[0];
+}
+
+// Circular overall gauge: fills proportionally to the overall, the arc sweeps a
+// red→orange→yellow→green spectrum, with a soft glow in the tier colour.
+function OverallGauge({ value, label, tier, size = 132 }: { value: number; label: string; tier: string; size?: number }) {
+  // Ease the fill from 0 to the value on mount / change.
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    let raf = 0; const start = performance.now(); const from = 0; const dur = 850;
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setShown(from + (value - from) * eased);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  const pct = Math.max(0, Math.min(1, shown / 99));
+  const angle = pct * 360;
+  const color = overallColor(value);
+  const thickness = size * 0.1;
+  const inner = size / 2 - thickness;
+  const ringMask = `radial-gradient(circle, transparent ${inner}px, #000 ${inner}px)`;
+  const spectrum = `conic-gradient(from -90deg, #ef4444 0deg, #f97316 90deg, #eab308 180deg, #84cc16 270deg, #22c55e 360deg)`;
+  const fillCut = `conic-gradient(from -90deg, #000 ${angle}deg, transparent ${angle}deg)`;
+
+  return (
+    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      {/* glow */}
+      <div style={{ position: "absolute", inset: size * 0.12, borderRadius: "50%", background: color, filter: `blur(${size * 0.14}px)`, opacity: 0.28 }} />
+      {/* faint full track */}
+      <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(255,255,255,0.07)", WebkitMask: ringMask, mask: ringMask }} />
+      {/* spectrum fill clipped to the angle */}
+      <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: spectrum, WebkitMask: `${fillCut}, ${ringMask}`, WebkitMaskComposite: "source-in", mask: `${fillCut}, ${ringMask}`, maskComposite: "intersect" }} />
+      {/* center */}
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1 }}>
+        <span style={{ color: "rgba(255,255,255,0.35)", fontSize: size * 0.085, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.12em" }}>{label}</span>
+        <span style={{ color, fontSize: size * 0.34, fontWeight: 900, lineHeight: 1, textShadow: `0 0 18px ${color}66` }}>{Math.round(shown)}</span>
+        <span style={{ color, fontSize: size * 0.085, fontWeight: 700 }}>{tier}</span>
+      </div>
+    </div>
+  );
+}
 
 function Bar({ value, color }: { value: number; color: string }) {
   return (
@@ -123,18 +186,16 @@ export function PlayerDetailedAttributes({ career, lang, onSaved }: Props) {
 
   return (
     <div style={{ marginBottom: 18 }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <h3 style={{ color: "white", fontWeight: 900, fontSize: 16 }}>{t.title}</h3>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 8, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.25)` }}>
-            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t.overall}</span>
-            <span style={{ color: G, fontSize: 15, fontWeight: 900 }}>{overall}</span>
-          </span>
+      {/* Hero: overall gauge + title + actions */}
+      <div style={{ display: "flex", alignItems: "center", gap: 20, marginBottom: 16, flexWrap: "wrap", padding: "16px 20px", borderRadius: 20, background: `linear-gradient(135deg, ${overallColor(overall)}14, rgba(255,255,255,0.02))`, border: "1px solid rgba(255,255,255,0.08)" }}>
+        <OverallGauge value={overall} label={t.overall} tier={tierLabel(lang, overall)} />
+        <div style={{ flex: 1, minWidth: 140 }}>
+          <h3 style={{ color: "white", fontWeight: 900, fontSize: 19 }}>{t.title}</h3>
+          <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, marginTop: 3, maxWidth: 280, lineHeight: 1.45 }}>{t.tapToEdit}</p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
           <button onClick={() => fileRef.current?.click()} disabled={scanning}
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 9, background: `rgba(${G_RGB},0.12)`, color: G, border: `1px solid rgba(${G_RGB},0.3)`, fontSize: 12, fontWeight: 700, cursor: scanning ? "default" : "pointer", opacity: scanning ? 0.7 : 1 }}>
+            style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 16px", borderRadius: 10, background: `rgba(${G_RGB},0.12)`, color: G, border: `1px solid rgba(${G_RGB},0.3)`, fontSize: 12, fontWeight: 700, cursor: scanning ? "default" : "pointer", opacity: scanning ? 0.7 : 1, whiteSpace: "nowrap" }}>
             {scanning ? (
               <div style={{ width: 13, height: 13, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} className="animate-spin" />
             ) : "✨"}
@@ -142,7 +203,7 @@ export function PlayerDetailedAttributes({ career, lang, onSaved }: Props) {
           </button>
           <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => void handleAiFile(e.target.files?.[0])} />
           <button onClick={() => (editing ? void save() : setEditing(true))} disabled={saving}
-            style={{ padding: "7px 16px", borderRadius: 9, background: editing ? G : "rgba(255,255,255,0.05)", color: editing ? "#09090f" : "rgba(255,255,255,0.6)", border: editing ? "none" : "1px solid rgba(255,255,255,0.1)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            style={{ padding: "8px 16px", borderRadius: 10, background: editing ? G : "rgba(255,255,255,0.05)", color: editing ? "#09090f" : "rgba(255,255,255,0.6)", border: editing ? "none" : "1px solid rgba(255,255,255,0.1)", fontSize: 12, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
             {saving ? t.saving : editing ? t.save : `✎ ${t.edit}`}
           </button>
         </div>
