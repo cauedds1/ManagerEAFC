@@ -251,7 +251,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(14px)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ width: "100%", maxWidth: 440, maxHeight: "92vh", overflowY: "auto", borderRadius: 22, background: "rgba(12,10,22,0.99)", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)", scrollbarWidth: "none" as const }}>
+      <div style={{ width: "100%", maxWidth: 640, maxHeight: "92vh", overflowY: "auto", borderRadius: 22, background: "rgba(12,10,22,0.99)", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)", scrollbarWidth: "none" as const }}>
 
         {/* Header with glow */}
         <div style={{ position: "relative", overflow: "hidden", padding: "26px 24px 20px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
@@ -322,6 +322,9 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
             </div>
           </div>
 
+          {/* ── Fields (left) + Personality (right) — 2 columns on wide screens ── */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(252px, 1fr))", gap: 18, alignItems: "start" }}>
+          <div>
           {/* ── Name ── */}
           <div style={{ marginBottom: 14 }}>
             <label style={labelStyle}>{t.name} *</label>
@@ -376,8 +379,10 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
             </button>
           </div>
 
-          {/* ── Personality ── */}
-          <div style={{ marginBottom: 16 }}>
+          </div>{/* end left column */}
+
+          {/* ── Personality (right column) ── */}
+          <div>
             <label style={labelStyle}>{t.personality}</label>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {PERSONALITIES.map((p) => {
@@ -411,6 +416,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
               })}
             </div>
           </div>
+          </div>{/* end 2-column grid */}
 
           {error && (
             <div style={{ marginBottom: 14, padding: "9px 13px", borderRadius: 9, background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.22)", color: "#f87171", fontSize: 12 }}>
