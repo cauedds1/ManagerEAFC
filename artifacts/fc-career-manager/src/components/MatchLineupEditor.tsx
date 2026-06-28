@@ -27,10 +27,10 @@ const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
 };
 
 const T = {
-  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar" },
-  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup" },
-  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen" },
-  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear" },
+  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar", yourMinutes: "Sua minutagem", fullMatch: "Jogo todo", subOff: "Saí aos", subOn: "Entrei aos", min: "min" },
+  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup", yourMinutes: "Your minutes", fullMatch: "Full match", subOff: "Off at", subOn: "On at", min: "min" },
+  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen", yourMinutes: "Deine Minuten", fullMatch: "Ganzes Spiel", subOff: "Raus in", subOn: "Rein in", min: "Min" },
+  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear", yourMinutes: "Tus minutos", fullMatch: "Completo", subOff: "Salí al", subOn: "Entré al", min: "min" },
 };
 
 function Photo({ src, name, size = 32, ring }: { src: string; name: string; size?: number; ring?: string }) {
@@ -43,14 +43,23 @@ function Photo({ src, name, size = 32, ring }: { src: string; name: string; size
   );
 }
 
-interface Props { career: PlayerCareer | null; lang: Lang; }
+type SubType = "none" | "off" | "on";
 
-export function MatchLineupEditor({ career, lang }: Props) {
+interface Props { career: PlayerCareer | null; lang: Lang; initialMinutes?: number; onMinutesChange?: (minutes: number) => void; }
+
+export function MatchLineupEditor({ career, lang, initialMinutes, onMinutesChange }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
   const [starterIds, setStarterIds] = useState<(number | null)[]>(Array(11).fill(null));
   const [sel, setSel] = useState<{ type: "player"; id: number } | { type: "slot"; index: number } | null>(null);
+
+  // Minutes are derived from the player's substitution: full match = 90,
+  // subbed off at M = M, came on at M = 90 - M.
+  const [subType, setSubType] = useState<SubType>(() => (initialMinutes != null && initialMinutes < 90 ? "off" : "none"));
+  const [subMinute, setSubMinute] = useState<number>(() => (initialMinutes != null && initialMinutes < 90 ? initialMinutes : 60));
+  const myMinutes = subType === "none" ? 90 : subType === "off" ? Math.max(0, Math.min(120, subMinute)) : Math.max(0, 90 - Math.max(0, Math.min(90, subMinute)));
+  useEffect(() => { onMinutesChange?.(myMinutes); }, [myMinutes, onMinutesChange]);
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -172,6 +181,33 @@ export function MatchLineupEditor({ career, lang }: Props) {
               );
             })}
           </div>
+        </div>
+      </div>
+
+      {/* Your minutes (auto-detected from substitution) */}
+      <div className="rounded-xl px-3 py-2.5" style={{ background: `rgba(${GOLD_RGB},0.07)`, border: `1px solid rgba(${GOLD_RGB},0.22)` }}>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-xs font-bold" style={{ color: GOLD }}>⏱ {t.yourMinutes}</span>
+          <span className="text-sm font-black tabular-nums" style={{ color: GOLD }}>{myMinutes}&apos;</span>
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(["none", "off", "on"] as SubType[]).map((st) => {
+            const active = subType === st;
+            const label = st === "none" ? t.fullMatch : st === "off" ? t.subOff : t.subOn;
+            return (
+              <button key={st} type="button" onClick={() => setSubType(st)} className="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                style={{ background: active ? `rgba(${GOLD_RGB},0.18)` : "rgba(255,255,255,0.05)", color: active ? GOLD : "rgba(255,255,255,0.4)", border: active ? `1px solid rgba(${GOLD_RGB},0.4)` : "1px solid rgba(255,255,255,0.08)" }}>
+                {label}
+              </button>
+            );
+          })}
+          {subType !== "none" && (
+            <div className="flex items-center gap-1.5 ml-auto">
+              <input type="number" min={1} max={120} value={subMinute} onChange={(e) => setSubMinute(parseInt(e.target.value, 10) || 0)}
+                className="w-14 px-2 py-1.5 rounded-lg text-white text-sm text-center" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)" }} />
+              <span className="text-white/35 text-xs">{t.min}</span>
+            </div>
+          )}
         </div>
       </div>
     </div>

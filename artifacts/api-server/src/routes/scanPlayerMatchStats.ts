@@ -62,10 +62,9 @@ async function callVision(base64Image: string, mimeType: string, prompt: string)
 
 // Integer stat keys; `rating` is parsed separately as a 0–10 decimal.
 const INT_KEYS = [
-  "minutesPlayed", "goals", "assists", "yellowCards", "redCards",
-  "shots", "shotsOnTarget", "keyPasses", "dribblesAttempted", "dribblesCompleted",
-  "passesAccuracy", "tackles", "interceptions", "duelsWon", "duelsTotal",
-  "foulsCommitted", "foulsSuffered",
+  "goals", "assists", "yellowCards", "redCards",
+  "shots", "shotAccuracy", "passes", "passesAccuracy", "keyPasses",
+  "dribbles", "dribbleSuccess", "recoveries", "losses",
 ];
 
 const PROMPT = `You are reading a post-match PLAYER PERFORMANCE screen from the EA FC / FIFA video game — the individual statistics of ONE player for a SINGLE match (player match report / performance summary).
@@ -74,24 +73,20 @@ Read the numbers EXACTLY as shown. Ignore team totals; read only the player's ow
 
 Return ONLY a single JSON object mapping these exact keys to the value you read.
 Each line lists the key and its label in Portuguese / English / Spanish / German:
-minutesPlayed = Minutos jogados / Minutes played / Minutos jugados / Gespielte Minuten (integer; if not shown assume 90)
 rating = Nota / Match rating / Nota / Note (decimal 0.0-10.0, e.g. 7.6)
 goals = Gols / Goals / Goles / Tore
 assists = Assistências / Assists / Asistencias / Vorlagen
 yellowCards = Cartões amarelos / Yellow cards / Tarjetas amarillas / Gelbe Karten
 redCards = Cartões vermelhos / Red cards / Tarjetas rojas / Rote Karten
-shots = Finalizações / Chutes / Shots / Tiros / Disparos / Schüsse
-shotsOnTarget = Finalizações no alvo / No alvo / Shots on target / A puerta / Schüsse aufs Tor
-keyPasses = Passes-chave / Key passes / Pases clave / Schlüsselpässe
-dribblesAttempted = Dribles tentados / Dribbles attempted / Regates intentados / Dribblings versucht
-dribblesCompleted = Dribles certos / Dribles completos / Successful dribbles / Regates completados / Erfolgreiche Dribblings
+shots = Finalizações / Chutes / Shots / Tiros / Disparos / Schüsse (total shots)
+shotAccuracy = Precisão de finalização % / Shot accuracy % / Precisión de tiro % / Schussgenauigkeit % (integer 0-100, number only)
+passes = Passes / Passes (total) / Pases / Pässe (total completed passes)
 passesAccuracy = Precisão no passe % / Pass accuracy % / Precisión de pase % / Passgenauigkeit % (integer 0-100, number only)
-tackles = Desarmes / Divididas / Tackles / Entradas / Tacklings
-interceptions = Interceptações / Interceptions / Intercepciones / Abfangen
-duelsWon = Divididas ganhas / Duelos vencidos / Duels won / Duelos ganados / Gewonnene Zweikämpfe
-duelsTotal = Divididas / Duelos totais / Duels / Duelos / Zweikämpfe
-foulsCommitted = Faltas cometidas / Fouls committed / Faltas cometidas / Begangene Fouls
-foulsSuffered = Faltas sofridas / Fouls suffered / Faltas recibidas / Erlittene Fouls
+keyPasses = Passes-chave / Key passes / Pases clave / Schlüsselpässe
+dribbles = Dribles / Dribbles / Regates / Dribblings (total dribbles)
+dribbleSuccess = Sucesso em dribles % / Dribble success % / Éxito en regates % / Dribbling-Erfolg % (integer 0-100, number only)
+recoveries = Recuperações / Recuperações de bola / Ball recoveries / Recuperaciones / Balleroberungen
+losses = Perdas de posse / Perdas / Possession lost / Pérdidas de balón / Ballverluste
 
 Only include keys whose value you can clearly read. Do not invent or guess values. For percentages output the number only (e.g. 87 not "87%").
 Output JSON only, no extra text.`;
@@ -110,10 +105,11 @@ router.post("/player/match-stats/scan", async (req, res) => {
     const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
     const stats: Record<string, number> = {};
 
+    const pctKeys = new Set(["shotAccuracy", "passesAccuracy", "dribbleSuccess"]);
     for (const k of INT_KEYS) {
       const v = parsed[k];
       if (v != null && !isNaN(Number(v))) {
-        const max = k === "passesAccuracy" ? 100 : k === "minutesPlayed" ? 120 : 999;
+        const max = pctKeys.has(k) ? 100 : 999;
         stats[k] = Math.max(0, Math.min(max, Math.round(Number(v))));
       }
     }

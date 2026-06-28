@@ -99,6 +99,12 @@ export interface PlayerMatch {
   duelsTotal: number;
   foulsCommitted: number;
   foulsSuffered: number;
+  shotAccuracy: number;
+  passes: number;
+  dribbles: number;
+  dribbleSuccess: number;
+  recoveries: number;
+  losses: number;
 }
 
 export interface PlayerAttributeSnapshot {

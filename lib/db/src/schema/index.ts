@@ -410,6 +410,13 @@ export const playerMatchesTable = pgTable("player_matches", {
   duelsTotal:           integer("duels_total").notNull().default(0),
   foulsCommitted:       integer("fouls_committed").notNull().default(0),
   foulsSuffered:        integer("fouls_suffered").notNull().default(0),
+  // Compact stat layout (Finalizações/Passes/Dribles/Rec.-Perdas)
+  shotAccuracy:         integer("shot_accuracy").notNull().default(0),
+  passes:               integer("passes").notNull().default(0),
+  dribbles:             integer("dribbles").notNull().default(0),
+  dribbleSuccess:       integer("dribble_success").notNull().default(0),
+  recoveries:           integer("recoveries").notNull().default(0),
+  losses:               integer("losses").notNull().default(0),
 }, (table) => [
   index("idx_player_matches_career").on(table.playerCareerId),
   index("idx_player_matches_season").on(table.playerCareerId, table.seasonYear),
