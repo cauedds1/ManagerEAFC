@@ -96,13 +96,14 @@ export function pickBestElevenIds(players: { id: number; positionPtBr: PositionP
 }
 
 const PlayerCircle = memo(function PlayerCircle({
-  x, y, player, onClick, highlighted, dimmed, injured, injuryTooltip, isCria, criaTooltip,
+  x, y, player, onClick, highlighted, highlightColor, dimmed, injured, injuryTooltip, isCria, criaTooltip,
 }: {
   x: number;
   y: number;
   player: PitchPlayerData;
   onClick?: (player: PitchPlayerData) => void;
   highlighted?: boolean;
+  highlightColor?: string;
   dimmed?: boolean;
   injured?: boolean;
   injuryTooltip?: string;
@@ -143,11 +144,11 @@ const PlayerCircle = memo(function PlayerCircle({
       </defs>
 
       {highlighted && (
-        <circle cx={x} cy={y} r={radius + 9} fill="none" stroke={colors.stroke} strokeWidth={2} strokeDasharray="5 3" opacity={0.9} />
+        <circle cx={x} cy={y} r={radius + 9} fill="none" stroke={highlightColor ?? colors.stroke} strokeWidth={highlightColor ? 2.5 : 2} strokeDasharray="5 3" opacity={0.95} />
       )}
 
-      <circle cx={x} cy={y} r={radius + 4} fill={colors.fill} opacity={highlighted ? 0.35 : 0.2} />
-      <circle cx={x} cy={y} r={radius} fill={showPhoto ? "white" : colors.fill} stroke={highlighted ? "white" : colors.stroke} strokeWidth={highlighted ? 2.5 : 1.5} />
+      <circle cx={x} cy={y} r={radius + 4} fill={highlighted && highlightColor ? highlightColor : colors.fill} opacity={highlighted ? 0.35 : 0.2} />
+      <circle cx={x} cy={y} r={radius} fill={showPhoto ? "white" : colors.fill} stroke={highlighted ? (highlightColor ?? "white") : colors.stroke} strokeWidth={highlighted ? 2.5 : 1.5} />
 
       {showPhoto ? (
         <>
@@ -267,6 +268,7 @@ interface FootballPitchProps {
   style?: React.CSSProperties;
   onPlayerClick?: (player: SquadPlayer) => void;
   highlightedPlayerId?: number;
+  highlightColor?: string;
   formation?: FormationKey;
   ratings?: Record<number, number>;
   dimmedPlayerIds?: Set<number>;
@@ -286,6 +288,7 @@ export const FootballPitch = memo(function FootballPitch({
   style,
   onPlayerClick,
   highlightedPlayerId,
+  highlightColor,
   formation = DEFAULT_FORMATION,
   ratings,
   dimmedPlayerIds,
@@ -393,6 +396,7 @@ export const FootballPitch = memo(function FootballPitch({
                 player={player}
                 onClick={handlePlayerClick}
                 highlighted={highlightedPlayerId === player.id}
+                highlightColor={highlightedPlayerId === player.id ? highlightColor : undefined}
                 dimmed={dimmedPlayerIds?.has(player.id)}
                 injured={injuredPlayerIds?.has(player.id)}
                 injuryTooltip={injuryTooltips?.get(player.id)}

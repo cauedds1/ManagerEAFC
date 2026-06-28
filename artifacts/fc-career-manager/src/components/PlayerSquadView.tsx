@@ -67,7 +67,7 @@ function PlayerRow({ player, years, me, youLabel, ovr }: { player: SquadPlayer; 
   const pos = POS_STYLE[player.positionPtBr] ?? POS_STYLE.MID;
   if (me) {
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`, border: `2px solid rgba(${GOLD_RGB},0.6)`, boxShadow: `0 0 24px rgba(${GOLD_RGB},0.18)` }}>
+      <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`, border: `2px solid rgba(${GOLD_RGB},0.6)`, boxShadow: `0 0 24px rgba(${GOLD_RGB},0.18)` }}>
         <PlayerPhoto src={player.photo} name={player.name} size={46} ring={GOLD} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -81,15 +81,14 @@ function PlayerRow({ player, years, me, youLabel, ovr }: { player: SquadPlayer; 
     );
   }
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 12, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-      <PlayerPhoto src={player.photo} name={player.name} />
+    <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 10px", borderRadius: 11, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+      <PlayerPhoto src={player.photo} name={player.name} size={34} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ color: "white", fontSize: 13, fontWeight: 600, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</p>
-        {player.age > 0 && <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11, marginTop: 2 }}>{player.age} {years}</p>}
+        <p style={{ color: "white", fontSize: 12.5, fontWeight: 600, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</p>
+        {player.age > 0 && <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 10.5, marginTop: 1 }}>{player.age} {years}</p>}
       </div>
       {ovr != null && <OvrBadge ovr={ovr} />}
-      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: pos.bg, color: pos.color, flexShrink: 0 }}>{player.positionPtBr}</span>
-      {player.number != null && <span style={{ color: "rgba(255,255,255,0.25)", fontSize: 11, fontFamily: "monospace", width: 22, textAlign: "right", flexShrink: 0 }}>#{player.number}</span>}
+      <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: pos.bg, color: pos.color, flexShrink: 0 }}>{player.positionPtBr}</span>
     </div>
   );
 }
@@ -225,14 +224,14 @@ export function PlayerSquadView({ career, lang }: Props) {
               </select>
             </div>
             <div style={{ height: "min(58vh, 460px)", display: "flex", justifyContent: "center" }}>
-              <FootballPitch players={allPlayers} formation={formation} highlightedPlayerId={MY_ID} className="h-full w-auto" />
+              <FootballPitch players={allPlayers} formation={formation} highlightedPlayerId={MY_ID} highlightColor={GOLD} className="h-full w-auto" />
             </div>
           </div>
 
-          {/* Squad list — right */}
+          {/* Squad list — right, multi-column grid to avoid endless scroll */}
           <div style={{ flex: 1, minWidth: 280 }}>
             <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({total})</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))", gap: 8 }}>
               {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} />)}
             </div>
           </div>
