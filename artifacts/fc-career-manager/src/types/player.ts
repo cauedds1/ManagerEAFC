@@ -11,6 +11,7 @@ export interface PlayerCareer {
   clubLeague?: string;
   clubId?: number;
   personality?: string;
+  attributesDetail?: string;
   currentSeason?: string;
   createdAt: number;
 }

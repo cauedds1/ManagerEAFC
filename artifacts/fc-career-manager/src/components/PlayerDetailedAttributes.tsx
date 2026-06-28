@@ -1,0 +1,149 @@
+import { useState, useMemo } from "react";
+import type { PlayerCareer } from "@/types/player";
+import type { Lang } from "@/lib/i18n";
+import { playerApiFetch } from "@/lib/playerApi";
+import { ATTR_CATEGORIES, STAR_ATTRS, ALL_ATTR_KEYS, parseAttributes, attrColor, type AttrValues, type AttrDef, type AttrCategory } from "@/lib/playerAttributesSchema";
+
+const G = "#00e676";
+const G_RGB = "0,230,118";
+const BASE = 50;
+
+const UI = {
+  pt: { title: "Atributos", edit: "Editar", save: "Salvar", saving: "…", overall: "Geral", other: "Outras", improvement: "Custo da próxima melhoria", tapToEdit: "Toque em editar para ajustar os atributos" },
+  en: { title: "Attributes", edit: "Edit", save: "Save", saving: "…", overall: "Overall", other: "Other", improvement: "Next upgrade cost", tapToEdit: "Tap edit to adjust the attributes" },
+  de: { title: "Attribute", edit: "Bearbeiten", save: "Speichern", saving: "…", overall: "Gesamt", other: "Andere", improvement: "Kosten nächste Verbesserung", tapToEdit: "Auf Bearbeiten tippen zum Anpassen" },
+  es: { title: "Atributos", edit: "Editar", save: "Guardar", saving: "…", overall: "General", other: "Otras", improvement: "Coste de la próxima mejora", tapToEdit: "Toca editar para ajustar" },
+};
+
+function Bar({ value, color }: { value: number; color: string }) {
+  return (
+    <div style={{ height: 4, borderRadius: 2, background: "rgba(255,255,255,0.08)", overflow: "hidden", marginTop: 4 }}>
+      <div style={{ height: "100%", width: `${Math.min(99, Math.max(1, value))}%`, background: `linear-gradient(90deg, #f97316, ${color})`, borderRadius: 2 }} />
+    </div>
+  );
+}
+
+function AttrRow({ attr, value, lang, editing, selected, onSelect, onChange }: {
+  attr: AttrDef; value: number; lang: Lang; editing: boolean; selected: boolean; onSelect: () => void; onChange: (v: number) => void;
+}) {
+  const color = attrColor(value);
+  return (
+    <button onClick={onSelect} style={{ display: "block", width: "100%", textAlign: "left", padding: "5px 7px", borderRadius: 8, cursor: "pointer", background: selected ? `rgba(${G_RGB},0.1)` : "transparent", border: selected ? `1px solid rgba(${G_RGB},0.4)` : "1px solid transparent" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attr.label[lang] ?? attr.label.pt}</span>
+        {editing ? (
+          <input type="number" min={1} max={99} value={value} onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 0)))}
+            style={{ width: 42, padding: "2px 4px", borderRadius: 6, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.15)", color: "white", fontSize: 12, textAlign: "center", outline: "none" }} />
+        ) : (
+          <span style={{ color, fontSize: 13, fontWeight: 800, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{value}</span>
+        )}
+      </div>
+      <Bar value={value} color={color} />
+    </button>
+  );
+}
+
+function Stars({ count, editing, onChange }: { count: number; editing: boolean; onChange: (v: number) => void }) {
+  return (
+    <div style={{ display: "flex", gap: 2 }}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} onClick={editing ? (e) => { e.stopPropagation(); onChange(i); } : undefined}
+          style={{ color: i <= count ? "#fbbf24" : "rgba(255,255,255,0.18)", fontSize: 13, cursor: editing ? "pointer" : "default" }}>★</span>
+      ))}
+    </div>
+  );
+}
+
+interface Props { career: PlayerCareer | null; lang: Lang; onSaved?: () => void; }
+
+export function PlayerDetailedAttributes({ career, lang, onSaved }: Props) {
+  const t = UI[lang] ?? UI.pt;
+  const [values, setValues] = useState<AttrValues>(() => parseAttributes(career?.attributesDetail));
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [selected, setSelected] = useState<string>("agility");
+
+  const val = (k: string) => values[k] ?? BASE;
+  const setVal = (k: string, v: number) => setValues((p) => ({ ...p, [k]: v }));
+
+  const overall = useMemo(() => {
+    const nums = ALL_ATTR_KEYS.map((k) => values[k] ?? BASE);
+    return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+  }, [values]);
+
+  const selDef: AttrDef | undefined = useMemo(() => ATTR_CATEGORIES.flatMap((c) => c.attrs).find((a) => a.key === selected), [selected]);
+  const selCat: AttrCategory | undefined = useMemo(() => ATTR_CATEGORIES.find((c) => c.attrs.some((a) => a.key === selected)), [selected]);
+
+  const save = async () => {
+    if (!career) return;
+    setSaving(true);
+    try {
+      await playerApiFetch(`/player/careers/${career.id}`, { method: "PATCH", body: JSON.stringify({ attributesDetail: JSON.stringify(values) }) });
+      setEditing(false);
+      onSaved?.();
+    } catch { /* ignore */ }
+    finally { setSaving(false); }
+  };
+
+  const selVal = selDef ? val(selDef.key) : 0;
+  const selColor = attrColor(selVal);
+
+  return (
+    <div style={{ marginBottom: 18 }}>
+      {/* Header */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <h3 style={{ color: "white", fontWeight: 900, fontSize: 16 }}>{t.title}</h3>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 8, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.25)` }}>
+            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t.overall}</span>
+            <span style={{ color: G, fontSize: 15, fontWeight: 900 }}>{overall}</span>
+          </span>
+        </div>
+        <button onClick={() => (editing ? void save() : setEditing(true))} disabled={saving}
+          style={{ padding: "7px 16px", borderRadius: 9, background: editing ? G : "rgba(255,255,255,0.05)", color: editing ? "#09090f" : "rgba(255,255,255,0.6)", border: editing ? "none" : "1px solid rgba(255,255,255,0.1)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+          {saving ? t.saving : editing ? t.save : `✎ ${t.edit}`}
+        </button>
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start" }}>
+        {/* Categories grid */}
+        <div style={{ flex: 1, minWidth: 280, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(165px, 1fr))", gap: 14 }}>
+          {ATTR_CATEGORIES.map((cat) => (
+            <div key={cat.id}>
+              <p style={{ color: cat.color, fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>{cat.label[lang] ?? cat.label.pt}</p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {cat.attrs.map((a) => (
+                  <AttrRow key={a.key} attr={a} value={val(a.key)} lang={lang} editing={editing} selected={selected === a.key} onSelect={() => setSelected(a.key)} onChange={(v) => setVal(a.key, v)} />
+                ))}
+              </div>
+            </div>
+          ))}
+          {/* Other: star ratings */}
+          <div>
+            <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>{t.other}</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "2px 7px" }}>
+              {STAR_ATTRS.map((s) => (
+                <div key={s.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>{s.label[lang] ?? s.label.pt}</span>
+                  <Stars count={values[s.key] ?? 3} editing={editing} onChange={(v) => setVal(s.key, v)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Detail panel */}
+        {selDef && selCat && (
+          <div style={{ width: 250, maxWidth: "100%", flexShrink: 0, borderRadius: 16, padding: "18px 20px", background: "rgba(255,255,255,0.025)", border: `1px solid rgba(${selCat.rgb},0.25)` }}>
+            <p style={{ color: selCat.color, fontSize: 13, fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.05em" }}>{(selDef.label[lang] ?? selDef.label.pt)} ({selDef.abbr})</p>
+            <p style={{ color: selColor, fontSize: 44, fontWeight: 900, lineHeight: 1, margin: "10px 0 6px" }}>{selVal}</p>
+            <Bar value={selVal} color={selColor} />
+            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, lineHeight: 1.5, marginTop: 14 }}>{selDef.desc[lang] ?? selDef.desc.pt}</p>
+            <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 10, marginTop: 14 }}>{selCat.label[lang] ?? selCat.label.pt}</p>
+            {!editing && <p style={{ color: "rgba(255,255,255,0.2)", fontSize: 10, marginTop: 12, fontStyle: "italic" }}>{t.tapToEdit}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

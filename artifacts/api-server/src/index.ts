@@ -342,6 +342,7 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_league" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_id" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "personality" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "attributes_detail" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "current_season" text NOT NULL DEFAULT '2025/26'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "club_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "opponent_logo" text NOT NULL DEFAULT ''`);

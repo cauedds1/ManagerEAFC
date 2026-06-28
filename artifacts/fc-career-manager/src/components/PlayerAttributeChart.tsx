@@ -4,6 +4,7 @@ import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { getPersonality } from "@/lib/playerPersonalities";
 import { PersonalityLogo } from "@/components/PersonalityLogo";
+import { PlayerDetailedAttributes } from "@/components/PlayerDetailedAttributes";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -13,7 +14,7 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null }
+interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null; onCareerUpdated?: () => void }
 
 const LABELS: Record<Lang, {
   title: string; add: string; noData: string; overall: string;
@@ -71,7 +72,7 @@ function AttrBar({ label, value, prev }: { label: string; value: number; prev?: 
   );
 }
 
-export function PlayerAttributeChart({ careerId, lang, career }: Props) {
+export function PlayerAttributeChart({ careerId, lang, career, onCareerUpdated }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [snapshots, setSnapshots] = useState<PlayerAttributeSnapshot[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,6 +169,8 @@ export function PlayerAttributeChart({ careerId, lang, career }: Props) {
       </div>
 
       {career?.personality && <PersonalityCard id={career.personality} lang={lang} t={t} />}
+
+      <PlayerDetailedAttributes career={career ?? null} lang={lang} onSaved={onCareerUpdated} />
 
       {loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 40 }}>

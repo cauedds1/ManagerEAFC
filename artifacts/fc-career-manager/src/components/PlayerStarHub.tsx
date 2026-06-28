@@ -41,7 +41,7 @@ const SUBTABS: Array<{ id: SubTab; icon: React.ReactNode; label: Record<Lang, st
   },
 ];
 
-interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
+interface Props { careerId: number; career: PlayerCareer | null; lang: Lang; onCareerUpdated?: () => void }
 
 function Loader() {
   return (
@@ -51,7 +51,7 @@ function Loader() {
   );
 }
 
-export function PlayerStarHub({ careerId, career, lang }: Props) {
+export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props) {
   const [sub, setSub] = useState<SubTab>("attributes");
   const common = { careerId, lang };
 
@@ -89,7 +89,7 @@ export function PlayerStarHub({ careerId, career, lang }: Props) {
 
       {/* Sub-tab content */}
       <Suspense fallback={<Loader />}>
-        {sub === "attributes" && <PlayerAttributeChart careerId={careerId} career={career} lang={lang} />}
+        {sub === "attributes" && <PlayerAttributeChart careerId={careerId} career={career} lang={lang} onCareerUpdated={onCareerUpdated} />}
         {sub === "contract" && <PlayerContractCard {...common} />}
         {sub === "stats" && <PlayerStatLeaders {...common} />}
         {sub === "awards" && <PlayerAwards {...common} />}

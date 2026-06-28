@@ -346,6 +346,7 @@ export const playerCareersTable = pgTable("player_careers", {
   clubLeague:  text("club_league").notNull().default(""),
   clubId:      integer("club_id").notNull().default(0),
   personality: text("personality").notNull().default(""),
+  attributesDetail: text("attributes_detail").notNull().default(""),
   currentSeason: text("current_season").notNull().default("2025/26"),
   createdAt:   bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
