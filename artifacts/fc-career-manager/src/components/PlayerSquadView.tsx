@@ -170,15 +170,22 @@ export function PlayerSquadView({ career, lang }: Props) {
     return myPlayer ? [myPlayer, ...base.filter((p) => p.id !== MY_ID)] : base;
   }, [squad, myPlayer]);
 
-  // Squad list: user first, then by sector, then by overall desc.
+  // Squad list = reserves only (starters live on the pitch, not in the list).
+  // Within it: the user first (if benched), then by sector, then by overall.
   const sorted = useMemo(() => {
-    const rest = allPlayers.filter((p) => p.id !== MY_ID).sort((a, b) => {
+    // Use the controlled lineup, or the same auto-pick the pitch falls back to,
+    // so the bench list always mirrors who's actually on the pitch.
+    const effective = starterIds.length === 11 ? starterIds : (allPlayers.length >= 11 ? pickBestEleven(allPlayers) : []);
+    const starterSet = new Set(effective.filter((x): x is number => x != null));
+    const bench = allPlayers.filter((p) => !starterSet.has(p.id));
+    const me = bench.find((p) => p.id === MY_ID) ?? null;
+    const rest = bench.filter((p) => p.id !== MY_ID).sort((a, b) => {
       const s = (SECTOR_ORDER[a.positionPtBr] ?? 9) - (SECTOR_ORDER[b.positionPtBr] ?? 9);
       if (s !== 0) return s;
       return (overalls[b.id] ?? 0) - (overalls[a.id] ?? 0) || a.name.localeCompare(b.name);
     });
-    return myPlayer ? [myPlayer, ...rest] : rest;
-  }, [allPlayers, myPlayer, overalls]);
+    return me ? [me, ...rest] : rest;
+  }, [allPlayers, starterIds, overalls]);
 
   // Initialize the starting XI once a squad loads (auto-pick best eleven).
   useEffect(() => {
@@ -265,7 +272,7 @@ export function PlayerSquadView({ career, lang }: Props) {
 
           {/* Squad list — right, multi-column grid to avoid endless scroll */}
           <div style={{ flex: 1, minWidth: 280 }}>
-            <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({total})</p>
+            <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({sorted.length})</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))", gap: 8 }}>
               {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} onClick={() => handleSelect(p.id)} selected={selectedId === p.id} />)}
             </div>
