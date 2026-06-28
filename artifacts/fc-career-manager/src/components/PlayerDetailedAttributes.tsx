@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { playerApiFetch } from "@/lib/playerApi";
@@ -9,10 +9,10 @@ const G_RGB = "0,230,118";
 const BASE = 50;
 
 const UI = {
-  pt: { title: "Atributos", edit: "Editar", save: "Salvar", saving: "…", overall: "Geral", other: "Outras", improvement: "Custo da próxima melhoria", tapToEdit: "Toque em editar para ajustar os atributos" },
-  en: { title: "Attributes", edit: "Edit", save: "Save", saving: "…", overall: "Overall", other: "Other", improvement: "Next upgrade cost", tapToEdit: "Tap edit to adjust the attributes" },
-  de: { title: "Attribute", edit: "Bearbeiten", save: "Speichern", saving: "…", overall: "Gesamt", other: "Andere", improvement: "Kosten nächste Verbesserung", tapToEdit: "Auf Bearbeiten tippen zum Anpassen" },
-  es: { title: "Atributos", edit: "Editar", save: "Guardar", saving: "…", overall: "General", other: "Otras", improvement: "Coste de la próxima mejora", tapToEdit: "Toca editar para ajustar" },
+  pt: { title: "Atributos", edit: "Editar", save: "Salvar", saving: "…", overall: "Geral", other: "Outras", improvement: "Custo da próxima melhoria", tapToEdit: "Toque em editar para ajustar os atributos", aiFill: "Preencher com IA", scanning: "Lendo imagem…", scanned: "atributos preenchidos — revise e salve", scanFail: "Não consegui ler a imagem. Tente uma foto mais nítida." },
+  en: { title: "Attributes", edit: "Edit", save: "Save", saving: "…", overall: "Overall", other: "Other", improvement: "Next upgrade cost", tapToEdit: "Tap edit to adjust the attributes", aiFill: "Fill with AI", scanning: "Reading image…", scanned: "attributes filled — review and save", scanFail: "Couldn't read the image. Try a sharper photo." },
+  de: { title: "Attribute", edit: "Bearbeiten", save: "Speichern", saving: "…", overall: "Gesamt", other: "Andere", improvement: "Kosten nächste Verbesserung", tapToEdit: "Auf Bearbeiten tippen zum Anpassen", aiFill: "Mit KI ausfüllen", scanning: "Bild wird gelesen…", scanned: "Attribute ausgefüllt — prüfen und speichern", scanFail: "Bild konnte nicht gelesen werden. Schärferes Foto versuchen." },
+  es: { title: "Atributos", edit: "Editar", save: "Guardar", saving: "…", overall: "General", other: "Otras", improvement: "Coste de la próxima mejora", tapToEdit: "Toca editar para ajustar", aiFill: "Rellenar con IA", scanning: "Leyendo imagen…", scanned: "atributos rellenados — revisa y guarda", scanFail: "No pude leer la imagen. Prueba una foto más nítida." },
 };
 
 function Bar({ value, color }: { value: number; color: string }) {
@@ -62,6 +62,39 @@ export function PlayerDetailedAttributes({ career, lang, onSaved }: Props) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState<string>("agility");
+  const [scanning, setScanning] = useState(false);
+  const [scanMsg, setScanMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleAiFile = async (file: File | undefined) => {
+    if (!file) return;
+    setScanning(true); setScanMsg(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result as string);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+      const base64 = dataUrl.split(",")[1] ?? "";
+      const data = await playerApiFetch<{ attributes: Record<string, number>; count: number }>("/player/attributes/scan", {
+        method: "POST",
+        body: JSON.stringify({ image: base64, mimeType: file.type || "image/jpeg" }),
+      });
+      if (data.attributes && Object.keys(data.attributes).length > 0) {
+        setValues((p) => ({ ...p, ...data.attributes }));
+        setEditing(true);
+        setScanMsg({ ok: true, text: `${data.count} ${t.scanned}` });
+      } else {
+        setScanMsg({ ok: false, text: t.scanFail });
+      }
+    } catch {
+      setScanMsg({ ok: false, text: t.scanFail });
+    } finally {
+      setScanning(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
 
   const val = (k: string) => values[k] ?? BASE;
   const setVal = (k: string, v: number) => setValues((p) => ({ ...p, [k]: v }));
@@ -99,11 +132,26 @@ export function PlayerDetailedAttributes({ career, lang, onSaved }: Props) {
             <span style={{ color: G, fontSize: 15, fontWeight: 900 }}>{overall}</span>
           </span>
         </div>
-        <button onClick={() => (editing ? void save() : setEditing(true))} disabled={saving}
-          style={{ padding: "7px 16px", borderRadius: 9, background: editing ? G : "rgba(255,255,255,0.05)", color: editing ? "#09090f" : "rgba(255,255,255,0.6)", border: editing ? "none" : "1px solid rgba(255,255,255,0.1)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-          {saving ? t.saving : editing ? t.save : `✎ ${t.edit}`}
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+          <button onClick={() => fileRef.current?.click()} disabled={scanning}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 9, background: `rgba(${G_RGB},0.12)`, color: G, border: `1px solid rgba(${G_RGB},0.3)`, fontSize: 12, fontWeight: 700, cursor: scanning ? "default" : "pointer", opacity: scanning ? 0.7 : 1 }}>
+            {scanning ? (
+              <div style={{ width: 13, height: 13, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} className="animate-spin" />
+            ) : "✨"}
+            {scanning ? t.scanning : t.aiFill}
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => void handleAiFile(e.target.files?.[0])} />
+          <button onClick={() => (editing ? void save() : setEditing(true))} disabled={saving}
+            style={{ padding: "7px 16px", borderRadius: 9, background: editing ? G : "rgba(255,255,255,0.05)", color: editing ? "#09090f" : "rgba(255,255,255,0.6)", border: editing ? "none" : "1px solid rgba(255,255,255,0.1)", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+            {saving ? t.saving : editing ? t.save : `✎ ${t.edit}`}
+          </button>
+        </div>
       </div>
+      {scanMsg && (
+        <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 9, fontSize: 12, background: scanMsg.ok ? `rgba(${G_RGB},0.1)` : "rgba(248,113,113,0.1)", border: scanMsg.ok ? `1px solid rgba(${G_RGB},0.25)` : "1px solid rgba(248,113,113,0.25)", color: scanMsg.ok ? G : "#f87171" }}>
+          {scanMsg.ok ? "✅ " : "⚠️ "}{scanMsg.text}
+        </div>
+      )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start" }}>
         {/* Categories grid */}
