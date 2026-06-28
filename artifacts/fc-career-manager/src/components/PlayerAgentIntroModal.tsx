@@ -32,7 +32,9 @@ interface Props {
 export function PlayerAgentIntroModal({ career, lang, onClose, onGenerated }: Props) {
   const t = T[lang] ?? T.pt;
   const knownOvr = hasAttributes(career.attributesDetail);
-  const [ovr, setOvr] = useState<number>(knownOvr ? computeOverall(career.attributesDetail) : 70);
+  // Free-typed string so the user can clear/edit; clamped to 40–99 on blur/use.
+  const [ovr, setOvr] = useState<string>(String(knownOvr ? computeOverall(career.attributesDetail) : 70));
+  const ovrNum = Math.max(40, Math.min(99, parseInt(ovr, 10) || 70));
   const [squadCtx, setSquadCtx] = useState<SquadOvrContext | null>(null);
   const [loadingSquad, setLoadingSquad] = useState(true);
   const [phase, setPhase] = useState<"intro" | "generating" | "done">("intro");
@@ -55,7 +57,7 @@ export function PlayerAgentIntroModal({ career, lang, onClose, onGenerated }: Pr
     setError(false);
     try {
       const { objectives: objs, intro: msg } = await generateObjectives(career.id, {
-        playerOvr: ovr,
+        playerOvr: ovrNum,
         ...(squadCtx ?? {}),
         lang,
         seasonYear: career.currentSeason,
@@ -101,7 +103,9 @@ export function PlayerAgentIntroModal({ career, lang, onClose, onGenerated }: Pr
               {/* OVR input */}
               <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 14 }}>
                 <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{t.ovr}</label>
-                <input type="number" min={40} max={99} value={ovr} onChange={(e) => setOvr(Math.max(40, Math.min(99, parseInt(e.target.value, 10) || 0)))}
+                <input type="text" inputMode="numeric" maxLength={2} value={ovr}
+                  onChange={(e) => setOvr(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                  onBlur={() => setOvr(String(ovrNum))}
                   style={{ width: 80, padding: "10px 12px", borderRadius: 10, background: `rgba(${G_RGB},0.08)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 20, fontWeight: 900, textAlign: "center", outline: "none" }} />
                 {/* Squad average indicator */}
                 <div style={{ marginLeft: "auto", textAlign: "right" }}>
