@@ -555,6 +555,15 @@ export const playerTweetsTable = pgTable("player_tweets", {
   relatedMatchId: integer("related_match_id"),
   userContent:    text("user_content"),
   aiResponses:    text("ai_responses"),
+  // X-style interactions + thread
+  isUser:         boolean("is_user").notNull().default(false),
+  verified:       boolean("verified").notNull().default(false),
+  liked:          boolean("liked").notNull().default(false),
+  reposted:       boolean("reposted").notNull().default(false),
+  replies:        integer("replies").notNull().default(0),
+  repliesJson:    text("replies_json").notNull().default(""),
+  seasonYear:     text("season_year").notNull().default(""),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull().default(0),
 }, (table) => [
   index("idx_player_tweets_career").on(table.playerCareerId),
 ]);

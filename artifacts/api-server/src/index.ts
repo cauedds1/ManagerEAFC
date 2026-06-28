@@ -282,6 +282,14 @@ async function ensurePlayerModeTables() {
         "ai_responses" text
       )
     `);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "is_user" boolean NOT NULL DEFAULT false`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "verified" boolean NOT NULL DEFAULT false`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "liked" boolean NOT NULL DEFAULT false`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "reposted" boolean NOT NULL DEFAULT false`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "replies" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "replies_json" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "season_year" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "created_at" bigint NOT NULL DEFAULT 0`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS "player_contract_info" (
         "id" serial PRIMARY KEY NOT NULL,

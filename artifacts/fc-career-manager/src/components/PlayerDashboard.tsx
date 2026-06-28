@@ -255,7 +255,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
       case "transfers":   return <PlayerTransferInterests {...commonProps} />;
       case "news":        return <PlayerNewsView careerId={careerId} career={career} lang={lang} />;
-      case "social":      return <PlayerTwitterFeed {...commonProps} />;
+      case "social":      return <PlayerTwitterFeed careerId={careerId} career={career} lang={lang} />;
       case "chat":        return <PlayerChatView careerId={careerId} career={career} lang={lang} />;
       case "dressing":    return <PlayerDressingRoom {...commonProps} />;
       default:            return null;

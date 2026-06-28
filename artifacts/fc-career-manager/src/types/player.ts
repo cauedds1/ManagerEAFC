@@ -209,6 +209,15 @@ export interface PlayerNewsPost {
   createdAt: number;
 }
 
+export interface PlayerTweetReply {
+  authorType: string;
+  authorName: string;
+  authorHandle: string;
+  content: string;
+  likes: number;
+  verified?: boolean;
+}
+
 export interface PlayerTweet {
   id: number;
   playerCareerId: number;
@@ -222,6 +231,14 @@ export interface PlayerTweet {
   relatedMatchId?: number;
   userContent?: string;
   aiResponses?: Array<{ handle: string; content: string; likes: number }>;
+  isUser: boolean;
+  verified: boolean;
+  liked: boolean;
+  reposted: boolean;
+  replies: number;
+  repliesJson: string;
+  seasonYear: string;
+  createdAt: number;
 }
 
 export interface PlayerContractInfo {
