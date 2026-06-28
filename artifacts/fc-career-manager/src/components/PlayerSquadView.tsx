@@ -3,7 +3,7 @@ import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { getSquad, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { FootballPitch } from "@/components/FootballPitch";
+import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 
 const G = "#00e676";
@@ -63,11 +63,11 @@ function OvrBadge({ ovr }: { ovr: number }) {
   return <span style={{ fontSize: 12, fontWeight: 900, padding: "2px 8px", borderRadius: 7, background: s.bg, color: s.color, flexShrink: 0, minWidth: 30, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{ovr}</span>;
 }
 
-function PlayerRow({ player, years, me, youLabel, ovr }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string; ovr?: number }) {
+function PlayerRow({ player, years, me, youLabel, ovr, onClick, selected }: { player: SquadPlayer; years: string; me?: boolean; youLabel: string; ovr?: number; onClick?: () => void; selected?: boolean }) {
   const pos = POS_STYLE[player.positionPtBr] ?? POS_STYLE.MID;
   if (me) {
     return (
-      <div style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`, border: `2px solid rgba(${GOLD_RGB},0.6)`, boxShadow: `0 0 24px rgba(${GOLD_RGB},0.18)` }}>
+      <div onClick={onClick} className={selected ? "pulse-swap" : undefined} style={{ gridColumn: "1 / -1", cursor: onClick ? "pointer" : "default", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 14, background: `linear-gradient(135deg, rgba(${GOLD_RGB},0.2), rgba(${GOLD_RGB},0.05))`, border: `2px solid rgba(${GOLD_RGB},${selected ? 0.9 : 0.6})`, boxShadow: `0 0 ${selected ? 32 : 24}px rgba(${GOLD_RGB},${selected ? 0.32 : 0.18})` }}>
         <PlayerPhoto src={player.photo} name={player.name} size={46} ring={GOLD} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -81,7 +81,7 @@ function PlayerRow({ player, years, me, youLabel, ovr }: { player: SquadPlayer; 
     );
   }
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 10px", borderRadius: 11, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+    <div onClick={onClick} className={selected ? "pulse-swap" : undefined} style={{ cursor: onClick ? "pointer" : "default", display: "flex", alignItems: "center", gap: 9, padding: "7px 10px", borderRadius: 11, background: selected ? `rgba(${G_RGB},0.12)` : "rgba(255,255,255,0.04)", border: selected ? `1.5px solid rgba(${G_RGB},0.55)` : "1px solid rgba(255,255,255,0.06)" }}>
       <PlayerPhoto src={player.photo} name={player.name} size={34} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ color: "white", fontSize: 12.5, fontWeight: 600, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{player.name}</p>
@@ -107,6 +107,8 @@ export function PlayerSquadView({ career, lang }: Props) {
   const [error, setError] = useState(false);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
   const [overalls, setOveralls] = useState<Record<number, number>>({});
+  const [starterIds, setStarterIds] = useState<(number | null)[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const fetchedRef = useRef<Set<number>>(new Set());
 
   const clubId = career?.clubId ?? 0;
@@ -178,6 +180,30 @@ export function PlayerSquadView({ career, lang }: Props) {
     return myPlayer ? [myPlayer, ...rest] : rest;
   }, [allPlayers, myPlayer, overalls]);
 
+  // Initialize the starting XI once a squad loads (auto-pick best eleven).
+  useEffect(() => {
+    if (!squad) return;
+    setStarterIds(pickBestEleven(allPlayers));
+    setSelectedId(null);
+  }, [squad]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Click a player, then click another → swap them (starter↔starter or sub a
+  // bench player in). The selected player pulses until the next action.
+  const handleSelect = (id: number) => {
+    if (selectedId == null) { setSelectedId(id); return; }
+    if (selectedId === id) { setSelectedId(null); return; }
+    const a = selectedId, b = id;
+    setStarterIds((st) => {
+      const next = [...st];
+      const ai = next.indexOf(a), bi = next.indexOf(b);
+      if (ai >= 0 && bi >= 0) { const tmp = next[ai]; next[ai] = next[bi]; next[bi] = tmp; }
+      else if (ai >= 0) next[ai] = b;
+      else if (bi >= 0) next[bi] = a;
+      return next;
+    });
+    setSelectedId(null);
+  };
+
   const total = allPlayers.length;
   const hasClub = clubId > 0;
 
@@ -224,7 +250,16 @@ export function PlayerSquadView({ career, lang }: Props) {
               </select>
             </div>
             <div style={{ height: "min(58vh, 460px)", display: "flex", justifyContent: "center" }}>
-              <FootballPitch players={allPlayers} formation={formation} highlightedPlayerId={MY_ID} highlightColor={GOLD} className="h-full w-auto" />
+              <FootballPitch
+                players={allPlayers}
+                starterIds={starterIds.length === 11 ? starterIds : undefined}
+                formation={formation}
+                highlightedPlayerId={selectedId ?? undefined}
+                highlightColor={selectedId === MY_ID ? GOLD : undefined}
+                pulseHighlight
+                onPlayerClick={(p) => handleSelect(p.id)}
+                className="h-full w-auto"
+              />
             </div>
           </div>
 
@@ -232,7 +267,7 @@ export function PlayerSquadView({ career, lang }: Props) {
           <div style={{ flex: 1, minWidth: 280 }}>
             <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.related} ({total})</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(232px, 1fr))", gap: 8 }}>
-              {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} />)}
+              {sorted.map((p) => <PlayerRow key={p.id} player={p} years={t.years} me={p.id === MY_ID} youLabel={t.you} ovr={overalls[p.id]} onClick={() => handleSelect(p.id)} selected={selectedId === p.id} />)}
             </div>
           </div>
         </div>
