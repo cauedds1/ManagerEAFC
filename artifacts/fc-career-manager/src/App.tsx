@@ -1125,6 +1125,7 @@ export default function App() {
           careerId={activePlayerCareerId}
           onBack={() => setView("player-career-selection")}
           lang={lang}
+          setLang={setLang}
         />
       );
     }

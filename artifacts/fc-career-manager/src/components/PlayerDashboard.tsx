@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import type { PlayerCareer } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+import { LangToggle } from "@/components/LangToggle";
 
 const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m => ({ default: m.PlayerCareerProfile })));
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
@@ -32,6 +33,7 @@ interface Props {
   careerId: number;
   onBack: () => void;
   lang: Lang;
+  setLang: (l: Lang) => void;
 }
 
 function TabLoader() {
@@ -176,7 +178,7 @@ const POSITION_INITIALS: Record<string, string> = {
   CAM: "MEI", LW: "PE", RW: "PD", CF: "SA", ST: "CA",
 };
 
-export function PlayerDashboard({ careerId, onBack, lang }: Props) {
+export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
 
@@ -281,8 +283,17 @@ export function PlayerDashboard({ careerId, onBack, lang }: Props) {
                 </div>
               </div>
 
-              {/* Right: "Player Mode" badge */}
-              <div className="flex items-center gap-2 flex-shrink-0">
+              {/* Right: language toggle + "Player Mode" badge */}
+              <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                <div
+                  className="px-1.5 py-1 rounded-lg"
+                  style={{
+                    background: "rgba(255,255,255,0.03)",
+                    border: "1px solid rgba(255,255,255,0.07)",
+                  }}
+                >
+                  <LangToggle lang={lang} setLang={setLang} />
+                </div>
                 <div
                   className="px-3 py-1.5 rounded-lg text-xs font-bold"
                   style={{
