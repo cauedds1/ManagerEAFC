@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import type { PlayerCareer } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
+import { playerApiFetch } from "@/lib/playerApi";
 import type { Lang } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
 
@@ -18,16 +18,10 @@ const PlayerChatView = lazy(() => import("./PlayerChatView").then(m => ({ defaul
 const PlayerStatLeaders = lazy(() => import("./PlayerStatLeaders").then(m => ({ default: m.PlayerStatLeaders })));
 const PlayerDressingRoom = lazy(() => import("./PlayerDressingRoom").then(m => ({ default: m.PlayerDressingRoom })));
 
-const API = "/api";
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
 type TabId = "overview" | "matches" | "attributes" | "clubs" | "awards" | "agent" | "transfers" | "news" | "social" | "contract" | "chat" | "stats" | "dressing";
-
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props {
   careerId: number;
@@ -184,11 +178,8 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
 
   const fetchCareer = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/player/careers/${careerId}`, { headers: authHeader() });
-      if (res.ok) {
-        const data = await res.json() as { career: PlayerCareer };
-        setCareer(data.career);
-      }
+      const data = await playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`);
+      setCareer(data.career);
     } catch { /* ignore */ }
   }, [careerId]);
 

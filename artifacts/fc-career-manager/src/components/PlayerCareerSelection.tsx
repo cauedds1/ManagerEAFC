@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import type { PlayerCareer } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
+import { playerApiFetch as apiFetch } from "@/lib/playerApi";
 import { useLang } from "@/hooks/useLang";
 
-const API = "/api";
 const BG = "#09090f";
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -24,20 +23,6 @@ interface Props {
   onSelectCareer: (id: number) => void;
   onBack: () => void;
   authUser: { id: number; name: string } | null;
-}
-
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
-    ...opts,
-    headers: { "Content-Type": "application/json", ...authHeader(), ...(opts?.headers ?? {}) },
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
 }
 
 const LABELS = {
