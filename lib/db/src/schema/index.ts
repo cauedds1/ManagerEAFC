@@ -374,6 +374,8 @@ export const playerMatchesTable = pgTable("player_matches", {
   date:                 text("date").notNull(),
   clubName:             text("club_name").notNull().default(""),
   opponentName:         text("opponent_name").notNull().default(""),
+  clubLogo:             text("club_logo").notNull().default(""),
+  opponentLogo:         text("opponent_logo").notNull().default(""),
   competition:          text("competition").notNull().default(""),
   result:               text("result").notNull().default(""),
   myGoals:              integer("my_goals").notNull().default(0),
