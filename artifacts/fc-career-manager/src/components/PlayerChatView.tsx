@@ -1,6 +1,7 @@
-import { useState, useRef, useEffect } from "react";
-import type { PlayerCareer, PlayerChatMessage } from "@/types/player";
+import { useState, useRef, useEffect, useCallback } from "react";
+import type { PlayerCareer, PlayerChatMessage, PlayerMatch } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
+import { getSquad, type SquadPlayer } from "@/lib/squadCache";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
@@ -12,197 +13,250 @@ function authHeader(): Record<string, string> {
 }
 
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
-
-type ChatMode = "agent" | "coach" | "teammate";
-
-const LABELS: Record<Lang, {
-  agent: string; coach: string; teammate: string; placeholder: string; send: string; thinking: string; error: string;
-  agentDesc: string; coachDesc: string; teammateDesc: string; clear: string;
-}> = {
-  pt: { agent: "Agente", coach: "Treinador", teammate: "Companheiro", placeholder: "Digite uma mensagem...", send: "Enviar", thinking: "Pensando...", error: "Erro. Tente novamente.", agentDesc: "Seu agente pessoal", coachDesc: "Seu treinador", teammateDesc: "Um companheiro de equipe", clear: "Limpar" },
-  en: { agent: "Agent", coach: "Coach", teammate: "Teammate", placeholder: "Type a message...", send: "Send", thinking: "Thinking...", error: "Error. Try again.", agentDesc: "Your personal agent", coachDesc: "Your coach", teammateDesc: "A teammate", clear: "Clear" },
-  de: { agent: "Agent", coach: "Trainer", teammate: "Mitspieler", placeholder: "Nachricht eingeben...", send: "Senden", thinking: "Denkt nach...", error: "Fehler. Erneut versuchen.", agentDesc: "Dein persönlicher Agent", coachDesc: "Dein Trainer", teammateDesc: "Ein Mitspieler", clear: "Löschen" },
-  es: { agent: "Agente", coach: "Entrenador", teammate: "Compañero", placeholder: "Escribe un mensaje...", send: "Enviar", thinking: "Pensando...", error: "Error. Inténtalo de nuevo.", agentDesc: "Tu agente personal", coachDesc: "Tu entrenador", teammateDesc: "Un compañero", clear: "Limpiar" },
-};
-
-const MODE_CONFIG: Record<ChatMode, { emoji: string; color: string; endpoint: string }> = {
-  agent: { emoji: "🤝", color: "#00e676", endpoint: "agent-chat" },
-  coach: { emoji: "🎽", color: "#60a5fa", endpoint: "coach-chat" },
-  teammate: { emoji: "⚽", color: "#fbbf24", endpoint: "teammate-chat" },
-};
-
-const STORAGE_KEY = (careerId: number, mode: ChatMode) => `player_chat_${careerId}_${mode}`;
-
+type ChatMode = "agent" | "coach" | "teammates";
 interface Mood { score: number; label: string; emoji: string; color: string }
+
+const LABELS: Record<Lang, Record<string, string>> = {
+  pt: { agent: "Agente", coach: "Treinador", teammates: "Vestiário", placeholder: "Digite uma mensagem...", thinking: "Pensando...", error: "Erro. Tente novamente.", agentDesc: "Seu agente pessoal", coachDesc: "Seu treinador", clear: "Limpar", teamMood: "Clima do time", pickTeammate: "Escolha um companheiro pra conversar", noSquad: "Selecione um clube na carreira para ver o elenco", back: "Vestiário", years: "anos" },
+  en: { agent: "Agent", coach: "Coach", teammates: "Locker room", placeholder: "Type a message...", thinking: "Thinking...", error: "Error. Try again.", agentDesc: "Your personal agent", coachDesc: "Your coach", clear: "Clear", teamMood: "Team mood", pickTeammate: "Pick a teammate to talk to", noSquad: "Set a club on the career to see the squad", back: "Locker room", years: "y.o." },
+  de: { agent: "Agent", coach: "Trainer", teammates: "Kabine", placeholder: "Nachricht eingeben...", thinking: "Denkt nach...", error: "Fehler. Erneut versuchen.", agentDesc: "Dein persönlicher Agent", coachDesc: "Dein Trainer", clear: "Löschen", teamMood: "Teamstimmung", pickTeammate: "Wähle einen Mitspieler", noSquad: "Wähle einen Verein, um den Kader zu sehen", back: "Kabine", years: "J." },
+  es: { agent: "Agente", coach: "Entrenador", teammates: "Vestuario", placeholder: "Escribe un mensaje...", thinking: "Pensando...", error: "Error. Inténtalo de nuevo.", agentDesc: "Tu agente personal", coachDesc: "Tu entrenador", clear: "Limpiar", teamMood: "Ambiente del equipo", pickTeammate: "Elige un compañero para hablar", noSquad: "Elige un club en la carrera para ver la plantilla", back: "Vestuario", years: "años" },
+};
+
+const MODE_CONFIG: Record<ChatMode, { emoji: string; color: string }> = {
+  agent: { emoji: "🤝", color: "#00e676" },
+  coach: { emoji: "🎽", color: "#60a5fa" },
+  teammates: { emoji: "👥", color: "#fbbf24" },
+};
+
+// Teammate personalities (assigned deterministically by player id, consistent).
+const PERSONAS: Array<{ key: string; emoji: string; label: Record<Lang, string> }> = [
+  { key: "lider", emoji: "👑", label: { pt: "Líder", en: "Leader", de: "Anführer", es: "Líder" } },
+  { key: "estrela", emoji: "⭐", label: { pt: "Estrela (ego)", en: "Star (ego)", de: "Star (Ego)", es: "Estrella (ego)" } },
+  { key: "brincalhao", emoji: "😜", label: { pt: "Brincalhão", en: "Joker", de: "Spaßvogel", es: "Bromista" } },
+  { key: "veterano", emoji: "🧓", label: { pt: "Veterano", en: "Veteran", de: "Veteran", es: "Veterano" } },
+  { key: "rival", emoji: "⚔️", label: { pt: "Rival de posição", en: "Position rival", de: "Positionsrivale", es: "Rival de puesto" } },
+  { key: "esforcado", emoji: "💪", label: { pt: "Esforçado", en: "Grafter", de: "Kämpfer", es: "Currante" } },
+  { key: "quietao", emoji: "🤐", label: { pt: "Quietão", en: "Quiet one", de: "Der Stille", es: "Callado" } },
+];
+function personaFor(id: number) { return PERSONAS[Math.abs(id) % PERSONAS.length]; }
+
+const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+function moodFromScore(score: number, lang: Lang): Mood {
+  const color = score >= 80 ? "#34d399" : score >= 60 ? "#84cc16" : score >= 40 ? "#eab308" : score >= 20 ? "#f97316" : "#ef4444";
+  const W: Record<Lang, string[]> = {
+    pt: ["Pra baixo", "Tenso", "Neutro", "Bem", "Animado"],
+    en: ["Down", "Tense", "Neutral", "Good", "Buzzing"],
+    de: ["Niedergeschlagen", "Angespannt", "Neutral", "Gut", "Euphorisch"],
+    es: ["Bajón", "Tenso", "Neutral", "Bien", "Animado"],
+  };
+  const emojis = ["😞", "😟", "😐", "🙂", "😄"];
+  const idx = score >= 80 ? 4 : score >= 60 ? 3 : score >= 40 ? 2 : score >= 20 ? 1 : 0;
+  return { score, label: (W[lang] ?? W.pt)[idx], emoji: emojis[idx], color };
+}
+
+const PERSONA_STORE = (careerId: number, mode: "agent" | "coach") => `player_chat_${careerId}_${mode}`;
+const TM_STORE = (careerId: number, id: number) => `player_tm_${careerId}_${id}`;
 
 export function PlayerChatView({ careerId, career, lang }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [mode, setMode] = useState<ChatMode>("agent");
-  const [messages, setMessages] = useState<Record<ChatMode, PlayerChatMessage[]>>({ agent: [], coach: [], teammate: [] });
+  const [pmsgs, setPmsgs] = useState<Record<"agent" | "coach", PlayerChatMessage[]>>({ agent: [], coach: [] });
+  const [tmsgs, setTmsgs] = useState<Record<number, PlayerChatMessage[]>>({});
   const [moods, setMoods] = useState<{ coach?: Mood; agent?: Mood }>({});
+  const [squad, setSquad] = useState<SquadPlayer[]>([]);
+  const [morale, setMorale] = useState(50);
+  const [sel, setSel] = useState<SquadPlayer | null>(null);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Load coach + agent moods (vary with the player's performance).
+  // Persona chat histories
   useEffect(() => {
-    fetch(`/api/player/${careerId}/chat-moods?lang=${lang}`, { headers: authHeader() })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); })
-      .catch(() => {});
+    const load = (m: "agent" | "coach") => { try { const r = localStorage.getItem(PERSONA_STORE(careerId, m)); return r ? JSON.parse(r) as PlayerChatMessage[] : []; } catch { return []; } };
+    setPmsgs({ agent: load("agent"), coach: load("coach") });
+  }, [careerId]);
+  useEffect(() => { (["agent", "coach"] as const).forEach((m) => { try { localStorage.setItem(PERSONA_STORE(careerId, m), JSON.stringify(pmsgs[m])); } catch { /* ignore */ } }); }, [pmsgs, careerId]);
+
+  // Coach + agent moods
+  useEffect(() => {
+    fetch(`/api/player/${careerId}/chat-moods?lang=${lang}`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : null)).then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); }).catch(() => {});
   }, [careerId, lang]);
 
-  // Load from localStorage
+  // Squad + team morale (drives every teammate's mood)
   useEffect(() => {
-    const loaded: Record<ChatMode, PlayerChatMessage[]> = { agent: [], coach: [], teammate: [] };
-    for (const m of (["agent", "coach", "teammate"] as ChatMode[])) {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY(careerId, m));
-        if (raw) loaded[m] = JSON.parse(raw) as PlayerChatMessage[];
-      } catch { /* ignore */ }
-    }
-    setMessages(loaded);
-  }, [careerId]);
+    const clubId = career?.clubId ?? 0; const clubName = career?.clubName ?? "";
+    if (clubId > 0) getSquad(clubId, clubName).then((r) => setSquad(r.players)).catch(() => {});
+    fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : { matches: [] })).then((d: { matches: PlayerMatch[] }) => {
+      const last5 = [...(d.matches ?? [])].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+      let s = 50; for (const m of last5) s += m.result === "vitoria" ? 8 : m.result === "empate" ? 0 : -10;
+      setMorale(clamp(s));
+    }).catch(() => {});
+  }, [careerId, career?.clubId, career?.clubName]);
 
-  // Save on change
-  useEffect(() => {
-    for (const m of (["agent", "coach", "teammate"] as ChatMode[])) {
-      try { localStorage.setItem(STORAGE_KEY(careerId, m), JSON.stringify(messages[m])); } catch { /* ignore */ }
-    }
-  }, [messages, careerId]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [pmsgs, tmsgs, mode, sel]);
 
-  // Scroll to bottom
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, mode]);
+  const teammateMood = useCallback((p: SquadPlayer): Mood => {
+    const k = personaFor(p.id).key;
+    const off = k === "estrela" ? (morale - 50) * 0.5 : k === "veterano" ? -(morale - 50) * 0.3 : k === "brincalhao" ? 8 : k === "rival" ? -8 : 0;
+    return moodFromScore(clamp(morale + off), lang);
+  }, [morale, lang]);
 
   const cfg = MODE_CONFIG[mode];
+  const curMsgs: PlayerChatMessage[] = mode === "teammates" ? (sel ? tmsgs[sel.id] ?? [] : []) : pmsgs[mode];
 
   const handleSend = async () => {
     const text = input.trim();
     if (!text || loading) return;
-    setInput("");
-    setError("");
+    if (mode === "teammates" && !sel) return;
+    setInput(""); setError("");
+    const userMsg: PlayerChatMessage = { role: "user", content: text };
 
-    const newMsg: PlayerChatMessage = { role: "user", content: text };
-    const updatedHistory = [...messages[mode], newMsg];
-    setMessages(prev => ({ ...prev, [mode]: updatedHistory }));
+    if (mode === "teammates" && sel) {
+      const hist = [...(tmsgs[sel.id] ?? []), userMsg];
+      setTmsgs((p) => { const n = { ...p, [sel.id]: hist }; try { localStorage.setItem(TM_STORE(careerId, sel.id), JSON.stringify(hist)); } catch { /* ignore */ } return n; });
+      setLoading(true);
+      try {
+        const persona = personaFor(sel.id);
+        const md = teammateMood(sel);
+        const res = await fetch(`/api/player/${careerId}/teammate-chat`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, teammateName: sel.name, teammatePosition: sel.positionPtBr, personality: persona.key, mood: md.label }) });
+        if (res.ok) { const d = await res.json() as { reply: string }; setTmsgs((p) => { const arr = [...(p[sel.id] ?? []), { role: "character" as const, content: d.reply }]; try { localStorage.setItem(TM_STORE(careerId, sel.id), JSON.stringify(arr)); } catch { /* ignore */ } return { ...p, [sel.id]: arr }; }); }
+        else setError(t.error);
+      } catch { setError(t.error); } finally { setLoading(false); }
+      return;
+    }
+
+    const persona = mode as "agent" | "coach";
+    const hist = [...pmsgs[persona], userMsg];
+    setPmsgs((p) => ({ ...p, [persona]: hist }));
     setLoading(true);
-
     try {
-      const res = await fetch(`/api/player/${careerId}/${cfg.endpoint}`, {
-        method: "POST",
-        headers: { ...authHeader(), "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: updatedHistory, lang, playerName: career?.playerName, position: career?.position }),
-      });
-      if (res.ok) {
-        const data = await res.json() as { reply: string; mood?: Mood };
-        setMessages(prev => ({ ...prev, [mode]: [...prev[mode], { role: "character", content: data.reply }] }));
-        if (data.mood && (mode === "coach" || mode === "agent")) setMoods(prev => ({ ...prev, [mode]: data.mood }));
-      } else setError(t.error);
-    } catch { setError(t.error); }
-    finally { setLoading(false); }
+      const res = await fetch(`/api/player/${careerId}/${persona}-chat`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, playerName: career?.playerName, position: career?.position }) });
+      if (res.ok) { const d = await res.json() as { reply: string; mood?: Mood }; setPmsgs((p) => ({ ...p, [persona]: [...p[persona], { role: "character", content: d.reply }] })); if (d.mood) setMoods((m) => ({ ...m, [persona]: d.mood })); }
+      else setError(t.error);
+    } catch { setError(t.error); } finally { setLoading(false); }
   };
 
-  const handleClear = () => {
-    setMessages(prev => ({ ...prev, [mode]: [] }));
+  const clearCurrent = () => {
+    if (mode === "teammates" && sel) { setTmsgs((p) => ({ ...p, [sel.id]: [] })); try { localStorage.removeItem(TM_STORE(careerId, sel.id)); } catch { /* ignore */ } }
+    else if (mode !== "teammates") setPmsgs((p) => ({ ...p, [mode]: [] }));
   };
 
-  const currentMessages = messages[mode];
+  // Restore selected teammate history on select
+  const selectTeammate = (p: SquadPlayer) => {
+    if (!tmsgs[p.id]) { try { const r = localStorage.getItem(TM_STORE(careerId, p.id)); if (r) setTmsgs((m) => ({ ...m, [p.id]: JSON.parse(r) as PlayerChatMessage[] })); } catch { /* ignore */ } }
+    setSel(p);
+  };
+
+  const headerMood: Mood | undefined = mode === "coach" ? moods.coach : mode === "agent" ? moods.agent : (sel ? teammateMood(sel) : undefined);
+  const headerName = mode === "teammates" ? (sel?.name ?? t.teammates) : t[mode];
+  const headerEmoji = mode === "teammates" && sel ? personaFor(sel.id).emoji : cfg.emoji;
+  const headerSub = mode === "teammates" && sel ? personaFor(sel.id).label[lang] : undefined;
+  const showChat = mode !== "teammates" || !!sel;
 
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       {/* Mode tabs */}
       <div style={{ flexShrink: 0, display: "flex", gap: 8, padding: "12px 16px 0", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-        {(["agent", "coach", "teammate"] as ChatMode[]).map(m => {
-          const c = MODE_CONFIG[m];
-          const isActive = mode === m;
+        {(["agent", "coach", "teammates"] as ChatMode[]).map((m) => {
+          const c = MODE_CONFIG[m]; const isActive = mode === m;
           return (
-            <button key={m} onClick={() => setMode(m)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: "10px 10px 0 0", background: isActive ? "rgba(255,255,255,0.05)" : "transparent", border: `1px solid ${isActive ? "rgba(255,255,255,0.1)" : "transparent"}`, borderBottom: isActive ? "1px solid #09090f" : "1px solid transparent", cursor: "pointer", marginBottom: -1 }}>
+            <button key={m} onClick={() => { setMode(m); if (m !== "teammates") setSel(null); }} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: "10px 10px 0 0", background: isActive ? "rgba(255,255,255,0.05)" : "transparent", border: `1px solid ${isActive ? "rgba(255,255,255,0.1)" : "transparent"}`, borderBottom: isActive ? "1px solid #09090f" : "1px solid transparent", cursor: "pointer", marginBottom: -1 }}>
               <span style={{ fontSize: 14 }}>{c.emoji}</span>
               <span style={{ color: isActive ? c.color : "rgba(255,255,255,0.35)", fontSize: 12, fontWeight: 700 }}>{t[m]}</span>
-              {messages[m].length > 0 && <span style={{ width: 6, height: 6, borderRadius: "50%", background: c.color, opacity: 0.7 }} />}
             </button>
           );
         })}
       </div>
 
-      {/* Mood strip (coach / agent vary with the player's performance) */}
-      {(mode === "coach" || mode === "agent") && moods[mode] && (
+      {/* Header strip with mood */}
+      {showChat && headerMood && (
         <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <div style={{ width: 30, height: 30, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>{cfg.emoji}</div>
+          {mode === "teammates" && sel && <button onClick={() => setSel(null)} style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, background: "none", border: "none", cursor: "pointer" }}>←</button>}
+          <div style={{ width: 30, height: 30, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>{headerEmoji}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ color: "white", fontSize: 13, fontWeight: 700 }}>{t[mode]}</p>
+            <p style={{ color: "white", fontSize: 13, fontWeight: 700 }}>{headerName}</p>
+            {headerSub && <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 10 }}>{headerSub}</p>}
           </div>
-          {(() => { const md = moods[mode]!; return (
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: `${md.color}1f`, color: md.color, border: `1px solid ${md.color}33` }}>{md.emoji} {md.label}</span>
-              <div style={{ width: 56, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.08)", overflow: "hidden" }} title={`${md.score}/100`}>
-                <div style={{ height: "100%", width: `${md.score}%`, background: md.color, transition: "width 0.4s" }} />
-              </div>
-            </div>
-          ); })()}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: `${headerMood.color}1f`, color: headerMood.color, border: `1px solid ${headerMood.color}33` }}>{headerMood.emoji} {headerMood.label}</span>
         </div>
       )}
 
-      {/* Messages */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: 10 }}>
-        {currentMessages.length === 0 ? (
-          <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 20 }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>{cfg.emoji}</div>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, fontWeight: 700 }}>{t[mode]}</p>
-            <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, marginTop: 4 }}>{t[`${mode}Desc` as keyof typeof t]}</p>
+      {/* Teammate roster */}
+      {mode === "teammates" && !sel ? (
+        <div style={{ flex: 1, overflowY: "auto", padding: "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
+            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 600 }}>{t.teamMood}:</span>
+            {(() => { const m = moodFromScore(morale, lang); return <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: `${m.color}1f`, color: m.color }}>{m.emoji} {m.label}</span>; })()}
           </div>
-        ) : (
-          <>
-            {currentMessages.map((msg, i) => (
-              <div key={i} style={{ display: "flex", justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }}>
-                {msg.role === "character" && (
-                  <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, marginRight: 8, flexShrink: 0 }}>{cfg.emoji}</div>
+          {squad.length === 0 ? (
+            <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, textAlign: "center", padding: "30px 0" }}>{t.noSquad}</p>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+              {squad.map((p) => {
+                const persona = personaFor(p.id); const md = teammateMood(p);
+                return (
+                  <button key={p.id} onClick={() => selectTeammate(p)} style={{ textAlign: "left", padding: 12, borderRadius: 14, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 8 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {p.photo ? <img src={p.photo} alt="" style={{ width: 36, height: 36, objectFit: "cover" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} /> : <span style={{ fontSize: 15 }}>{persona.emoji}</span>}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <p style={{ color: "white", fontSize: 13, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</p>
+                        <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 10 }}>{p.positionPtBr}{p.age > 0 ? ` · ${p.age} ${t.years}` : ""}</p>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <span style={{ fontSize: 10, color: "rgba(255,255,255,0.5)" }}>{persona.emoji} {persona.label[lang]}</span>
+                      <span style={{ fontSize: 13 }} title={md.label}>{md.emoji}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Messages */}
+          <div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: 10 }}>
+            {curMsgs.length === 0 ? (
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 20 }}>
+                <div style={{ fontSize: 40, marginBottom: 12 }}>{headerEmoji}</div>
+                <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, fontWeight: 700 }}>{headerName}</p>
+                {mode !== "teammates" && <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, marginTop: 4 }}>{t[`${mode}Desc`]}</p>}
+              </div>
+            ) : (
+              <>
+                {curMsgs.map((msg, i) => (
+                  <div key={i} style={{ display: "flex", justifyContent: msg.role === "user" ? "flex-end" : "flex-start" }}>
+                    {msg.role === "character" && <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, marginRight: 8, flexShrink: 0 }}>{headerEmoji}</div>}
+                    <div style={{ maxWidth: "80%", padding: "10px 14px", borderRadius: msg.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px", background: msg.role === "user" ? `rgba(${G_RGB},0.12)` : "rgba(255,255,255,0.06)", border: msg.role === "user" ? `1px solid rgba(${G_RGB},0.2)` : "1px solid rgba(255,255,255,0.08)" }}>
+                      <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 1.5 }}>{msg.content}</p>
+                    </div>
+                  </div>
+                ))}
+                {loading && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{headerEmoji}</div>
+                    <div style={{ padding: "10px 14px", borderRadius: "14px 14px 14px 4px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}><span style={{ color: "rgba(255,255,255,0.35)", fontSize: 13 }}>{t.thinking}</span></div>
+                  </div>
                 )}
-                <div style={{
-                  maxWidth: "80%",
-                  padding: "10px 14px",
-                  borderRadius: msg.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
-                  background: msg.role === "user" ? `rgba(${G_RGB},0.12)` : "rgba(255,255,255,0.06)",
-                  border: msg.role === "user" ? `1px solid rgba(${G_RGB},0.2)` : "1px solid rgba(255,255,255,0.08)",
-                }}>
-                  <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, lineHeight: 1.5 }}>{msg.content}</p>
-                </div>
-              </div>
-            ))}
-            {loading && (
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <div style={{ width: 28, height: 28, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13 }}>{cfg.emoji}</div>
-                <div style={{ padding: "10px 14px", borderRadius: "14px 14px 14px 4px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                  <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 13 }}>{t.thinking}</span>
-                </div>
-              </div>
+                {error && <p style={{ color: "#f87171", fontSize: 12, textAlign: "center" }}>{error}</p>}
+              </>
             )}
-            {error && <p style={{ color: "#f87171", fontSize: 12, textAlign: "center" }}>{error}</p>}
-          </>
-        )}
-        <div ref={bottomRef} />
-      </div>
+            <div ref={bottomRef} />
+          </div>
 
-      {/* Input */}
-      <div style={{ flexShrink: 0, padding: "12px 16px", borderTop: "1px solid rgba(255,255,255,0.06)", display: "flex", gap: 8, alignItems: "flex-end" }}>
-        <button onClick={handleClear} style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.3)", fontSize: 11, flexShrink: 0 }}>🗑️</button>
-        <textarea
-          value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); } }}
-          placeholder={t.placeholder}
-          rows={1}
-          style={{ flex: 1, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", resize: "none", fontFamily: "inherit", lineHeight: 1.5 }}
-        />
-        <button
-          onClick={() => void handleSend()}
-          disabled={loading || !input.trim()}
-          style={{ width: 36, height: 36, borderRadius: 10, background: `rgba(${G_RGB},0.15)`, border: `1px solid rgba(${G_RGB},0.25)`, cursor: "pointer", color: G, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: loading || !input.trim() ? 0.5 : 1 }}
-        >↑</button>
-      </div>
+          {/* Input */}
+          <div style={{ flexShrink: 0, padding: "12px 16px", borderTop: "1px solid rgba(255,255,255,0.06)", display: "flex", gap: 8, alignItems: "flex-end" }}>
+            <button onClick={clearCurrent} style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", color: "rgba(255,255,255,0.3)", fontSize: 11, flexShrink: 0 }}>🗑️</button>
+            <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); } }} placeholder={t.placeholder} rows={1} style={{ flex: 1, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", resize: "none", fontFamily: "inherit", lineHeight: 1.5 }} />
+            <button onClick={() => void handleSend()} disabled={loading || !input.trim()} style={{ width: 36, height: 36, borderRadius: 10, background: `rgba(${G_RGB},0.15)`, border: `1px solid rgba(${G_RGB},0.25)`, cursor: "pointer", color: G, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, opacity: loading || !input.trim() ? 0.5 : 1 }}>↑</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -111,11 +111,25 @@ router.post("/player/:careerId/teammate-chat", requireAuth, async (req: AuthRequ
     const career = await ownedCareer(careerId, req.user!.id);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
     const { messages, lang } = readBody(req);
-    const { teammateName = "Companheiro", teammatePosition = "" } = req.body as { teammateName?: string; teammatePosition?: string };
+    const { teammateName = "Companheiro", teammatePosition = "", personality = "", mood = "" } = req.body as { teammateName?: string; teammatePosition?: string; personality?: string; mood?: string };
     const plan = req.user!.plan ?? "free";
     const ctx = buildPlayerContext(career, await getRecentMatches(careerId));
-    const systemPrompt = `Você é ${teammateName}${teammatePosition ? ` (${teammatePosition})` : ""}, COMPANHEIRO DE EQUIPE de ${career.playerName}. Fale como colega de vestiário — informal, espontâneo, com a realidade do dia a dia. Contexto:
+    const persDesc: Record<string, string> = {
+      lider: "Você é o LÍDER do vestiário: motivador, cobra os colegas, puxa a responsabilidade. Confiante.",
+      estrela: "Você é a ESTRELA do time, com EGO alto: às vezes arrogante, gosta de holofote, pode tratar os mais novos com superioridade, se incomoda se outro rouba a cena.",
+      brincalhao: "Você é o BRINCALHÃO/zoeiro do grupo: leve, faz piada de tudo, alivia o clima mesmo em derrota.",
+      veterano: "Você é o VETERANO experiente: calmo, conselheiro, mentor dos mais jovens, pés no chão mesmo na pressão.",
+      rival: "Você DISPUTA POSIÇÃO com o jogador: competitivo, um pouco ressentido se ele está jogando no seu lugar, provoca de leve mas é profissional.",
+      esforcado: "Você é o ESFORÇADO/raça: humilde, trabalhador, valoriza o coletivo, sempre positivo e parceiro.",
+      quietao: "Você é o QUIETÃO: fala pouco, direto e seco, mas sincero quando provocado.",
+    };
+    const persLine = persDesc[(personality || "").toLowerCase()] ?? "Você tem uma personalidade própria de jogador de futebol.";
+    const moodLine = mood ? `SEU HUMOR ATUAL (varia com os ÚLTIMOS RESULTADOS DO TIME): ${mood}. Deixe isso transparecer — empolgado e brincando se o time vem ganhando; tenso, irritado ou desanimado se vem perdendo.` : "";
+    const systemPrompt = `Você é ${teammateName}${teammatePosition ? ` (${teammatePosition})` : ""}, COMPANHEIRO DE EQUIPE de ${career.playerName} no vestiário. ${persLine}
+${moodLine}
+Fale como colega de vestiário de VERDADE — informal, gírias, espontâneo, com a realidade do dia a dia e a química (ou atrito) do grupo. Reaja ao momento do time. Máximo 2 parágrafos curtos.
 
+CONTEXTO:
 ${ctx}${langInstruction(lang)}`;
     const reply = await callDiretoriaChatWithPlan(plan, toAiMessages(systemPrompt, messages), 1024);
     res.json({ reply });
