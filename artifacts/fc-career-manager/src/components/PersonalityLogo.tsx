@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { getPersonality } from "@/lib/playerPersonalities";
 
-// SVG recreations of the personality badge logos (shield emblem + symbol):
+// Personality badge logos. Prefers the raster art at /personalities/<id>.png
+// (drop files in public/personalities/); falls back to a built-in SVG emblem
+// when the image is missing:
 //   diligente → pink, compass/arrow in a disc
 //   alma      → cyan, heartbeat in an inner shield
 //   rebelde   → lime, star burst
-// Crisp at any size; swap for raster art later by dropping files in /public.
 
 const SHIELD = "M32 4 L55 13 Q59 14.5 59 19 L59 50 Q59 61 32 76 Q5 61 5 50 L5 19 Q5 14.5 9 13 Z";
 const INNER_SHIELD = "M32 18 L47 24 L47 40 Q47 49 32 58 Q17 49 17 40 L17 24 Z";
@@ -15,9 +17,24 @@ interface Props { id: string; size?: number; }
 
 export function PersonalityLogo({ id, size = 24 }: Props) {
   const p = getPersonality(id);
+  const [imgFailed, setImgFailed] = useState(false);
   if (!p) return null;
   const c = p.color;
   const dark = "#0a0a0f";
+
+  // Prefer the uploaded raster logo; fall back to the SVG emblem on error.
+  if (!imgFailed) {
+    return (
+      <img
+        src={`/personalities/${p.id}.png`}
+        alt=""
+        width={size}
+        height={Math.round(size * 1.25)}
+        style={{ flexShrink: 0, display: "block", objectFit: "contain" }}
+        onError={() => setImgFailed(true)}
+      />
+    );
+  }
 
   let symbol: React.ReactNode = null;
   if (p.id === "diligente") {
