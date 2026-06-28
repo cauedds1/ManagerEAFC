@@ -334,6 +334,12 @@ async function ensurePlayerModeTables() {
         "strength" integer NOT NULL DEFAULT 3
       )
     `);
+    // Profile fields added after the initial player_careers table shipped —
+    // applied idempotently so existing databases gain the columns on boot.
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "photo" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_name" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_logo" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "club_league" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);

@@ -702,6 +702,16 @@ export default function App() {
     // URL is the only durable signal. The "Careers" back button restores the URL to "/".
     if (window.location.pathname === "/jogador123") {
       sessionStorage.setItem("fc_player_mode_enabled", "1");
+      // Load the club list so the Player Mode club picker has options — this
+      // gate returns early and skips the normal club-loading flow.
+      const cachedClubs = getCachedClubList();
+      if (cachedClubs && cachedClubs.length > 0) {
+        setAllClubs(supplementWithStaticFallback(cachedClubs));
+      } else {
+        getDbClubs()
+          .then((dbClubs) => { if (dbClubs && dbClubs.length > 0) setAllClubs(supplementWithStaticFallback(dbClubs)); })
+          .catch(() => {});
+      }
       // Restore the exact player career if one was open, otherwise land on the list.
       const goToPlayer = () => {
         const storedCareer = sessionStorage.getItem("fc_player_active_career");
@@ -1143,6 +1153,7 @@ export default function App() {
           onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setView("player-dashboard"); }}
           onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); if (window.location.pathname === "/jogador123") window.history.replaceState({}, "", "/"); setView("career-selection"); }}
           authUser={authUser}
+          allClubs={allClubs}
         />
       );
     }

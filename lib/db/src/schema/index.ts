@@ -340,6 +340,10 @@ export const playerCareersTable = pgTable("player_careers", {
   position:    text("position").notNull().default(""),
   nationality: text("nationality").notNull().default(""),
   birthYear:   integer("birth_year"),
+  photo:       text("photo").notNull().default(""),
+  clubName:    text("club_name").notNull().default(""),
+  clubLogo:    text("club_logo").notNull().default(""),
+  clubLeague:  text("club_league").notNull().default(""),
   createdAt:   bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_careers_user_id").on(table.userId),

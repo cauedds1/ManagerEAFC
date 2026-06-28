@@ -5,6 +5,10 @@ export interface PlayerCareer {
   position: string;
   nationality: string;
   birthYear?: number;
+  photo?: string;
+  clubName?: string;
+  clubLogo?: string;
+  clubLeague?: string;
   createdAt: number;
 }
 

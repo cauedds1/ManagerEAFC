@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable } from "@workspace/db";
+import { db, playerCareersTable, playerClubHistoryTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
 const router = Router();
@@ -23,11 +23,15 @@ router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
 router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
   try {
     const userId = req.user!.id;
-    const { playerName, position, nationality, birthYear } = req.body as {
+    const { playerName, position, nationality, birthYear, photo, clubName, clubLogo, clubLeague } = req.body as {
       playerName: string;
       position?: string;
       nationality?: string;
       birthYear?: number;
+      photo?: string;
+      clubName?: string;
+      clubLogo?: string;
+      clubLeague?: string;
     };
     if (!playerName?.trim()) {
       res.status(400).json({ error: "playerName é obrigatório" });
@@ -41,9 +45,22 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
         position: position ?? "",
         nationality: nationality ?? "",
         birthYear: birthYear ?? null,
+        photo: photo ?? "",
+        clubName: clubName ?? "",
+        clubLogo: clubLogo ?? "",
+        clubLeague: clubLeague ?? "",
         createdAt: Date.now(),
       })
       .returning();
+    // Seed the club timeline with the starting club so the Clubs tab reflects it.
+    if (clubName?.trim()) {
+      await db.insert(playerClubHistoryTable).values({
+        playerCareerId: career.id,
+        clubName: clubName.trim(),
+        clubLogo: clubLogo ?? "",
+        leagueName: clubLeague ?? "",
+      });
+    }
     res.json({ career });
   } catch (err) {
     console.error("[playerCareer] POST /player/careers:", err);
