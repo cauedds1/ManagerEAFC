@@ -71,43 +71,44 @@ const ATTR_KEYS = [
 const STAR_KEYS = ["skillMoves", "weakFoot"];
 
 const PROMPT = `You are reading a PLAYER ATTRIBUTES screen from the EA FC / FIFA video game.
+The game interface may be in Portuguese, English, Spanish OR German — match labels in ANY of these languages.
 Attributes are grouped in categories, each attribute has an integer value from 1 to 99 next to its label.
 There are also two STAR ratings (1 to 5 gold stars): "Skill moves" and "Weak foot".
 Read the numbers EXACTLY as shown. Ignore any small green/red up/down arrows next to labels.
 
 Return ONLY a single JSON object mapping these exact keys to the integer you read.
-Map each label (Portuguese / English) to its key:
-agility = Agilidade / Agility
-balance = Equilíbrio / Balance
-reactions = Reação / Reactions
-ballControl = Contr. bola / Ball control
-dribbling = Condução / Dribbling
-composure = Frieza / Composure
-attPosition = Pos. ataque / Att. position
-finishing = Finalização / Finishing
-shotPower = F. do chute / Shot power
-longShots = Ch. de longe / Long shots
-volleys = Voleio / Volleys
-penalties = Pênaltis / Penalties
-vision = Visão / Vision
-crossing = Cruzamento / Crossing
-freeKick = Cobr. falta / FK accuracy
-shortPass = Passe curto / Short passing
-longPass = Lançamento / Long passing
-curve = Curva / Curve
-interceptions = Intercept. / Interceptions
-heading = Cabeceio / Heading accuracy
-defAwareness = Noção def. / Defensive awareness
-standingTackle = Div. em pé / Standing tackle
-slidingTackle = Carrinho / Sliding tackle
-acceleration = Aceleração / Acceleration
-sprintSpeed = Pique / Sprint speed
-jumping = Impulsão / Jumping
-strength = Força / Strength
-stamina = Fôlego / Stamina
-aggression = Combativ. / Aggression
-skillMoves = Finta / Skill moves (count gold stars, 1-5)
-weakFoot = Perna ruim / Weak foot (count gold stars, 1-5)
+Each line lists the key and its label in Portuguese / English / Spanish / German:
+agility = Agilidade / Agility / Agilidad / Agilität
+balance = Equilíbrio / Balance / Equilibrio / Balance
+reactions = Reação / Reactions / Reacción / Reaktion
+ballControl = Contr. bola / Ball control / Control balón / Ballkontrolle
+dribbling = Condução / Dribbling / Conducción / Dribbling
+composure = Frieza / Composure / Serenidad / Nervenstärke
+attPosition = Pos. ataque / Att. position / Posición ataque / Stellungsspiel
+finishing = Finalização / Finishing / Definición / Abschluss
+shotPower = F. do chute / Shot power / Potencia de tiro / Schusskraft
+longShots = Ch. de longe / Long shots / Tiros lejanos / Distanzschuss
+volleys = Voleio / Volleys / Voleas / Volleys
+penalties = Pênaltis / Penalties / Penaltis / Elfmeter
+vision = Visão / Vision / Visión / Übersicht
+crossing = Cruzamento / Crossing / Centros / Flanken
+freeKick = Cobr. falta / FK accuracy / Tiros libres / Freistöße
+shortPass = Passe curto / Short passing / Pase corto / Kurzpass
+longPass = Lançamento / Long passing / Pase largo / Langpass
+curve = Curva / Curve / Efecto / Effet
+interceptions = Intercept. / Interceptions / Intercepciones / Abfangen
+heading = Cabeceio / Heading accuracy / Cabeceo / Kopfball
+defAwareness = Noção def. / Defensive awareness / Marcaje / Abwehrverhalten
+standingTackle = Div. em pé / Standing tackle / Entrada / Stehtackling
+slidingTackle = Carrinho / Sliding tackle / Barrida / Grätsche
+acceleration = Aceleração / Acceleration / Aceleración / Antritt
+sprintSpeed = Pique / Sprint speed / Velocidad / Sprintgeschwindigkeit
+jumping = Impulsão / Jumping / Salto / Sprungkraft
+strength = Força / Strength / Fuerza / Stärke
+stamina = Fôlego / Stamina / Resistencia / Ausdauer
+aggression = Combativ. / Aggression / Agresividad / Aggressivität
+skillMoves = Finta / Skill moves / Filigranas / Skill-Moves (count gold stars, 1-5)
+weakFoot = Perna ruim / Weak foot / Pierna mala / Schwacher Fuß (count gold stars, 1-5)
 
 Only include keys whose value you can clearly read. Do not invent or guess values.
 Output JSON only, no extra text.`;
