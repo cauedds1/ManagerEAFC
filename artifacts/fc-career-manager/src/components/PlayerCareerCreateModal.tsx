@@ -29,7 +29,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Posição", birth: "Nascimento", birthPh: "2000",
     nationality: "Nacionalidade", club: "Primeiro clube",
     pickCountry: "Selecionar país", pickClub: "Selecionar clube",
-    searchCountry: "Buscar país…", searchClub: "Buscar clube ou liga…",
+    searchCountry: "Buscar país…", searchLeague: "Buscar liga…", searchClub: "Buscar time…", teams: "times",
     noClub: "Agente livre", freeAgent: "Sem clube",
     cancel: "Cancelar", create: "Criar carreira", creating: "Criando…",
     err: "Erro ao criar carreira", noResults: "Nenhum resultado",
@@ -44,7 +44,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Position", birth: "Birth year", birthPh: "2000",
     nationality: "Nationality", club: "First club",
     pickCountry: "Select country", pickClub: "Select club",
-    searchCountry: "Search country…", searchClub: "Search club or league…",
+    searchCountry: "Search country…", searchLeague: "Search league…", searchClub: "Search team…", teams: "teams",
     noClub: "Free agent", freeAgent: "No club",
     cancel: "Cancel", create: "Create career", creating: "Creating…",
     err: "Failed to create career", noResults: "No results",
@@ -59,7 +59,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Position", birth: "Geburtsjahr", birthPh: "2000",
     nationality: "Nationalität", club: "Erster Verein",
     pickCountry: "Land wählen", pickClub: "Verein wählen",
-    searchCountry: "Land suchen…", searchClub: "Verein oder Liga suchen…",
+    searchCountry: "Land suchen…", searchLeague: "Liga suchen…", searchClub: "Team suchen…", teams: "Teams",
     noClub: "Vereinslos", freeAgent: "Kein Verein",
     cancel: "Abbrechen", create: "Karriere erstellen", creating: "Erstelle…",
     err: "Fehler beim Erstellen", noResults: "Keine Ergebnisse",
@@ -74,7 +74,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     position: "Posición", birth: "Año de nacimiento", birthPh: "2000",
     nationality: "Nacionalidad", club: "Primer club",
     pickCountry: "Seleccionar país", pickClub: "Seleccionar club",
-    searchCountry: "Buscar país…", searchClub: "Buscar club o liga…",
+    searchCountry: "Buscar país…", searchLeague: "Buscar liga…", searchClub: "Buscar equipo…", teams: "equipos",
     noClub: "Agente libre", freeAgent: "Sin club",
     cancel: "Cancelar", create: "Crear carrera", creating: "Creando…",
     err: "Error al crear la carrera", noResults: "Sin resultados",
@@ -89,6 +89,45 @@ const PROMPT: Record<Lang, string> = {
 };
 
 function posColor(pos: string) { return POS_COLOR[pos] ?? G; }
+
+// Flag emojis don't render on Windows (they show the 2-letter code), so we
+// render real flag images instead. The ISO 3166-1 alpha-2 code is derived
+// from the emoji's regional-indicator codepoints; subdivision flags
+// (England/Scotland/Wales use tag sequences) need explicit codes.
+const FLAG_CODE_OVERRIDE: Record<string, string> = {
+  "Inglaterra": "gb-eng",
+  "Escócia": "gb-sct",
+  "País de Gales": "gb-wls",
+};
+
+function flagCode(country: { name: string; flag: string }): string | null {
+  const override = FLAG_CODE_OVERRIDE[country.name];
+  if (override) return override;
+  const letters = Array.from(country.flag)
+    .map((ch) => ch.codePointAt(0) ?? 0)
+    .filter((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff)
+    .map((cp) => String.fromCharCode(cp - 0x1f1e6 + 97)); // lowercase a–z
+  return letters.length === 2 ? letters.join("") : null;
+}
+
+function FlagIcon({ country, size = 24 }: { country: { name: string; flag: string }; size?: number }) {
+  const [err, setErr] = useState(false);
+  const code = flagCode(country);
+  if (code && !err) {
+    return (
+      <img
+        src={`https://flagcdn.com/w40/${code}.png`}
+        srcSet={`https://flagcdn.com/w80/${code}.png 2x`}
+        alt={country.name}
+        width={size}
+        style={{ height: "auto", borderRadius: 3, flexShrink: 0, boxShadow: "0 0 0 1px rgba(255,255,255,0.1)", display: "block" }}
+        loading="lazy"
+        onError={() => setErr(true)}
+      />
+    );
+  }
+  return <span style={{ fontSize: size * 0.85, flexShrink: 0 }}>{country.flag}</span>;
+}
 
 async function uploadPhoto(file: File): Promise<string> {
   try {
@@ -289,7 +328,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
             <button onClick={() => setShowCountry(true)} style={{ ...inputStyle, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" }}>
               {nationality ? (
                 <>
-                  <span style={{ fontSize: 18 }}>{nationFlag}</span>
+                  <FlagIcon country={{ name: nationality, flag: nationFlag }} size={22} />
                   <span style={{ flex: 1 }}>{nationality}</span>
                 </>
               ) : (
@@ -372,7 +411,7 @@ function CountryPicker({ t, onPick, onClose }: { t: Record<string, string>; onPi
             style={{ display: "flex", alignItems: "center", gap: 9, padding: "10px 11px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "white", cursor: "pointer", textAlign: "left" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
-            <span style={{ fontSize: 20, flexShrink: 0 }}>{c.flag}</span>
+            <FlagIcon country={c} size={26} />
             <span style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
           </button>
         ))}
@@ -381,54 +420,107 @@ function CountryPicker({ t, onPick, onClose }: { t: Record<string, string>; onPi
   );
 }
 
-/* ─────────────── Club picker ─────────────── */
+/* ─────────────── Club picker (league → team) ─────────────── */
 function ClubPicker({ t, clubs, onPick, onClear, onClose }: { t: Record<string, string>; clubs: ClubEntry[]; onPick: (c: ClubEntry) => void; onClear: () => void; onClose: () => void }) {
+  const [league, setLeague] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const filtered = useMemo(() => {
+
+  const leagues = useMemo(() => {
+    const map = new Map<string, { name: string; country?: string; logo: string; count: number }>();
+    for (const c of clubs) {
+      if (!c.league) continue;
+      const e = map.get(c.league) ?? { name: c.league, country: c.country, logo: c.logo, count: 0 };
+      e.count++;
+      map.set(c.league, e);
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [clubs]);
+
+  const filteredLeagues = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = s ? clubs.filter((c) => c.name.toLowerCase().includes(s) || c.league.toLowerCase().includes(s)) : clubs;
-    return base.slice(0, 300);
-  }, [q, clubs]);
+    return s ? leagues.filter((l) => l.name.toLowerCase().includes(s) || (l.country ?? "").toLowerCase().includes(s)) : leagues;
+  }, [q, leagues]);
+
+  const leagueClubs = useMemo(() => {
+    if (!league) return [];
+    const s = q.trim().toLowerCase();
+    const base = clubs.filter((c) => c.league === league);
+    return (s ? base.filter((c) => c.name.toLowerCase().includes(s)) : base).sort((a, b) => a.name.localeCompare(b.name));
+  }, [league, q, clubs]);
+
+  const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 11, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "white", cursor: "pointer", textAlign: "left", width: "100%" };
+
   return (
-    <PickerShell title={t.club} onClose={onClose}>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchClub} autoFocus style={{ ...inputStyle, marginBottom: 12 }} />
-      <button onClick={onClear} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 10, background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.5)", cursor: "pointer", marginBottom: 8, width: "100%", textAlign: "left", fontSize: 12, fontWeight: 600 }}>
-        🏳️ {t.noClub}
-      </button>
+    <PickerShell
+      title={league ?? t.club}
+      onBack={league ? () => { setLeague(null); setQ(""); } : undefined}
+      onClose={onClose}
+    >
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={league ? t.searchClub : t.searchLeague} autoFocus style={{ ...inputStyle, marginBottom: 12 }} />
+
+      {!league && (
+        <button onClick={onClear} style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 12px", borderRadius: 10, background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.5)", cursor: "pointer", marginBottom: 8, width: "100%", textAlign: "left", fontSize: 12, fontWeight: 600 }}>
+          🏳️ {t.noClub}
+        </button>
+      )}
+
       <div style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1, scrollbarWidth: "none" as const, paddingBottom: 4 }}>
-        {filtered.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
-        {filtered.map((c) => (
-          <button key={`${c.id}-${c.name}`} onClick={() => onPick(c)}
-            style={{ display: "flex", alignItems: "center", gap: 11, padding: "10px 12px", borderRadius: 11, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "white", cursor: "pointer", textAlign: "left", width: "100%" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
-            <div style={{ width: 30, height: 30, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <img src={proxyImageUrl(c.logo)} alt="" style={{ maxWidth: 28, maxHeight: 28, objectFit: "contain" }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</p>
-              <p style={{ fontSize: 10, color: "rgba(255,255,255,0.32)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.league}</p>
-            </div>
-          </button>
-        ))}
+        {!league ? (
+          <>
+            {filteredLeagues.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
+            {filteredLeagues.map((l) => (
+              <button key={l.name} onClick={() => { setLeague(l.name); setQ(""); }} style={rowStyle}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
+                <div style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 8, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke={G} strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 3h14M5 3a2 2 0 00-2 2v3a7 7 0 0014 0V5a2 2 0 00-2-2M9 21h6m-3-6v6M12 15a5 5 0 010-10" /></svg>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</p>
+                  <p style={{ fontSize: 10, color: "rgba(255,255,255,0.32)" }}>{l.count} {t.teams}{l.country ? ` · ${l.country}` : ""}</p>
+                </div>
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="rgba(255,255,255,0.25)" strokeWidth={2} style={{ flexShrink: 0 }}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            {leagueClubs.length === 0 && <p style={{ textAlign: "center", color: "rgba(255,255,255,0.3)", fontSize: 12, padding: "20px 0" }}>{t.noResults}</p>}
+            {leagueClubs.map((c) => (
+              <button key={`${c.id}-${c.name}`} onClick={() => onPick(c)} style={rowStyle}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
+                <div style={{ width: 30, height: 30, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <img src={proxyImageUrl(c.logo)} alt="" style={{ maxWidth: 28, maxHeight: 28, objectFit: "contain" }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
+                </div>
+                <span style={{ flex: 1, fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+              </button>
+            ))}
+          </>
+        )}
       </div>
     </PickerShell>
   );
 }
 
 /* ─────────────── Shared picker shell ─────────────── */
-function PickerShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function PickerShell({ title, onBack, onClose, children }: { title: string; onBack?: () => void; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { if (onBack) onBack(); else onClose(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onBack, onClose]);
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 110, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, height: "78vh", display: "flex", flexDirection: "column", borderRadius: 20, background: "rgba(14,12,24,0.99)", border: "1px solid rgba(255,255,255,0.1)", padding: "18px 18px 16px", boxShadow: "0 24px 70px rgba(0,0,0,0.6)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
-          <h3 style={{ color: "white", fontWeight: 800, fontSize: 16 }}>{title}</h3>
-          <button onClick={onClose} style={{ width: 28, height: 28, borderRadius: 8, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: 14 }}>×</button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+            {onBack && (
+              <button onClick={onBack} style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: 14, display: "flex", alignItems: "center", justifyContent: "center" }}>←</button>
+            )}
+            <h3 style={{ color: "white", fontWeight: 800, fontSize: 16, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h3>
+          </div>
+          <button onClick={onClose} style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: 14 }}>×</button>
         </div>
         {children}
       </div>
