@@ -177,6 +177,15 @@ export interface PlayerTransferInterest {
   notes: string;
 }
 
+export interface PlayerNewsComment {
+  username: string;
+  displayName: string;
+  content: string;
+  likes: number;
+  personality?: string;
+  replies?: PlayerNewsComment[];
+}
+
 export interface PlayerNewsPost {
   id: number;
   playerCareerId: number;
@@ -185,6 +194,16 @@ export interface PlayerNewsPost {
   body: string;
   category: string;
   lang: string;
+  source: string;
+  sourceHandle: string;
+  sourceName: string;
+  likes: number;
+  commentsCount: number;
+  sharesCount: number;
+  commentsJson: string;
+  imageUrl: string;
+  postTag: string;
+  favorited: boolean;
   createdAt: number;
 }
 

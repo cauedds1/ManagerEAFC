@@ -395,6 +395,16 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "source" text NOT NULL DEFAULT 'fanpage'`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "source_handle" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "source_name" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "likes" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "comments_count" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "shares_count" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "comments_json" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "image_url" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "post_tag" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "favorited" boolean NOT NULL DEFAULT false`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_news_career" ON "player_news_feed" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_club_saves_career" ON "club_saves" ("player_career_id")`);
     logger.info("Player mode tables verified/created");

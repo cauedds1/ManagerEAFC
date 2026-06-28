@@ -524,6 +524,17 @@ export const playerNewsFeedTable = pgTable("player_news_feed", {
   body:           text("body").notNull(),
   category:       text("category").notNull().default(""),
   lang:           text("lang").notNull().default("pt"),
+  // Social-feed fields (portal + engagement + comments), mirroring the manager
+  source:         text("source").notNull().default("fanpage"),
+  sourceHandle:   text("source_handle").notNull().default(""),
+  sourceName:     text("source_name").notNull().default(""),
+  likes:          integer("likes").notNull().default(0),
+  commentsCount:  integer("comments_count").notNull().default(0),
+  sharesCount:    integer("shares_count").notNull().default(0),
+  commentsJson:   text("comments_json").notNull().default(""),
+  imageUrl:       text("image_url").notNull().default(""),
+  postTag:        text("post_tag").notNull().default(""),
+  favorited:      boolean("favorited").notNull().default(false),
   createdAt:      bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_news_career").on(table.playerCareerId),
