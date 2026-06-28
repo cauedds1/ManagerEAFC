@@ -4,6 +4,7 @@ import type { ClubEntry } from "@/types/club";
 import { playerApiFetch as apiFetch } from "@/lib/playerApi";
 import { useLang } from "@/hooks/useLang";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { LangToggle } from "@/components/LangToggle";
 import { PlayerCareerCreateModal } from "@/components/PlayerCareerCreateModal";
 
 const BG = "#09090f";
@@ -55,7 +56,7 @@ function CareerAvatar({ career }: { career: PlayerCareer }) {
 }
 
 export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClubs }: Props) {
-  const [lang] = useLang();
+  const [lang, setLang] = useLang();
   const [careers, setCareers] = useState<PlayerCareer[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
@@ -102,12 +103,17 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
               <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: G, marginBottom: 3 }}>🎮 {t.title}</p>
               <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11 }}>{t.sub}</p>
             </div>
-            <button
-              onClick={() => setShowCreate(true)}
-              style={{ padding: "8px 14px", borderRadius: 9, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.22)`, color: G, fontSize: 11, fontWeight: 700, cursor: "pointer", flexShrink: 0 }}
-            >
-              + {t.create}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <div style={{ padding: "1px 4px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                <LangToggle lang={lang} setLang={setLang} />
+              </div>
+              <button
+                onClick={() => setShowCreate(true)}
+                style={{ padding: "8px 14px", borderRadius: 9, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.22)`, color: G, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+              >
+                + {t.create}
+              </button>
+            </div>
           </div>
           {authUser && (
             <p style={{ color: "rgba(255,255,255,0.18)", fontSize: 9, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" }}>
