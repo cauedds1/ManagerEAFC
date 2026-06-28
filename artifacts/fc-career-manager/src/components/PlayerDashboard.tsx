@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, PlayerSeasonSummary } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
@@ -10,6 +10,7 @@ const PlayerSeasonSelectModal = lazy(() => import("./PlayerSeasonSelectModal").t
 const PlayerFinalizeSeasonModal = lazy(() => import("./PlayerFinalizeSeasonModal").then(m => ({ default: m.PlayerFinalizeSeasonModal })));
 const PlayerSeasonSummaryView = lazy(() => import("./PlayerSeasonSummaryView").then(m => ({ default: m.PlayerSeasonSummaryView })));
 const PlayerNewSeasonModal = lazy(() => import("./PlayerNewSeasonModal").then(m => ({ default: m.PlayerNewSeasonModal })));
+const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(m => ({ default: m.PlayerAgentIntroModal })));
 
 const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m => ({ default: m.PlayerCareerProfile })));
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
@@ -170,6 +171,25 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
   }, [careerId]);
 
   useEffect(() => { void fetchCareer(); }, [fetchCareer]);
+
+  // Agent intro: on a brand-new career (no objectives yet, not shown before),
+  // the agent comes in to propose the season's objectives.
+  const [showAgentIntro, setShowAgentIntro] = useState(false);
+  const introCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!career || introCheckedRef.current) return;
+    introCheckedRef.current = true;
+    const flagKey = `fc_player_obj_intro_${career.id}`;
+    try { if (localStorage.getItem(flagKey)) return; } catch { /* ignore */ }
+    void playerApiFetch<{ objectives: unknown[] }>(`/player/${career.id}/objectives`)
+      .then((d) => {
+        if ((d.objectives?.length ?? 0) === 0) {
+          try { localStorage.setItem(flagKey, "1"); } catch { /* ignore */ }
+          setShowAgentIntro(true);
+        }
+      })
+      .catch(() => {});
+  }, [career]);
 
   // Load seasons + all matches (for per-season W-D-L and summaries).
   const loadSeasonData = useCallback(async () => {
@@ -432,6 +452,14 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang }: Props) {
             career={career}
             lang={lang}
             onClose={() => setSummaryTarget(null)}
+          />
+        )}
+        {showAgentIntro && career && (
+          <PlayerAgentIntroModal
+            career={career}
+            lang={lang}
+            onClose={() => setShowAgentIntro(false)}
+            onGenerated={() => setActiveTab("craque")}
           />
         )}
       </Suspense>

@@ -100,6 +100,22 @@ export function parseAttributes(json: string | undefined): AttrValues {
   try { return JSON.parse(json) as AttrValues; } catch { return {}; }
 }
 
+export const ATTR_BASE = 50;
+
+/** True once the player has any saved detailed attributes. */
+export function hasAttributes(json: string | undefined): boolean {
+  return Object.keys(parseAttributes(json)).length > 0;
+}
+
+/** Overall = average of every attribute (missing ones default to ATTR_BASE),
+ * matching the badge shown in the Atributos tab. */
+export function computeOverall(json: string | undefined): number {
+  const values = parseAttributes(json);
+  if (ALL_ATTR_KEYS.length === 0) return 0;
+  const nums = ALL_ATTR_KEYS.map((k) => values[k] ?? ATTR_BASE);
+  return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+}
+
 export function attrColor(v: number): string {
   if (v >= 85) return "#22c55e";
   if (v >= 75) return "#84cc16";

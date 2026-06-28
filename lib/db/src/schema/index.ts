@@ -464,6 +464,8 @@ export const playerAgentObjectivesTable = pgTable("player_agent_objectives", {
   targetClub:     text("target_club").notNull().default(""),
   targetLeague:   text("target_league").notNull().default(""),
   status:         text("status").notNull().default("pending"),
+  seasonYear:     text("season_year").notNull().default(""),
+  category:       text("category").notNull().default(""),
   createdAt:      bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_objectives_career").on(table.playerCareerId),

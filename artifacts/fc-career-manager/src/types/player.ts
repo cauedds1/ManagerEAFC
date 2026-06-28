@@ -134,6 +134,8 @@ export interface PlayerAgentObjective {
   targetClub: string;
   targetLeague: string;
   status: "pending" | "achieved" | "failed";
+  seasonYear?: string;
+  category?: string;
   createdAt: number;
 }
 

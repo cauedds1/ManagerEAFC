@@ -93,7 +93,7 @@ export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props
         {sub === "contract" && <PlayerContractCard {...common} />}
         {sub === "stats" && <PlayerStatLeaders {...common} currentSeason={career?.currentSeason} />}
         {sub === "awards" && <PlayerAwards {...common} />}
-        {sub === "agent" && <PlayerAgentObjectives {...common} />}
+        {sub === "agent" && <PlayerAgentObjectives {...common} career={career} />}
       </Suspense>
     </div>
   );

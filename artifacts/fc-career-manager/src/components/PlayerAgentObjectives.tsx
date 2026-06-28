@@ -1,7 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
-import type { PlayerAgentObjective } from "@/types/player";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import type { PlayerAgentObjective, PlayerCareer } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
+
+const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(m => ({ default: m.PlayerAgentIntroModal })));
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -11,7 +13,7 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface Props { careerId: number; lang: Lang }
+interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null }
 
 const LABELS: Record<Lang, {
   title: string; add: string; noData: string; save: string; cancel: string; edit: string; delete: string;
@@ -34,7 +36,7 @@ const EMPTY_FORM = { title: "", description: "", deadline: "", targetClub: "", t
 
 const inputStyle = { width: "100%", padding: "9px 12px", borderRadius: 9, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" as const };
 
-export function PlayerAgentObjectives({ careerId, lang }: Props) {
+export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [objectives, setObjectives] = useState<PlayerAgentObjective[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +44,8 @@ export function PlayerAgentObjectives({ careerId, lang }: Props) {
   const [editing, setEditing] = useState<PlayerAgentObjective | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [showAgent, setShowAgent] = useState(false);
+  const askLabel = lang === "en" ? "Ask the agent" : lang === "es" ? "Pedir al agente" : lang === "de" ? "Berater fragen" : "Pedir ao agente";
 
   const fetchObjectives = useCallback(async () => {
     setLoading(true);
@@ -137,7 +141,12 @@ export function PlayerAgentObjectives({ careerId, lang }: Props) {
     <div style={{ padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
         <h2 style={{ color: "white", fontWeight: 900, fontSize: 18 }}>{t.title}</h2>
-        <button onClick={openCreate} style={{ padding: "8px 16px", borderRadius: 10, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.25)`, color: G, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ {t.add}</button>
+        <div style={{ display: "flex", gap: 8 }}>
+          {career && (
+            <button onClick={() => setShowAgent(true)} style={{ padding: "8px 14px", borderRadius: 10, background: G, border: "none", color: "#09090f", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>🧑‍💼 {askLabel}</button>
+          )}
+          <button onClick={openCreate} style={{ padding: "8px 16px", borderRadius: 10, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.25)`, color: G, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>+ {t.add}</button>
+        </div>
       </div>
 
       {loading ? (
@@ -201,6 +210,17 @@ export function PlayerAgentObjectives({ careerId, lang }: Props) {
             </div>
           </div>
         </div>
+      )}
+
+      {showAgent && career && (
+        <Suspense fallback={null}>
+          <PlayerAgentIntroModal
+            career={career}
+            lang={lang}
+            onClose={() => setShowAgent(false)}
+            onGenerated={() => void fetchObjectives()}
+          />
+        </Suspense>
       )}
     </div>
   );
