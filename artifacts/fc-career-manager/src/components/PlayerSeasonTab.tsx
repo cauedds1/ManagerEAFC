@@ -7,10 +7,10 @@ const G = "#00e676";
 const G_RGB = "0,230,118";
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { title: "Temporada", noMatches: "Nenhuma partida registrada nesta temporada", apps: "Jogos", goals: "Gols", assists: "Assist.", minutes: "Minutos", rating: "Nota média", motm: "Melhor em campo", cleanSheets: "Sem sofrer gol", record: "Aproveitamento", wins: "V", draws: "E", losses: "D", bestMatches: "Melhores partidas", streaks: "Sequências", involvement: "Participação em gols", winning: "Vitórias seguidas", scoring: "Jogos marcando", current: "Atual", best: "Recorde", games: "jogos", game: "jogo", injuries: "Lesões", injured: "Lesionado", recovered: "Recuperado", markRecovered: "Marcar como recuperado", recovering: "…", noInjuries: "Nenhuma lesão registrada", injuredSince: "Lesionado desde", vs: "vs", min: "min", you: "Você" },
-  en: { title: "Season", noMatches: "No matches registered this season", apps: "Apps", goals: "Goals", assists: "Assists", minutes: "Minutes", rating: "Avg rating", motm: "Man of the match", cleanSheets: "Clean sheets", record: "Win rate", wins: "W", draws: "D", losses: "L", bestMatches: "Best matches", streaks: "Streaks", involvement: "Goal involvement", winning: "Winning run", scoring: "Scoring run", current: "Current", best: "Best", games: "games", game: "game", injuries: "Injuries", injured: "Injured", recovered: "Recovered", markRecovered: "Mark as recovered", recovering: "…", noInjuries: "No injuries recorded", injuredSince: "Injured since", vs: "vs", min: "min", you: "You" },
-  de: { title: "Saison", noMatches: "Keine Spiele in dieser Saison", apps: "Spiele", goals: "Tore", assists: "Vorlagen", minutes: "Minuten", rating: "Ø Note", motm: "Spieler des Spiels", cleanSheets: "Zu null", record: "Siegquote", wins: "S", draws: "U", losses: "N", bestMatches: "Beste Spiele", streaks: "Serien", involvement: "Torbeteiligung", winning: "Siegesserie", scoring: "Torserie", current: "Aktuell", best: "Rekord", games: "Spiele", game: "Spiel", injuries: "Verletzungen", injured: "Verletzt", recovered: "Genesen", markRecovered: "Als genesen markieren", recovering: "…", noInjuries: "Keine Verletzungen", injuredSince: "Verletzt seit", vs: "gg.", min: "Min", you: "Du" },
-  es: { title: "Temporada", noMatches: "Sin partidos en esta temporada", apps: "Partidos", goals: "Goles", assists: "Asist.", minutes: "Minutos", rating: "Nota media", motm: "Mejor del partido", cleanSheets: "Portería a 0", record: "Eficiencia", wins: "V", draws: "E", losses: "D", bestMatches: "Mejores partidos", streaks: "Rachas", involvement: "Participación en goles", winning: "Victorias seguidas", scoring: "Partidos marcando", current: "Actual", best: "Récord", games: "partidos", game: "partido", injuries: "Lesiones", injured: "Lesionado", recovered: "Recuperado", markRecovered: "Marcar como recuperado", recovering: "…", noInjuries: "Sin lesiones registradas", injuredSince: "Lesionado desde", vs: "vs", min: "min", you: "Tú" },
+  pt: { title: "Temporada", secStats: "Estatísticas", secStreaks: "Sequências", secBest: "Melhores", secInjuries: "Lesões", noMatches: "Nenhuma partida registrada nesta temporada", apps: "Jogos", goals: "Gols", assists: "Assist.", minutes: "Minutos", rating: "Nota média", motm: "Melhor em campo", cleanSheets: "Sem sofrer gol", record: "Aproveitamento", wins: "V", draws: "E", losses: "D", bestMatches: "Melhores partidas", streaks: "Sequências", involvement: "Participação em gols", winning: "Vitórias seguidas", scoring: "Jogos marcando", current: "Atual", best: "Recorde", games: "jogos", game: "jogo", injuries: "Lesões", injured: "Lesionado", recovered: "Recuperado", markRecovered: "Marcar como recuperado", recovering: "…", noInjuries: "Nenhuma lesão registrada", injuredSince: "Lesionado desde", vs: "vs", min: "min", you: "Você" },
+  en: { title: "Season", secStats: "Statistics", secStreaks: "Streaks", secBest: "Best", secInjuries: "Injuries", noMatches: "No matches registered this season", apps: "Apps", goals: "Goals", assists: "Assists", minutes: "Minutes", rating: "Avg rating", motm: "Man of the match", cleanSheets: "Clean sheets", record: "Win rate", wins: "W", draws: "D", losses: "L", bestMatches: "Best matches", streaks: "Streaks", involvement: "Goal involvement", winning: "Winning run", scoring: "Scoring run", current: "Current", best: "Best", games: "games", game: "game", injuries: "Injuries", injured: "Injured", recovered: "Recovered", markRecovered: "Mark as recovered", recovering: "…", noInjuries: "No injuries recorded", injuredSince: "Injured since", vs: "vs", min: "min", you: "You" },
+  de: { title: "Saison", secStats: "Statistiken", secStreaks: "Serien", secBest: "Beste", secInjuries: "Verletzungen", noMatches: "Keine Spiele in dieser Saison", apps: "Spiele", goals: "Tore", assists: "Vorlagen", minutes: "Minuten", rating: "Ø Note", motm: "Spieler des Spiels", cleanSheets: "Zu null", record: "Siegquote", wins: "S", draws: "U", losses: "N", bestMatches: "Beste Spiele", streaks: "Serien", involvement: "Torbeteiligung", winning: "Siegesserie", scoring: "Torserie", current: "Aktuell", best: "Rekord", games: "Spiele", game: "Spiel", injuries: "Verletzungen", injured: "Verletzt", recovered: "Genesen", markRecovered: "Als genesen markieren", recovering: "…", noInjuries: "Keine Verletzungen", injuredSince: "Verletzt seit", vs: "gg.", min: "Min", you: "Du" },
+  es: { title: "Temporada", secStats: "Estadísticas", secStreaks: "Rachas", secBest: "Mejores", secInjuries: "Lesiones", noMatches: "Sin partidos en esta temporada", apps: "Partidos", goals: "Goles", assists: "Asist.", minutes: "Minutos", rating: "Nota media", motm: "Mejor del partido", cleanSheets: "Portería a 0", record: "Eficiencia", wins: "V", draws: "E", losses: "D", bestMatches: "Mejores partidos", streaks: "Rachas", involvement: "Participación en goles", winning: "Victorias seguidas", scoring: "Partidos marcando", current: "Actual", best: "Récord", games: "partidos", game: "partido", injuries: "Lesiones", injured: "Lesionado", recovered: "Recuperado", markRecovered: "Marcar como recuperado", recovering: "…", noInjuries: "Sin lesiones registradas", injuredSince: "Lesionado desde", vs: "vs", min: "min", you: "Tú" },
 };
 
 function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.3)"; }
@@ -32,6 +32,7 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
   const [injuries, setInjuries] = useState<PlayerInjury[]>([]);
   const [loading, setLoading] = useState(true);
   const [recovering, setRecovering] = useState<number | null>(null);
+  const [section, setSection] = useState<"stats" | "streaks" | "best" | "injuries">("stats");
   const seasonLabel = career?.currentSeason ?? "";
 
   const fetchAll = useCallback(async () => {
@@ -116,13 +117,27 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
         </div>
       )}
 
-      {chrono.length === 0 ? (
+      {/* Sub-tab nav */}
+      <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" as const }}>
+        {([["stats", t.secStats, "📊"], ["streaks", t.secStreaks, "🔥"], ["best", t.secBest, "⭐"], ["injuries", t.secInjuries, "🩹"]] as const).map(([id, label, icon]) => {
+          const active = section === id;
+          return (
+            <button key={id} onClick={() => setSection(id)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap flex-shrink-0 transition-all" style={{ background: active ? `rgba(${G_RGB},0.14)` : "rgba(255,255,255,0.04)", color: active ? G : "rgba(255,255,255,0.4)", border: active ? `1px solid rgba(${G_RGB},0.3)` : "1px solid rgba(255,255,255,0.06)" }}>
+              <span>{icon}</span>{label}
+            </button>
+          );
+        })}
+      </div>
+
+      {section !== "injuries" && chrono.length === 0 ? (
         <div className="text-center py-16">
           <div className="text-4xl mb-3">📅</div>
           <p className="text-white/30 text-sm">{t.noMatches}</p>
         </div>
       ) : (
         <>
+          {/* ── Estatísticas ── */}
+          {section === "stats" && (<>
           {/* Stat grid */}
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
             {[
@@ -155,8 +170,10 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
               <span style={{ color: "#f87171" }}>{stats.losses} {t.losses}</span>
             </div>
           </div>
+          </>)}
 
-          {/* Streaks */}
+          {/* ── Sequências ── */}
+          {section === "streaks" && (
           <div>
             <p className="text-white/35 text-xs font-bold tracking-widest uppercase mb-3">🔥 {t.streaks}</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -184,9 +201,11 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
               ))}
             </div>
           </div>
+          )}
 
-          {/* Best matches */}
-          {bestMatches.length > 0 && (
+          {/* ── Melhores partidas ── */}
+          {section === "best" && (
+          bestMatches.length > 0 ? (
             <div>
               <p className="text-white/35 text-xs font-bold tracking-widest uppercase mb-3">⭐ {t.bestMatches}</p>
               <div className="space-y-2">
@@ -211,9 +230,12 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
                 })}
               </div>
             </div>
-          )}
+          ) : (
+            <div className="text-center py-12 text-white/25 text-sm">⭐ —</div>
+          ))}
 
-          {/* Injuries history */}
+          {/* ── Lesões ── */}
+          {section === "injuries" && (
           <div>
             <p className="text-white/35 text-xs font-bold tracking-widest uppercase mb-3">🩹 {t.injuries}</p>
             {seasonInjuries.length === 0 ? (
@@ -242,6 +264,7 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
               </div>
             )}
           </div>
+          )}
         </>
       )}
     </div>
