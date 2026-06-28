@@ -25,6 +25,7 @@ interface CareerSelectionProps {
   onCareersChange: (careers: Career[]) => void;
   onLogout?: () => void;
   onUpgrade?: () => void;
+  onEnterPlayerMode?: () => void;
   userPlan?: Plan;
 }
 
@@ -408,7 +409,7 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de" | 
   );
 }
 
-export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, userPlan }: CareerSelectionProps) {
+export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, onEnterPlayerMode, userPlan }: CareerSelectionProps) {
   const [lang, setLang] = useLang();
   const t = CAREER_SEL[lang];
 
@@ -597,10 +598,10 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
         )}
       </div>
 
-      {/* ── Sticky bottom CTA (only when has careers) ── */}
-      {hasCareer && (
-        <div style={{ flexShrink: 0, padding: "10px 16px 20px", background: BG_SIDE, borderTop: `1px solid ${DIV}` }}>
-          {atCareerLimit ? (
+      {/* ── Sticky bottom CTA ── */}
+      <div style={{ flexShrink: 0, padding: "10px 16px 20px", background: BG_SIDE, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
+        {hasCareer && (
+          atCareerLimit ? (
             <UpgradePrompt
               currentPlan={resolvedPlan}
               requiredPlan={resolvedPlan === "free" ? "pro" : "ultra"}
@@ -621,9 +622,22 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               </svg>
               {t.newCareer}
             </button>
-          )}
-        </div>
-      )}
+          )
+        )}
+        {onEnterPlayerMode && (
+          <button
+            onClick={onEnterPlayerMode}
+            style={{
+              width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+              padding: "12px 0", borderRadius: 12, fontWeight: 600, fontSize: 13,
+              color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.09)", cursor: "pointer",
+            }}
+          >
+            🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
+          </button>
+        )}
+      </div>
 
     </div>
 
@@ -740,8 +754,8 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           )}
         </div>
 
-        {/* Bottom: New Career button */}
-        <div style={{ padding: "14px 18px", flexShrink: 0, borderTop: `1px solid ${DIV}` }}>
+        {/* Bottom: New Career button + Player Mode */}
+        <div style={{ padding: "14px 18px", flexShrink: 0, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
           {atCareerLimit ? (
             <UpgradePrompt
               currentPlan={resolvedPlan}
@@ -765,6 +779,21 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
               {t.newCareer}
+            </button>
+          )}
+          {onEnterPlayerMode && (
+            <button
+              onClick={onEnterPlayerMode}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
+                padding: "10px 0", borderRadius: 10, fontWeight: 600, fontSize: 12,
+                color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
+                border: "1px solid rgba(255,255,255,0.09)", cursor: "pointer", transition: "all 0.2s",
+              }}
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.55)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.09)"; }}
+            >
+              🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
             </button>
           )}
         </div>

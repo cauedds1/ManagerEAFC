@@ -1074,11 +1074,8 @@ export default function App() {
           onCareersChange={handleCareersChange}
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
+          onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setView("player-career-selection"); }}
           userPlan={authUser?.plan ?? "free"}
-          onEnterPlayerMode={() => {
-            sessionStorage.setItem("fc_player_mode_enabled", "1");
-            setView("player-career-selection");
-          }}
         />
       );
     }
@@ -1140,6 +1137,7 @@ export default function App() {
         onCareersChange={handleCareersChange}
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
+        onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setView("player-career-selection"); }}
         userPlan={authUser?.plan ?? "free"}
       />
     );
