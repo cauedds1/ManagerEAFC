@@ -398,6 +398,16 @@ async function ensurePlayerModeTables() {
       )
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_injuries_career" ON "player_injuries" ("player_career_id")`);
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_chat_mood" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "persona" text NOT NULL,
+        "score" integer NOT NULL DEFAULT 50,
+        "updated_at" bigint NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_chat_mood_career" ON "player_chat_mood" ("player_career_id")`);
     await db.execute(sql`ALTER TABLE "player_agent_objectives" ADD COLUMN IF NOT EXISTS "season_year" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_agent_objectives" ADD COLUMN IF NOT EXISTS "category" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);

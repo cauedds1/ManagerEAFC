@@ -33,14 +33,25 @@ const MODE_CONFIG: Record<ChatMode, { emoji: string; color: string; endpoint: st
 
 const STORAGE_KEY = (careerId: number, mode: ChatMode) => `player_chat_${careerId}_${mode}`;
 
+interface Mood { score: number; label: string; emoji: string; color: string }
+
 export function PlayerChatView({ careerId, career, lang }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [mode, setMode] = useState<ChatMode>("agent");
   const [messages, setMessages] = useState<Record<ChatMode, PlayerChatMessage[]>>({ agent: [], coach: [], teammate: [] });
+  const [moods, setMoods] = useState<{ coach?: Mood; agent?: Mood }>({});
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  // Load coach + agent moods (vary with the player's performance).
+  useEffect(() => {
+    fetch(`/api/player/${careerId}/chat-moods?lang=${lang}`, { headers: authHeader() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); })
+      .catch(() => {});
+  }, [careerId, lang]);
 
   // Load from localStorage
   useEffect(() => {
@@ -86,8 +97,9 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
         body: JSON.stringify({ messages: updatedHistory, lang, playerName: career?.playerName, position: career?.position }),
       });
       if (res.ok) {
-        const data = await res.json() as { reply: string };
+        const data = await res.json() as { reply: string; mood?: Mood };
         setMessages(prev => ({ ...prev, [mode]: [...prev[mode], { role: "character", content: data.reply }] }));
+        if (data.mood && (mode === "coach" || mode === "agent")) setMoods(prev => ({ ...prev, [mode]: data.mood }));
       } else setError(t.error);
     } catch { setError(t.error); }
     finally { setLoading(false); }
@@ -115,6 +127,24 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
           );
         })}
       </div>
+
+      {/* Mood strip (coach / agent vary with the player's performance) */}
+      {(mode === "coach" || mode === "agent") && moods[mode] && (
+        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+          <div style={{ width: 30, height: 30, borderRadius: "50%", background: `${cfg.color}20`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>{cfg.emoji}</div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ color: "white", fontSize: 13, fontWeight: 700 }}>{t[mode]}</p>
+          </div>
+          {(() => { const md = moods[mode]!; return (
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 999, background: `${md.color}1f`, color: md.color, border: `1px solid ${md.color}33` }}>{md.emoji} {md.label}</span>
+              <div style={{ width: 56, height: 5, borderRadius: 3, background: "rgba(255,255,255,0.08)", overflow: "hidden" }} title={`${md.score}/100`}>
+                <div style={{ height: "100%", width: `${md.score}%`, background: md.color, transition: "width 0.4s" }} />
+              </div>
+            </div>
+          ); })()}
+        </div>
+      )}
 
       {/* Messages */}
       <div style={{ flex: 1, overflowY: "auto", padding: "16px", display: "flex", flexDirection: "column", gap: 10 }}>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
+import { applyMatchMood } from "../lib/playerChatMood";
 
 const router = Router();
 
@@ -87,6 +88,9 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
       .values({ ...body, playerCareerId: careerId })
       .returning();
     await syncInjuryFromMatch(match).catch(() => {});
+    // Coach + agent moods drift with the player's performance in this match.
+    const [pc] = await db.select({ name: playerCareersTable.playerName }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
+    if (pc) await applyMatchMood(careerId, pc.name, { result: match.result, rating: match.rating, goals: match.goals, assists: match.assists, minutesPlayed: match.minutesPlayed, motm: match.motm }).catch(() => {});
     res.json({ match });
   } catch (err) {
     console.error("[playerMatches] POST:", err);

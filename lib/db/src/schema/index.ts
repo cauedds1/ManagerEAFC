@@ -542,6 +542,16 @@ export const playerNewsFeedTable = pgTable("player_news_feed", {
   index("idx_player_news_career").on(table.playerCareerId),
 ]);
 
+export const playerChatMoodTable = pgTable("player_chat_mood", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  persona:        text("persona").notNull(), // "coach" | "agent"
+  score:          integer("score").notNull().default(50),
+  updatedAt:      bigint("updated_at", { mode: "number" }).notNull().default(0),
+}, (table) => [
+  index("idx_player_chat_mood_career").on(table.playerCareerId),
+]);
+
 export const playerTweetsTable = pgTable("player_tweets", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
