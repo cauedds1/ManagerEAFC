@@ -11,7 +11,7 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface Props { careerId: number; lang: Lang }
+interface Props { careerId: number; lang: Lang; currentSeason?: string }
 
 const LABELS: Record<Lang, {
   title: string; season: string; all: string; goals: string; assists: string; rating: string;
@@ -51,11 +51,12 @@ function StatRow({ label, value, max, color }: { label: string; value: string | 
   );
 }
 
-export function PlayerStatLeaders({ careerId, lang }: Props) {
+export function PlayerStatLeaders({ careerId, lang, currentSeason }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedSeason, setSelectedSeason] = useState("all");
+  // Default to the current season (resets each new season). "Todas" = all-time.
+  const [selectedSeason, setSelectedSeason] = useState(currentSeason || "all");
 
   useEffect(() => {
     setLoading(true);
@@ -66,9 +67,14 @@ export function PlayerStatLeaders({ careerId, lang }: Props) {
       .finally(() => setLoading(false));
   }, [careerId]);
 
+  // Snap back to the active season when it changes (e.g. a new season starts).
+  useEffect(() => { if (currentSeason) setSelectedSeason(currentSeason); }, [currentSeason]);
+
   const seasons = useMemo(() => {
-    return Array.from(new Set(matches.map(m => m.seasonYear).filter(Boolean))).sort().reverse();
-  }, [matches]);
+    const set = new Set(matches.map(m => m.seasonYear).filter(Boolean) as string[]);
+    if (currentSeason) set.add(currentSeason);
+    return Array.from(set).sort().reverse();
+  }, [matches, currentSeason]);
 
   const seasonStats = useMemo((): SeasonStats[] => {
     const byseason: Record<string, PlayerMatch[]> = {};
@@ -95,7 +101,8 @@ export function PlayerStatLeaders({ careerId, lang }: Props) {
   const filtered = useMemo((): SeasonStats => {
     if (selectedSeason !== "all") {
       const s = seasonStats.find(x => x.season === selectedSeason);
-      if (s) return s;
+      // A selected season with no matches yet shows zeros (not all-time).
+      return s ?? { season: selectedSeason, matches: 0, wins: 0, goals: 0, assists: 0, avgRating: 0, cleanSheets: 0, tackles: 0, keyPasses: 0, minutes: 0 };
     }
     // Aggregate all
     return {

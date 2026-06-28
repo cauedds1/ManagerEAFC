@@ -57,7 +57,8 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
-  const [seasonFilter, setSeasonFilter] = useState("all");
+  // Default to the current season (resets each new season). "Todas" = all-time.
+  const [seasonFilter, setSeasonFilter] = useState(career?.currentSeason || "all");
 
   const fetchPosts = useCallback(async () => {
     setLoading(true);
@@ -72,6 +73,8 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   }, [careerId]);
 
   useEffect(() => { void fetchPosts(); }, [fetchPosts]);
+  // Snap back to the active season when it changes (e.g. a new season starts).
+  useEffect(() => { if (career?.currentSeason) setSeasonFilter(career.currentSeason); }, [career?.currentSeason]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -80,7 +83,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
       const res = await fetch(`/api/player/${careerId}/news/generate`, {
         method: "POST",
         headers: { ...authHeader(), "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, playerName: career?.playerName, position: career?.position }),
+        body: JSON.stringify({ lang, playerName: career?.playerName, position: career?.position, seasonYear: career?.currentSeason ?? "" }),
       });
       if (res.ok) {
         const data = await res.json() as { post: PlayerNewsPost };
@@ -103,7 +106,9 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
     } catch { /* ignore */ }
   };
 
-  const seasons = Array.from(new Set(posts.map(p => p.seasonYear).filter(Boolean))).sort().reverse();
+  const seasonSet = new Set(posts.map(p => p.seasonYear).filter(Boolean) as string[]);
+  if (career?.currentSeason) seasonSet.add(career.currentSeason);
+  const seasons = Array.from(seasonSet).sort().reverse();
   const filtered = seasonFilter === "all" ? posts : posts.filter(p => p.seasonYear === seasonFilter);
 
   return (

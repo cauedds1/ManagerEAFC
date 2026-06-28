@@ -13,7 +13,7 @@ function authHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-interface Props { careerId: number; lang: Lang }
+interface Props { careerId: number; lang: Lang; currentSeason?: string }
 
 const LABELS: Record<Lang, { title: string; add: string; noMatches: string; opponent: string; result: string; goals: string; rating: string; delete: string; edit: string; season: string; all: string }> = {
   pt: { title: "Log de Partidas", add: "Registrar Partida", noMatches: "Nenhuma partida registrada", opponent: "Adversário", result: "Resultado", goals: "Gols", rating: "Nota", delete: "Excluir", edit: "Editar", season: "Temporada", all: "Todas" },
@@ -31,13 +31,14 @@ function resultLetter(r: string): string {
   return "E";
 }
 
-export function PlayerMatchLog({ careerId, lang }: Props) {
+export function PlayerMatchLog({ careerId, lang, currentSeason }: Props) {
   const t = LABELS[lang] ?? LABELS.pt;
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<PlayerMatch | null>(null);
-  const [seasonFilter, setSeasonFilter] = useState("all");
+  // Default to the current season (resets each new season). "Todas" = all-time.
+  const [seasonFilter, setSeasonFilter] = useState(currentSeason || "all");
 
   const fetchMatches = useCallback(async () => {
     setLoading(true);
@@ -52,6 +53,8 @@ export function PlayerMatchLog({ careerId, lang }: Props) {
   }, [careerId]);
 
   useEffect(() => { void fetchMatches(); }, [fetchMatches]);
+  // Snap back to the active season when it changes (e.g. a new season starts).
+  useEffect(() => { if (currentSeason) setSeasonFilter(currentSeason); }, [currentSeason]);
 
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete match?" : lang === "de" ? "Spiel löschen?" : lang === "es" ? "¿Eliminar partido?" : "Excluir partida?")) return;
@@ -61,7 +64,9 @@ export function PlayerMatchLog({ careerId, lang }: Props) {
     } catch { /* ignore */ }
   };
 
-  const seasons = Array.from(new Set(matches.map(m => m.seasonYear).filter(Boolean))).sort().reverse();
+  const seasonSet = new Set(matches.map(m => m.seasonYear).filter(Boolean) as string[]);
+  if (currentSeason) seasonSet.add(currentSeason);
+  const seasons = Array.from(seasonSet).sort().reverse();
   const filtered = seasonFilter === "all" ? matches : matches.filter(m => m.seasonYear === seasonFilter);
 
   return (

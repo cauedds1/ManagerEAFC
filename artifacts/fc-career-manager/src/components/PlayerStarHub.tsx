@@ -91,7 +91,7 @@ export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props
       <Suspense fallback={<Loader />}>
         {sub === "attributes" && <PlayerAttributeChart careerId={careerId} career={career} lang={lang} onCareerUpdated={onCareerUpdated} />}
         {sub === "contract" && <PlayerContractCard {...common} />}
-        {sub === "stats" && <PlayerStatLeaders {...common} />}
+        {sub === "stats" && <PlayerStatLeaders {...common} currentSeason={career?.currentSeason} />}
         {sub === "awards" && <PlayerAwards {...common} />}
         {sub === "agent" && <PlayerAgentObjectives {...common} />}
       </Suspense>

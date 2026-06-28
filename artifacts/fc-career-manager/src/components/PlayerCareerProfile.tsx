@@ -25,7 +25,7 @@ const T = {
     attrs: "Atributos Atuais", noAttrs: "Nenhum snapshot de atributos ainda",
     objectives: "Objetivos Ativos", noObjectives: "Nenhum objetivo cadastrado",
     overall: "Overall", form: "Forma", winRate: "Aproveitamento",
-    age: "anos", vs: "vs", min: "min", career: "Carreira",
+    age: "anos", vs: "vs", min: "min", career: "Carreira", season: "Temporada",
     pace: "Velocidade", shooting: "Finalização", passing: "Passe",
     dribbling: "Drible", defending: "Defesa", physical: "Físico",
   },
@@ -36,7 +36,7 @@ const T = {
     attrs: "Current Attributes", noAttrs: "No attribute snapshot yet",
     objectives: "Active Objectives", noObjectives: "No objectives set",
     overall: "Overall", form: "Form", winRate: "Win Rate",
-    age: "y.o.", vs: "vs", min: "min", career: "Career",
+    age: "y.o.", vs: "vs", min: "min", career: "Career", season: "Season",
     pace: "Pace", shooting: "Shooting", passing: "Passing",
     dribbling: "Dribbling", defending: "Defending", physical: "Physical",
   },
@@ -47,7 +47,7 @@ const T = {
     attrs: "Aktuelle Attribute", noAttrs: "Noch keine Attribut-Daten",
     objectives: "Aktive Ziele", noObjectives: "Keine Ziele gesetzt",
     overall: "Overall", form: "Form", winRate: "Siegquote",
-    age: "J.", vs: "vs", min: "Min", career: "Karriere",
+    age: "J.", vs: "vs", min: "Min", career: "Karriere", season: "Saison",
     pace: "Tempo", shooting: "Schuss", passing: "Passen",
     dribbling: "Dribbling", defending: "Verteidigung", physical: "Physis",
   },
@@ -58,7 +58,7 @@ const T = {
     attrs: "Atributos Actuales", noAttrs: "Sin datos de atributos",
     objectives: "Objetivos Activos", noObjectives: "Sin objetivos",
     overall: "Overall", form: "Forma", winRate: "Eficiencia",
-    age: "años", vs: "vs", min: "min", career: "Carrera",
+    age: "años", vs: "vs", min: "min", career: "Carrera", season: "Temporada",
     pace: "Ritmo", shooting: "Tiro", passing: "Pase",
     dribbling: "Regate", defending: "Defensa", physical: "Físico",
   },
@@ -146,9 +146,12 @@ function Label({ children }: { children: React.ReactNode }) {
 
 export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   const t = T[lang] ?? T.pt;
-  const [matches, setMatches] = useState<PlayerMatch[]>([]);
+  const [allMatches, setAllMatches] = useState<PlayerMatch[]>([]);
   const [attrs, setAttrs] = useState<PlayerAttributeSnapshot[]>([]);
   const [objectives, setObjectives] = useState<PlayerAgentObjective[]>([]);
+  // Default to the current season (resets each new season, like the manager).
+  // "Carreira" shows all-time totals.
+  const [scope, setScope] = useState<"season" | "career">("season");
 
   useEffect(() => {
     const h = authHeader();
@@ -159,8 +162,14 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
         .then(r => r.ok ? r.json() as Promise<{ snapshots: PlayerAttributeSnapshot[] }> : { snapshots: [] }).then(d => d.snapshots),
       fetch(`/api/player/${careerId}/objectives`, { headers: h })
         .then(r => r.ok ? r.json() as Promise<{ objectives: PlayerAgentObjective[] }> : { objectives: [] }).then(d => d.objectives),
-    ]).then(([m, a, o]) => { setMatches(m); setAttrs(a); setObjectives(o); }).catch(() => {});
+    ]).then(([m, a, o]) => { setAllMatches(m); setAttrs(a); setObjectives(o); }).catch(() => {});
   }, [careerId]);
+
+  const seasonLabel = career?.currentSeason ?? "";
+  const matches = useMemo(
+    () => (scope === "season" && seasonLabel ? allMatches.filter(m => (m.seasonYear ?? "") === seasonLabel) : allMatches),
+    [allMatches, scope, seasonLabel],
+  );
 
   const stats = useMemo(() => {
     const total = matches.length;
@@ -279,6 +288,21 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
             )}
           </div>
         </div>
+      </div>
+
+      {/* ══ Season / Career scope toggle ══ */}
+      <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+        {([
+          { id: "season" as const, label: seasonLabel ? `${t.season} ${seasonLabel}` : t.season },
+          { id: "career" as const, label: t.career },
+        ]).map(({ id, label }) => {
+          const active = scope === id;
+          return (
+            <button key={id} onClick={() => setScope(id)} style={{ padding: "6px 14px", borderRadius: 9, fontSize: 11, fontWeight: 700, cursor: "pointer", background: active ? `rgba(${G_RGB},0.12)` : "rgba(255,255,255,0.03)", border: `1px solid ${active ? `rgba(${G_RGB},0.3)` : "rgba(255,255,255,0.07)"}`, color: active ? G : "rgba(255,255,255,0.4)" }}>
+              {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* ══ STATS ROW (full width, 4 cols) ══ */}
