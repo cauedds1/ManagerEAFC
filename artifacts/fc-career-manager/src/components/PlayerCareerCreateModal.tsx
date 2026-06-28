@@ -3,7 +3,7 @@ import type { PlayerCareer } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import type { Lang } from "@/lib/i18n";
 import { playerApiFetch } from "@/lib/playerApi";
-import { COUNTRIES } from "@/lib/countryList";
+import { COUNTRIES, countryName } from "@/lib/countryList";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { getLeagueLogoUrl } from "@/lib/footballApiMap";
 import { PERSONALITIES, type PersonalityId } from "@/lib/playerPersonalities";
@@ -354,7 +354,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
               {nationality ? (
                 <>
                   <FlagIcon country={{ name: nationality, flag: nationFlag }} size={22} />
-                  <span style={{ flex: 1 }}>{nationality}</span>
+                  <span style={{ flex: 1 }}>{countryName({ name: nationality, flag: nationFlag }, lang)}</span>
                 </>
               ) : (
                 <span style={{ flex: 1, color: "rgba(255,255,255,0.35)" }}>{t.pickCountry}</span>
@@ -441,6 +441,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
       {showCountry && (
         <CountryPicker
           t={t}
+          lang={lang}
           onPick={(c) => { setNationality(c.name); setNationFlag(c.flag); setShowCountry(false); }}
           onClose={() => setShowCountry(false)}
         />
@@ -459,12 +460,14 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
 }
 
 /* ─────────────── Country picker ─────────────── */
-function CountryPicker({ t, onPick, onClose }: { t: Record<string, string>; onPick: (c: { name: string; flag: string }) => void; onClose: () => void }) {
+function CountryPicker({ t, lang, onPick, onClose }: { t: Record<string, string>; lang: Lang; onPick: (c: { name: string; flag: string }) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(s)) : COUNTRIES;
-  }, [q]);
+    if (!s) return COUNTRIES;
+    // Match the canonical PT name AND the localized display name.
+    return COUNTRIES.filter((c) => c.name.toLowerCase().includes(s) || countryName(c, lang).toLowerCase().includes(s));
+  }, [q, lang]);
   return (
     <PickerShell title={t.nationality} onClose={onClose}>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.searchCountry} autoFocus style={{ ...inputStyle, marginBottom: 12 }} />
@@ -476,7 +479,7 @@ function CountryPicker({ t, onPick, onClose }: { t: Record<string, string>; onPi
             onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.07)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.03)")}>
             <FlagIcon country={c} size={26} />
-            <span style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{countryName(c, lang)}</span>
           </button>
         ))}
       </div>

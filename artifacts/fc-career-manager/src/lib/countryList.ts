@@ -1,3 +1,5 @@
+import type { Lang } from "@/lib/i18n";
+
 export interface Country {
   name: string;
   flag: string;
@@ -96,3 +98,49 @@ export const COUNTRIES: Country[] = [
   { name: "Síria", flag: "🇸🇾" },
   { name: "Israel", flag: "🇮🇱" },
 ];
+
+/* ─────────────── Localized country names ───────────────
+ * Country names are stored canonically in Portuguese (the `name` field).
+ * For display we translate using Intl.DisplayNames (derived from the flag's
+ * ISO region code). UK subdivisions and territories Intl can't resolve get a
+ * manual table. */
+const NAME_I18N: Record<string, Record<Lang, string>> = {
+  "Inglaterra": { pt: "Inglaterra", en: "England", es: "Inglaterra", de: "England" },
+  "Escócia": { pt: "Escócia", en: "Scotland", es: "Escocia", de: "Schottland" },
+  "País de Gales": { pt: "País de Gales", en: "Wales", es: "Gales", de: "Wales" },
+  "Irlanda do Norte": { pt: "Irlanda do Norte", en: "Northern Ireland", es: "Irlanda del Norte", de: "Nordirland" },
+};
+
+function regionCode(flag: string): string | null {
+  const letters = Array.from(flag)
+    .map((ch) => ch.codePointAt(0) ?? 0)
+    .filter((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff)
+    .map((cp) => String.fromCharCode(cp - 0x1f1e6 + 65)); // uppercase A–Z
+  return letters.length === 2 ? letters.join("") : null;
+}
+
+const displayNamesCache: Partial<Record<Lang, Intl.DisplayNames>> = {};
+function getDisplayNames(lang: Lang): Intl.DisplayNames | null {
+  if (typeof Intl === "undefined" || typeof Intl.DisplayNames === "undefined") return null;
+  if (!displayNamesCache[lang]) {
+    try {
+      displayNamesCache[lang] = new Intl.DisplayNames([lang], { type: "region" });
+    } catch {
+      return null;
+    }
+  }
+  return displayNamesCache[lang] ?? null;
+}
+
+/** Localized display name for a country, falling back to the canonical PT name. */
+export function countryName(country: Country, lang: Lang): string {
+  const manual = NAME_I18N[country.name];
+  if (manual) return manual[lang] ?? country.name;
+  if (lang === "pt") return country.name;
+  const code = regionCode(country.flag);
+  if (code) {
+    const out = getDisplayNames(lang)?.of(code);
+    if (out && out !== code) return out;
+  }
+  return country.name;
+}
