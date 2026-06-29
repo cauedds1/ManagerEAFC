@@ -124,6 +124,20 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
         const plan = await getPlanTierFromPriceId(priceId);
         if (!plan) break;
 
+        // Fetch current plan so we never silently downgrade on renewals or
+        // race conditions (e.g. ultra → pro due to a wrong priceId resolution).
+        const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, ultra: 2 };
+        const [currentUser] = await db
+          .select({ plan: usersTable.plan })
+          .from(usersTable)
+          .where(eq(usersTable.stripeCustomerId, customerId))
+          .limit(1);
+
+        if (currentUser && (PLAN_RANK[plan] ?? 0) < (PLAN_RANK[currentUser.plan] ?? 0)) {
+          logger.warn({ customerId, currentPlan: currentUser.plan, incomingPlan: plan }, "subscription.updated would downgrade plan — skipping");
+          break;
+        }
+
         await db
           .update(usersTable)
           .set({ plan, stripeCustomerId: customerId })

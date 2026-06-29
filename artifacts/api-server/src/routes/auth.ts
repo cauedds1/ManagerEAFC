@@ -184,7 +184,11 @@ router.post("/auth/from-checkout", async (req, res) => {
       return res.status(400).json({ error: "Dados de registro não encontrados na sessão" });
     }
 
-    const validPlan: "pro" | "ultra" = planTier === "ultra" ? "ultra" : "pro";
+    if (planTier !== "pro" && planTier !== "ultra") {
+      console.error("[from-checkout] unrecognised planTier in session metadata", { planTier, sessionId });
+      return res.status(400).json({ error: "Plano inválido na sessão de pagamento" });
+    }
+    const validPlan: "pro" | "ultra" = planTier;
     const stripeCustomerId = typeof session.customer === "string" ? session.customer : null;
 
     const existingRows = await db.select().from(usersTable).where(eq(usersTable.email, userEmail)).limit(1);

@@ -120,6 +120,7 @@ router.post("/stripe/checkout", requireAuth, async (req: AuthRequest, res) => {
       cancel_url: finalCancelUrl,
       metadata: {
         userId: String(user.id),
+        planTier,
       },
     });
 
