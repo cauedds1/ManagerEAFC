@@ -63,10 +63,6 @@ function ratingColor(v: number) {
 function ratingLabel(t: Record<string, string>, v: number) {
   if (v < 5) return t.poor; if (v < 6) return t.below; if (v < 7) return t.avg; if (v < 8) return t.good; if (v < 9) return t.great; return t.exc;
 }
-function ratingGradient(v: number) {
-  return v < 5 ? "linear-gradient(to right,#b91c1c,#ef4444)" : v < 6 ? "linear-gradient(to right,#ef4444,#f97316)" : v < 7 ? "linear-gradient(to right,#f97316,#eab308)" : v < 8 ? "linear-gradient(to right,#eab308,#84cc16)" : "linear-gradient(to right,#84cc16,#22c55e)";
-}
-
 interface Props { perf: PlayerPerf; setPerf: React.Dispatch<React.SetStateAction<PlayerPerf>>; posGroup: PosGroup; lang: Lang }
 
 export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang }: Props) {
@@ -113,9 +109,6 @@ export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang }: Props) 
           </div>
         </div>
         <input type="range" min={0} max={10} step={0.1} value={perf.rating} onChange={(e) => up({ rating: parseFloat(e.target.value) })} className="w-full" style={{ accentColor: ratingColor(perf.rating) }} />
-        <div className="relative h-2 rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
-          <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(perf.rating / 10) * 100}%`, background: ratingGradient(perf.rating) }} />
-        </div>
       </div>
 
       {/* GOLS */}
