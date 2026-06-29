@@ -34,8 +34,9 @@ function tierLabel(lang: Lang, v: number): string {
   return v >= 85 ? arr[4] : v >= 75 ? arr[3] : v >= 65 ? arr[2] : v >= 50 ? arr[1] : arr[0];
 }
 
-// Circular overall gauge: fills proportionally to the overall, the arc sweeps a
-// red→orange→yellow→green spectrum, with a soft glow in the tier colour.
+// Circular overall gauge: ONLY the ring stroke is coloured — never the inside.
+// The arc fills proportionally to the overall (a progress ring), sweeping a
+// red→green gradient, so the higher the overall the more the circle closes.
 function OverallGauge({ value, label, tier, size = 132 }: { value: number; label: string; tier: string; size?: number }) {
   // Ease the fill from 0 to the value on mount / change.
   const [shown, setShown] = useState(0);
@@ -52,24 +53,37 @@ function OverallGauge({ value, label, tier, size = 132 }: { value: number; label
   }, [value]);
 
   const pct = Math.max(0, Math.min(1, shown / 99));
-  const angle = pct * 360;
   const color = overallColor(value);
-  const thickness = size * 0.1;
-  const inner = size / 2 - thickness;
-  const ringMask = `radial-gradient(circle, transparent ${inner}px, #000 ${inner}px)`;
-  const spectrum = `conic-gradient(from -90deg, #ef4444 0deg, #f97316 90deg, #eab308 180deg, #84cc16 270deg, #22c55e 360deg)`;
-  const fillCut = `conic-gradient(from -90deg, #000 ${angle}deg, transparent ${angle}deg)`;
+  const thickness = Math.max(6, size * 0.085);
+  const r = (size - thickness) / 2;
+  const cx = size / 2;
+  const circ = 2 * Math.PI * r;
+  const gradId = `ovr-grad-${size}`;
 
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
-      {/* glow */}
-      <div style={{ position: "absolute", inset: size * 0.12, borderRadius: "50%", background: color, filter: `blur(${size * 0.14}px)`, opacity: 0.28 }} />
-      {/* faint full track */}
-      <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "rgba(255,255,255,0.07)", WebkitMask: ringMask, mask: ringMask }} />
-      {/* spectrum fill clipped to the angle */}
-      <div style={{ position: "absolute", inset: 0, borderRadius: "50%", background: spectrum, WebkitMask: `${fillCut}, ${ringMask}`, WebkitMaskComposite: "source-in", mask: `${fillCut}, ${ringMask}`, maskComposite: "intersect" }} />
-      {/* center */}
-      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1 }}>
+      <svg width={size} height={size} style={{ display: "block", transform: "rotate(-90deg)" }}>
+        <defs>
+          {/* red → orange → yellow → green along the arc's bounding box */}
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#ef4444" />
+            <stop offset="38%" stopColor="#f97316" />
+            <stop offset="64%" stopColor="#eab308" />
+            <stop offset="100%" stopColor="#22c55e" />
+          </linearGradient>
+        </defs>
+        {/* faint full track — neutral, NOT coloured */}
+        <circle cx={cx} cy={cx} r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={thickness} />
+        {/* progress arc — the only coloured element, grows with the overall */}
+        <circle
+          cx={cx} cy={cx} r={r} fill="none"
+          stroke={`url(#${gradId})`} strokeWidth={thickness} strokeLinecap="round"
+          strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)}
+          style={{ filter: `drop-shadow(0 0 ${size * 0.04}px ${color}aa)` }}
+        />
+      </svg>
+      {/* center — transparent interior, just the number */}
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, pointerEvents: "none" }}>
         <span style={{ color: "rgba(255,255,255,0.35)", fontSize: size * 0.085, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.12em" }}>{label}</span>
         <span style={{ color, fontSize: size * 0.34, fontWeight: 900, lineHeight: 1, textShadow: `0 0 18px ${color}66` }}>{Math.round(shown)}</span>
         <span style={{ color, fontSize: size * 0.085, fontWeight: 700 }}>{tier}</span>
