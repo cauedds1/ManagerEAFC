@@ -1,5 +1,6 @@
 import React from "react";
 import type { Lang } from "@/lib/i18n";
+import { GoalTypePicker } from "@/components/GoalTypePicker";
 
 const G = "#00e676";
 
@@ -43,12 +44,6 @@ export function perfMinutes(p: PlayerPerf): number {
   const m = Math.max(0, Math.min(120, parseInt(p.subMinute, 10) || 0));
   return p.subDirection === "off" ? m : Math.max(0, 90 - Math.min(90, m));
 }
-
-const GOAL_TYPES: Array<{ id: string; icon: string }> = [
-  { id: "normal", icon: "⚽" }, { id: "cabeca", icon: "🧠" }, { id: "voleio", icon: "↪️" },
-  { id: "bicicleta", icon: "🤸" }, { id: "falta", icon: "🎯" }, { id: "penalti", icon: "🥅" },
-  { id: "fora_area", icon: "🚀" }, { id: "contra_ataque", icon: "⚡" },
-];
 
 const T: Record<Lang, Record<string, string>> = {
   pt: { rating: "Nota", goalsSection: "Gols", addGoal: "+ Gol", noGoals: "Nenhum gol", stats: "Estatísticas", events: "Eventos", minute: "Minuto", min: "min", assists: "Assist.", total: "Total", key: "Chave", shots: "Finalizações", passes: "Passes", dribbles: "Dribles", recLoss: "Rec. / Perdas", rec: "Rec.", loss: "Perdas", duels: "Divididas", saves: "Defesas", pensSaved: "Pênaltis def.", gk: "Goleiro", ownGoal: "Gol contra", missedPen: "Pênalti perdido", yellow: "Cartão amarelo", yellow1: "1º amarelo", yellow2: "2º amarelo", red: "Cartão vermelho", injured: "Lesionado", subbed: "Substituído", subOff: "Saí aos", subOn: "Entrei aos", poor: "Ruim", below: "Abaixo", avg: "Regular", good: "Bom", great: "Ótimo", exc: "Excelente" },
@@ -123,16 +118,16 @@ export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang }: Props) 
         ) : (
           <div className="space-y-2">
             {perf.goals.map((g, i) => (
-              <div key={g.id} className="flex items-center gap-2 rounded-xl px-2 py-1.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-                <div className="flex gap-1 flex-wrap flex-1">
-                  {GOAL_TYPES.map((gt) => (
-                    <button key={gt.id} type="button" onClick={() => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, type: gt.id } : x) })}
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-sm" style={{ background: g.type === gt.id ? `${G}26` : "rgba(255,255,255,0.05)", border: g.type === gt.id ? `1px solid ${G}55` : "1px solid transparent" }}>{gt.icon}</button>
-                  ))}
+              <div key={g.id} className="rounded-xl px-2.5 py-2 space-y-2" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-white/45 text-[11px] font-semibold">{t.goalsSection} {i + 1}</span>
+                  <div className="flex items-center gap-2">
+                    <input type="number" min={1} max={120} value={g.minute} placeholder="'" onChange={(e) => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, minute: e.target.value } : x) })}
+                      className="w-14 px-2 py-1.5 rounded-lg text-white text-sm text-center" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
+                    <button type="button" onClick={() => up({ goals: perf.goals.filter((_, j) => j !== i) })} className="w-6 h-6 flex items-center justify-center text-white/30 hover:text-red-400">×</button>
+                  </div>
                 </div>
-                <input type="number" min={1} max={120} value={g.minute} placeholder="'" onChange={(e) => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, minute: e.target.value } : x) })}
-                  className="w-14 px-2 py-1.5 rounded-lg text-white text-sm text-center" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }} />
-                <button type="button" onClick={() => up({ goals: perf.goals.filter((_, j) => j !== i) })} className="w-6 h-6 flex items-center justify-center text-white/30 hover:text-red-400">×</button>
+                <GoalTypePicker value={g.type} lang={lang} onChange={(type) => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, type } : x) })} />
               </div>
             ))}
           </div>

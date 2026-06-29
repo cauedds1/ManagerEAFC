@@ -43,14 +43,20 @@ function Photo({ src, name, size = 32, ring }: { src: string; name: string; size
   );
 }
 
-interface Props { career: PlayerCareer | null; lang: Lang; }
+interface Props {
+  career: PlayerCareer | null;
+  lang: Lang;
+  onSelectPlayer?: (p: SquadPlayer) => void;
+  onPoolChange?: (players: SquadPlayer[]) => void;
+  goalCountById?: Record<number, number>;
+  selectedPlayerId?: number | null;
+}
 
-export function MatchLineupEditor({ career, lang }: Props) {
+export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, goalCountById, selectedPlayerId }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
   const [starterIds, setStarterIds] = useState<(number | null)[]>(Array(11).fill(null));
-  const [sel, setSel] = useState<{ type: "player"; id: number } | { type: "slot"; index: number } | null>(null);
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -78,33 +84,23 @@ export function MatchLineupEditor({ career, lang }: Props) {
     return me ? [me, ...rest] : rest;
   }, [pool, starterSet]);
 
-  const place = (id: number, slot: number) => setStarterIds((st) => {
-    const next = [...st];
-    const old = next.indexOf(id); if (old >= 0) next[old] = null;
-    next[slot] = id; return next;
-  });
-  const swap = (a: number, b: number) => setStarterIds((st) => {
-    const next = [...st]; const ai = next.indexOf(a), bi = next.indexOf(b);
-    if (ai >= 0 && bi >= 0) { const tmp = next[ai]; next[ai] = next[bi]; next[bi] = tmp; }
-    else if (ai >= 0) next[ai] = b; else if (bi >= 0) next[bi] = a;
-    return next;
-  });
+  // Auto-pick the best XI once the squad is loaded so the lineup is ready to
+  // register against; clicking a player opens their registration popup.
+  useEffect(() => {
+    if (pool.length >= 11) setStarterIds((prev) => prev.some((x) => x != null) ? prev : pickBestEleven(pool));
+  }, [pool]);
+
+  // Surface the pool to the parent (assist candidates for teammate goals).
+  useEffect(() => { onPoolChange?.(pool); }, [pool, onPoolChange]);
+
+  const autoFill = () => { if (pool.length) setStarterIds(pickBestEleven(pool)); };
 
   const clickPlayer = (id: number) => {
-    if (!sel) { setSel({ type: "player", id }); return; }
-    if (sel.type === "slot") { place(id, sel.index); setSel(null); return; }
-    if (sel.id === id) { setSel(null); return; }
-    swap(sel.id, id); setSel(null);
+    const p = pool.find((x) => x.id === id);
+    if (p) onSelectPlayer?.(p);
   };
-  const clickSlot = (index: number) => {
-    if (!sel) { setSel({ type: "slot", index }); return; }
-    if (sel.type === "player") { place(sel.id, index); setSel(null); return; }
-    setSel({ type: "slot", index });
-  };
-  const autoFill = () => { if (pool.length) { setStarterIds(pickBestEleven(pool)); setSel(null); } };
 
-  const selPlayerId = sel?.type === "player" ? sel.id : undefined;
-  const pendingSlot = sel?.type === "slot" ? sel.index : null;
+  const selPlayerId = selectedPlayerId ?? undefined;
 
   if (!clubId || clubId <= 0) {
     return <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 12, textAlign: "center", padding: "16px 0" }}>{t.noClub}</p>;
@@ -143,9 +139,7 @@ export function MatchLineupEditor({ career, lang }: Props) {
             highlightedPlayerId={selPlayerId}
             highlightColor={selPlayerId === MY_ID ? GOLD : undefined}
             pulseHighlight
-            pendingSlotIndex={pendingSlot}
             onPlayerClick={(p) => clickPlayer(p.id)}
-            onEmptySlotClick={clickSlot}
             className="h-full w-auto"
           />
         </div>
@@ -156,6 +150,7 @@ export function MatchLineupEditor({ career, lang }: Props) {
             {bench.map((p) => {
               const me = p.id === MY_ID;
               const selected = selPlayerId === p.id;
+              const goals = goalCountById?.[p.id] ?? 0;
               const pos = POS_STYLE[p.positionPtBr] ?? POS_STYLE.MID;
               return (
                 <div key={p.id} onClick={() => clickPlayer(p.id)} className={selected ? "pulse-swap" : undefined}
@@ -167,6 +162,7 @@ export function MatchLineupEditor({ career, lang }: Props) {
                     <p style={{ color: "white", fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}{me ? ` · ${t.you}` : ""}</p>
                     {p.age > 0 && <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 10 }}>{p.age} {t.years}</p>}
                   </div>
+                  {goals > 0 && <span style={{ fontSize: 10, fontWeight: 800, color: G, flexShrink: 0 }}>⚽{goals > 1 ? `×${goals}` : ""}</span>}
                   <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 5, background: me ? `rgba(${GOLD_RGB},0.18)` : pos.bg, color: me ? GOLD : pos.color, flexShrink: 0 }}>{p.positionPtBr}</span>
                 </div>
               );
