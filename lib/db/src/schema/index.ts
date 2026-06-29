@@ -1,4 +1,4 @@
-import { pgTable, integer, text, bigint, boolean, primaryKey, serial, index } from "drizzle-orm/pg-core";
+import { pgTable, integer, text, bigint, boolean, primaryKey, serial, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const clubsTable = pgTable("clubs", {
   id: integer("id").primaryKey(),
@@ -351,6 +351,21 @@ export const playerCareersTable = pgTable("player_careers", {
   createdAt:   bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_careers_user_id").on(table.userId),
+]);
+
+// Shared, cross-user cache of AI-generated club records, keyed by club + the
+// player's position group. Generated once per (clubKey, positionGroup) and
+// reused by every career that matches, so the AI only works when a new
+// club/position combination is first requested.
+export const playerClubRecordsTable = pgTable("player_club_records", {
+  id:            serial("id").primaryKey(),
+  clubKey:       text("club_key").notNull(),
+  clubName:      text("club_name").notNull().default(""),
+  positionGroup: text("position_group").notNull(),
+  recordsJson:   text("records_json").notNull().default("[]"),
+  createdAt:     bigint("created_at", { mode: "number" }).notNull().default(0),
+}, (table) => [
+  uniqueIndex("idx_player_club_records_key").on(table.clubKey, table.positionGroup),
 ]);
 
 export const playerClubHistoryTable = pgTable("player_club_history", {

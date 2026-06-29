@@ -24,11 +24,12 @@ const PlayerTwitterFeed = lazy(() => import("./PlayerTwitterFeed").then(m => ({ 
 const PlayerChatView = lazy(() => import("./PlayerChatView").then(m => ({ default: m.PlayerChatView })));
 const PlayerDressingRoom = lazy(() => import("./PlayerDressingRoom").then(m => ({ default: m.PlayerDressingRoom })));
 const PlayerSquadView = lazy(() => import("./PlayerSquadView").then(m => ({ default: m.PlayerSquadView })));
+const PlayerRecordsView = lazy(() => import("./PlayerRecordsView").then(m => ({ default: m.PlayerRecordsView })));
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type TabId = "overview" | "matches" | "craque" | "elenco" | "clubs" | "transfers" | "news" | "social" | "chat" | "dressing";
+type TabId = "overview" | "matches" | "craque" | "records" | "elenco" | "clubs" | "transfers" | "news" | "social" | "chat" | "dressing";
 
 interface Props {
   careerId: number;
@@ -81,6 +82,15 @@ const TABS: Array<{
       </svg>
     ),
     label: { pt: "Craque", en: "Star", de: "Star", es: "Crack" },
+  },
+  {
+    id: "records",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM5 4H4a2 2 0 00-2 2 3 3 0 003 3M19 4h1a2 2 0 012 2 3 3 0 01-3 3" />
+      </svg>
+    ),
+    label: { pt: "Recordes", en: "Records", de: "Rekorde", es: "Récords" },
   },
   {
     id: "elenco",
@@ -253,6 +263,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} />;
       case "matches":     return <PlayerMatchLog {...commonProps} currentSeason={career?.currentSeason} />;
       case "craque":      return <PlayerStarHub careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
+      case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
       case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
       case "transfers":   return <PlayerTransferInterests {...commonProps} />;

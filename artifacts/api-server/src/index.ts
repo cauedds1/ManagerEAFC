@@ -427,6 +427,18 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "favorited" boolean NOT NULL DEFAULT false`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_news_career" ON "player_news_feed" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_club_saves_career" ON "club_saves" ("player_career_id")`);
+    // Shared club records cache (per club + position group), reused across users.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_club_records" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "club_key" text NOT NULL,
+        "club_name" text NOT NULL DEFAULT '',
+        "position_group" text NOT NULL,
+        "records_json" text NOT NULL DEFAULT '[]',
+        "created_at" bigint NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_player_club_records_key" ON "player_club_records" ("club_key", "position_group")`);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

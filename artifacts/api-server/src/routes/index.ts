@@ -39,6 +39,7 @@ import playerTransfersRouter from "./playerTransfers";
 import playerObjectivesRouter from "./playerObjectives";
 import playerContractRouter from "./playerContract";
 import playerSquadRouter from "./playerSquad";
+import playerRecordsRouter from "./playerRecords";
 
 
 const router: IRouter = Router();
@@ -83,6 +84,7 @@ router.use(playerTransfersRouter);
 router.use(playerObjectivesRouter);
 router.use(playerContractRouter);
 router.use(playerSquadRouter);
+router.use(playerRecordsRouter);
 
 
 export default router;
