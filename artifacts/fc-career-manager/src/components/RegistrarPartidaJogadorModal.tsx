@@ -243,7 +243,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   });
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(14px)", zIndex: 200, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "16px" }}>
+    <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(14px)", zIndex: 200, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "16px" }}>
       <div style={{ width: "100%", maxWidth: 672, borderRadius: 20, background: "rgba(10,8,22,0.98)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - 32px)" }}>
 
         {/* Header */}

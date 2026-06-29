@@ -53,8 +53,8 @@ export function PlayerTransferInterests({ careerId, lang }: Props) {
     try {
       const res = await fetch(`/api/player/${careerId}/transfers`, { headers: authHeader() });
       if (res.ok) {
-        const data = await res.json() as { interests: PlayerTransferInterest[] };
-        setInterests(data.interests);
+        const data = await res.json() as { transfers: PlayerTransferInterest[] };
+        setInterests(data.transfers ?? []);
       }
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -76,10 +76,10 @@ export function PlayerTransferInterests({ careerId, lang }: Props) {
       const body = { ...form, contractYears: parseInt(form.contractYears) || 0 };
       if (editing) {
         const res = await fetch(`/api/player/${careerId}/transfers/${editing.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        if (res.ok) { const d = await res.json() as { interest: PlayerTransferInterest }; setInterests(p => p.map(x => x.id === editing.id ? d.interest : x)); }
+        if (res.ok) { const d = await res.json() as { transfer: PlayerTransferInterest }; setInterests(p => p.map(x => x.id === editing.id ? d.transfer : x)); }
       } else {
         const res = await fetch(`/api/player/${careerId}/transfers`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        if (res.ok) { const d = await res.json() as { interest: PlayerTransferInterest }; setInterests(p => [d.interest, ...p]); }
+        if (res.ok) { const d = await res.json() as { transfer: PlayerTransferInterest }; setInterests(p => [d.transfer, ...p]); }
       }
       setShowForm(false); setEditing(null);
     } catch { /* ignore */ }

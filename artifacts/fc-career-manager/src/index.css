@@ -625,3 +625,16 @@ option {
     font-size: 16px !important;
   }
 }
+
+/* Player mode: hide native number-input spinners — fill via keyboard only.
+   Scoped to .no-number-spin so the manager's inputs are untouched. */
+.no-number-spin input[type="number"]::-webkit-inner-spin-button,
+.no-number-spin input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+.no-number-spin input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
