@@ -97,8 +97,10 @@ export function PlayerRecordsView({ careerId, career, lang }: Props) {
     finally { setLoading(false); }
   }, [careerId]);
 
-  // Reload when the club changes (a transfer regenerates the relevant records).
-  useEffect(() => { void load(); }, [load, career?.clubId]);
+  // Reload whenever the club changes (a transfer pulls the new club's records,
+  // generating them if needed). Watch clubName too so custom clubs — which all
+  // share clubId 0 — still trigger a refresh on transfer.
+  useEffect(() => { void load(); }, [load, career?.clubId, career?.clubName]);
 
   return (
     <div style={{ padding: "20px 16px 32px", maxWidth: 760, margin: "0 auto" }}>
