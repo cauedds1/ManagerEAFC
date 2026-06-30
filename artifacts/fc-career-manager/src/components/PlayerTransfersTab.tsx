@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import type { PlayerCareer, PlayerClubEntry } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import type { Lang } from "@/lib/i18n";
@@ -6,6 +6,7 @@ import { getSquad, getAllCachedPlayers, type SquadPlayer, type PositionPtBr } fr
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { playerApiFetch } from "@/lib/playerApi";
 import { PlayerClubTransferModal } from "@/components/PlayerClubTransferModal";
+import { ClubBadge } from "@/components/PlayerMatchPickers";
 import {
   fetchSquadDeltas, signTeammate, releaseTeammate, deleteSquadMember,
   type SquadDeltas, type SquadMember,
@@ -231,8 +232,6 @@ function MatesTransfer({ career, allClubs, t }: {
   const [signing, setSigning] = useState(false);
   const [release, setRelease] = useState<ReleaseTarget>(null);
 
-  const clubNames = useMemo(() => allClubs.map((c) => c.name).filter(Boolean), [allClubs]);
-
   const refetchDeltas = useCallback(async () => {
     if (!careerId || !clubId) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
     setDeltas(await fetchSquadDeltas(careerId, clubId));
@@ -336,10 +335,10 @@ function MatesTransfer({ career, allClubs, t }: {
       </div>
 
       {signing && (
-        <SignModal careerId={careerId} clubId={clubId} clubName={clubName} season={season} rosterIds={new Set(squad.map((p) => p.id))} clubNames={clubNames} t={t} onClose={() => setSigning(false)} onSigned={onSigned} />
+        <SignModal careerId={careerId} clubId={clubId} clubName={clubName} season={season} rosterIds={new Set(squad.map((p) => p.id))} clubs={allClubs} t={t} onClose={() => setSigning(false)} onSigned={onSigned} />
       )}
       {release && (
-        <ReleaseModal careerId={careerId} clubId={clubId} clubName={clubName} season={season} player={release.player} clubNames={clubNames} t={t} onClose={() => setRelease(null)} onReleased={onReleased} />
+        <ReleaseModal careerId={careerId} clubId={clubId} clubName={clubName} season={season} player={release.player} clubs={allClubs} t={t} onClose={() => setRelease(null)} onReleased={onReleased} />
       )}
     </div>
   );
@@ -347,8 +346,8 @@ function MatesTransfer({ career, allClubs, t }: {
 
 // ─────────────────────────── Sign modal (search + origin) ───────────────────────────
 
-function SignModal({ careerId, clubId, clubName, season, rosterIds, clubNames, t, onClose, onSigned }: {
-  careerId: number; clubId: number; clubName: string; season?: string; rosterIds: Set<number>; clubNames: string[]; t: typeof T["pt"];
+function SignModal({ careerId, clubId, clubName, season, rosterIds, clubs, t, onClose, onSigned }: {
+  careerId: number; clubId: number; clubName: string; season?: string; rosterIds: Set<number>; clubs: ClubEntry[]; t: typeof T["pt"];
   onClose: () => void; onSigned: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -359,7 +358,6 @@ function SignModal({ careerId, clubId, clubName, season, rosterIds, clubNames, t
   const [type, setType] = useState<"permanent" | "loan" | "free">("permanent");
   const [fee, setFee] = useState("");
   const [saving, setSaving] = useState(false);
-  const dlId = useRef(`clubs-dl-${Math.random().toString(36).slice(2)}`).current;
 
   useEffect(() => {
     const q = search.trim();
@@ -432,8 +430,7 @@ function SignModal({ careerId, clubId, clubName, season, rosterIds, clubNames, t
           </div>
           <div>
             <label style={labelSt}>{t.origin}</label>
-            <input value={origin} onChange={(e) => setOrigin(e.target.value)} placeholder={t.clubPh} list={dlId} style={inputSt} />
-            <datalist id={dlId}>{clubNames.map((c) => <option key={c} value={c} />)}</datalist>
+            <ClubAutocomplete value={origin} onChange={setOrigin} clubs={clubs} placeholder={t.clubPh} />
           </div>
           <TypeFee type={type} setType={setType} fee={fee} setFee={setFee} t={t} />
           <button onClick={() => void confirm()} disabled={saving} style={primaryBtn(saving)}>{saving ? "…" : t.confirmSign}</button>
@@ -445,15 +442,14 @@ function SignModal({ careerId, clubId, clubName, season, rosterIds, clubNames, t
 
 // ─────────────────────────── Release modal (destination) ───────────────────────────
 
-function ReleaseModal({ careerId, clubId, clubName, season, player, clubNames, t, onClose, onReleased }: {
-  careerId: number; clubId: number; clubName: string; season?: string; player: SquadPlayer; clubNames: string[]; t: typeof T["pt"];
+function ReleaseModal({ careerId, clubId, clubName, season, player, clubs, t, onClose, onReleased }: {
+  careerId: number; clubId: number; clubName: string; season?: string; player: SquadPlayer; clubs: ClubEntry[]; t: typeof T["pt"];
   onClose: () => void; onReleased: () => void;
 }) {
   const [dest, setDest] = useState("");
   const [type, setType] = useState<"permanent" | "loan" | "free">("permanent");
   const [fee, setFee] = useState("");
   const [saving, setSaving] = useState(false);
-  const dlId = useRef(`clubs-dl-${Math.random().toString(36).slice(2)}`).current;
 
   const confirm = async () => {
     setSaving(true);
@@ -474,8 +470,7 @@ function ReleaseModal({ careerId, clubId, clubName, season, player, clubNames, t
         </div>
         <div>
           <label style={labelSt}>{t.destination}</label>
-          <input value={dest} onChange={(e) => setDest(e.target.value)} placeholder={t.clubPh} list={dlId} style={inputSt} />
-          <datalist id={dlId}>{clubNames.map((c) => <option key={c} value={c} />)}</datalist>
+          <ClubAutocomplete value={dest} onChange={setDest} clubs={clubs} placeholder={t.clubPh} />
         </div>
         <TypeFee type={type} setType={setType} fee={fee} setFee={setFee} t={t} />
         <button onClick={() => void confirm()} disabled={saving} style={{ ...primaryBtn(saving), background: "#f87171", color: "#1a0606", boxShadow: "0 4px 16px rgba(248,113,113,0.3)" }}>{saving ? "…" : t.confirmRelease}</button>
@@ -487,6 +482,57 @@ function ReleaseModal({ careerId, clubId, clubName, season, player, clubNames, t
 // ─────────────────────────── shared bits ───────────────────────────
 
 const labelSt = { color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" as const, display: "block", marginBottom: 6 };
+
+// Funnel club picker — narrows the team list as you type, exactly like the
+// manager's transfer flow (name + league match, badge + name + league rows).
+function ClubAutocomplete({ value, onChange, clubs, placeholder }: {
+  value: string; onChange: (v: string) => void; clubs: ClubEntry[]; placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const suggestions = useMemo(() => {
+    if (!open) return [];
+    const q = value.toLowerCase().trim();
+    const list = q
+      ? clubs.filter((c) => c.name.toLowerCase().includes(q) || (c.league ?? "").toLowerCase().includes(q))
+      : clubs;
+    return list.slice(0, 8);
+  }, [value, open, clubs]);
+
+  return (
+    <div style={{ position: "relative" }}>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 180)}
+        placeholder={placeholder}
+        style={inputSt}
+      />
+      {open && suggestions.length > 0 && (
+        <div style={{ position: "absolute", zIndex: 50, left: 0, right: 0, marginTop: 4, borderRadius: 14, overflow: "hidden", maxHeight: 260, overflowY: "auto", background: "rgba(12,12,18,0.98)", border: "1px solid rgba(255,255,255,0.1)", backdropFilter: "blur(20px)", boxShadow: "0 18px 50px rgba(0,0,0,0.55)" }}>
+          {suggestions.map((club) => (
+            <button
+              key={club.id}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => { onChange(club.name); setOpen(false); }}
+              style={{ width: "100%", display: "flex", alignItems: "center", gap: 11, padding: "9px 13px", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.05)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <ClubBadge src={club.logo || null} name={club.name} size={24} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ color: "white", fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{club.name}</p>
+                {club.league && <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{club.league}</p>}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function primaryBtn(saving: boolean): React.CSSProperties {
   return { width: "100%", padding: 12, borderRadius: 12, background: G, color: "#09090f", fontSize: 14, fontWeight: 800, cursor: saving ? "default" : "pointer", border: "none", opacity: saving ? 0.6 : 1, boxShadow: `0 4px 16px rgba(${G_RGB},0.3)` };
