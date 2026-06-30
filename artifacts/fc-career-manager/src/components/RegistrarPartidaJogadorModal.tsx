@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { ClubBadge, ScoreInput, OpponentAutocomplete } from "@/components/PlayerMatchPickers";
 import { MatchLineupEditor } from "@/components/MatchLineupEditor";
 import { PlayerPerformanceCard, defaultPerf, perfMinutes, type PlayerPerf, type PosGroup } from "@/components/PlayerPerformanceCard";
-import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
+import { type TeamGoal } from "@/components/PlayerTeammateGoals";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { playerAutoFillForCompetition, findFirstLegInfo, recentCompetitions, type FirstLegInfo } from "@/lib/playerMatchAutoFill";
 import { savePlayerDraft, loadPlayerDraft, clearPlayerDraft } from "@/lib/playerMatchDraft";
@@ -113,7 +113,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   // registration popup is open.
   const [teamGoals, setTeamGoals] = useState<Record<number, TeamGoal[]>>(editMatch ? teamGoalsFromMatch(editMatch) : (draft0?.teamGoals ?? {}));
   const [pool, setPool] = useState<SquadPlayer[]>([]);
-  const [regPlayerId, setRegPlayerId] = useState<number | null>(null);
+  // Whether the "my performance" editor (full stats card) is open.
+  const [showMyPerf, setShowMyPerf] = useState(false);
   // First-leg result shown in the aggregate banner when this is a second leg.
   const [firstLegInfo, setFirstLegInfo] = useState<FirstLegInfo | null>(() =>
     editMatch && editMatch.legType === "second_leg"
@@ -182,7 +183,6 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   // Goal-count badges for the lineup (you + teammates).
   const goalCountById: Record<number, number> = { [MY_ID]: perf.goals.length };
   for (const [id, arr] of Object.entries(teamGoals)) goalCountById[Number(id)] = arr.length;
-  const regPlayer = regPlayerId != null ? pool.find((p) => p.id === regPlayerId) ?? null : null;
 
   // Adding/removing a teammate goal bumps the team score, like opponent goals.
   const setTeamGoalsFor = (scorerId: number, goals: TeamGoal[]) => {
@@ -401,18 +401,20 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
             <input type="number" min={1} max={99} value={form.tablePosition} onChange={set("tablePosition")} placeholder={t.tablePH} className={inputCls} style={inputSt} />
           </div>
 
-          {/* Lineup → click a player to register. You = full stats; a teammate =
-              add their goal + who assisted. Everything is counted. */}
+          {/* Lineup → click a player to register. You open your performance
+              (separate button); a teammate gets an inline goal + assist card.
+              The pitch swap mechanic mirrors the manager exactly. */}
           <div className="rounded-2xl p-4" style={{ background: "rgba(0,230,118,0.05)", border: "1px solid rgba(0,230,118,0.18)" }}>
-            <p className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: "#00e676" }}>⭐ {t.perf}</p>
-            <p className="text-white/40 text-[11px] mb-3">{t.clickToRegister}</p>
+            <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: "#00e676" }}>⭐ {t.perf}</p>
             <MatchLineupEditor
               career={career}
               lang={lang}
-              onSelectPlayer={(p) => setRegPlayerId(p.id)}
               onPoolChange={setPool}
               goalCountById={goalCountById}
-              selectedPlayerId={regPlayerId}
+              teamGoals={teamGoals}
+              onTeamGoalsChange={setTeamGoalsFor}
+              onOpenMyPerf={() => setShowMyPerf(true)}
+              myRating={perf.rating}
             />
           </div>
 
@@ -456,54 +458,39 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         </div>
       </div>
 
-      {/* Per-player registration popup */}
-      {regPlayer && (
-        <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(10px)", zIndex: 210, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16 }} onClick={() => setRegPlayerId(null)}>
+      {/* Your performance editor (full stats card) — opened from the lineup. */}
+      {showMyPerf && (
+        <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(10px)", zIndex: 210, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16 }} onClick={() => setShowMyPerf(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, marginTop: "4vh", maxHeight: "92vh", display: "flex", flexDirection: "column", borderRadius: 20, background: "rgba(10,8,22,0.99)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)" }}>
             {/* Header */}
             <div className="flex items-center gap-3 px-5 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-              <div style={{ width: 38, height: 38, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: regPlayer.id === MY_ID ? "0 0 0 2px #ffd24a" : undefined }}>
-                {regPlayer.photo
-                  ? <img src={regPlayer.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              <div style={{ width: 38, height: 38, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 2px #ffd24a" }}>
+                {career?.photo
+                  ? <img src={career.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
                   : <svg viewBox="0 0 40 40" style={{ width: 22, color: "rgba(255,255,255,0.2)" }} fill="currentColor"><circle cx="20" cy="14" r="7" /><path d="M6 36c0-7.732 6.268-14 14-14s14 6.268 14 14H6z" /></svg>}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-white font-black text-base truncate">{regPlayer.name}</p>
-                <p className="text-white/40 text-xs">{regPlayer.id === MY_ID ? t.perf : t.teammateGoals}</p>
+                <p className="text-white font-black text-base truncate">{career?.playerName || t.perf}</p>
+                <p className="text-white/40 text-xs">{t.perf}</p>
               </div>
-              {regPlayer.id === MY_ID && (
-                <>
-                  <input ref={scanFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void handleScanFile(e)} />
-                  <button type="button" onClick={() => scanFileRef.current?.click()} disabled={scanning}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold flex-shrink-0"
-                    style={{ background: scanning ? "rgba(255,255,255,0.06)" : "rgba(0,230,118,0.14)", border: "1px solid rgba(0,230,118,0.3)", color: scanning ? "rgba(255,255,255,0.4)" : "#00e676", cursor: scanning ? "default" : "pointer" }}>
-                    {scanning ? <><span style={{ width: 11, height: 11, borderRadius: "50%", border: "2px solid #00e676", borderTopColor: "transparent" }} className="animate-spin" />{t.scanning}</> : <>📷 {t.scan}</>}
-                  </button>
-                </>
-              )}
-              <button onClick={() => setRegPlayerId(null)} className="w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0">
+              <input ref={scanFileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void handleScanFile(e)} />
+              <button type="button" onClick={() => scanFileRef.current?.click()} disabled={scanning}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold flex-shrink-0"
+                style={{ background: scanning ? "rgba(255,255,255,0.06)" : "rgba(0,230,118,0.14)", border: "1px solid rgba(0,230,118,0.3)", color: scanning ? "rgba(255,255,255,0.4)" : "#00e676", cursor: scanning ? "default" : "pointer" }}>
+                {scanning ? <><span style={{ width: 11, height: 11, borderRadius: "50%", border: "2px solid #00e676", borderTopColor: "transparent" }} className="animate-spin" />{t.scanning}</> : <>📷 {t.scan}</>}
+              </button>
+              <button onClick={() => setShowMyPerf(false)} className="w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-5 py-4" style={{ scrollbarGutter: "stable" }}>
-              {regPlayer.id === MY_ID ? (
-                <>
-                  {scanMsg && <p className="text-xs mb-3" style={{ color: scanMsg === t.scanned ? "#00e676" : "#f87171" }}>{scanMsg}</p>}
-                  <PlayerPerformanceCard perf={perf} setPerf={setPerf} posGroup={posGroup} lang={lang} />
-                </>
-              ) : (
-                <TeammateGoalsEditor
-                  goals={teamGoals[regPlayer.id] ?? []}
-                  onChange={(goals) => setTeamGoalsFor(regPlayer.id, goals)}
-                  assistOptions={pool.filter((p) => p.id !== regPlayer.id).map((p) => ({ id: p.id, name: p.name }))}
-                  lang={lang}
-                />
-              )}
+              {scanMsg && <p className="text-xs mb-3" style={{ color: scanMsg === t.scanned ? "#00e676" : "#f87171" }}>{scanMsg}</p>}
+              <PlayerPerformanceCard perf={perf} setPerf={setPerf} posGroup={posGroup} lang={lang} />
             </div>
             {/* Footer */}
             <div className="flex-shrink-0 px-5 py-3" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-              <button type="button" onClick={() => setRegPlayerId(null)} className="w-full py-2.5 rounded-xl font-bold text-sm" style={{ background: "rgba(0,230,118,0.14)", border: "1px solid rgba(0,230,118,0.3)", color: "#00e676", cursor: "pointer" }}>
+              <button type="button" onClick={() => setShowMyPerf(false)} className="w-full py-2.5 rounded-xl font-bold text-sm" style={{ background: "rgba(0,230,118,0.14)", border: "1px solid rgba(0,230,118,0.3)", color: "#00e676", cursor: "pointer" }}>
                 {t.close}
               </button>
             </div>

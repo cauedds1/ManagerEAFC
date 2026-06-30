@@ -4,6 +4,7 @@ import type { Lang } from "@/lib/i18n";
 import { getSquad, type SquadPlayer, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -27,10 +28,10 @@ const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
 };
 
 const T = {
-  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar", yourMinutes: "Sua minutagem", fullMatch: "Jogo todo", subOff: "Saí aos", subOn: "Entrei aos", min: "min" },
-  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup", yourMinutes: "Your minutes", fullMatch: "Full match", subOff: "Off at", subOn: "On at", min: "min" },
-  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen", yourMinutes: "Deine Minuten", fullMatch: "Ganzes Spiel", subOff: "Raus in", subOn: "Rein in", min: "Min" },
-  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear", yourMinutes: "Tus minutos", fullMatch: "Completo", subOff: "Salí al", subOn: "Entré al", min: "min" },
+  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar", myPerf: "Registrar meu desempenho", teammateGoals: "Gols do companheiro", swap: "Trocar", swapWait: "Escolha…", swapTip: "Selecione um jogador do banco para trocar", swapHow: "Como foi essa movimentação?", swapRotation: "🔄 Rotação (pré-jogo)", swapSub: "↩ Substituição", swapMin: "Em que minuto entrou?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entrou aos", min: "min", tapHint: "Toque num jogador: você abre seu desempenho, um companheiro registra gol + assistência. Use Trocar para mexer na escalação." },
+  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup", myPerf: "Register my performance", teammateGoals: "Teammate goals", swap: "Swap", swapWait: "Choose…", swapTip: "Pick a bench player to swap", swapHow: "How was this movement?", swapRotation: "🔄 Rotation (pre-match)", swapSub: "↩ Substitution", swapMin: "What minute did they come on?", swapConfirm: "Confirm", cancel: "Cancel", cameOn: "On at", min: "min", tapHint: "Tap a player: you open your performance, a teammate logs goal + assist. Use Swap to change the lineup." },
+  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen", myPerf: "Meine Leistung erfassen", teammateGoals: "Tore des Mitspielers", swap: "Tauschen", swapWait: "Wählen…", swapTip: "Wähle einen Bankspieler zum Tauschen", swapHow: "Wie war diese Bewegung?", swapRotation: "🔄 Rotation (vor Spiel)", swapSub: "↩ Auswechslung", swapMin: "In welcher Minute eingewechselt?", swapConfirm: "Bestätigen", cancel: "Abbrechen", cameOn: "Rein in", min: "Min", tapHint: "Tippe einen Spieler: du öffnest deine Leistung, ein Mitspieler erfasst Tor + Vorlage. Nutze Tauschen zum Ändern." },
+  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear", myPerf: "Registrar mi desempeño", teammateGoals: "Goles del compañero", swap: "Cambiar", swapWait: "Elige…", swapTip: "Elige un jugador de la banca para cambiar", swapHow: "¿Cómo fue este movimiento?", swapRotation: "🔄 Rotación (pre-partido)", swapSub: "↩ Sustitución", swapMin: "¿En qué minuto entró?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entró al", min: "min", tapHint: "Toca un jugador: tú abres tu desempeño, un compañero registra gol + asistencia. Usa Cambiar para mover la alineación." },
 };
 
 function Photo({ src, name, size = 32, ring }: { src: string; name: string; size?: number; ring?: string }) {
@@ -46,17 +47,28 @@ function Photo({ src, name, size = 32, ring }: { src: string; name: string; size
 interface Props {
   career: PlayerCareer | null;
   lang: Lang;
-  onSelectPlayer?: (p: SquadPlayer) => void;
   onPoolChange?: (players: SquadPlayer[]) => void;
   goalCountById?: Record<number, number>;
-  selectedPlayerId?: number | null;
+  teamGoals: Record<number, TeamGoal[]>;
+  onTeamGoalsChange: (scorerId: number, goals: TeamGoal[]) => void;
+  onOpenMyPerf: () => void;
+  myRating?: number;
 }
 
-export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, goalCountById, selectedPlayerId }: Props) {
+export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, onOpenMyPerf, myRating }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
   const [starterIds, setStarterIds] = useState<(number | null)[]>(Array(11).fill(null));
+
+  // Manager-identical pitch interaction state.
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [swapMode, setSwapMode] = useState(false);
+  const [swapChoice, setSwapChoice] = useState<{ pitchPlayerId: number; benchPlayerId: number } | null>(null);
+  const [askMinute, setAskMinute] = useState(false);
+  const [subMinute, setSubMinute] = useState("");
+  // Players who came on as a substitution → minute (cosmetic badge).
+  const [subs, setSubs] = useState<Record<number, number>>({});
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -84,8 +96,7 @@ export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, 
     return me ? [me, ...rest] : rest;
   }, [pool, starterSet]);
 
-  // Auto-pick the best XI once the squad is loaded so the lineup is ready to
-  // register against; clicking a player opens their registration popup.
+  // Auto-pick the best XI once the squad is loaded.
   useEffect(() => {
     if (pool.length >= 11) setStarterIds((prev) => prev.some((x) => x != null) ? prev : pickBestEleven(pool));
   }, [pool]);
@@ -95,12 +106,61 @@ export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, 
 
   const autoFill = () => { if (pool.length) setStarterIds(pickBestEleven(pool)); };
 
-  const clickPlayer = (id: number) => {
-    const p = pool.find((x) => x.id === id);
-    if (p) onSelectPlayer?.(p);
+  // ── Selection + swap, mirroring the manager pitch exactly ──
+  const handleSwap = (targetId: number) => {
+    const sourceId = selectedId;
+    setSwapMode(false);
+    if (sourceId === null || sourceId === targetId) { setSelectedId(null); return; }
+    const sourceSlot = starterIds.indexOf(sourceId);
+    const targetSlot = starterIds.indexOf(targetId);
+    const sourceOnPitch = sourceSlot !== -1;
+    const targetOnPitch = targetSlot !== -1;
+
+    if (sourceOnPitch && targetOnPitch) {
+      const next = [...starterIds];
+      next[sourceSlot] = targetId;
+      next[targetSlot] = sourceId;
+      setStarterIds(next);
+      setSelectedId(null);
+    } else if (!sourceOnPitch && !targetOnPitch) {
+      setSelectedId(null);
+    } else {
+      const pitchPlayerId = sourceOnPitch ? sourceId : targetId;
+      const benchPlayerId = sourceOnPitch ? targetId : sourceId;
+      setSwapChoice({ pitchPlayerId, benchPlayerId });
+      setSelectedId(null);
+    }
   };
 
-  const selPlayerId = selectedPlayerId ?? undefined;
+  const applySwapIn = (record: boolean) => {
+    if (!swapChoice) return;
+    const { pitchPlayerId, benchPlayerId } = swapChoice;
+    const slotIdx = starterIds.indexOf(pitchPlayerId);
+    if (slotIdx === -1) { setSwapChoice(null); setAskMinute(false); return; }
+    const next = [...starterIds];
+    next[slotIdx] = benchPlayerId;
+    setStarterIds(next);
+    const m = Math.max(0, Math.min(120, parseInt(subMinute, 10) || 0));
+    setSubs((prev) => {
+      const np = { ...prev };
+      delete np[pitchPlayerId];
+      if (record && m > 0) np[benchPlayerId] = m;
+      else delete np[benchPlayerId];
+      return np;
+    });
+    setSelectedId(benchPlayerId);
+    setSwapChoice(null);
+    setAskMinute(false);
+    setSubMinute("");
+  };
+
+  const clickPlayer = (id: number) => {
+    if (swapMode) { handleSwap(id); return; }
+    setSelectedId((prev) => prev === id ? null : id);
+  };
+
+  const ratings = useMemo(() => (myRating && myRating > 0 ? { [MY_ID]: myRating } : undefined), [myRating]);
+  const selPlayer = selectedId != null ? pool.find((p) => p.id === selectedId) ?? null : null;
 
   if (!clubId || clubId <= 0) {
     return <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 12, textAlign: "center", padding: "16px 0" }}>{t.noClub}</p>;
@@ -108,6 +168,14 @@ export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, 
 
   return (
     <div className="space-y-3">
+      {/* Dedicated "my performance" entry (separate from the pitch click). */}
+      <button type="button" onClick={onOpenMyPerf} className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold"
+        style={{ background: `rgba(${GOLD_RGB},0.14)`, color: GOLD, border: `1px solid rgba(${GOLD_RGB},0.4)` }}>
+        ⭐ {t.myPerf}{myRating && myRating > 0 ? ` · ${myRating.toFixed(1)}` : ""}
+      </button>
+
+      <p className="text-white/35 text-[11px] leading-snug">{t.tapHint}</p>
+
       {/* Header: Titulares + auto-fill */}
       <div className="flex items-center justify-between">
         <p className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.starters} ({starterSet.size})</p>
@@ -136,27 +204,79 @@ export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, 
             players={pool}
             starterIds={starterIds}
             formation={formation}
-            highlightedPlayerId={selPlayerId}
-            highlightColor={selPlayerId === MY_ID ? GOLD : undefined}
+            ratings={ratings}
+            highlightedPlayerId={selectedId ?? undefined}
+            highlightColor={selectedId === MY_ID ? GOLD : undefined}
             pulseHighlight
             onPlayerClick={(p) => clickPlayer(p.id)}
             className="h-full w-auto"
           />
+
+          {/* Floating swap button — top-right, only when a player is selected. */}
+          {selectedId !== null && !swapChoice && (
+            <button type="button" onClick={() => setSwapMode((m) => !m)}
+              className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold transition-all z-10"
+              style={{
+                background: swapMode ? `rgba(${G_RGB},0.25)` : "rgba(0,0,0,0.55)",
+                border: swapMode ? `1px solid rgba(${G_RGB},0.6)` : "1px solid rgba(255,255,255,0.15)",
+                color: swapMode ? G : "rgba(255,255,255,0.6)",
+                backdropFilter: "blur(6px)",
+              }}
+              title={t.swapTip}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M7 16V4m0 0L3 8m4-4l4 4" /><path d="M17 8v12m0 0l4-4m-4 4l-4-4" />
+              </svg>
+              {swapMode ? t.swapWait : t.swap}
+            </button>
+          )}
+
+          {/* Swap choice popup — covers the pitch only. */}
+          {swapChoice && (() => {
+            const pp = pool.find((p) => p.id === swapChoice.pitchPlayerId);
+            const bp = pool.find((p) => p.id === swapChoice.benchPlayerId);
+            return (
+              <div className="absolute inset-0 flex items-center justify-center z-20" style={{ background: "rgba(0,0,0,0.65)", backdropFilter: "blur(4px)", borderRadius: 12 }}>
+                <div className="rounded-2xl p-4 flex flex-col gap-3 w-48" style={{ background: "rgba(15,15,25,0.97)", border: "1px solid rgba(255,255,255,0.12)" }}>
+                  <p className="text-white/70 text-xs font-semibold text-center leading-tight">
+                    {pp?.name.split(" ").pop()} ↔ {bp?.name.split(" ").pop()}
+                  </p>
+                  {!askMinute ? (
+                    <>
+                      <p className="text-white/30 text-[10px] text-center -mt-1">{t.swapHow}</p>
+                      <button type="button" onClick={() => applySwapIn(false)} className="w-full py-2 rounded-xl text-xs font-bold" style={{ background: `rgba(${G_RGB},0.15)`, color: G, border: `1px solid rgba(${G_RGB},0.3)` }}>{t.swapRotation}</button>
+                      <button type="button" onClick={() => { setSubMinute(""); setAskMinute(true); }} className="w-full py-2 rounded-xl text-xs font-bold" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.7)", border: "1px solid rgba(255,255,255,0.1)" }}>{t.swapSub}</button>
+                      <button type="button" onClick={() => { setSwapChoice(null); setAskMinute(false); }} className="text-white/25 text-[10px] text-center hover:text-white/50">{t.cancel}</button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-white/40 text-[10px] text-center -mt-1">{t.swapMin}</p>
+                      <input type="number" min={1} max={120} value={subMinute} onChange={(e) => setSubMinute(e.target.value)} placeholder="'"
+                        className="w-full text-center text-lg font-bold px-2 py-1.5 rounded-xl text-white" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)" }} />
+                      <button type="button" onClick={() => applySwapIn(true)} className="w-full py-2 rounded-xl text-xs font-bold" style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)", border: "1px solid rgba(255,255,255,0.15)" }}>{t.swapConfirm}</button>
+                      <button type="button" onClick={() => setAskMinute(false)} className="text-white/25 text-[10px] text-center hover:text-white/50">{t.cancel}</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
+
         {/* Bench */}
         <div className="flex-1 min-w-0 flex flex-col">
           <p className="text-white/35 text-[10px] font-bold uppercase tracking-wider mb-1.5">{t.bench} ({bench.length})</p>
           <div className="flex-1 overflow-y-auto pr-1 space-y-1.5" style={{ scrollbarWidth: "none" as const }}>
             {bench.map((p) => {
               const me = p.id === MY_ID;
-              const selected = selPlayerId === p.id;
+              const selected = selectedId === p.id;
+              const swapTarget = swapMode && !selected;
               const goals = goalCountById?.[p.id] ?? 0;
               const pos = POS_STYLE[p.positionPtBr] ?? POS_STYLE.MID;
               return (
                 <div key={p.id} onClick={() => clickPlayer(p.id)} className={selected ? "pulse-swap" : undefined}
                   style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 9px", borderRadius: 10, cursor: "pointer",
-                    background: me ? `rgba(${GOLD_RGB},0.12)` : selected ? `rgba(${G_RGB},0.12)` : "rgba(255,255,255,0.04)",
-                    border: me ? `1.5px solid rgba(${GOLD_RGB},0.55)` : selected ? `1.5px solid rgba(${G_RGB},0.55)` : "1px solid rgba(255,255,255,0.06)" }}>
+                    background: me ? `rgba(${GOLD_RGB},0.12)` : selected ? `rgba(${G_RGB},0.16)` : swapTarget ? `rgba(${G_RGB},0.08)` : "rgba(255,255,255,0.04)",
+                    border: me ? `1.5px solid rgba(${GOLD_RGB},0.55)` : selected ? `1.5px solid rgba(${G_RGB},0.55)` : swapTarget ? `1px solid rgba(${G_RGB},0.3)` : "1px solid rgba(255,255,255,0.06)" }}>
                   <Photo src={p.photo} name={p.name} size={30} ring={me ? GOLD : undefined} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p style={{ color: "white", fontSize: 12, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}{me ? ` · ${t.you}` : ""}</p>
@@ -170,6 +290,43 @@ export function MatchLineupEditor({ career, lang, onSelectPlayer, onPoolChange, 
           </div>
         </div>
       </div>
+
+      {/* Selected player card — appears below the pitch, manager-style. */}
+      {selPlayer && (() => {
+        const me = selPlayer.id === MY_ID;
+        const pos = POS_STYLE[selPlayer.positionPtBr] ?? POS_STYLE.MID;
+        const subMin = subs[selPlayer.id];
+        return (
+          <div className="rounded-2xl overflow-hidden" style={{ border: me ? `1px solid rgba(${GOLD_RGB},0.3)` : `1px solid rgba(${G_RGB},0.25)`, background: me ? `rgba(${GOLD_RGB},0.05)` : `rgba(${G_RGB},0.04)` }}>
+            <div className="flex items-center gap-2.5 px-3 py-2.5">
+              <Photo src={selPlayer.photo} name={selPlayer.name} size={34} ring={me ? GOLD : undefined} />
+              <div className="flex-1 min-w-0">
+                <p className="text-white font-semibold text-sm truncate">{selPlayer.name}{me ? ` · ${t.you}` : ""}</p>
+                <div className="flex items-center gap-2">
+                  <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 5, background: me ? `rgba(${GOLD_RGB},0.18)` : pos.bg, color: me ? GOLD : pos.color }}>{selPlayer.positionPtBr}</span>
+                  {subMin > 0 && <span className="text-white/40 text-[10px]">↩ {t.cameOn} {subMin}{t.min}</span>}
+                </div>
+              </div>
+              <button type="button" onClick={() => setSelectedId(null)} className="w-7 h-7 flex items-center justify-center text-white/30 hover:text-white/70">×</button>
+            </div>
+
+            <div className="px-3 pb-3">
+              {me ? (
+                <button type="button" onClick={onOpenMyPerf} className="w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: `rgba(${GOLD_RGB},0.14)`, color: GOLD, border: `1px solid rgba(${GOLD_RGB},0.4)` }}>
+                  ⭐ {t.myPerf}
+                </button>
+              ) : (
+                <TeammateGoalsEditor
+                  goals={teamGoals[selPlayer.id] ?? []}
+                  onChange={(goals) => onTeamGoalsChange(selPlayer.id, goals)}
+                  assistOptions={pool.filter((p) => p.id !== selPlayer.id).map((p) => ({ id: p.id, name: p.id === MY_ID ? `${p.name} · ${t.you}` : p.name }))}
+                  lang={lang}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
