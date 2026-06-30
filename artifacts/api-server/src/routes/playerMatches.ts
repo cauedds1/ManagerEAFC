@@ -93,8 +93,9 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
     if (pc) await applyMatchMood(careerId, pc.name, { result: match.result, rating: match.rating, goals: match.goals, assists: match.assists, minutesPlayed: match.minutesPlayed, motm: match.motm }).catch(() => {});
     res.json({ match });
   } catch (err) {
-    console.error("[playerMatches] POST:", err);
-    res.status(500).json({ error: "Erro ao criar partida" });
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[playerMatches] POST:", detail, err);
+    res.status(500).json({ error: `Erro ao criar partida: ${detail}` });
   }
 });
 
