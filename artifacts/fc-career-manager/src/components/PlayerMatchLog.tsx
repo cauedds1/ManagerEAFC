@@ -151,7 +151,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason }: Props) {
   };
 
   // Scope to the active season (like the manager's per-season Partidas).
-  const seasonMatches = useMemo(() => (currentSeason ? matches.filter(m => (m.seasonYear ?? "") === currentSeason) : matches), [matches, currentSeason]);
+  const seasonMatches = useMemo(() => (currentSeason ? matches.filter(m => !m.seasonYear || m.seasonYear === currentSeason) : matches), [matches, currentSeason]);
   const compMatches = useMemo(() => (compFilter ? seasonMatches.filter(m => m.competition === compFilter) : seasonMatches), [seasonMatches, compFilter]);
   const availableComps = useMemo(() => {
     const counts = new Map<string, number>();

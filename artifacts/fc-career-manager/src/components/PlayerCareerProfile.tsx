@@ -167,7 +167,7 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
 
   const seasonLabel = career?.currentSeason ?? "";
   const matches = useMemo(
-    () => (scope === "season" && seasonLabel ? allMatches.filter(m => (m.seasonYear ?? "") === seasonLabel) : allMatches),
+    () => (scope === "season" && seasonLabel ? allMatches.filter(m => !m.seasonYear || m.seasonYear === seasonLabel) : allMatches),
     [allMatches, scope, seasonLabel],
   );
 

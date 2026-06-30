@@ -214,7 +214,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
         result, myGoals: my, opponentGoals: op, minutesPlayed: perfMinutes(perf), rating: perf.rating.toFixed(1),
         goals: perf.goals.length, assists: N(perf.assists) + userAssistsFromTeam, yellowCards: yc, redCards: rc,
-        seasonYear: form.seasonYear, notes: form.notes,
+        seasonYear: form.seasonYear || career?.currentSeason || "2025/26", notes: form.notes,
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
