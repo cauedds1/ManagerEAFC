@@ -108,6 +108,13 @@ export default defineConfig({
             urlPattern: /\/api\/(noticias\/generate|noticias\/ai-usage|auth\/login|auth\/register|auth\/me|auth\/logout|sync|scan-stats|update-ping)/,
             handler: "NetworkOnly",
           },
+          // Player-mode data must always come from the network — stale cache
+          // would silently overwrite optimistic updates (e.g. a newly saved
+          // match disappearing right after registration).
+          {
+            urlPattern: /\/api\/player\//,
+            handler: "NetworkOnly",
+          },
           {
             urlPattern: /\/api\//,
             handler: "NetworkFirst",
