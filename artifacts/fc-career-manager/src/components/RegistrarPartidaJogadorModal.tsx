@@ -99,6 +99,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId);
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [extra, setExtra] = useState(false);
   const [pens, setPens] = useState(false);
   const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? [] : (draft0?.oppGoals ?? []));
@@ -206,6 +207,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const handleSave = async () => {
     if (!canSave) return;
     setSaving(true);
+    setSaveError(null);
     try {
       const yc = perf.yellowCard2 ? 2 : perf.yellowCard ? 1 : 0;
       const rc = perf.redCard || perf.yellowCard2 ? 1 : 0;
@@ -224,8 +226,13 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
       if (!editMatch) clearPlayerDraft(careerId);
       onSaved(data.match);
-    } catch { /* ignore */ }
-    finally { setSaving(false); }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setSaveError(lang === "en" ? `Failed to save match (${msg}). Try again.`
+        : lang === "de" ? `Fehler beim Speichern (${msg}). Erneut versuchen.`
+        : lang === "es" ? `Error al guardar el partido (${msg}). Intenta de nuevo.`
+        : `Erro ao salvar a partida (${msg}). Tente novamente.`);
+    } finally { setSaving(false); }
   };
 
   const handleScanFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -442,6 +449,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         {/* Footer */}
         <div className="flex-shrink-0 px-5 py-4" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>
           {!canSave && <p className="text-white/30 text-xs text-center mb-2">{t.missing}</p>}
+          {saveError && <p className="text-xs text-center mb-2" style={{ color: "#f87171" }}>{saveError}</p>}
           <button type="button" onClick={() => void handleSave()} disabled={!canSave || saving} className="w-full py-3.5 rounded-2xl font-black text-sm" style={{ background: canSave ? "#00e676" : "rgba(255,255,255,0.08)", color: canSave ? "#09090f" : "rgba(255,255,255,0.4)", border: "none", cursor: canSave ? "pointer" : "not-allowed", boxShadow: canSave ? "0 4px 16px rgba(0,230,118,0.3)" : "none" }}>
             {saving ? t.saving : t.save}
           </button>
