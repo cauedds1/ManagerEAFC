@@ -39,6 +39,7 @@ import playerTransfersRouter from "./playerTransfers";
 import playerObjectivesRouter from "./playerObjectives";
 import playerContractRouter from "./playerContract";
 import playerSquadRouter from "./playerSquad";
+import playerSquadMembersRouter from "./playerSquadMembers";
 import playerRecordsRouter from "./playerRecords";
 
 
@@ -84,6 +85,7 @@ router.use(playerTransfersRouter);
 router.use(playerObjectivesRouter);
 router.use(playerContractRouter);
 router.use(playerSquadRouter);
+router.use(playerSquadMembersRouter);
 router.use(playerRecordsRouter);
 
 

@@ -18,7 +18,7 @@ const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m =>
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
 const PlayerStarHub = lazy(() => import("./PlayerStarHub").then(m => ({ default: m.PlayerStarHub })));
 const PlayerClubTimeline = lazy(() => import("./PlayerClubTimeline").then(m => ({ default: m.PlayerClubTimeline })));
-const PlayerTransferInterests = lazy(() => import("./PlayerTransferInterests").then(m => ({ default: m.PlayerTransferInterests })));
+const PlayerTransfersTab = lazy(() => import("./PlayerTransfersTab").then(m => ({ default: m.PlayerTransfersTab })));
 const PlayerNewsView = lazy(() => import("./PlayerNewsView").then(m => ({ default: m.PlayerNewsView })));
 const PlayerTwitterFeed = lazy(() => import("./PlayerTwitterFeed").then(m => ({ default: m.PlayerTwitterFeed })));
 const PlayerChatView = lazy(() => import("./PlayerChatView").then(m => ({ default: m.PlayerChatView })));
@@ -266,7 +266,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
       case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
-      case "transfers":   return <PlayerTransferInterests {...commonProps} />;
+      case "transfers":   return <PlayerTransfersTab career={career} allClubs={allClubs} lang={lang} onCareerUpdated={fetchCareer} />;
       case "news":        return <PlayerNewsView careerId={careerId} career={career} lang={lang} />;
       case "social":      return <PlayerTwitterFeed careerId={careerId} career={career} lang={lang} />;
       case "chat":        return <PlayerChatView careerId={careerId} career={career} lang={lang} />;

@@ -7,7 +7,7 @@ import { proxyImageUrl } from "@/lib/proxyImage";
 import { playerApiFetch } from "@/lib/playerApi";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
-import { getAddedPlayers, getRemovedIds, addPlayer, removePlayer } from "@/lib/playerSquadOverrides";
+import { fetchSquadDeltas, signTeammate, releaseTeammate, deleteSquadMember, type SquadDeltas } from "@/lib/playerSquadApi";
 import { PlayerClubTransferModal } from "@/components/PlayerClubTransferModal";
 
 const G = "#00e676";
@@ -126,11 +126,16 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
 
-  // Manual squad edits (Feature B): added teammates + removed base players,
-  // scoped to this career + club. `overridesVersion` forces a recompute on edit.
-  const [overridesVersion, setOverridesVersion] = useState(0);
-  const added = useMemo(() => (careerId && clubId ? getAddedPlayers(careerId, clubId) : []), [careerId, clubId, overridesVersion]);
-  const removedSet = useMemo(() => new Set(careerId && clubId ? getRemovedIds(careerId, clubId) : []), [careerId, clubId, overridesVersion]);
+  // Manual squad edits: added teammates + removed base players, scoped to this
+  // career + club, persisted in the DB so they survive across devices/seasons.
+  const [deltas, setDeltas] = useState<SquadDeltas>({ added: [], removedIds: [], members: [] });
+  const refetchDeltas = useCallback(async () => {
+    if (!careerId || !clubId) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
+    setDeltas(await fetchSquadDeltas(careerId, clubId));
+  }, [careerId, clubId]);
+  useEffect(() => { void refetchDeltas(); }, [refetchDeltas]);
+  const added = deltas.added;
+  const removedSet = useMemo(() => new Set(deltas.removedIds), [deltas.removedIds]);
 
   // Transfer + edit UI state.
   const [showTransfer, setShowTransfer] = useState(false);
@@ -269,21 +274,25 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
     return () => { cancelled = true; clearTimeout(handle); };
   }, [search, editMode, rosterIds]);
 
-  const bumpOverrides = useCallback(() => setOverridesVersion((v) => v + 1), []);
-
-  const handleAdd = useCallback((p: SquadPlayer) => {
+  const handleAdd = useCallback(async (p: SquadPlayer) => {
     if (!careerId || !clubId) return;
-    addPlayer(careerId, clubId, { ...p, photo: proxyImageUrl(p.photo) });
+    await signTeammate(careerId, clubId, clubName, { ...p, photo: proxyImageUrl(p.photo) }, { season: career?.currentSeason });
     setSearch("");
     setResults([]);
-    bumpOverrides();
-  }, [careerId, clubId, bumpOverrides]);
+    void refetchDeltas();
+  }, [careerId, clubId, clubName, career?.currentSeason, refetchDeltas]);
 
-  const handleRemove = useCallback((id: number) => {
+  const handleRemove = useCallback(async (id: number) => {
     if (!careerId || !clubId || id === MY_ID) return;
-    removePlayer(careerId, clubId, id);
-    bumpOverrides();
-  }, [careerId, clubId, bumpOverrides]);
+    const p = allPlayers.find((x) => x.id === id);
+    if (!p) return;
+    // A manually-added player is dropped outright; a base player is hidden via
+    // a "removed" delta so it can be restored later.
+    const addedMember = deltas.members.find((m) => m.externalId === id && m.kind === "added");
+    if (addedMember) await deleteSquadMember(careerId, addedMember.id);
+    else await releaseTeammate(careerId, clubId, clubName, p, { season: career?.currentSeason });
+    void refetchDeltas();
+  }, [careerId, clubId, clubName, career?.currentSeason, allPlayers, deltas.members, refetchDeltas]);
 
   const handleTransferred = useCallback(() => {
     setShowTransfer(false);

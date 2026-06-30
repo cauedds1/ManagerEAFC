@@ -439,6 +439,31 @@ async function ensurePlayerModeTables() {
       )
     `);
     await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_player_club_records_key" ON "player_club_records" ("club_key", "position_group")`);
+    // User-controlled squad deltas (signed teammates / removed base players),
+    // scoped per career + club. Effective squad = base − removed + added.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_squad_members" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "club_id" integer NOT NULL DEFAULT 0,
+        "club_name" text NOT NULL DEFAULT '',
+        "kind" text NOT NULL DEFAULT 'added',
+        "external_id" integer NOT NULL,
+        "name" text NOT NULL DEFAULT '',
+        "age" integer NOT NULL DEFAULT 0,
+        "position_pt_br" text NOT NULL DEFAULT 'MID',
+        "photo" text NOT NULL DEFAULT '',
+        "shirt_number" integer NOT NULL DEFAULT 0,
+        "origin" text NOT NULL DEFAULT '',
+        "destination" text NOT NULL DEFAULT '',
+        "transfer_type" text NOT NULL DEFAULT '',
+        "transfer_fee" text NOT NULL DEFAULT '',
+        "season" text NOT NULL DEFAULT '',
+        "created_at" bigint NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_squad_members_career_club" ON "player_squad_members" ("player_career_id", "club_id")`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_player_squad_members_unique" ON "player_squad_members" ("player_career_id", "club_id", "external_id")`);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

@@ -1,0 +1,118 @@
+import { Router } from "express";
+import { requireAuth, type AuthRequest } from "../middleware/auth";
+import { db, playerCareersTable, playerSquadMembersTable } from "@workspace/db";
+import { eq, and, asc } from "drizzle-orm";
+
+const router = Router();
+
+async function ownedCareer(careerId: number, userId: number): Promise<boolean> {
+  const [c] = await db
+    .select({ id: playerCareersTable.id })
+    .from(playerCareersTable)
+    .where(and(eq(playerCareersTable.id, careerId), eq(playerCareersTable.userId, userId)))
+    .limit(1);
+  return !!c;
+}
+
+// List the squad deltas for a career (optionally scoped to a club via ?clubId).
+router.get("/player/:careerId/squad-members", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
+    const clubId = req.query.clubId != null ? parseInt(String(req.query.clubId), 10) : null;
+    const where = clubId != null
+      ? and(eq(playerSquadMembersTable.playerCareerId, careerId), eq(playerSquadMembersTable.clubId, clubId))
+      : eq(playerSquadMembersTable.playerCareerId, careerId);
+    const members = await db
+      .select()
+      .from(playerSquadMembersTable)
+      .where(where)
+      .orderBy(asc(playerSquadMembersTable.createdAt));
+    res.json({ members });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[playerSquadMembers] GET:", detail, err);
+    res.status(500).json({ error: `Erro ao buscar elenco: ${detail}` });
+  }
+});
+
+// Add a squad delta. kind "added" signs a teammate; kind "removed" hides a
+// base-squad player. Re-adding a previously-removed player (or vice-versa) for
+// the same externalId in the same club replaces the prior delta.
+router.post("/player/:careerId/squad-members", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
+    const body = req.body as Partial<typeof playerSquadMembersTable.$inferInsert>;
+    const clubId = body.clubId ?? 0;
+    const externalId = body.externalId;
+    if (externalId == null) { res.status(400).json({ error: "externalId é obrigatório" }); return; }
+
+    // Drop any existing delta for this player in this club so adding↔removing
+    // toggles cleanly (e.g. re-signing a sold player clears the removal).
+    await db.delete(playerSquadMembersTable).where(and(
+      eq(playerSquadMembersTable.playerCareerId, careerId),
+      eq(playerSquadMembersTable.clubId, clubId),
+      eq(playerSquadMembersTable.externalId, externalId),
+    ));
+
+    const [member] = await db
+      .insert(playerSquadMembersTable)
+      .values({
+        ...body,
+        playerCareerId: careerId,
+        clubId,
+        externalId,
+        createdAt: body.createdAt ?? Date.now(),
+      })
+      .returning();
+    res.json({ member });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[playerSquadMembers] POST:", detail, err);
+    res.status(500).json({ error: `Erro ao atualizar elenco: ${detail}` });
+  }
+});
+
+// Update a delta's transfer metadata (origin/destination/fee/type).
+router.patch("/player/:careerId/squad-members/:id", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
+    const id = parseInt(req.params.id, 10);
+    const body = req.body as Partial<typeof playerSquadMembersTable.$inferInsert>;
+    delete (body as Record<string, unknown>).id;
+    delete (body as Record<string, unknown>).playerCareerId;
+    const [updated] = await db
+      .update(playerSquadMembersTable)
+      .set(body)
+      .where(and(eq(playerSquadMembersTable.id, id), eq(playerSquadMembersTable.playerCareerId, careerId)))
+      .returning();
+    if (!updated) { res.status(404).json({ error: "Registro não encontrado" }); return; }
+    res.json({ member: updated });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[playerSquadMembers] PATCH:", detail, err);
+    res.status(500).json({ error: `Erro ao atualizar elenco: ${detail}` });
+  }
+});
+
+// Delete a delta by row id (undo an add/remove).
+router.delete("/player/:careerId/squad-members/:id", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
+    const id = parseInt(req.params.id, 10);
+    await db.delete(playerSquadMembersTable).where(and(
+      eq(playerSquadMembersTable.id, id),
+      eq(playerSquadMembersTable.playerCareerId, careerId),
+    ));
+    res.json({ ok: true });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error("[playerSquadMembers] DELETE:", detail, err);
+    res.status(500).json({ error: `Erro ao remover registro: ${detail}` });
+  }
+});
+
+export default router;

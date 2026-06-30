@@ -531,6 +531,34 @@ export const playerTransferInterestsTable = pgTable("player_transfer_interests",
   index("idx_player_transfers_career").on(table.playerCareerId),
 ]);
 
+// User-controlled squad deltas for a player career, scoped to a club spell.
+// "added" rows are teammates the user signed; "removed" rows hide a base-squad
+// player the user sold/cut. The effective squad = base roster − removed + added.
+// Scoped by (playerCareerId, clubId) so it persists across seasons in the same
+// club and starts clean when the athlete transfers to a new club.
+export const playerSquadMembersTable = pgTable("player_squad_members", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  clubId:         integer("club_id").notNull().default(0),
+  clubName:       text("club_name").notNull().default(""),
+  kind:           text("kind").notNull().default("added"), // "added" | "removed"
+  externalId:     integer("external_id").notNull(),         // SquadPlayer.id (negative for custom signings)
+  name:           text("name").notNull().default(""),
+  age:            integer("age").notNull().default(0),
+  positionPtBr:   text("position_pt_br").notNull().default("MID"),
+  photo:          text("photo").notNull().default(""),
+  shirtNumber:    integer("shirt_number").notNull().default(0),
+  origin:         text("origin").notNull().default(""),       // where an added player came from
+  destination:    text("destination").notNull().default(""),  // where a removed player went
+  transferType:   text("transfer_type").notNull().default(""),
+  transferFee:    text("transfer_fee").notNull().default(""),
+  season:         text("season").notNull().default(""),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull().default(0),
+}, (table) => [
+  index("idx_player_squad_members_career_club").on(table.playerCareerId, table.clubId),
+  uniqueIndex("idx_player_squad_members_unique").on(table.playerCareerId, table.clubId, table.externalId),
+]);
+
 export const playerNewsFeedTable = pgTable("player_news_feed", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
