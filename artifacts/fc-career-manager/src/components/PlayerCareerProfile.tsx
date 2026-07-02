@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
@@ -141,6 +142,20 @@ function Label({ children }: { children: React.ReactNode }) {
     <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 14 }}>
       {children}
     </p>
+  );
+}
+
+function Crest({ src, name, size = 26 }: { src?: string; name: string; size?: number }) {
+  const [err, setErr] = useState(!src);
+  useEffect(() => { setErr(!src); }, [src]);
+  return (
+    <div style={{ width: size, height: size, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {!err ? (
+        <img src={proxyImageUrl(src!)} alt={name} style={{ width: size, height: size, objectFit: "contain" }} onError={() => setErr(true)} />
+      ) : (
+        <div style={{ width: size, height: size, borderRadius: 7, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5 }}>⚽</div>
+      )}
+    </div>
   );
 }
 
@@ -341,20 +356,40 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
                       {resultLetter(m.result, lang)}
                     </div>
 
-                    {/* Score */}
-                    <div style={{ width: 36, flexShrink: 0, textAlign: "center" }}>
-                      <p style={{ color: "white", fontWeight: 800, fontSize: 16, lineHeight: 1 }}>{m.myGoals}–{m.opponentGoals}</p>
-                    </div>
-
-                    {/* Opponent */}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                        {t.vs} {m.opponentName}
-                      </p>
-                      <p style={{ color: "rgba(255,255,255,0.28)", fontSize: 10, marginTop: 2, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                        {[m.competition, m.clubName, m.date].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
+                    {/* Match: crests follow the venue — home club on the left,
+                        away club on the right (the player's club swaps sides). */}
+                    {(() => {
+                      const isHome = m.location !== "fora";
+                      const left = isHome
+                        ? { crest: m.clubLogo, name: m.clubName, score: m.myGoals }
+                        : { crest: m.opponentLogo, name: m.opponentName, score: m.opponentGoals };
+                      const right = isHome
+                        ? { crest: m.opponentLogo, name: m.opponentName, score: m.opponentGoals }
+                        : { crest: m.clubLogo, name: m.clubName, score: m.myGoals };
+                      return (
+                        <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                          {/* Scoreboard: crest – score – crest */}
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                            <Crest src={left.crest} name={left.name} />
+                            <span style={{ color: "white", fontWeight: 800, fontSize: 16, lineHeight: 1, whiteSpace: "nowrap" }}>
+                              {left.score}<span style={{ color: "rgba(255,255,255,0.3)", margin: "0 2px" }}>–</span>{right.score}
+                            </span>
+                            <Crest src={right.crest} name={right.name} />
+                          </div>
+                          {/* Fixture text */}
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+                              <span style={{ color: "rgba(255,255,255,0.4)" }}>{left.name || "?"}</span>
+                              <span style={{ color: "rgba(255,255,255,0.25)", margin: "0 5px" }}>{t.vs}</span>
+                              <span>{right.name || "?"}</span>
+                            </p>
+                            <p style={{ color: "rgba(255,255,255,0.28)", fontSize: 10, marginTop: 2, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
+                              {[m.competition, m.date].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Player contributions */}
                     <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
