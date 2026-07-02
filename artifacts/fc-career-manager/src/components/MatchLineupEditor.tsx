@@ -36,6 +36,9 @@ const T = {
 
 function Photo({ src, name, size = 32, ring }: { src: string; name: string; size?: number; ring?: string }) {
   const [err, setErr] = useState(!src);
+  // Reset the fallback when the source changes — the selected-player card reuses
+  // this instance across players, so a stale error would hide a valid photo.
+  useEffect(() => { setErr(!src); }, [src]);
   return (
     <div style={{ width: size, height: size, borderRadius: "50%", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", background: `rgba(${G_RGB},0.06)`, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }}>
       {!err ? <img src={src} alt={name} style={{ width: size, height: size, objectFit: "cover" }} onError={() => setErr(true)} />
