@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerTweetsTable, playerMatchesTable, playerInjuriesTable, playerTransferInterestsTable } from "@workspace/db";
+import { db, playerCareersTable, playerTweetsTable, playerMatchesTable, playerTransferInterestsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callNewsWithPlan } from "../lib/aiProvider";
+import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
 
@@ -19,24 +20,13 @@ async function ownedCareer(careerId: number, userId: number) {
 }
 type Career = NonNullable<Awaited<ReturnType<typeof ownedCareer>>>;
 
-// Player-focused context the AI reacts to (recent matches, season form, injury,
-// transfer interest, and an optionally attached match).
+// Player-focused context the AI reacts to. Identity, standing, performance and
+// form come from the shared builder; transfer interest + an optionally attached
+// match are social-specific and appended here.
 async function buildContext(career: Career, careerId: number, seasonYear: string, matchId?: number): Promise<string> {
-  const matches = await db
-    .select({ date: playerMatchesTable.date, opponent: playerMatchesTable.opponentName, result: playerMatchesTable.result, myGoals: playerMatchesTable.myGoals, opGoals: playerMatchesTable.opponentGoals, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, rating: playerMatchesTable.rating, motm: playerMatchesTable.motm, competition: playerMatchesTable.competition, seasonYear: playerMatchesTable.seasonYear })
-    .from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId)).orderBy(desc(playerMatchesTable.date)).limit(8);
-  const seasonMatches = matches.filter((m) => (m.seasonYear || "") === seasonYear);
-  const recentStr = matches.slice(0, 5).map((m) => {
-    const r = m.result === "vitoria" ? "V" : m.result === "derrota" ? "D" : "E";
-    const motm = (m.motm || "").trim().toLowerCase() === career.playerName.trim().toLowerCase() ? " (MELHOR EM CAMPO)" : "";
-    return `- ${m.date} ${r} ${m.myGoals}x${m.opGoals} vs ${m.opponent} [${m.competition || "—"}]: ${m.goals}G ${m.assists}A nota ${m.rating}${motm}`;
-  }).join("\n") || "Sem partidas registradas.";
-  let sg = 0, sa = 0, rsum = 0, rn = 0;
-  for (const m of seasonMatches) { sg += m.goals; sa += m.assists; const r = parseFloat(m.rating); if (!isNaN(r) && r > 0) { rsum += r; rn++; } }
-  const seasonStr = seasonMatches.length ? `Temporada ${seasonYear}: ${seasonMatches.length} jogos, ${sg} gols, ${sa} assist., nota média ${rn ? (rsum / rn).toFixed(2) : "—"}.` : "";
+  const ctx = await buildPlayerPerfContext(careerId, { seasonYear });
+  const base = ctx?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
 
-  const inj = await db.select({ date: playerInjuriesTable.date }).from(playerInjuriesTable).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.status, "active")));
-  const injStr = inj.length ? `LESIONADO atualmente (desde ${inj[0].date}).` : "";
   const interests = await db.select({ club: playerTransferInterestsTable.clubName, status: playerTransferInterestsTable.status }).from(playerTransferInterestsTable).where(eq(playerTransferInterestsTable.playerCareerId, careerId)).limit(5);
   const intStr = interests.length ? `Clubes sondando: ${interests.map((i) => `${i.club} [${i.status}]`).join(", ")}.` : "";
 
@@ -50,9 +40,7 @@ async function buildContext(career: Career, careerId: number, seasonYear: string
     }
   }
 
-  return `JOGADOR: ${career.playerName} (${career.position || "?"}, ${career.nationality || "?"}) — clube: ${career.clubName || "?"} (${career.clubLeague || "?"}).
-${seasonStr ? seasonStr + "\n" : ""}${injStr ? injStr + "\n" : ""}${intStr ? intStr + "\n" : ""}PARTIDAS RECENTES:
-${recentStr}${attached}`;
+  return `${base}\n${intStr ? intStr + "\n" : ""}${attached}`;
 }
 
 router.get("/player/:careerId/tweets", requireAuth, async (req: AuthRequest, res) => {

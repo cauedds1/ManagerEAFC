@@ -13,6 +13,9 @@ export interface PlayerCareer {
   personality?: string;
   attributesDetail?: string;
   currentSeason?: string;
+  squadAvgOvr?: number;
+  squadMaxOvr?: number;
+  squadSize?: number;
   createdAt: number;
 }
 

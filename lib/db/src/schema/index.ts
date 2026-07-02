@@ -348,6 +348,11 @@ export const playerCareersTable = pgTable("player_careers", {
   personality: text("personality").notNull().default(""),
   attributesDetail: text("attributes_detail").notNull().default(""),
   currentSeason: text("current_season").notNull().default("2025/26"),
+  // Cached squad strength (computed on the client from the real roster + sofifa
+  // overalls) so the AI narrative knows whether the player is the squad's star.
+  squadAvgOvr: integer("squad_avg_ovr").notNull().default(0),
+  squadMaxOvr: integer("squad_max_ovr").notNull().default(0),
+  squadSize:   integer("squad_size").notNull().default(0),
   createdAt:   bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_careers_user_id").on(table.userId),

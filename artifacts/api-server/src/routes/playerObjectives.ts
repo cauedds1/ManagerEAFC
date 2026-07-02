@@ -4,6 +4,7 @@ import { db, playerCareersTable, playerAgentObjectivesTable, playerMatchesTable,
 import { eq, and, desc } from "drizzle-orm";
 import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
 
@@ -192,35 +193,33 @@ router.post("/player/:careerId/objectives/generate", requireAuth, async (req: Au
       lang?: string; seasonYear?: string; replace?: boolean;
     };
 
-    const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
-    const ovr = Number.isFinite(playerOvr) ? Math.round(playerOvr as number) : null;
+    // Canonical, server-trusted player context (OVR from attributes, squad from
+    // the persisted career fields, plus current form). Client-supplied numbers
+    // are only a fallback while the squad strength hasn't been persisted yet.
+    const ctx = await buildPlayerPerfContext(careerId, { seasonYear });
+    const sAvg = ctx?.squadAvgOvr ?? (Number.isFinite(squadAvgOvr) ? Math.round(squadAvgOvr as number) : null);
+    const sMax = ctx?.squadMaxOvr ?? (Number.isFinite(squadMaxOvr) ? Math.round(squadMaxOvr as number) : null);
+    const sSize = ctx?.squadSize || squadSize || 0;
+    const ovr = ctx?.ovr ?? (Number.isFinite(playerOvr) ? Math.round(playerOvr as number) : null);
 
-    // Role hint from how the player's OVR compares to the squad average.
+    // Fallback squad line, only used when the shared block has no squad strength.
     let roleHint = "desconhecido";
-    if (ovr != null && Number.isFinite(squadAvgOvr)) {
-      const diff = ovr - (squadAvgOvr as number);
+    if (ovr != null && sAvg != null) {
+      const diff = ovr - sAvg;
       if (diff >= 4) roleHint = "acima da média do elenco (peça-chave / craque em potencial)";
       else if (diff <= -5) roleHint = "abaixo da média do elenco (precisa conquistar espaço; reserva/promessa)";
       else roleHint = "na média do elenco (candidato a titular / rotação)";
     }
-
-    const squadLine = Number.isFinite(squadAvgOvr)
-      ? `Média de overall do elenco: ${Math.round(squadAvgOvr as number)}${Number.isFinite(squadMaxOvr) ? ` (melhor do elenco: ${Math.round(squadMaxOvr as number)})` : ""}${squadSize ? `, ${squadSize} jogadores` : ""}. Comparação do jogador com o elenco: ${roleHint}.`
-      : "Média do elenco não disponível — estime a força do clube pelo nome do clube e pela liga.";
+    const fallbackSquadLine = sAvg != null
+      ? `- Média de overall do elenco: ${sAvg}${sMax != null ? ` (melhor do elenco: ${sMax})` : ""}${sSize ? `, ${sSize} jogadores` : ""}. Comparação do jogador com o elenco: ${roleHint}.`
+      : "- Média do elenco não disponível — estime a força do clube pelo nome e pela liga.";
 
     const previousSeasonBlock = await buildPreviousSeasonContext(careerId, career.playerName, seasonYear);
 
     const sys = `Você é o AGENTE/EMPRESÁRIO do jogador. Sua tarefa é definir os OBJETIVOS DA TEMPORADA para ele, de forma realista e específica, calibrando a ambição pelo contexto.
 
-DADOS DO JOGADOR:
-- Nome: ${career.playerName}
-- Posição: ${career.position || "não informada"}
-- Idade: ${age ?? "não informada"}
-- Overall atual: ${ovr ?? "não informado"}
-- Clube: ${career.clubName || "não informado"}
-- Liga: ${career.clubLeague || "não informada"}
-- Temporada: ${seasonYear || "atual"}
-- ${squadLine}
+${ctx?.block ?? `DADOS DO JOGADOR:\n- Nome: ${career.playerName}\n- Posição: ${career.position || "?"}\n- Clube: ${career.clubName || "?"} (${career.clubLeague || "?"})`}
+${ctx?.squadAvgOvr == null ? fallbackSquadLine + "\n" : ""}- Temporada-alvo: ${seasonYear || "atual"}
 
 COMO CALIBRAR (muito importante):
 - LIGA: o nível/prestígio da liga muda totalmente a meta. Ex.: 8 gols na 3ª divisão inglesa é fácil; 8 gols na Premier League é difícil. Ajuste os números à dificuldade real da liga.

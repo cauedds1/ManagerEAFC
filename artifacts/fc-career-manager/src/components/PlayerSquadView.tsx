@@ -204,6 +204,23 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
     return myPlayer ? [myPlayer, ...roster] : roster;
   }, [squad, myPlayer, added, removedSet]);
 
+  // Persist squad strength (avg/max OVR + size) to the career so the AI
+  // narrative knows whether the player is the squad's star. Fires once the
+  // sofifa overalls are enriched enough, and only when the values change.
+  const persistedAvgRef = useRef<number>(-1);
+  useEffect(() => {
+    if (!careerId || !clubId) return;
+    const rated = allPlayers.filter((p) => p.id !== MY_ID).map((p) => overalls[p.id]).filter((o): o is number => o != null && o > 0);
+    if (rated.length < 5) return;
+    const avg = Math.round(rated.reduce((a, b) => a + b, 0) / rated.length);
+    const max = Math.max(...rated);
+    const size = allPlayers.filter((p) => p.id !== MY_ID).length;
+    if (avg === persistedAvgRef.current) return;
+    if (career?.squadAvgOvr === avg && career?.squadMaxOvr === max && career?.squadSize === size) { persistedAvgRef.current = avg; return; }
+    persistedAvgRef.current = avg;
+    void playerApiFetch(`/player/careers/${careerId}`, { method: "PATCH", body: JSON.stringify({ squadAvgOvr: avg, squadMaxOvr: max, squadSize: size }) }).catch(() => {});
+  }, [overalls, allPlayers, careerId, clubId, career?.squadAvgOvr, career?.squadMaxOvr, career?.squadSize]);
+
   // Squad list = reserves only (starters live on the pitch, not in the list).
   // Within it: the user first (if benched), then by sector, then by overall.
   const sorted = useMemo(() => {

@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerMatchesTable } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { db, playerCareersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
 import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { getMood, nudgeMoodToward, moodInfo, moodPromptBlock, type Persona } from "../lib/playerChatMood";
+import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
 
@@ -18,31 +19,6 @@ function langInstruction(lang?: string): string {
 async function ownedCareer(careerId: number, userId: number) {
   const [c] = await db.select().from(playerCareersTable).where(and(eq(playerCareersTable.id, careerId), eq(playerCareersTable.userId, userId))).limit(1);
   return c ?? null;
-}
-
-async function getRecentMatches(careerId: number, limit = 6) {
-  return db
-    .select({ date: playerMatchesTable.date, opponent: playerMatchesTable.opponentName, result: playerMatchesTable.result, myGoals: playerMatchesTable.myGoals, opponentGoals: playerMatchesTable.opponentGoals, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, rating: playerMatchesTable.rating, minutes: playerMatchesTable.minutesPlayed, motm: playerMatchesTable.motm })
-    .from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId)).orderBy(desc(playerMatchesTable.date)).limit(limit);
-}
-
-type RecentMatch = Awaited<ReturnType<typeof getRecentMatches>>[number];
-
-function buildPlayerContext(career: { playerName: string; position: string; nationality: string; clubName: string | null; clubLeague: string | null }, recent: RecentMatch[]): string {
-  const matchStr = recent.length > 0
-    ? recent.map((m) => { const r = m.result === "vitoria" ? "V" : m.result === "derrota" ? "D" : "E"; const motm = (m.motm || "").trim().toLowerCase() === career.playerName.trim().toLowerCase() ? " (MELHOR EM CAMPO)" : ""; return `  ${r} ${m.myGoals}x${m.opponentGoals} vs ${m.opponent} | ${m.goals}G ${m.assists}A | nota ${m.rating} | ${m.minutes}min${motm}`; }).join("\n")
-    : "  Sem partidas registradas ainda";
-  // Form summary (drives expectations).
-  const last5 = recent.slice(0, 5);
-  let w = 0, d = 0, l = 0, g = 0, a = 0, rs = 0, rn = 0;
-  for (const m of last5) { if (m.result === "vitoria") w++; else if (m.result === "empate") d++; else l++; g += m.goals; a += m.assists; const rr = parseFloat(m.rating); if (!isNaN(rr) && rr > 0) { rs += rr; rn++; } }
-  const formStr = last5.length ? `FORMA (últimos ${last5.length}): ${w}V ${d}E ${l}D | ${g} gols, ${a} assist., nota média ${rn ? (rs / rn).toFixed(2) : "—"}.` : "";
-
-  return `JOGADOR: ${career.playerName}
-POSIÇÃO: ${career.position || "?"} | NACIONALIDADE: ${career.nationality || "?"} | CLUBE: ${career.clubName || "?"} (${career.clubLeague || "?"})
-${formStr ? formStr + "\n" : ""}
-PARTIDAS RECENTES:
-${matchStr}`;
 }
 
 // The frontend sends the full conversation in `messages` ({role:"user"|"character"}).
@@ -71,8 +47,8 @@ async function handlePersonaChat(req: AuthRequest, res: import("express").Respon
   if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
   const { messages, lang } = readBody(req);
   const plan = req.user!.plan ?? "free";
-  const recent = await getRecentMatches(careerId);
-  const ctx = buildPlayerContext(career, recent);
+  const ctxObj = await buildPlayerPerfContext(careerId);
+  const ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
   const score = await getMood(careerId, persona);
 
   const role = persona === "coach"
@@ -113,7 +89,8 @@ router.post("/player/:careerId/teammate-chat", requireAuth, async (req: AuthRequ
     const { messages, lang } = readBody(req);
     const { teammateName = "Companheiro", teammatePosition = "", personality = "", mood = "" } = req.body as { teammateName?: string; teammatePosition?: string; personality?: string; mood?: string };
     const plan = req.user!.plan ?? "free";
-    const ctx = buildPlayerContext(career, await getRecentMatches(careerId));
+    const ctxObj = await buildPlayerPerfContext(careerId);
+    const ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
     const persDesc: Record<string, string> = {
       lider: "Você é o LÍDER do vestiário: motivador, cobra os colegas, puxa a responsabilidade. Confiante.",
       estrela: "Você é a ESTRELA do time, com EGO alto: às vezes arrogante, gosta de holofote, pode tratar os mais novos com superioridade, se incomoda se outro rouba a cena.",

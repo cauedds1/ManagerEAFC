@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerNewsFeedTable, playerMatchesTable, playerInjuriesTable, playerTransferInterestsTable } from "@workspace/db";
+import { db, playerCareersTable, playerNewsFeedTable, playerMatchesTable, playerTransferInterestsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callNewsWithPlan } from "../lib/aiProvider";
+import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
 
@@ -22,15 +23,6 @@ async function ownedCareer(careerId: number, userId: number) {
   return c ?? null;
 }
 
-// Rough overall from the saved detailed attributes (average of values).
-function overallFromAttrs(json: string): number | null {
-  try {
-    const v = JSON.parse(json) as Record<string, number>;
-    const nums = Object.values(v).filter((n) => typeof n === "number" && n > 0);
-    if (nums.length < 5) return null;
-    return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
-  } catch { return null; }
-}
 
 router.get("/player/:careerId/news", requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -90,51 +82,20 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
       return;
     }
 
-    // ── Build rich, player-focused context from the database ──
-    const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
-    const ovr = overallFromAttrs(career.attributesDetail ?? "");
-    const role = ovr == null ? "papel ainda indefinido"
-      : ovr >= 85 ? "estrela / craque do time"
-      : ovr >= 78 ? "peça importante / titular"
-      : ovr >= 70 ? "jogador de rotação tentando se firmar"
-      : "promessa / em desenvolvimento";
-
-    const matches = await db
-      .select({ date: playerMatchesTable.date, opponent: playerMatchesTable.opponentName, result: playerMatchesTable.result, myGoals: playerMatchesTable.myGoals, opGoals: playerMatchesTable.opponentGoals, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, rating: playerMatchesTable.rating, minutes: playerMatchesTable.minutesPlayed, motm: playerMatchesTable.motm, competition: playerMatchesTable.competition, seasonYear: playerMatchesTable.seasonYear })
-      .from(playerMatchesTable)
-      .where(eq(playerMatchesTable.playerCareerId, careerId))
-      .orderBy(desc(playerMatchesTable.date))
-      .limit(8);
-    const seasonMatches = matches.filter((m) => (m.seasonYear || "") === seasonYear);
-    const recentStr = matches.slice(0, 5).map((m) => {
-      const r = m.result === "vitoria" ? "V" : m.result === "derrota" ? "D" : "E";
-      const motm = (m.motm || "").trim().toLowerCase() === career.playerName.trim().toLowerCase() ? " (MELHOR EM CAMPO)" : "";
-      return `- ${m.date} ${r} ${m.myGoals}x${m.opGoals} vs ${m.opponent} [${m.competition || "—"}]: ${m.goals} gol(s), ${m.assists} assist., nota ${m.rating}, ${m.minutes}min${motm}`;
-    }).join("\n") || "Sem partidas registradas ainda.";
-
-    let sg = 0, sa = 0, rSum = 0, rN = 0; const sApps = seasonMatches.length;
-    for (const m of seasonMatches) { sg += m.goals; sa += m.assists; const r = parseFloat(m.rating); if (!isNaN(r) && r > 0) { rSum += r; rN++; } }
-    const seasonStr = sApps > 0 ? `Na temporada ${seasonYear}: ${sApps} jogos, ${sg} gols, ${sa} assistências, nota média ${rN ? (rSum / rN).toFixed(2) : "—"}.` : "";
-
-    const activeInjuries = await db.select({ date: playerInjuriesTable.date }).from(playerInjuriesTable).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.status, "active")));
-    const injuryStr = activeInjuries.length > 0 ? `O jogador está LESIONADO atualmente (desde ${activeInjuries[0].date}).` : "";
+    // ── Canonical player context (identity, standing, performance, form) ──
+    const ctx = await buildPlayerPerfContext(careerId, { seasonYear });
+    if (!ctx) { res.status(404).json({ error: "Carreira não encontrada" }); return; }
 
     const interests = await db.select({ club: playerTransferInterestsTable.clubName, league: playerTransferInterestsTable.leagueName, status: playerTransferInterestsTable.status }).from(playerTransferInterestsTable).where(eq(playerTransferInterestsTable.playerCareerId, careerId)).limit(5);
     const interestStr = interests.length > 0 ? `Clubes interessados/sondando: ${interests.map((i) => `${i.club}${i.league ? ` (${i.league})` : ""} [${i.status}]`).join(", ")}.` : "";
 
-    // ── Recent form → fan mood (drives the praise/criticism ratio) ──
-    const last5 = matches.slice(0, 5);
-    let fw = 0, fd = 0, fl = 0, fg = 0, fa = 0, frs = 0, frn = 0;
-    for (const m of last5) {
-      if (m.result === "vitoria") fw++; else if (m.result === "empate") fd++; else fl++;
-      fg += m.goals; fa += m.assists; const r = parseFloat(m.rating); if (!isNaN(r) && r > 0) { frs += r; frn++; }
-    }
-    const favg = frn ? frs / frn : 0;
-    const mood = last5.length === 0 ? ""
-      : (favg >= 7.5 && fg >= 3) || (favg >= 7.8) ? "EM ALTA — torcida empolizada: PREDOMINE elogios e hype (60-70%), com 1-2 céticos que ainda duvidam."
-      : (favg > 0 && favg < 6) || (fg === 0 && fl >= 2) ? "EM BAIXA — torcida cobrando: PREDOMINE críticas/cobrança e zoeira (60-70%), com 1-2 que ainda defendem."
+    // ── Fan mood from recent form (drives the praise/criticism ratio) ──
+    const f = ctx.form;
+    const mood = !f ? ""
+      : (f.avg >= 7.5 && f.goals >= 3) || (f.avg >= 7.8) ? "EM ALTA — torcida empolgada: PREDOMINE elogios e hype (60-70%), com 1-2 céticos que ainda duvidam."
+      : (f.avg > 0 && f.avg < 6) || (f.goals === 0 && f.l >= 2) ? "EM BAIXA — torcida cobrando: PREDOMINE críticas/cobrança e zoeira (60-70%), com 1-2 que ainda defendem."
       : "OSCILANDO — torcida dividida: EQUILIBRE elogios, cobranças e debate (gente discordando entre si).";
-    const formStr = last5.length ? `FORMA RECENTE (últimos ${last5.length} jogos): ${fw}V ${fd}E ${fl}D | jogador: ${fg} gols, ${fa} assist., nota média ${favg ? favg.toFixed(2) : "—"}.\nCLIMA DA TORCIDA: ${mood}` : "";
+    const formStr = f ? `CLIMA DA TORCIDA: ${mood}` : "";
 
     // ── Recurring personas + continuity from the last posts ──
     const priorPosts = await db
@@ -193,14 +154,8 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
 
     const systemPrompt = `Você cria posts de NOTÍCIA estilo rede social (Instagram/Twitter) sobre a CARREIRA de um jogador de futebol específico. O foco é SEMPRE o jogador ${career.playerName} — a notícia, o título e os comentários giram em torno DELE.
 
-PERFIL DO JOGADOR:
-- Nome: ${career.playerName}
-- Posição: ${career.position || "não informada"} | Idade: ${age ?? "?"} | Nacionalidade: ${career.nationality || "?"}
-- Clube atual: ${career.clubName || "?"} | Liga: ${career.clubLeague || "?"}
-- Status no elenco: ${role}
-${seasonStr ? "- " + seasonStr + "\n" : ""}${injuryStr ? "- " + injuryStr + "\n" : ""}${interestStr ? "- " + interestStr + "\n" : ""}
-PARTIDAS RECENTES (mais recente primeiro):
-${recentStr}${attachedMatchStr}
+${ctx.block}
+${interestStr ? "- " + interestStr + "\n" : ""}${attachedMatchStr}
 ${formStr ? "\n" + formStr + "\n" : ""}${personaStr ? "\n" + personaStr + "\n" : ""}${recentHeadlinesStr ? "\n" + recentHeadlinesStr + "\n" : ""}
 REGRAS:
 - ${sourceRule} Se a fonte for "espn" ou "tnt", use tom JORNALÍSTICO (factual, análise, sem torcer). Se for "fanpage", use tom de TORCEDOR (emocional, gírias, hype ou cobrança).

@@ -411,6 +411,9 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_agent_objectives" ADD COLUMN IF NOT EXISTS "season_year" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_agent_objectives" ADD COLUMN IF NOT EXISTS "category" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_careers_user_id" ON "player_careers" ("user_id")`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_avg_ovr" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_max_ovr" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_size" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);
     await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "source" text NOT NULL DEFAULT 'fanpage'`);
