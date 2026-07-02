@@ -138,8 +138,8 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
   const empty = section !== "injuries" && chrono.length === 0;
 
   return (
-    <div className="w-full" style={{ padding: "20px clamp(16px, 3.5vw, 44px) 56px" }}>
-      <div style={{ maxWidth: 1320, margin: "0 auto" }}>
+    <div className="w-full" style={{ padding: "20px clamp(16px, 3vw, 32px) 56px" }}>
+      <div className="w-full">
 
         {/* Section pills */}
         <div className="flex gap-2 flex-wrap mb-6">
