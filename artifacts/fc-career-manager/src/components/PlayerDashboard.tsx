@@ -261,7 +261,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
     const commonProps = { careerId, lang };
     switch (activeTab) {
       case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} />;
-      case "matches":     return <PlayerMatchLog {...commonProps} currentSeason={career?.currentSeason} />;
+      case "matches":     return <PlayerMatchLog {...commonProps} career={career} currentSeason={career?.currentSeason} />;
       case "craque":      return <PlayerStarHub careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
       case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
       case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;

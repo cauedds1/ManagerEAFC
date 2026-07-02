@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import type { PlayerMatch } from "@/types/player";
+import type { PlayerMatch, PlayerCareer } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { RegistrarPartidaJogadorModal } from "./RegistrarPartidaJogadorModal";
+import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import { ClubBadge } from "./PlayerMatchPickers";
 import { playerAggregateInfo } from "@/lib/playerMatchAutoFill";
 import { hasPlayerDraft, clearPlayerDraft } from "@/lib/playerMatchDraft";
@@ -24,7 +25,7 @@ const RS: Record<string, { color: string; bg: string }> = {
   derrota: { color: "#f87171", bg: "rgba(248,113,113,0.15)" },
 };
 
-interface Props { careerId: number; lang: Lang; currentSeason?: string }
+interface Props { careerId: number; lang: Lang; currentSeason?: string; career?: PlayerCareer | null }
 
 const T: Record<Lang, Record<string, string>> = {
   pt: { title: "Partidas", add: "Registrar", noMatches: "Nenhuma partida registrada", noFilter: "Nenhuma partida com esse filtro", all: "Todos", wins: "Vitórias", draws: "Empates", losses: "Derrotas", gf: "Gols Pró", ga: "Gols Con.", tournament: "Torneio", favorites: "Favoritas", draftTitle: "Registro em andamento", draftSub: "Você tem um rascunho salvo de registro de partida.", draftDiscard: "Descartar", draftContinue: "Continuar registro", list: "Modo lista", grid: "Modo grade", edit: "Editar", del: "Excluir", vsh: "Casa", vsa: "Fora", round: "Rodada" },
@@ -110,12 +111,14 @@ function MatchCard({ m, lang, allMatches, onClick, onFav, onDelete }: { m: Playe
   );
 }
 
-export function PlayerMatchLog({ careerId, lang, currentSeason }: Props) {
+export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props) {
   const t = T[lang] ?? T.pt;
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<PlayerMatch | null>(null);
+  // Read-only match summary opened by clicking a card.
+  const [viewing, setViewing] = useState<PlayerMatch | null>(null);
   const [filter, setFilter] = useState<Filter>("todos");
   const [compFilter, setCompFilter] = useState("");
   const [compMenu, setCompMenu] = useState(false);
@@ -274,11 +277,21 @@ export function PlayerMatchLog({ careerId, lang, currentSeason }: Props) {
         <div className={viewMode === "grade" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid grid-cols-1 gap-3 max-w-2xl"}>
           {sorted.map((m) => (
             <MatchCard key={m.id} m={m} lang={lang} allMatches={seasonMatches}
-              onClick={() => { setEditing(m); setShowModal(true); }}
+              onClick={() => setViewing(m)}
               onFav={() => void toggleFav(m)}
               onDelete={() => void handleDelete(m.id)} />
           ))}
         </div>
+      )}
+
+      {viewing && !showModal && (
+        <PlayerMatchDetail
+          match={viewing}
+          career={career ?? null}
+          lang={lang}
+          onClose={() => setViewing(null)}
+          onEdit={() => { setEditing(viewing); setShowModal(true); }}
+        />
       )}
 
       {showModal && (
@@ -287,10 +300,10 @@ export function PlayerMatchLog({ careerId, lang, currentSeason }: Props) {
           editMatch={editing}
           allMatches={matches}
           lang={lang}
-          onClose={closeModal}
+          onClose={() => { closeModal(); setViewing(null); }}
           onSaved={(match) => {
             setMatches((prev) => editing ? prev.map(m => m.id === match.id ? match : m) : [match, ...prev]);
-            setShowModal(false); setEditing(null); setHasDraft(hasPlayerDraft(careerId));
+            setShowModal(false); setEditing(null); setViewing(null); setHasDraft(hasPlayerDraft(careerId));
             void fetchMatches();
           }}
         />
