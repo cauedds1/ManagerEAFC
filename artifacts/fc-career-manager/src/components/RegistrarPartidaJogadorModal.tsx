@@ -12,7 +12,7 @@ import { savePlayerDraft, loadPlayerDraft, clearPlayerDraft } from "@/lib/player
 
 const MY_ID = -1;
 
-interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]> }
+interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number> }
 
 // Teammate goals are stored alongside the user's perf inside eventsJson.
 function teamGoalsFromMatch(m: PlayerMatch): Record<number, TeamGoal[]> {
@@ -20,6 +20,15 @@ function teamGoalsFromMatch(m: PlayerMatch): Record<number, TeamGoal[]> {
   try {
     const e = JSON.parse(m.eventsJson) as { teamGoals?: Record<number, TeamGoal[]> };
     return e.teamGoals ?? {};
+  } catch { return {}; }
+}
+
+// Per-teammate match ratings, also stored inside eventsJson.
+function teamRatingsFromMatch(m: PlayerMatch): Record<number, number> {
+  if (!m.eventsJson) return {};
+  try {
+    const e = JSON.parse(m.eventsJson) as { teamRatings?: Record<number, number> };
+    return e.teamRatings ?? {};
   } catch { return {}; }
 }
 
@@ -112,6 +121,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   // Teammate goals (scorer id → goals), the squad pool, and which player's
   // registration popup is open.
   const [teamGoals, setTeamGoals] = useState<Record<number, TeamGoal[]>>(editMatch ? teamGoalsFromMatch(editMatch) : (draft0?.teamGoals ?? {}));
+  const [teamRatings, setTeamRatings] = useState<Record<number, number>>(editMatch ? teamRatingsFromMatch(editMatch) : (draft0?.teamRatings ?? {}));
   const [pool, setPool] = useState<SquadPlayer[]>([]);
   // Whether the "my performance" editor (full stats card) is open.
   const [showMyPerf, setShowMyPerf] = useState(false);
@@ -140,8 +150,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   // Persist the in-progress draft so nothing is lost on minimize/close.
   useEffect(() => {
     if (editMatch) return;
-    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals });
-  }, [form, perf, oppGoals, teamGoals, editMatch, careerId]);
+    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings });
+  }, [form, perf, oppGoals, teamGoals, teamRatings, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -220,7 +230,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
-        eventsJson: JSON.stringify({ ...perf, teamGoals }),
+        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings }),
       };
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
@@ -413,6 +423,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
               goalCountById={goalCountById}
               teamGoals={teamGoals}
               onTeamGoalsChange={setTeamGoalsFor}
+              teamRatings={teamRatings}
+              onTeamRatingChange={(id, r) => setTeamRatings((prev) => { const n = { ...prev }; if (r > 0) n[id] = r; else delete n[id]; return n; })}
               onOpenMyPerf={() => setShowMyPerf(true)}
               myRating={perf.rating}
             />

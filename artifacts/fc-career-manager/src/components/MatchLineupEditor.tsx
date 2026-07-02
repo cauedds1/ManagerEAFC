@@ -28,10 +28,10 @@ const POS_MAP: Record<string, { group: PositionGroup; pt: PositionPtBr }> = {
 };
 
 const T = {
-  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar", myPerf: "Registrar meu desempenho", teammateGoals: "Gols do companheiro", swap: "Trocar", swapWait: "Escolha…", swapTip: "Selecione um jogador do banco para trocar", swapHow: "Como foi essa movimentação?", swapRotation: "🔄 Rotação (pré-jogo)", swapSub: "↩ Substituição", swapMin: "Em que minuto entrou?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entrou aos", min: "min", tapHint: "Toque num jogador: você abre seu desempenho, um companheiro registra gol + assistência. Use Trocar para mexer na escalação." },
-  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup", myPerf: "Register my performance", teammateGoals: "Teammate goals", swap: "Swap", swapWait: "Choose…", swapTip: "Pick a bench player to swap", swapHow: "How was this movement?", swapRotation: "🔄 Rotation (pre-match)", swapSub: "↩ Substitution", swapMin: "What minute did they come on?", swapConfirm: "Confirm", cancel: "Cancel", cameOn: "On at", min: "min", tapHint: "Tap a player: you open your performance, a teammate logs goal + assist. Use Swap to change the lineup." },
-  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen", myPerf: "Meine Leistung erfassen", teammateGoals: "Tore des Mitspielers", swap: "Tauschen", swapWait: "Wählen…", swapTip: "Wähle einen Bankspieler zum Tauschen", swapHow: "Wie war diese Bewegung?", swapRotation: "🔄 Rotation (vor Spiel)", swapSub: "↩ Auswechslung", swapMin: "In welcher Minute eingewechselt?", swapConfirm: "Bestätigen", cancel: "Abbrechen", cameOn: "Rein in", min: "Min", tapHint: "Tippe einen Spieler: du öffnest deine Leistung, ein Mitspieler erfasst Tor + Vorlage. Nutze Tauschen zum Ändern." },
-  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear", myPerf: "Registrar mi desempeño", teammateGoals: "Goles del compañero", swap: "Cambiar", swapWait: "Elige…", swapTip: "Elige un jugador de la banca para cambiar", swapHow: "¿Cómo fue este movimiento?", swapRotation: "🔄 Rotación (pre-partido)", swapSub: "↩ Sustitución", swapMin: "¿En qué minuto entró?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entró al", min: "min", tapHint: "Toca un jugador: tú abres tu desempeño, un compañero registra gol + asistencia. Usa Cambiar para mover la alineación." },
+  pt: { starters: "Titulares", bench: "Banco", autofill: "Preencher auto", you: "Você", formation: "Formação", years: "anos", noClub: "Selecione um clube na carreira para escalar", myPerf: "Registrar meu desempenho", teammateGoals: "Gols do companheiro", swap: "Trocar", swapWait: "Escolha…", swapTip: "Selecione um jogador do banco para trocar", swapHow: "Como foi essa movimentação?", swapRotation: "🔄 Rotação (pré-jogo)", swapSub: "↩ Substituição", swapMin: "Em que minuto entrou?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entrou aos", rating: "Nota", min: "min", tapHint: "Toque num jogador: você abre seu desempenho, um companheiro registra gol + assistência. Use Trocar para mexer na escalação." },
+  en: { starters: "Starters", bench: "Bench", autofill: "Auto-fill", you: "You", formation: "Formation", years: "y.o.", noClub: "Set a club on the career to pick a lineup", myPerf: "Register my performance", teammateGoals: "Teammate goals", swap: "Swap", swapWait: "Choose…", swapTip: "Pick a bench player to swap", swapHow: "How was this movement?", swapRotation: "🔄 Rotation (pre-match)", swapSub: "↩ Substitution", swapMin: "What minute did they come on?", swapConfirm: "Confirm", cancel: "Cancel", cameOn: "On at", rating: "Rating", min: "min", tapHint: "Tap a player: you open your performance, a teammate logs goal + assist. Use Swap to change the lineup." },
+  de: { starters: "Startelf", bench: "Bank", autofill: "Auto-füllen", you: "Du", formation: "Formation", years: "J.", noClub: "Wähle einen Verein, um aufzustellen", myPerf: "Meine Leistung erfassen", teammateGoals: "Tore des Mitspielers", swap: "Tauschen", swapWait: "Wählen…", swapTip: "Wähle einen Bankspieler zum Tauschen", swapHow: "Wie war diese Bewegung?", swapRotation: "🔄 Rotation (vor Spiel)", swapSub: "↩ Auswechslung", swapMin: "In welcher Minute eingewechselt?", swapConfirm: "Bestätigen", cancel: "Abbrechen", cameOn: "Rein in", rating: "Note", min: "Min", tapHint: "Tippe einen Spieler: du öffnest deine Leistung, ein Mitspieler erfasst Tor + Vorlage. Nutze Tauschen zum Ändern." },
+  es: { starters: "Titulares", bench: "Banca", autofill: "Autocompletar", you: "Tú", formation: "Formación", years: "años", noClub: "Elige un club en la carrera para alinear", myPerf: "Registrar mi desempeño", teammateGoals: "Goles del compañero", swap: "Cambiar", swapWait: "Elige…", swapTip: "Elige un jugador de la banca para cambiar", swapHow: "¿Cómo fue este movimiento?", swapRotation: "🔄 Rotación (pre-partido)", swapSub: "↩ Sustitución", swapMin: "¿En qué minuto entró?", swapConfirm: "Confirmar", cancel: "Cancelar", cameOn: "Entró al", rating: "Nota", min: "min", tapHint: "Toca un jugador: tú abres tu desempeño, un compañero registra gol + asistencia. Usa Cambiar para mover la alineación." },
 };
 
 function Photo({ src, name, size = 32, ring }: { src: string; name: string; size?: number; ring?: string }) {
@@ -54,11 +54,15 @@ interface Props {
   goalCountById?: Record<number, number>;
   teamGoals: Record<number, TeamGoal[]>;
   onTeamGoalsChange: (scorerId: number, goals: TeamGoal[]) => void;
+  teamRatings: Record<number, number>;
+  onTeamRatingChange: (playerId: number, rating: number) => void;
   onOpenMyPerf: () => void;
   myRating?: number;
 }
 
-export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, onOpenMyPerf, myRating }: Props) {
+function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
+
+export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onOpenMyPerf, myRating }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
@@ -162,7 +166,11 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
     setSelectedId((prev) => prev === id ? null : id);
   };
 
-  const ratings = useMemo(() => (myRating && myRating > 0 ? { [MY_ID]: myRating } : undefined), [myRating]);
+  const ratings = useMemo(() => {
+    const r: Record<number, number> = { ...teamRatings };
+    if (myRating && myRating > 0) r[MY_ID] = myRating;
+    return Object.keys(r).length ? r : undefined;
+  }, [myRating, teamRatings]);
   const selPlayer = selectedId != null ? pool.find((p) => p.id === selectedId) ?? null : null;
 
   if (!clubId || clubId <= 0) {
@@ -319,12 +327,28 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
                   ⭐ {t.myPerf}
                 </button>
               ) : (
-                <TeammateGoalsEditor
-                  goals={teamGoals[selPlayer.id] ?? []}
-                  onChange={(goals) => onTeamGoalsChange(selPlayer.id, goals)}
-                  assistOptions={pool.filter((p) => p.id !== selPlayer.id).map((p) => ({ id: p.id, name: p.id === MY_ID ? `${p.name} · ${t.you}` : p.name }))}
-                  lang={lang}
-                />
+                <div className="space-y-3">
+                  {/* Teammate rating */}
+                  {(() => {
+                    const rv = teamRatings[selPlayer.id] ?? 0;
+                    const rc = ratingColor(rv);
+                    return (
+                      <div className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-white/50 text-xs font-medium uppercase tracking-wider">{t.rating}</span>
+                          <span className="tabular-nums font-black text-base" style={{ color: rc }}>{rv > 0 ? rv.toFixed(1) : "—"}</span>
+                        </div>
+                        <input type="range" min={0} max={10} step={0.1} value={rv} onChange={(e) => onTeamRatingChange(selPlayer.id, parseFloat(e.target.value))} className="w-full" style={{ accentColor: rc }} />
+                      </div>
+                    );
+                  })()}
+                  <TeammateGoalsEditor
+                    goals={teamGoals[selPlayer.id] ?? []}
+                    onChange={(goals) => onTeamGoalsChange(selPlayer.id, goals)}
+                    assistOptions={pool.filter((p) => p.id !== selPlayer.id).map((p) => ({ id: p.id, name: p.id === MY_ID ? `${p.name} · ${t.you}` : p.name }))}
+                    lang={lang}
+                  />
+                </div>
               )}
             </div>
           </div>

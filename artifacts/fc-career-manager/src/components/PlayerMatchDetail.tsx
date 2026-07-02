@@ -92,6 +92,7 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
   const parsed = useMemo(() => { try { return JSON.parse(m.eventsJson || "{}") as Record<string, unknown>; } catch { return {}; } }, [m.eventsJson]);
   const perfGoals = (parsed.goals as PerfGoal[] | undefined) ?? [];
   const teamGoals = (parsed.teamGoals as Record<string, TeamGoal[]> | undefined) ?? {};
+  const teamRatings = (parsed.teamRatings as Record<string, number> | undefined) ?? {};
   const oppGoals = (parsed.oppGoals as Array<{ minute?: string; name?: string }> | undefined) ?? [];
   const stat = (k: string) => N(parsed[k]);
 
@@ -113,7 +114,12 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
   const pool = useMemo(() => (myPlayer ? [myPlayer, ...squad] : squad), [myPlayer, squad]);
   const starterIds = useMemo(() => (pool.length >= 11 ? pickBestEleven(pool) : undefined), [pool]);
   const nameById = useMemo(() => { const map: Record<number, string> = {}; for (const p of squad) map[p.id] = p.name; return map; }, [squad]);
-  const ratings = useMemo(() => (rNum > 0 ? { [MY_ID]: rNum } : undefined), [rNum]);
+  const ratings = useMemo(() => {
+    const r: Record<number, number> = {};
+    for (const [id, v] of Object.entries(teamRatings)) { const n = Number(v); if (n > 0) r[Number(id)] = n; }
+    if (rNum > 0) r[MY_ID] = rNum;
+    return Object.keys(r).length ? r : undefined;
+  }, [rNum, teamRatings]);
 
   // Scorers for the header (our team from goals + teamGoals; opponent from oppGoals).
   const scorers = useMemo<Scorer[]>(() => {
@@ -148,16 +154,18 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
     ...(stat("saves") > 0 || stat("penaltiesSaved") > 0 ? [{ label: t.saves, value: stat("saves"), sub: stat("penaltiesSaved") > 0 ? `${stat("penaltiesSaved")} pen` : "" }] : []),
   ].filter((s) => s.value > 0 || s.label === t.shots || s.label === t.passesL || s.label === t.tackles);
 
-  // Player ratings list: you (with rating) + teammate scorers (with goal badges).
-  const teammateScorerRows = useMemo(() => {
-    const byId: Record<number, number> = {};
-    for (const [idStr, arr] of Object.entries(teamGoals)) { const id = Number(idStr); if (id !== MY_ID) byId[id] = (byId[id] ?? 0) + arr.length; }
-    return Object.entries(byId).map(([idStr, goals]) => {
-      const id = Number(idStr);
+  // Player ratings list: you + every teammate who has a rating or scored.
+  const teammateRows = useMemo(() => {
+    const goalsById: Record<number, number> = {};
+    for (const [idStr, arr] of Object.entries(teamGoals)) { const id = Number(idStr); if (id !== MY_ID) goalsById[id] = (goalsById[id] ?? 0) + arr.length; }
+    const ids = new Set<number>();
+    for (const id of Object.keys(goalsById)) ids.add(Number(id));
+    for (const [id, v] of Object.entries(teamRatings)) { if (Number(id) !== MY_ID && Number(v) > 0) ids.add(Number(id)); }
+    return [...ids].map((id) => {
       const p = squad.find((x) => x.id === id);
-      return { id, name: p?.name ?? nameById[id] ?? "—", photo: p?.photo, pos: p?.positionPtBr as PositionPtBr | undefined, goals };
-    });
-  }, [teamGoals, squad, nameById]);
+      return { id, name: p?.name ?? nameById[id] ?? "—", photo: p?.photo, pos: p?.positionPtBr as PositionPtBr | undefined, goals: goalsById[id] ?? 0, rating: Number(teamRatings[id] ?? 0) };
+    }).sort((a, b) => b.rating - a.rating || b.goals - a.goals);
+  }, [teamGoals, teamRatings, squad, nameById]);
 
   const ScorerCol = ({ list, align }: { list: Scorer[]; align: "right" | "left" }) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 3, textAlign: align, minWidth: 0, flex: 1 }}>
@@ -279,17 +287,20 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
                     </div>
                     <span style={{ minWidth: 44, textAlign: "center", padding: "6px 8px", borderRadius: 9, background: ratingColor(rNum) + "1f", border: `1.5px solid ${ratingColor(rNum)}55`, color: ratingColor(rNum), fontWeight: 900, fontSize: 14 }}>{rNum > 0 ? rNum.toFixed(1) : "—"}</span>
                   </div>
-                  {/* Teammate scorers (no rating tracked, shown with goal badges) */}
-                  {teammateScorerRows.map((r) => {
+                  {/* Teammates with a rating and/or goals */}
+                  {teammateRows.map((r) => {
                     const pos = r.pos ? POS_STYLE[r.pos] : null;
                     return (
                       <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 11, padding: "9px 12px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
                         <PlayerAvatar src={r.photo} name={r.name} size={34} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</p>
-                          {r.pos && <p style={{ color: pos?.color ?? "rgba(255,255,255,0.4)", fontSize: 11, marginTop: 1 }}>{r.pos}</p>}
+                          <p style={{ color: pos?.color ?? "rgba(255,255,255,0.4)", fontSize: 11, marginTop: 1 }}>
+                            {r.pos ?? "—"}{r.goals > 0 ? ` · ${r.goals}${t.goalsAbbr}` : ""}
+                          </p>
                         </div>
-                        <span style={{ color: G, fontSize: 13, fontWeight: 800 }}>⚽ {r.goals}</span>
+                        {r.goals > 0 && <span style={{ color: G, fontSize: 12.5, fontWeight: 800 }}>⚽ {r.goals}</span>}
+                        <span style={{ minWidth: 44, textAlign: "center", padding: "6px 8px", borderRadius: 9, background: ratingColor(r.rating) + "1f", border: `1.5px solid ${ratingColor(r.rating)}55`, color: ratingColor(r.rating), fontWeight: 900, fontSize: 14 }}>{r.rating > 0 ? r.rating.toFixed(1) : "—"}</span>
                       </div>
                     );
                   })}
