@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import type { PlayerCareer, PlayerChatMessage, PlayerMatch } from "@/types/player";
 import { getEffectiveToken } from "@/lib/careerStorage";
 import { getSquad, type SquadPlayer } from "@/lib/squadCache";
+import { fetchSquadDeltas } from "@/lib/playerSquadApi";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
@@ -84,10 +85,23 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
     fetch(`/api/player/${careerId}/chat-moods?lang=${lang}`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : null)).then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); }).catch(() => {});
   }, [careerId, lang]);
 
-  // Squad + team morale (drives every teammate's mood)
+  // Squad + team morale (drives every teammate's mood). The roster is the
+  // effective squad: base (real clubs) − released + signed teammates, so
+  // custom clubs (clubId=0) still have a locker room.
   useEffect(() => {
     const clubId = career?.clubId ?? 0; const clubName = career?.clubName ?? "";
-    if (clubId > 0) getSquad(clubId, clubName).then((r) => setSquad(r.players)).catch(() => {});
+    const hasClub = clubId > 0 || clubName.trim().length > 0;
+    if (hasClub) {
+      void (async () => {
+        try {
+          const base = clubId > 0 ? (await getSquad(clubId, clubName)).players : [];
+          const deltas = career?.id ? await fetchSquadDeltas(career.id, clubId, clubName) : { added: [], removedIds: [] };
+          const removed = new Set(deltas.removedIds);
+          const baseIds = new Set(base.map((p) => p.id));
+          setSquad([...base.filter((p) => !removed.has(p.id)), ...deltas.added.filter((p) => !baseIds.has(p.id))]);
+        } catch { /* ignore */ }
+      })();
+    }
     fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : { matches: [] })).then((d: { matches: PlayerMatch[] }) => {
       const last5 = [...(d.matches ?? [])].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
       let s = 50; for (const m of last5) s += m.result === "vitoria" ? 8 : m.result === "empate" ? 0 : -10;

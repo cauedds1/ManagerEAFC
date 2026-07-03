@@ -223,6 +223,7 @@ function MatesTransfer({ career, allClubs, t }: {
   const careerId = career?.id ?? 0;
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
+  const hasClub = clubId > 0 || clubName.trim().length > 0;
   const season = career?.currentSeason;
 
   const [base, setBase] = useState<SquadPlayer[]>([]);
@@ -234,12 +235,12 @@ function MatesTransfer({ career, allClubs, t }: {
   const [release, setRelease] = useState<ReleaseTarget>(null);
 
   const refetchDeltas = useCallback(async () => {
-    if (!careerId || !clubId) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
-    setDeltas(await fetchSquadDeltas(careerId, clubId));
+    if (!careerId || !hasClub) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
+    setDeltas(await fetchSquadDeltas(careerId, clubId, clubName));
   }, [careerId, clubId]);
 
   useEffect(() => {
-    if (!clubId) { setBase([]); return; }
+    if (!clubId || clubId <= 0) { setBase([]); return; }
     let cancelled = false;
     setLoading(true); setError(false);
     getSquad(clubId, clubName)
@@ -267,7 +268,7 @@ function MatesTransfer({ career, allClubs, t }: {
     void refetchDeltas();
   }, [careerId, refetchDeltas]);
 
-  if (!clubId) {
+  if (!hasClub) {
     return <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, textAlign: "center", padding: "40px 0" }}>{t.noClub}</p>;
   }
 

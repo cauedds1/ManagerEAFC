@@ -63,6 +63,7 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
         clubName: clubName.trim(),
         clubLogo: clubLogo ?? "",
         leagueName: clubLeague ?? "",
+        startSeason: career.currentSeason ?? "",
       });
     }
     res.json({ career });
@@ -143,6 +144,20 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
       .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
       .limit(1);
     if (!career) { res.status(404).json({ error: "Carreira não encontrada" }); return; }
+
+    // Transferring to the club you're already at would just duplicate the
+    // history spell — treat it as a no-op field refresh.
+    const sameClub = (career.clubName ?? "").trim().toLowerCase() === clubName.trim().toLowerCase()
+      && (career.clubId ?? 0) === (clubId ?? 0);
+    if (sameClub) {
+      const [same] = await db
+        .update(playerCareersTable)
+        .set({ clubLogo: clubLogo ?? career.clubLogo, clubLeague: clubLeague ?? career.clubLeague })
+        .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
+        .returning();
+      res.json({ career: same });
+      return;
+    }
 
     const season = career.currentSeason || "";
 

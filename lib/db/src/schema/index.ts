@@ -546,6 +546,10 @@ export const playerSquadMembersTable = pgTable("player_squad_members", {
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
   clubId:         integer("club_id").notNull().default(0),
   clubName:       text("club_name").notNull().default(""),
+  // Canonical club identity: "id:{clubId}" for real clubs, "name:{normalized}"
+  // for custom clubs (clubId=0). Mirrors playerRecords.clubKeyFor so two
+  // different custom clubs never collide on clubId=0.
+  clubKey:        text("club_key").notNull().default(""),
   kind:           text("kind").notNull().default("added"), // "added" | "removed"
   externalId:     integer("external_id").notNull(),         // SquadPlayer.id (negative for custom signings)
   name:           text("name").notNull().default(""),
@@ -561,7 +565,8 @@ export const playerSquadMembersTable = pgTable("player_squad_members", {
   createdAt:      bigint("created_at", { mode: "number" }).notNull().default(0),
 }, (table) => [
   index("idx_player_squad_members_career_club").on(table.playerCareerId, table.clubId),
-  uniqueIndex("idx_player_squad_members_unique").on(table.playerCareerId, table.clubId, table.externalId),
+  index("idx_player_squad_members_career_key").on(table.playerCareerId, table.clubKey),
+  uniqueIndex("idx_player_squad_members_unique_key").on(table.playerCareerId, table.clubKey, table.externalId),
 ]);
 
 export const playerNewsFeedTable = pgTable("player_news_feed", {

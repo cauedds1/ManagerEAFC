@@ -46,9 +46,9 @@ function toSquadPlayer(m: SquadMember): SquadPlayer {
   };
 }
 
-export async function fetchSquadDeltas(careerId: number, clubId: number): Promise<SquadDeltas> {
+export async function fetchSquadDeltas(careerId: number, clubId: number, clubName = ""): Promise<SquadDeltas> {
   try {
-    const { members } = await playerApiFetch<{ members: SquadMember[] }>(`/player/${careerId}/squad-members?clubId=${clubId}`);
+    const { members } = await playerApiFetch<{ members: SquadMember[] }>(`/player/${careerId}/squad-members?clubId=${clubId}&clubName=${encodeURIComponent(clubName)}`);
     const added = members.filter((m) => m.kind === "added").map(toSquadPlayer);
     const removedIds = members.filter((m) => m.kind === "removed").map((m) => m.externalId);
     return { added, removedIds, members };

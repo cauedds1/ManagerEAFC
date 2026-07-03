@@ -5,6 +5,7 @@ import { getSquad, type SquadPlayer, type PositionPtBr, type PositionGroup } fro
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
+import { fetchSquadDeltas } from "@/lib/playerSquadApi";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -79,13 +80,25 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
+  const hasClub = clubId > 0 || clubName.trim().length > 0;
 
+  // Effective squad: base roster (real clubs) − released + signed teammates.
+  // Custom clubs (clubId=0) build their squad purely from signings.
   useEffect(() => {
-    if (!clubId || clubId <= 0) { setSquad([]); return; }
+    if (!hasClub) { setSquad([]); return; }
     let cancelled = false;
-    getSquad(clubId, clubName).then((r) => { if (!cancelled) setSquad(r.players); }).catch(() => {});
+    void (async () => {
+      try {
+        const base = clubId > 0 ? (await getSquad(clubId, clubName)).players : [];
+        const deltas = career?.id ? await fetchSquadDeltas(career.id, clubId, clubName) : { added: [], removedIds: [] };
+        if (cancelled) return;
+        const removed = new Set(deltas.removedIds);
+        const baseIds = new Set(base.map((p) => p.id));
+        setSquad([...base.filter((p) => !removed.has(p.id)), ...deltas.added.filter((p) => !baseIds.has(p.id))]);
+      } catch { /* ignore */ }
+    })();
     return () => { cancelled = true; };
-  }, [clubId, clubName]);
+  }, [clubId, clubName, hasClub, career?.id]);
 
   const myPlayer = useMemo<SquadPlayer | null>(() => {
     if (!career?.playerName) return null;
@@ -173,7 +186,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   }, [myRating, teamRatings]);
   const selPlayer = selectedId != null ? pool.find((p) => p.id === selectedId) ?? null : null;
 
-  if (!clubId || clubId <= 0) {
+  if (!hasClub) {
     return <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 12, textAlign: "center", padding: "16px 0" }}>{t.noClub}</p>;
   }
 

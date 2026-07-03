@@ -14,14 +14,26 @@ async function ownedCareer(careerId: number, userId: number): Promise<boolean> {
   return !!c;
 }
 
-// List the squad deltas for a career (optionally scoped to a club via ?clubId).
+// Canonical club identity — mirrors playerRecords.clubKeyFor. Real clubs key
+// by id; custom clubs (clubId=0) key by normalized name so they don't collide.
+const DIACRITICS = /[̀-ͯ]/g;
+function clubKeyFor(clubId: number, clubName: string): string {
+  if (clubId && clubId > 0) return `id:${clubId}`;
+  const norm = (clubName || "").toLowerCase().normalize("NFD").replace(DIACRITICS, "").replace(/\s+/g, "_").trim();
+  return `name:${norm}`;
+}
+
+// List the squad deltas for a career, scoped to a club via ?clubId&clubName.
 router.get("/player/:careerId/squad-members", requireAuth, async (req: AuthRequest, res) => {
   try {
     const careerId = parseInt(req.params.careerId, 10);
     if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
-    const clubId = req.query.clubId != null ? parseInt(String(req.query.clubId), 10) : null;
-    const where = clubId != null
-      ? and(eq(playerSquadMembersTable.playerCareerId, careerId), eq(playerSquadMembersTable.clubId, clubId))
+    const hasScope = req.query.clubId != null || req.query.clubName != null;
+    const where = hasScope
+      ? and(
+          eq(playerSquadMembersTable.playerCareerId, careerId),
+          eq(playerSquadMembersTable.clubKey, clubKeyFor(parseInt(String(req.query.clubId ?? "0"), 10) || 0, String(req.query.clubName ?? ""))),
+        )
       : eq(playerSquadMembersTable.playerCareerId, careerId);
     const members = await db
       .select()
@@ -47,12 +59,13 @@ router.post("/player/:careerId/squad-members", requireAuth, async (req: AuthRequ
     const clubId = body.clubId ?? 0;
     const externalId = body.externalId;
     if (externalId == null) { res.status(400).json({ error: "externalId é obrigatório" }); return; }
+    const clubKey = clubKeyFor(clubId, body.clubName ?? "");
 
     // Drop any existing delta for this player in this club so adding↔removing
     // toggles cleanly (e.g. re-signing a sold player clears the removal).
     await db.delete(playerSquadMembersTable).where(and(
       eq(playerSquadMembersTable.playerCareerId, careerId),
-      eq(playerSquadMembersTable.clubId, clubId),
+      eq(playerSquadMembersTable.clubKey, clubKey),
       eq(playerSquadMembersTable.externalId, externalId),
     ));
 
@@ -62,6 +75,7 @@ router.post("/player/:careerId/squad-members", requireAuth, async (req: AuthRequ
         ...body,
         playerCareerId: careerId,
         clubId,
+        clubKey,
         externalId,
         createdAt: body.createdAt ?? Date.now(),
       })

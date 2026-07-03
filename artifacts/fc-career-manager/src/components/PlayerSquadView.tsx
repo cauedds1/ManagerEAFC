@@ -125,13 +125,15 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   const careerId = career?.id ?? 0;
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
+  // A club exists when there's a real id OR a custom-club name (clubId=0).
+  const hasClub = clubId > 0 || clubName.trim().length > 0;
 
   // Manual squad edits: added teammates + removed base players, scoped to this
   // career + club, persisted in the DB so they survive across devices/seasons.
   const [deltas, setDeltas] = useState<SquadDeltas>({ added: [], removedIds: [], members: [] });
   const refetchDeltas = useCallback(async () => {
-    if (!careerId || !clubId) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
-    setDeltas(await fetchSquadDeltas(careerId, clubId));
+    if (!careerId || !hasClub) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
+    setDeltas(await fetchSquadDeltas(careerId, clubId, clubName));
   }, [careerId, clubId]);
   useEffect(() => { void refetchDeltas(); }, [refetchDeltas]);
   const added = deltas.added;
@@ -292,7 +294,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   }, [search, editMode, rosterIds]);
 
   const handleAdd = useCallback(async (p: SquadPlayer) => {
-    if (!careerId || !clubId) return;
+    if (!careerId || !hasClub) return;
     await signTeammate(careerId, clubId, clubName, { ...p, photo: proxyImageUrl(p.photo) }, { season: career?.currentSeason });
     setSearch("");
     setResults([]);
@@ -300,7 +302,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   }, [careerId, clubId, clubName, career?.currentSeason, refetchDeltas]);
 
   const handleRemove = useCallback(async (id: number) => {
-    if (!careerId || !clubId || id === MY_ID) return;
+    if (!careerId || !hasClub || id === MY_ID) return;
     const p = allPlayers.find((x) => x.id === id);
     if (!p) return;
     // A manually-added player is dropped outright; a base player is hidden via
@@ -318,7 +320,6 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   }, [onCareerUpdated]);
 
   const total = allPlayers.length;
-  const hasClub = clubId > 0;
 
   return (
     <div style={{ padding: "20px 16px 32px" }}>
@@ -400,7 +401,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
         </div>
       )}
 
-      {!hasClub && !myPlayer ? (
+      {!hasClub ? (
         <div style={{ textAlign: "center", padding: "48px 20px", color: "rgba(255,255,255,0.3)", fontSize: 13 }}>{t.noClub}</div>
       ) : loading ? (
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>

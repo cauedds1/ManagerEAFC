@@ -474,7 +474,25 @@ async function ensurePlayerModeTables() {
       )
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_squad_members_career_club" ON "player_squad_members" ("player_career_id", "club_id")`);
-    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_player_squad_members_unique" ON "player_squad_members" ("player_career_id", "club_id", "external_id")`);
+    // Canonical club identity (id:{clubId} or name:{normalized}) so custom
+    // clubs (clubId=0) don't collide with each other.
+    await db.execute(sql`ALTER TABLE "player_squad_members" ADD COLUMN IF NOT EXISTS "club_key" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`
+      UPDATE "player_squad_members"
+      SET "club_key" = CASE WHEN "club_id" > 0 THEN 'id:' || "club_id"
+                            ELSE 'name:' || lower(regexp_replace(trim("club_name"), '\s+', '_', 'g')) END
+      WHERE "club_key" = ''
+    `);
+    await db.execute(sql`DROP INDEX IF EXISTS "idx_player_squad_members_unique"`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_squad_members_career_key" ON "player_squad_members" ("player_career_id", "club_key")`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_player_squad_members_unique_key" ON "player_squad_members" ("player_career_id", "club_key", "external_id")`);
+    // Backfill: open club spells created without a start season show as a
+    // dangling "— 2025/26" in the timeline; stamp them with the current season.
+    await db.execute(sql`
+      UPDATE "player_club_history" h SET "start_season" = pc."current_season"
+      FROM "player_careers" pc
+      WHERE h."player_career_id" = pc."id" AND h."start_season" = '' AND h."end_season" = '' AND pc."current_season" <> ''
+    `);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");
