@@ -84,8 +84,9 @@ Responda APENAS JSON válido (sem markdown), um array:
     const raw = await callNewsWithPlan(plan, sys, user);
     const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const m = clean.match(/\[[\s\S]*\]/);
-    if (!m) { res.status(502).json({ error: "IA retornou formato inválido", raw: clean.slice(0, 300) }); return; }
-    const arr = JSON.parse(m[0]) as Array<{ authorType?: string; authorName?: string; authorHandle?: string; verified?: boolean; content?: string; likes?: number; retweets?: number; replies?: unknown[] }>;
+    if (!m) { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
+    let arr: Array<{ authorType?: string; authorName?: string; authorHandle?: string; verified?: boolean; content?: string; likes?: number; retweets?: number; replies?: unknown[] }>;
+    try { arr = JSON.parse(m[0]); } catch { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
     const now = Date.now();
     const date = new Date().toISOString().slice(0, 10);
     const num = (v: unknown, d: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : d);

@@ -194,11 +194,12 @@ Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies (com gente respondendo
     const raw = await callNewsWithPlan(plan, systemPrompt, userPrompt);
     const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const match = clean.match(/\{[\s\S]*\}/);
-    if (!match) { res.status(502).json({ error: "IA retornou formato inválido", raw: clean.slice(0, 400) }); return; }
-    const parsed = JSON.parse(match[0]) as {
+    if (!match) { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
+    let parsed: {
       source?: string; sourceHandle?: string; sourceName?: string; category?: string; title?: string; content?: string;
       postTag?: string; likes?: number; commentsCount?: number; sharesCount?: number; comments?: unknown[];
     };
+    try { parsed = JSON.parse(match[0]); } catch { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
 
     const num = (v: unknown, def: number) => (typeof v === "number" && isFinite(v) ? Math.round(v) : def);
     const [post] = await db

@@ -60,13 +60,20 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
 
   useEffect(() => { void fetchObjectives(); }, [fetchObjectives]);
 
-  // Auto-detect achieved/failed objectives from the player's real season stats,
-  // once per visit (only when there's something still pending to update).
+  // Auto-detect achieved/failed objectives from the player's real season stats.
+  // Throttled to once per 30min per career+season (sessionStorage) — every tab
+  // visit re-firing an AI evaluation would be wasteful.
   const evaluatedRef = useRef(false);
   useEffect(() => {
     if (evaluatedRef.current || loading || !career || objectives.length === 0) return;
     evaluatedRef.current = true;
     if (!objectives.some((o) => o.status === "pending")) return;
+    const throttleKey = `obj-eval-${careerId}-${career.currentSeason ?? ""}`;
+    try {
+      const last = parseInt(sessionStorage.getItem(throttleKey) ?? "0", 10);
+      if (Date.now() - last < 30 * 60 * 1000) return;
+      sessionStorage.setItem(throttleKey, String(Date.now()));
+    } catch { /* storage unavailable — evaluate anyway */ }
     setChecking(true);
     evaluateObjectives(careerId, career.currentSeason, lang)
       .then(setObjectives)

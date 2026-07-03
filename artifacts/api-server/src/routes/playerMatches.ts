@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable } from "@workspace/db";
+import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable, playerNewsFeedTable, playerTweetsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { applyMatchMood } from "../lib/playerChatMood";
 
@@ -134,6 +134,9 @@ router.delete("/player/:careerId/matches/:id", requireAuth, async (req: AuthRequ
       .delete(playerMatchesTable)
       .where(and(eq(playerMatchesTable.id, id), eq(playerMatchesTable.playerCareerId, careerId)));
     await db.delete(playerInjuriesTable).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.matchId, id))).catch(() => {});
+    // Clear dangling references on generated content (posts stay, link dies).
+    await db.update(playerNewsFeedTable).set({ matchId: 0 }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.matchId, id))).catch(() => {});
+    await db.update(playerTweetsTable).set({ relatedMatchId: null }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.relatedMatchId, id))).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     console.error("[playerMatches] DELETE:", err);

@@ -241,9 +241,10 @@ Responda APENAS com um objeto JSON válido, sem texto extra, no formato:
 
     const raw = await callDiretoriaChatWithPlan(req.user!.plan ?? "free", messages, 900);
     const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) { res.status(502).json({ error: "Falha ao gerar objetivos", raw }); return; }
+    if (!match) { res.status(502).json({ error: "Falha ao gerar objetivos — tente novamente" }); return; }
 
-    const parsed = JSON.parse(match[0]) as { intro?: string; objectives?: Array<{ title?: string; description?: string; category?: string }> };
+    let parsed: { intro?: string; objectives?: Array<{ title?: string; description?: string; category?: string }> };
+    try { parsed = JSON.parse(match[0]); } catch { res.status(502).json({ error: "Falha ao gerar objetivos — tente novamente" }); return; }
     const list = (parsed.objectives ?? []).filter((o) => o.title && o.title.trim()).slice(0, 6);
     if (list.length === 0) { res.status(502).json({ error: "Nenhum objetivo gerado" }); return; }
 
@@ -392,8 +393,9 @@ Responda APENAS com JSON válido: {"verdicts":[{"id":<id>,"status":"achieved|fai
 
     const raw = await callDiretoriaChatWithPlan(req.user!.plan ?? "free", messages, 600);
     const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) { res.status(502).json({ error: "Falha ao avaliar", raw }); return; }
-    const parsed = JSON.parse(match[0]) as { verdicts?: Array<{ id?: number; status?: string }> };
+    if (!match) { res.status(502).json({ error: "Falha ao avaliar — tente novamente" }); return; }
+    let parsed: { verdicts?: Array<{ id?: number; status?: string }> };
+    try { parsed = JSON.parse(match[0]); } catch { res.status(502).json({ error: "Falha ao avaliar — tente novamente" }); return; }
 
     const validStatus = new Set(["achieved", "failed", "pending"]);
     const byId = new Map(targets.map((o) => [o.id, o]));

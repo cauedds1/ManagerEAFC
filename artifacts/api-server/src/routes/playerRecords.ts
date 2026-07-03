@@ -127,6 +127,9 @@ async function playerTallies(careerId: number, currentSeason: string) {
   return { career, bestSeason };
 }
 
+// In-process backoff for failed AI generations (clubKey|group → last fail ts).
+const genFailAt = new Map<string, number>();
+
 router.get("/player/:careerId/records", requireAuth, async (req: AuthRequest, res) => {
   try {
     const careerId = parseInt(req.params.careerId, 10);
@@ -150,8 +153,17 @@ router.get("/player/:careerId/records", requireAuth, async (req: AuthRequest, re
       .limit(1);
 
     if (!row) {
+      // Failed generations aren't cached in the DB; back off in-process for a
+      // few minutes so every tab visit doesn't re-hit the model.
+      const failKey = `${clubKey}|${group}`;
+      const lastFail = genFailAt.get(failKey) ?? 0;
+      if (Date.now() - lastFail < 10 * 60 * 1000) {
+        res.json({ records: [], group, clubName: career.clubName, retryLater: true });
+        return;
+      }
       const plan = req.user!.plan ?? "free";
       const records = await generateRecords(plan, career.clubName, group);
+      if (records.length === 0) genFailAt.set(failKey, Date.now());
       if (records.length > 0) {
         try {
           [row] = await db
