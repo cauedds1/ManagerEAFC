@@ -32,6 +32,7 @@ import {
 import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCareersFromApi, AuthExpiredError, getEffectiveToken } from "@/lib/careerStorage";
 import { sessionClear } from "@/lib/sessionStore";
 import { PLAN_PROMOTION, DASHBOARD, type Lang, isLang } from "@/lib/i18n";
+import { isChunkLoadError, tryChunkReload } from "@/lib/chunkReload";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -83,14 +84,27 @@ function ImpersonationBanner({ userName, onEnd, lang }: { userName: string; onEn
 // Without this, any uncaught render error unmounts the whole React tree → black screen.
 // With it, the user sees the error message and a button to reload.
 
-interface EBState { error: Error | null }
+interface EBState { error: Error | null; reloading: boolean }
 class AppErrorBoundary extends Component<{ children: ReactNode }, EBState> {
-  state: EBState = { error: null };
-  static getDerivedStateFromError(error: Error): EBState { return { error }; }
+  state: EBState = { error: null, reloading: false };
+  static getDerivedStateFromError(error: Error): Partial<EBState> { return { error }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[AppErrorBoundary] Uncaught render error:", error, info.componentStack);
+    // A stale-deploy chunk failure isn't a code bug — the fix is a reload to
+    // pick up the new build. Do it automatically (rate-limited) instead of
+    // stranding the user on an error screen.
+    if (isChunkLoadError(error) && tryChunkReload()) {
+      this.setState({ reloading: true });
+    }
   }
   render() {
+    if (this.state.reloading) {
+      return (
+        <div className="h-full flex items-center justify-center">
+          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #00e676)", borderTopColor: "transparent" }} />
+        </div>
+      );
+    }
     if (this.state.error) {
       const l = (localStorage.getItem("fc_lang") ?? "pt") as Lang;
       const tD = DASHBOARD[l];
