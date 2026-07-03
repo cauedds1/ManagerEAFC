@@ -90,12 +90,20 @@ Retorne SOMENTE o array JSON.`;
   return out.slice(0, 8);
 }
 
+const DIACRITICS2 = /[̀-ͯ]/g;
+function normClubName(name: string): string {
+  return (name || "").toLowerCase().normalize("NFD").replace(DIACRITICS2, "").replace(/\s+/g, "_").trim();
+}
+
 // The player's own tallies from registered matches, for progress vs each record.
-async function playerTallies(careerId: number, currentSeason: string) {
-  const matches = await db
-    .select({ goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, rating: playerMatchesTable.rating, opponentGoals: playerMatchesTable.opponentGoals, seasonYear: playerMatchesTable.seasonYear })
+// When `clubName` is given, only matches played for that club count (per-club
+// records); otherwise it's career-wide.
+async function playerTallies(careerId: number, currentSeason: string, clubName?: string) {
+  const all = await db
+    .select({ goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, rating: playerMatchesTable.rating, opponentGoals: playerMatchesTable.opponentGoals, seasonYear: playerMatchesTable.seasonYear, clubName: playerMatchesTable.clubName })
     .from(playerMatchesTable)
     .where(eq(playerMatchesTable.playerCareerId, careerId));
+  const matches = clubName ? all.filter((m) => normClubName(m.clubName) === normClubName(clubName)) : all;
 
   const played = (m: typeof matches[number]) => (m.minutes ?? 0) > 0 || (parseFloat(m.rating) || 0) > 0;
   const career = { goals: 0, assists: 0, appearances: 0, cleanSheets: 0 };
@@ -130,6 +138,42 @@ async function playerTallies(careerId: number, currentSeason: string) {
 // In-process backoff for failed AI generations (clubKey|group → last fail ts).
 const genFailAt = new Map<string, number>();
 
+// Cache-read / generate / cache-write the AI records for a club+position.
+// Returns null when generation is backed off (caller should signal retryLater).
+async function resolveClubRecords(clubKey: string, clubName: string, group: string, plan: string): Promise<ClubRecord[] | null> {
+  let [row] = await db
+    .select()
+    .from(playerClubRecordsTable)
+    .where(and(eq(playerClubRecordsTable.clubKey, clubKey), eq(playerClubRecordsTable.positionGroup, group)))
+    .limit(1);
+  if (!row) {
+    const failKey = `${clubKey}|${group}`;
+    if (Date.now() - (genFailAt.get(failKey) ?? 0) < 10 * 60 * 1000) return null;
+    const records = await generateRecords(plan, clubName, group);
+    if (records.length === 0) { genFailAt.set(failKey, Date.now()); return []; }
+    try {
+      [row] = await db
+        .insert(playerClubRecordsTable)
+        .values({ clubKey, clubName, positionGroup: group, recordsJson: JSON.stringify(records), createdAt: Date.now() })
+        .returning();
+    } catch {
+      [row] = await db
+        .select()
+        .from(playerClubRecordsTable)
+        .where(and(eq(playerClubRecordsTable.clubKey, clubKey), eq(playerClubRecordsTable.positionGroup, group)))
+        .limit(1);
+    }
+  }
+  return row ? (JSON.parse(row.recordsJson) as ClubRecord[]) : [];
+}
+
+function enrichRecords(records: ClubRecord[], tallies: { career: Record<string, number>; bestSeason: Record<string, number> }) {
+  return records.map((r) => {
+    const mine = r.scope === "season" ? tallies.bestSeason[r.statType] : tallies.career[r.statType];
+    return { ...r, mine, broken: mine >= r.value, progress: Math.max(0, Math.min(1, r.value > 0 ? mine / r.value : 0)) };
+  });
+}
+
 router.get("/player/:careerId/records", requireAuth, async (req: AuthRequest, res) => {
   try {
     const careerId = parseInt(req.params.careerId, 10);
@@ -144,55 +188,44 @@ router.get("/player/:careerId/records", requireAuth, async (req: AuthRequest, re
 
     const group = positionGroup(career.position);
     const clubKey = clubKeyFor(career.clubId, career.clubName);
+    const records = await resolveClubRecords(clubKey, career.clubName, group, req.user!.plan ?? "free");
+    if (records === null) { res.json({ records: [], group, clubName: career.clubName, retryLater: true }); return; }
 
-    // Shared cache lookup.
-    let [row] = await db
-      .select()
-      .from(playerClubRecordsTable)
-      .where(and(eq(playerClubRecordsTable.clubKey, clubKey), eq(playerClubRecordsTable.positionGroup, group)))
-      .limit(1);
-
-    if (!row) {
-      // Failed generations aren't cached in the DB; back off in-process for a
-      // few minutes so every tab visit doesn't re-hit the model.
-      const failKey = `${clubKey}|${group}`;
-      const lastFail = genFailAt.get(failKey) ?? 0;
-      if (Date.now() - lastFail < 10 * 60 * 1000) {
-        res.json({ records: [], group, clubName: career.clubName, retryLater: true });
-        return;
-      }
-      const plan = req.user!.plan ?? "free";
-      const records = await generateRecords(plan, career.clubName, group);
-      if (records.length === 0) genFailAt.set(failKey, Date.now());
-      if (records.length > 0) {
-        try {
-          [row] = await db
-            .insert(playerClubRecordsTable)
-            .values({ clubKey, clubName: career.clubName, positionGroup: group, recordsJson: JSON.stringify(records), createdAt: Date.now() })
-            .returning();
-        } catch {
-          // Concurrent insert raced us — read the winner.
-          [row] = await db
-            .select()
-            .from(playerClubRecordsTable)
-            .where(and(eq(playerClubRecordsTable.clubKey, clubKey), eq(playerClubRecordsTable.positionGroup, group)))
-            .limit(1);
-        }
-      }
-    }
-
-    const records: ClubRecord[] = row ? JSON.parse(row.recordsJson) : [];
     const tallies = await playerTallies(careerId, career.currentSeason);
-
-    const enriched = records.map((r) => {
-      const mine = r.scope === "season" ? tallies.bestSeason[r.statType] : tallies.career[r.statType];
-      return { ...r, mine, broken: mine >= r.value, progress: Math.max(0, Math.min(1, r.value > 0 ? mine / r.value : 0)) };
-    });
-
-    res.json({ records: enriched, group, clubName: career.clubName });
+    res.json({ records: enrichRecords(records, tallies), group, clubName: career.clubName });
   } catch (err) {
     console.error("[playerRecords] GET:", err);
     res.status(500).json({ error: "Erro ao buscar recordes" });
+  }
+});
+
+// Records for a SPECIFIC club (used by the Clubs hub for past clubs). Tallies
+// are scoped to that club's matches. Pass ?clubId when known (current club) so
+// it reuses the id-keyed cache; past clubs key by normalized name.
+router.get("/player/:careerId/club-records", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    const [career] = await db
+      .select()
+      .from(playerCareersTable)
+      .where(and(eq(playerCareersTable.id, careerId), eq(playerCareersTable.userId, req.user!.id)))
+      .limit(1);
+    if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
+
+    const clubName = String(req.query.clubName ?? "").trim();
+    const clubId = parseInt(String(req.query.clubId ?? "0"), 10) || 0;
+    if (!clubName) { res.json({ records: [], group: positionGroup(career.position), needsClub: true }); return; }
+
+    const group = positionGroup(career.position);
+    const clubKey = clubKeyFor(clubId, clubName);
+    const records = await resolveClubRecords(clubKey, clubName, group, req.user!.plan ?? "free");
+    if (records === null) { res.json({ records: [], group, clubName, retryLater: true }); return; }
+
+    const tallies = await playerTallies(careerId, career.currentSeason, clubName);
+    res.json({ records: enrichRecords(records, tallies), group, clubName });
+  } catch (err) {
+    console.error("[playerRecords] GET club-records:", err);
+    res.status(500).json({ error: "Erro ao buscar recordes do clube" });
   }
 });
 

@@ -8,17 +8,23 @@ const PlayerContractCard = lazy(() => import("./PlayerContractCard").then(m => (
 const PlayerStatLeaders = lazy(() => import("./PlayerStatLeaders").then(m => ({ default: m.PlayerStatLeaders })));
 const PlayerAwards = lazy(() => import("./PlayerAwards").then(m => ({ default: m.PlayerAwards })));
 const PlayerAgentObjectives = lazy(() => import("./PlayerAgentObjectives").then(m => ({ default: m.PlayerAgentObjectives })));
+const PlayerClubsTab = lazy(() => import("./PlayerClubsTab").then(m => ({ default: m.PlayerClubsTab })));
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type SubTab = "season" | "attributes" | "contract" | "stats" | "awards" | "agent";
+type SubTab = "season" | "clubes" | "attributes" | "contract" | "stats" | "awards" | "agent";
 
 const SUBTABS: Array<{ id: SubTab; icon: React.ReactNode; label: Record<Lang, string> }> = [
   {
     id: "season",
     icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
     label: { pt: "Temporada", en: "Season", de: "Saison", es: "Temporada" },
+  },
+  {
+    id: "clubes",
+    icon: <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01" /></svg>,
+    label: { pt: "Clubes", en: "Clubs", de: "Vereine", es: "Clubes" },
   },
   {
     id: "attributes",
@@ -96,6 +102,7 @@ export function PlayerStarHub({ careerId, career, lang, onCareerUpdated }: Props
       {/* Sub-tab content */}
       <Suspense fallback={<Loader />}>
         {sub === "season" && <PlayerSeasonTab careerId={careerId} career={career} lang={lang} />}
+        {sub === "clubes" && <PlayerClubsTab careerId={careerId} career={career} lang={lang} />}
         {sub === "attributes" && <PlayerAttributeChart careerId={careerId} career={career} lang={lang} onCareerUpdated={onCareerUpdated} />}
         {sub === "contract" && <PlayerContractCard {...common} />}
         {sub === "stats" && <PlayerStatLeaders {...common} currentSeason={career?.currentSeason} />}
