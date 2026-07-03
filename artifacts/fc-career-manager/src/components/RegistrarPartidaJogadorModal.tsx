@@ -32,6 +32,16 @@ function teamRatingsFromMatch(m: PlayerMatch): Record<number, number> {
   } catch { return {}; }
 }
 
+// Opponent goal entries (minute + scorer name), stored inside eventsJson so
+// they survive edits and feed the match-summary scorer columns.
+function oppGoalsFromMatch(m: PlayerMatch): OppGoal[] {
+  if (!m.eventsJson) return [];
+  try {
+    const e = JSON.parse(m.eventsJson) as { oppGoals?: OppGoal[] };
+    return Array.isArray(e.oppGoals) ? e.oppGoals : [];
+  } catch { return []; }
+}
+
 interface Props {
   careerId: number;
   editMatch: PlayerMatch | null;
@@ -70,7 +80,8 @@ function toForm(m: PlayerMatch): MatchForm {
 // otherwise reconstruct from the summary columns (older matches).
 function perfFromMatch(m: PlayerMatch): PlayerPerf {
   if (m.eventsJson) { try { return { ...defaultPerf(), ...(JSON.parse(m.eventsJson) as Partial<PlayerPerf>) }; } catch { /* fall through */ } }
-  const p = defaultPerf(parseFloat(m.rating) || 7);
+  const r0 = parseFloat(m.rating);
+  const p = defaultPerf(isNaN(r0) ? 7 : r0);
   p.assists = String(m.assists);
   p.shots = String(m.shots); p.shotAccuracy = String(m.shotAccuracy ?? 0); p.passes = String(m.passes ?? 0);
   p.passesAccuracy = String(m.passesAccuracy); p.keyPasses = String(m.keyPasses);
@@ -111,7 +122,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const [saveError, setSaveError] = useState<string | null>(null);
   const [extra, setExtra] = useState(false);
   const [pens, setPens] = useState(false);
-  const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? [] : (draft0?.oppGoals ?? []));
+  const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? oppGoalsFromMatch(editMatch) : (draft0?.oppGoals ?? []));
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
@@ -137,19 +148,24 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     void playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`)
       .then(({ career }) => {
         setCareer(career);
+        // Always stamp the CURRENT club (a stale draft may carry the club from
+        // before a transfer); season keeps the draft value when already set.
         if (!editMatch) setForm((f) => ({
           ...f,
-          clubName: f.clubName || (career.clubName ?? ""),
-          clubLogo: f.clubLogo || (career.clubLogo ?? ""),
+          clubName: career.clubName ?? "",
+          clubLogo: career.clubLogo ?? "",
           seasonYear: f.seasonYear || (career.currentSeason ?? ""),
         }));
       })
       .catch(() => {});
   }, [careerId, editMatch]);
 
-  // Persist the in-progress draft so nothing is lost on minimize/close.
+  // Persist the in-progress draft so nothing is lost on minimize/close — but
+  // only once there's actual content (open-then-close shouldn't write junk).
   useEffect(() => {
     if (editMatch) return;
+    const meaningful = form.opponentName.trim().length > 0 || perf.goals.length > 0 || oppGoals.length > 0 || Object.keys(teamGoals).length > 0;
+    if (!meaningful) return;
     savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings });
   }, [form, perf, oppGoals, teamGoals, teamRatings, editMatch, careerId]);
 
@@ -194,6 +210,15 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const goalCountById: Record<number, number> = { [MY_ID]: perf.goals.length };
   for (const [id, arr] of Object.entries(teamGoals)) goalCountById[Number(id)] = arr.length;
 
+  // Adding/removing one of YOUR goals bumps the team score too, mirroring how
+  // teammate and opponent goals already keep the scoreline in sync.
+  const setPerfSynced: React.Dispatch<React.SetStateAction<PlayerPerf>> = (action) => {
+    const np = typeof action === "function" ? (action as (p: PlayerPerf) => PlayerPerf)(perf) : action;
+    const delta = np.goals.length - perf.goals.length;
+    if (delta !== 0) setForm((f) => ({ ...f, myGoals: String(Math.max(0, N(f.myGoals) + delta)) }));
+    setPerf(np);
+  };
+
   // Adding/removing a teammate goal bumps the team score, like opponent goals.
   const setTeamGoalsFor = (scorerId: number, goals: TeamGoal[]) => {
     const delta = goals.length - (teamGoals[scorerId]?.length ?? 0);
@@ -221,6 +246,25 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     try {
       const yc = perf.yellowCard2 ? 2 : perf.yellowCard ? 1 : 0;
       const rc = perf.redCard || perf.yellowCard2 ? 1 : 0;
+      // Snapshot the names of every teammate referenced by this match, so the
+      // summary still resolves them after a transfer (squad ids change clubs).
+      const teamNames: Record<number, string> = {};
+      const referencedIds = new Set<number>([
+        ...Object.keys(teamGoals).map(Number),
+        ...Object.keys(teamRatings).map(Number),
+        ...Object.values(teamGoals).flat().map((g) => g.assistId).filter((x): x is number => x != null),
+      ]);
+      for (const id of referencedIds) {
+        const p = pool.find((x) => x.id === id);
+        if (p) teamNames[id] = p.name;
+      }
+      // Preserve names from a previous save for ids no longer in the pool.
+      if (editMatch?.eventsJson) {
+        try {
+          const prev = (JSON.parse(editMatch.eventsJson) as { teamNames?: Record<number, string> }).teamNames ?? {};
+          for (const [id, nm] of Object.entries(prev)) if (referencedIds.has(Number(id)) && !teamNames[Number(id)]) teamNames[Number(id)] = nm;
+        } catch { /* ignore */ }
+      }
       const body = {
         date: form.date, clubName: form.clubName, clubLogo: form.clubLogo, opponentName: form.opponentName, opponentLogo: form.opponentLogo,
         competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
@@ -230,7 +274,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
-        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings }),
+        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, oppGoals, teamNames }),
       };
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
@@ -498,7 +542,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
             {/* Body */}
             <div className="flex-1 overflow-y-auto px-5 py-4" style={{ scrollbarGutter: "stable" }}>
               {scanMsg && <p className="text-xs mb-3" style={{ color: scanMsg === t.scanned ? "#00e676" : "#f87171" }}>{scanMsg}</p>}
-              <PlayerPerformanceCard perf={perf} setPerf={setPerf} posGroup={posGroup} lang={lang} />
+              <PlayerPerformanceCard perf={perf} setPerf={setPerfSynced} posGroup={posGroup} lang={lang} />
             </div>
             {/* Footer */}
             <div className="flex-shrink-0 px-5 py-3" style={{ borderTop: "1px solid rgba(255,255,255,0.07)" }}>

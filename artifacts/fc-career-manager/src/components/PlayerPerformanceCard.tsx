@@ -41,7 +41,11 @@ export function defaultPerf(rating = 7): PlayerPerf {
 /** Minutes played, derived from the substitution event (full match = 90). */
 export function perfMinutes(p: PlayerPerf): number {
   if (!p.substituted) return 90;
-  const m = Math.max(0, Math.min(120, parseInt(p.subMinute, 10) || 0));
+  const raw = parseInt(p.subMinute, 10);
+  // Substituted but no minute typed yet → treat as a full match rather than
+  // 0min (off) / 90min (on), which read as wildly different data.
+  if (isNaN(raw) || raw <= 0) return 90;
+  const m = Math.min(120, raw);
   return p.subDirection === "off" ? m : Math.max(0, 90 - Math.min(90, m));
 }
 

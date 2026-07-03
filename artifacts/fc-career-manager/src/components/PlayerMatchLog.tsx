@@ -276,7 +276,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
       ) : (
         <div className={viewMode === "grade" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid grid-cols-1 gap-3 max-w-2xl"}>
           {sorted.map((m) => (
-            <MatchCard key={m.id} m={m} lang={lang} allMatches={seasonMatches}
+            <MatchCard key={m.id} m={m} lang={lang} allMatches={matches}
               onClick={() => setViewing(m)}
               onFav={() => void toggleFav(m)}
               onDelete={() => void handleDelete(m.id)} />

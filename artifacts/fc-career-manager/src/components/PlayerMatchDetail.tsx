@@ -94,6 +94,8 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
   const teamGoals = (parsed.teamGoals as Record<string, TeamGoal[]> | undefined) ?? {};
   const teamRatings = (parsed.teamRatings as Record<string, number> | undefined) ?? {};
   const oppGoals = (parsed.oppGoals as Array<{ minute?: string; name?: string }> | undefined) ?? [];
+  // Names snapshotted at save time — survives transfers (current squad ≠ match squad).
+  const teamNames = (parsed.teamNames as Record<string, string> | undefined) ?? {};
   const stat = (k: string) => N(parsed[k]);
 
   // The player as a squad entry, plus the club squad (best XI drives the pitch).
@@ -113,7 +115,13 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
 
   const pool = useMemo(() => (myPlayer ? [myPlayer, ...squad] : squad), [myPlayer, squad]);
   const starterIds = useMemo(() => (pool.length >= 11 ? pickBestEleven(pool) : undefined), [pool]);
-  const nameById = useMemo(() => { const map: Record<number, string> = {}; for (const p of squad) map[p.id] = p.name; return map; }, [squad]);
+  const nameById = useMemo(() => {
+    const map: Record<number, string> = {};
+    for (const p of squad) map[p.id] = p.name;
+    // The save-time snapshot wins: it reflects the squad the match was played with.
+    for (const [id, nm] of Object.entries(teamNames)) if (nm) map[Number(id)] = nm;
+    return map;
+  }, [squad, teamNames]);
   const ratings = useMemo(() => {
     const r: Record<number, number> = {};
     for (const [id, v] of Object.entries(teamRatings)) { const n = Number(v); if (n > 0) r[Number(id)] = n; }
@@ -163,7 +171,7 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
     for (const [id, v] of Object.entries(teamRatings)) { if (Number(id) !== MY_ID && Number(v) > 0) ids.add(Number(id)); }
     return [...ids].map((id) => {
       const p = squad.find((x) => x.id === id);
-      return { id, name: p?.name ?? nameById[id] ?? "—", photo: p?.photo, pos: p?.positionPtBr as PositionPtBr | undefined, goals: goalsById[id] ?? 0, rating: Number(teamRatings[id] ?? 0) };
+      return { id, name: nameById[id] ?? p?.name ?? "—", photo: p?.photo, pos: p?.positionPtBr as PositionPtBr | undefined, goals: goalsById[id] ?? 0, rating: Number(teamRatings[id] ?? 0) };
     }).sort((a, b) => b.rating - a.rating || b.goals - a.goals);
   }, [teamGoals, teamRatings, squad, nameById]);
 
