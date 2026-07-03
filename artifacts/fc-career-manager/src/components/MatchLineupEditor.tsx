@@ -57,13 +57,14 @@ interface Props {
   onTeamGoalsChange: (scorerId: number, goals: TeamGoal[]) => void;
   teamRatings: Record<number, number>;
   onTeamRatingChange: (playerId: number, rating: number) => void;
+  onTeamMinutesChange?: (minutes: Record<number, number>) => void;
   onOpenMyPerf: () => void;
   myRating?: number;
 }
 
 function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
 
-export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onOpenMyPerf, myRating }: Props) {
+export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
@@ -75,8 +76,10 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   const [swapChoice, setSwapChoice] = useState<{ pitchPlayerId: number; benchPlayerId: number } | null>(null);
   const [askMinute, setAskMinute] = useState(false);
   const [subMinute, setSubMinute] = useState("");
-  // Players who came on as a substitution → minute (cosmetic badge).
+  // Players who came ON as a substitution → on-minute (badge + minutes calc).
   const [subs, setSubs] = useState<Record<number, number>>({});
+  // Players who came OFF as a substitution → off-minute (minutes calc).
+  const [subOff, setSubOff] = useState<Record<number, number>>({});
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -124,6 +127,24 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   // Surface the pool to the parent (assist candidates for teammate goals).
   useEffect(() => { onPoolChange?.(pool); }, [pool, onPoolChange]);
 
+  // Per-teammate minutes for THIS match (the manager model): a starter plays 90
+  // unless subbed off (off-minute); a sub plays 90 − on-minute. Persisted so the
+  // Clubs hub can count who actually played together.
+  const teamMinutes = useMemo(() => {
+    const mins: Record<number, number> = {};
+    for (const id of starterIds) {
+      if (id == null || id === MY_ID) continue;
+      mins[id] = subs[id] != null ? Math.max(0, 90 - subs[id]) : 90;
+    }
+    for (const [idStr, off] of Object.entries(subOff)) {
+      const id = Number(idStr);
+      if (id === MY_ID) continue;
+      mins[id] = off;
+    }
+    return mins;
+  }, [starterIds, subs, subOff]);
+  useEffect(() => { onTeamMinutesChange?.(teamMinutes); }, [teamMinutes, onTeamMinutesChange]);
+
   const autoFill = () => { if (pool.length) setStarterIds(pickBestEleven(pool)); };
 
   // ── Selection + swap, mirroring the manager pitch exactly ──
@@ -166,6 +187,13 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
       delete np[pitchPlayerId];
       if (record && m > 0) np[benchPlayerId] = m;
       else delete np[benchPlayerId];
+      return np;
+    });
+    setSubOff((prev) => {
+      const np = { ...prev };
+      delete np[benchPlayerId]; // the incoming player is no longer "off"
+      if (record && m > 0) np[pitchPlayerId] = m; // outgoing came off at minute m
+      else delete np[pitchPlayerId];
       return np;
     });
     setSelectedId(benchPlayerId);

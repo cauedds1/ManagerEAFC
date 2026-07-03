@@ -6,7 +6,7 @@ const G = "#00e676";
 
 export type PosGroup = "GOL" | "DEF" | "MID" | "ATA";
 
-export interface PerfGoal { id: string; minute: string; type: string }
+export interface PerfGoal { id: string; minute: string; type: string; assistId?: number | null }
 
 export interface PlayerPerf {
   rating: number;
@@ -62,10 +62,12 @@ function ratingColor(v: number) {
 function ratingLabel(t: Record<string, string>, v: number) {
   if (v < 5) return t.poor; if (v < 6) return t.below; if (v < 7) return t.avg; if (v < 8) return t.good; if (v < 9) return t.great; return t.exc;
 }
-interface Props { perf: PlayerPerf; setPerf: React.Dispatch<React.SetStateAction<PlayerPerf>>; posGroup: PosGroup; lang: Lang }
+interface Props { perf: PlayerPerf; setPerf: React.Dispatch<React.SetStateAction<PlayerPerf>>; posGroup: PosGroup; lang: Lang; assistOptions?: { id: number; name: string }[] }
 
-export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang }: Props) {
+export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang, assistOptions = [] }: Props) {
   const t = T[lang] ?? T.pt;
+  const assistLabel = lang === "en" ? "Assist" : lang === "de" ? "Vorlage" : lang === "es" ? "Asistencia" : "Assistência";
+  const noAssist = lang === "en" ? "No assist" : lang === "de" ? "Keine Vorlage" : lang === "es" ? "Sin asistencia" : "Sem assistência";
   const up = (p: Partial<PlayerPerf>) => setPerf((s) => ({ ...s, ...p }));
   const setStat = (k: keyof PlayerPerf) => (e: React.ChangeEvent<HTMLInputElement>) => up({ [k]: e.target.value } as Partial<PlayerPerf>);
 
@@ -132,6 +134,16 @@ export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang }: Props) 
                   </div>
                 </div>
                 <GoalTypePicker value={g.type} lang={lang} onChange={(type) => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, type } : x) })} />
+                {assistOptions.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <label className="text-white/40 text-xs w-16 flex-shrink-0">{assistLabel}</label>
+                    <select value={g.assistId ?? ""} onChange={(e) => up({ goals: perf.goals.map((x, j) => j === i ? { ...x, assistId: e.target.value ? Number(e.target.value) : null } : x) })}
+                      className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}>
+                      <option value="" style={{ background: "#0c0c14" }}>{noAssist}</option>
+                      {assistOptions.map((o) => <option key={o.id} value={o.id} style={{ background: "#0c0c14" }}>{o.name}</option>)}
+                    </select>
+                  </div>
+                )}
               </div>
             ))}
           </div>
