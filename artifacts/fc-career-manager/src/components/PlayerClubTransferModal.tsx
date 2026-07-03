@@ -19,6 +19,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     typePermanent: "Definitiva", typeLoan: "Empréstimo", typeFree: "Livre",
     confirm: "Confirmar transferência", transferring: "Transferindo…",
     cancel: "Cancelar", back: "Voltar", err: "Erro ao transferir o atleta",
+    contractLen: "Duração do contrato", salary: "Salário", salaryPh: "ex: € 250k/sem", loanLen: "Duração do empréstimo", years: "anos", year: "ano", m6: "6 meses", m12: "12 meses", y2: "2 anos",
   },
   en: {
     eyebrow: "Athlete transfer", title: "Change club",
@@ -29,6 +30,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     typePermanent: "Permanent", typeLoan: "Loan", typeFree: "Free",
     confirm: "Confirm transfer", transferring: "Transferring…",
     cancel: "Cancel", back: "Back", err: "Failed to transfer the athlete",
+    contractLen: "Contract length", salary: "Wage", salaryPh: "e.g. €250k/wk", loanLen: "Loan length", years: "years", year: "year", m6: "6 months", m12: "12 months", y2: "2 years",
   },
   de: {
     eyebrow: "Spielertransfer", title: "Verein wechseln",
@@ -39,6 +41,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     typePermanent: "Fest", typeLoan: "Leihe", typeFree: "Ablösefrei",
     confirm: "Transfer bestätigen", transferring: "Transfer läuft…",
     cancel: "Abbrechen", back: "Zurück", err: "Transfer fehlgeschlagen",
+    contractLen: "Vertragslaufzeit", salary: "Gehalt", salaryPh: "z.B. 250k/Wo.", loanLen: "Leihdauer", years: "Jahre", year: "Jahr", m6: "6 Monate", m12: "12 Monate", y2: "2 Jahre",
   },
   es: {
     eyebrow: "Transferencia del atleta", title: "Cambiar de club",
@@ -49,6 +52,7 @@ const I18N: Record<Lang, Record<string, string>> = {
     typePermanent: "Definitiva", typeLoan: "Cesión", typeFree: "Libre",
     confirm: "Confirmar transferencia", transferring: "Transfiriendo…",
     cancel: "Cancelar", back: "Volver", err: "Error al transferir al atleta",
+    contractLen: "Duración del contrato", salary: "Salario", salaryPh: "ej: € 250k/sem", loanLen: "Duración de la cesión", years: "años", year: "año", m6: "6 meses", m12: "12 meses", y2: "2 años",
   },
 };
 
@@ -65,6 +69,9 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
   const [picked, setPicked] = useState<ClubEntry | null>(null);
   const [transferType, setTransferType] = useState<string>("permanent");
   const [fee, setFee] = useState("");
+  const [contractYears, setContractYears] = useState(3);
+  const [wage, setWage] = useState("");
+  const [loanLen, setLoanLen] = useState<"6m" | "12m" | "2y">("12m");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -81,6 +88,7 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
     setBusy(true);
     setError("");
     try {
+      const loanMonths = loanLen === "6m" ? 6 : loanLen === "2y" ? 24 : 12;
       await playerApiFetch(`/player/careers/${career.id}/transfer`, {
         method: "POST",
         body: JSON.stringify({
@@ -90,6 +98,10 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
           clubId: picked.id,
           transferType: typeLabel(transferType),
           transferFee: transferType === "free" ? "" : fee.trim(),
+          // Contract terms — years + wage for permanent/free; months for a loan.
+          contractYears: transferType === "loan" ? 0 : contractYears,
+          loanMonths: transferType === "loan" ? loanMonths : 0,
+          weeklyWage: transferType === "loan" ? "" : wage.trim(),
         }),
       });
       onTransferred();
@@ -146,13 +158,49 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
               })}
             </div>
 
-            {/* Fee (hidden for free transfers) */}
-            {transferType !== "free" && (
-              <div style={{ marginBottom: 18 }}>
-                <label style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", display: "block", marginBottom: 8 }}>{t.fee}</label>
-                <input value={fee} onChange={(e) => setFee(e.target.value)} placeholder={t.feePh} style={{ width: "100%", padding: "11px 13px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" }} />
-              </div>
-            )}
+            {(() => {
+              const lbl: React.CSSProperties = { color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", display: "block", marginBottom: 8 };
+              const inp: React.CSSProperties = { width: "100%", padding: "11px 13px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" };
+              const pill = (active: boolean): React.CSSProperties => ({ flex: 1, padding: "10px 6px", borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: 700, background: active ? `rgba(${G_RGB},0.14)` : "rgba(255,255,255,0.04)", border: active ? `1.5px solid rgba(${G_RGB},0.5)` : "1px solid rgba(255,255,255,0.08)", color: active ? G : "rgba(255,255,255,0.55)" });
+
+              if (transferType === "loan") {
+                // Loan → only the loan length.
+                return (
+                  <div style={{ marginBottom: 18 }}>
+                    <label style={lbl}>{t.loanLen}</label>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      {([["6m", t.m6], ["12m", t.m12], ["2y", t.y2]] as const).map(([id, label]) => (
+                        <button key={id} onClick={() => setLoanLen(id)} style={pill(loanLen === id)}>{label}</button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+
+              // Permanent / Free → fee (permanent only) + contract length + wage.
+              return (
+                <>
+                  {transferType !== "free" && (
+                    <div style={{ marginBottom: 16 }}>
+                      <label style={lbl}>{t.fee}</label>
+                      <input value={fee} onChange={(e) => setFee(e.target.value)} placeholder={t.feePh} style={inp} />
+                    </div>
+                  )}
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={lbl}>{t.contractLen}</label>
+                    <div style={{ display: "flex", gap: 7 }}>
+                      {[1, 2, 3, 4, 5].map((y) => (
+                        <button key={y} onClick={() => setContractYears(y)} style={pill(contractYears === y)}>{y} {y === 1 ? t.year : t.years}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ marginBottom: 18 }}>
+                    <label style={lbl}>{t.salary}</label>
+                    <input value={wage} onChange={(e) => setWage(e.target.value)} placeholder={t.salaryPh} style={inp} />
+                  </div>
+                </>
+              );
+            })()}
 
             {error && (
               <div style={{ marginBottom: 14, padding: "9px 13px", borderRadius: 9, background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.22)", color: "#f87171", fontSize: 12 }}>⚠️ {error}</div>

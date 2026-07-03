@@ -1,9 +1,17 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerClubHistoryTable } from "@workspace/db";
+import { db, playerCareersTable, playerClubHistoryTable, playerContractInfoTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 
 const router = Router();
+
+// "2025/26" + N years → "2028/29". Falls back to the raw label for odd input.
+function seasonPlusYears(season: string, years: number): string {
+  const m = (season || "").match(/^(\d{4})\/(\d{2})$/);
+  if (!m) return season;
+  const start = parseInt(m[1], 10) + years;
+  return `${start}/${String(start + 1).slice(2)}`;
+}
 
 router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -133,8 +141,9 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { clubName, clubLogo, clubLeague, clubId, transferType, transferFee } = req.body as Partial<{
+    const { clubName, clubLogo, clubLeague, clubId, transferType, transferFee, contractYears, loanMonths, weeklyWage } = req.body as Partial<{
       clubName: string; clubLogo: string; clubLeague: string; clubId: number; transferType: string; transferFee: string;
+      contractYears: number; loanMonths: number; weeklyWage: string;
     }>;
     if (!clubName?.trim()) { res.status(400).json({ error: "clubName é obrigatório" }); return; }
 
@@ -188,6 +197,32 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
       .set({ clubName: clubName.trim(), clubLogo: clubLogo ?? "", clubLeague: clubLeague ?? "", clubId: clubId ?? 0 })
       .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
       .returning();
+
+    // The transfer sets the new contract (the Contract tab reflects it).
+    // Permanent/free → new wage + contract-until = season + years.
+    // Loan → contract-until = loan end; wage kept (loans keep the parent deal).
+    const [existingContract] = await db
+      .select()
+      .from(playerContractInfoTable)
+      .where(eq(playerContractInfoTable.playerCareerId, id))
+      .limit(1);
+    const isLoan = (loanMonths ?? 0) > 0;
+    const until = isLoan
+      ? seasonPlusYears(season, (loanMonths ?? 0) >= 24 ? 2 : (loanMonths ?? 0) >= 12 ? 1 : 0)
+      : seasonPlusYears(season, Math.max(1, contractYears ?? 1));
+    const contractData = {
+      playerCareerId: id,
+      currentClub: clubName.trim(),
+      marketValue: existingContract?.marketValue ?? "",
+      weeklyWage: isLoan ? (existingContract?.weeklyWage ?? "") : (weeklyWage ?? ""),
+      contractUntil: until,
+      updatedAt: Date.now(),
+    };
+    if (existingContract) {
+      await db.update(playerContractInfoTable).set(contractData).where(eq(playerContractInfoTable.playerCareerId, id));
+    } else {
+      await db.insert(playerContractInfoTable).values(contractData);
+    }
 
     res.json({ career: updated });
   } catch (err) {
