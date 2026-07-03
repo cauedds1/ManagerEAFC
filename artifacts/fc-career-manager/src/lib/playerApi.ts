@@ -46,6 +46,27 @@ async function refreshDemoToken(): Promise<string | null> {
   }
 }
 
+// Raw variant for components that manage their own res.ok/json handling.
+// Injects the auth header and transparently re-auths an expired demo session
+// (same rules as playerApiFetch), returning the plain Response.
+export async function playerRawFetch(url: string, opts: RequestInit = {}): Promise<Response> {
+  const run = (token: string | null) =>
+    fetch(url, {
+      ...opts,
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(opts.headers ?? {}),
+      },
+    });
+  const current = getEffectiveToken();
+  let res = await run(current);
+  if (res.status === 401 && isDemoOrMissing(current)) {
+    const fresh = await refreshDemoToken();
+    if (fresh) res = await run(fresh);
+  }
+  return res;
+}
+
 export async function playerApiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
   const run = (token: string | null) =>
     fetch(`/api${path}`, {

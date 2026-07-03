@@ -1,15 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerNewsPost, PlayerNewsComment, PlayerCareer, PlayerMatch } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
 
@@ -191,7 +187,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const fetchPosts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/news`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/news`);
       if (res.ok) { const data = await res.json() as { news: PlayerNewsPost[] }; setPosts(data.news); }
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -201,7 +197,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const openModal = () => {
     setModal(true); setError("");
     // load the player's matches for the attach picker
-    fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {});
+    playerRawFetch(`/api/player/${careerId}/matches`).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {});
   };
 
   const upload = async (file: File, kind: "file" | "video"): Promise<string | null> => {
@@ -209,7 +205,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
       const form = new FormData(); form.append("file", file);
       const folder = kind === "video" ? "player-news-video" : "player-news";
       const ep = kind === "video" ? "video" : "file";
-      const res = await fetch(`/api/storage/uploads/${ep}?folder=${folder}`, { method: "POST", headers: authHeader(), body: form });
+      const res = await playerRawFetch(`/api/storage/uploads/${ep}?folder=${folder}`, { method: "POST", body: form });
       if (res.ok) { const d = await res.json() as { url: string }; return d.url; }
     } catch { /* ignore */ }
     return null;
@@ -241,7 +237,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
       const body = mode === "manual"
         ? { manual: true, title: manualTitle, content: manualContent, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }
         : { description: desc, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" };
-      const res = await fetch(`/api/player/${careerId}/news/generate`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await playerRawFetch(`/api/player/${careerId}/news/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (res.ok) { const d = await res.json() as { post: PlayerNewsPost }; setPosts((p) => [d.post, ...p]); setModal(false); resetForm(); }
       else setError(t.error);
     } catch { setError(t.error); }
@@ -250,12 +246,12 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
 
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete news?" : lang === "es" ? "¿Eliminar noticia?" : lang === "de" ? "Nachricht löschen?" : "Excluir notícia?")) return;
-    try { await fetch(`/api/player/${careerId}/news/${id}`, { method: "DELETE", headers: authHeader() }); setPosts((p) => p.filter(x => x.id !== id)); } catch { /* ignore */ }
+    try { await playerRawFetch(`/api/player/${careerId}/news/${id}`, { method: "DELETE" }); setPosts((p) => p.filter(x => x.id !== id)); } catch { /* ignore */ }
   };
   const toggleFav = async (p: PlayerNewsPost) => {
     const next = !p.favorited;
     setPosts((arr) => arr.map(x => x.id === p.id ? { ...x, favorited: next } : x));
-    try { await fetch(`/api/player/${careerId}/news/${p.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
+    try { await playerRawFetch(`/api/player/${careerId}/news/${p.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
   };
 
   const lAll = lang === "en" ? "All" : lang === "de" ? "Alle" : "Todos";

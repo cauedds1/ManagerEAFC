@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerClubEntry } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { useCurrency } from "@/hooks/useCurrency";
 import { currencySymbol } from "@/lib/currency";
@@ -8,10 +8,6 @@ import { currencySymbol } from "@/lib/currency";
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang }
 
@@ -45,7 +41,7 @@ export function PlayerClubTimeline({ careerId, lang }: Props) {
   const fetchClubs = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/clubs`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/clubs`);
       if (res.ok) {
         const data = await res.json() as { clubs: PlayerClubEntry[] };
         setClubs(data.clubs);
@@ -69,10 +65,10 @@ export function PlayerClubTimeline({ careerId, lang }: Props) {
     try {
       const body = { ...form, appearances: parseInt(form.appearances) || 0, goals: parseInt(form.goals) || 0, assists: parseInt(form.assists) || 0 };
       if (editing) {
-        const res = await fetch(`/api/player/${careerId}/clubs/${editing.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const res = await playerRawFetch(`/api/player/${careerId}/clubs/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.ok) { const d = await res.json() as { club: PlayerClubEntry }; setClubs(p => p.map(c => c.id === editing.id ? d.club : c)); }
       } else {
-        const res = await fetch(`/api/player/${careerId}/clubs`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const res = await playerRawFetch(`/api/player/${careerId}/clubs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.ok) { const d = await res.json() as { club: PlayerClubEntry }; setClubs(p => [d.club, ...p]); }
       }
       setShowForm(false); setEditing(null);
@@ -83,7 +79,7 @@ export function PlayerClubTimeline({ careerId, lang }: Props) {
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Remove club?" : lang === "de" ? "Verein entfernen?" : lang === "es" ? "¿Eliminar club?" : "Remover clube?")) return;
     try {
-      await fetch(`/api/player/${careerId}/clubs/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/clubs/${id}`, { method: "DELETE" });
       setClubs(p => p.filter(c => c.id !== id));
     } catch { /* ignore */ }
   };

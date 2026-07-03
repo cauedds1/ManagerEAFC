@@ -1,16 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props {
   careerId: number;
@@ -169,13 +165,12 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   const [scope, setScope] = useState<"season" | "career">("season");
 
   useEffect(() => {
-    const h = authHeader();
     Promise.all([
-      fetch(`/api/player/${careerId}/matches`, { headers: h })
+      playerRawFetch(`/api/player/${careerId}/matches`)
         .then(r => r.ok ? r.json() as Promise<{ matches: PlayerMatch[] }> : { matches: [] }).then(d => d.matches),
-      fetch(`/api/player/${careerId}/attributes`, { headers: h })
+      playerRawFetch(`/api/player/${careerId}/attributes`)
         .then(r => r.ok ? r.json() as Promise<{ snapshots: PlayerAttributeSnapshot[] }> : { snapshots: [] }).then(d => d.snapshots),
-      fetch(`/api/player/${careerId}/objectives`, { headers: h })
+      playerRawFetch(`/api/player/${careerId}/objectives`)
         .then(r => r.ok ? r.json() as Promise<{ objectives: PlayerAgentObjective[] }> : { objectives: [] }).then(d => d.objectives),
     ]).then(([m, a, o]) => { setAllMatches(m); setAttrs(a); setObjectives(o); }).catch(() => {});
   }, [careerId]);

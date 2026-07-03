@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerContractInfo } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { useCurrency } from "@/hooks/useCurrency";
 import { currencySymbol } from "@/lib/currency";
@@ -8,10 +8,6 @@ import { currencySymbol } from "@/lib/currency";
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang }
 
@@ -41,7 +37,7 @@ export function PlayerContractCard({ careerId, lang }: Props) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/player/${careerId}/contract`, { headers: authHeader() })
+    playerRawFetch(`/api/player/${careerId}/contract`)
       .then(r => r.ok ? r.json() as Promise<{ contract: PlayerContractInfo | null }> : { contract: null })
       .then(d => { setContract(d.contract); })
       .catch(() => {})
@@ -56,9 +52,9 @@ export function PlayerContractCard({ careerId, lang }: Props) {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/contract`, {
+      const res = await playerRawFetch(`/api/player/${careerId}/contract`, {
         method: "PUT",
-        headers: { ...authHeader(), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
       if (res.ok) {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerAward } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import {
   TROPHY_REGISTRY,
@@ -13,10 +13,6 @@ import {
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 /* ── i18n ───────────────────────────────────────────────────────────────── */
 interface UI {
@@ -63,7 +59,7 @@ export function PlayerAwards({ careerId, lang }: Props) {
   const fetchAwards = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/awards`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/awards`);
       if (res.ok) setAwards((await res.json() as { awards: PlayerAward[] }).awards);
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -85,10 +81,10 @@ export function PlayerAwards({ careerId, lang }: Props) {
     setSaving(true);
     try {
       if (editing) {
-        const res = await fetch(`/api/player/${careerId}/awards/${editing.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(form) });
+        const res = await playerRawFetch(`/api/player/${careerId}/awards/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
         if (res.ok) { const d = await res.json() as { award: PlayerAward }; setAwards(p => p.map(a => a.id === editing.id ? d.award : a)); }
       } else {
-        const res = await fetch(`/api/player/${careerId}/awards`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(form) });
+        const res = await playerRawFetch(`/api/player/${careerId}/awards`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
         if (res.ok) { const d = await res.json() as { award: PlayerAward }; setAwards(p => [...p, d.award]); }
       }
       setShowForm(false); setEditing(null);
@@ -100,7 +96,7 @@ export function PlayerAwards({ careerId, lang }: Props) {
   const handleDelete = async (id: number) => {
     if (!confirm(t.confirmDel)) return;
     try {
-      await fetch(`/api/player/${careerId}/awards/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/awards/${id}`, { method: "DELETE" });
       setAwards(p => p.filter(a => a.id !== id));
     } catch { /* ignore */ }
   };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerAgentObjective, PlayerCareer } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
 import type { Lang } from "@/lib/i18n";
 
@@ -9,10 +9,6 @@ const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null }
 
@@ -53,7 +49,7 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   const fetchObjectives = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/objectives`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/objectives`);
       if (res.ok) {
         const data = await res.json() as { objectives: PlayerAgentObjective[] };
         setObjectives(data.objectives);
@@ -90,10 +86,10 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
     setSaving(true);
     try {
       if (editing) {
-        const res = await fetch(`/api/player/${careerId}/objectives/${editing.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(form) });
+        const res = await playerRawFetch(`/api/player/${careerId}/objectives/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
         if (res.ok) { const d = await res.json() as { objective: PlayerAgentObjective }; setObjectives(p => p.map(o => o.id === editing.id ? d.objective : o)); }
       } else {
-        const res = await fetch(`/api/player/${careerId}/objectives`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(form) });
+        const res = await playerRawFetch(`/api/player/${careerId}/objectives`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
         if (res.ok) { const d = await res.json() as { objective: PlayerAgentObjective }; setObjectives(p => [d.objective, ...p]); }
       }
       setShowForm(false); setEditing(null);
@@ -104,7 +100,7 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete objective?" : lang === "de" ? "Ziel löschen?" : lang === "es" ? "¿Eliminar objetivo?" : "Excluir objetivo?")) return;
     try {
-      await fetch(`/api/player/${careerId}/objectives/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/objectives/${id}`, { method: "DELETE" });
       setObjectives(p => p.filter(o => o.id !== id));
     } catch { /* ignore */ }
   };
@@ -112,7 +108,7 @@ export function PlayerAgentObjectives({ careerId, lang, career }: Props) {
   const toggleStatus = async (o: PlayerAgentObjective) => {
     const next: "pending" | "achieved" | "failed" = o.status === "pending" ? "achieved" : o.status === "achieved" ? "failed" : "pending";
     try {
-      const res = await fetch(`/api/player/${careerId}/objectives/${o.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ status: next }) });
+      const res = await playerRawFetch(`/api/player/${careerId}/objectives/${o.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: next }) });
       if (res.ok) { const d = await res.json() as { objective: PlayerAgentObjective }; setObjectives(p => p.map(x => x.id === o.id ? d.objective : x)); }
     } catch { /* ignore */ }
   };

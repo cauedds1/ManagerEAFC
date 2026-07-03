@@ -1,15 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { ClubSave, SquadMember, SquadGroup, SquadMemberRelation } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang }
 
@@ -59,7 +55,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
   const fetchSaves = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/squad/saves`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/squad/saves`);
       if (res.ok) {
         const data = await res.json() as { saves: ClubSave[] };
         setSaves(data.saves);
@@ -74,9 +70,9 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     setActiveSave(save);
     try {
       const [mRes, gRes, rRes] = await Promise.all([
-        fetch(`/api/player/${careerId}/squad/saves/${save.id}/members`, { headers: authHeader() }),
-        fetch(`/api/player/${careerId}/squad/saves/${save.id}/groups`, { headers: authHeader() }),
-        fetch(`/api/player/${careerId}/squad/saves/${save.id}/relations`, { headers: authHeader() }),
+        playerRawFetch(`/api/player/${careerId}/squad/saves/${save.id}/members`),
+        playerRawFetch(`/api/player/${careerId}/squad/saves/${save.id}/groups`),
+        playerRawFetch(`/api/player/${careerId}/squad/saves/${save.id}/relations`),
       ]);
       if (mRes.ok) setMembers((await mRes.json() as { members: SquadMember[] }).members);
       if (gRes.ok) setGroups((await gRes.json() as { groups: SquadGroup[] }).groups);
@@ -89,8 +85,8 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     if (!newSaveForm.clubName.trim()) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/squad/saves`, {
-        method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(newSaveForm),
+      const res = await playerRawFetch(`/api/player/${careerId}/squad/saves`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newSaveForm),
       });
       if (res.ok) {
         const data = await res.json() as { save: ClubSave };
@@ -106,7 +102,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
   const handleDeleteSave = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete dressing room?" : lang === "de" ? "Kabine löschen?" : lang === "es" ? "¿Eliminar vestuario?" : "Excluir vestiário?")) return;
     try {
-      await fetch(`/api/player/${careerId}/squad/saves/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/squad/saves/${id}`, { method: "DELETE" });
       setSaves(p => p.filter(s => s.id !== id));
     } catch { /* ignore */ }
   };
@@ -116,8 +112,8 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     setSaving(true);
     try {
       const body = { ...memberForm, overall: parseInt(memberForm.overall) || 70, age: parseInt(memberForm.age) || 25, photo: "" };
-      const res = await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
-        method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body),
+      const res = await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       if (res.ok) {
         const data = await res.json() as { member: SquadMember };
@@ -132,7 +128,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
   const handleDeleteMember = async (id: number) => {
     if (!activeSave) return;
     try {
-      await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members/${id}`, { method: "DELETE" });
       setMembers(p => p.filter(m => m.id !== id));
     } catch { /* ignore */ }
   };
@@ -141,8 +137,8 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     if (!groupForm.groupName.trim() || !activeSave) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/groups`, {
-        method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(groupForm),
+      const res = await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/groups`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(groupForm),
       });
       if (res.ok) {
         const data = await res.json() as { group: SquadGroup };
@@ -158,16 +154,16 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     if (!activeSave || !teamId) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/player/squad-seed/${teamId}`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/squad-seed/${teamId}`);
       if (res.ok) {
         const data = await res.json() as { players: CachedPlayer[] };
         for (const p of data.players.slice(0, 30)) {
-          await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
-            method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" },
+          await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ playerName: p.name, position: p.position, overall: p.overall, nationality: p.nationality, age: p.age, photo: p.photo }),
           });
         }
-        const mRes = await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, { headers: authHeader() });
+        const mRes = await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`);
         if (mRes.ok) setMembers((await mRes.json() as { members: SquadMember[] }).members);
       }
     } catch { /* ignore */ }
@@ -178,7 +174,7 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
     if (!searchQuery.trim()) return;
     setSearching(true);
     try {
-      const res = await fetch(`/api/player/squad-search?q=${encodeURIComponent(searchQuery)}`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/squad-search?q=${encodeURIComponent(searchQuery)}`);
       if (res.ok) {
         const data = await res.json() as { players: CachedPlayer[] };
         setSearchResults(data.players);
@@ -190,8 +186,8 @@ export function PlayerDressingRoom({ careerId, lang }: Props) {
   const addFromSearch = async (p: CachedPlayer) => {
     if (!activeSave) return;
     try {
-      const res = await fetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
-        method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" },
+      const res = await playerRawFetch(`/api/player/${careerId}/squad/saves/${activeSave.id}/members`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ playerName: p.name, position: p.position, overall: p.overall, nationality: p.nationality, age: p.age, photo: p.photo }),
       });
       if (res.ok) {

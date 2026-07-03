@@ -1,15 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerTweet, PlayerTweetReply, PlayerCareer, PlayerMatch } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
 const GOLD = "#ffd24a";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
 
@@ -106,17 +102,17 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
 
   const fetchTweets = useCallback(async () => {
     setLoading(true);
-    try { const res = await fetch(`/api/player/${careerId}/tweets`, { headers: authHeader() }); if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets(d.tweets); } } catch { /* ignore */ }
+    try { const res = await playerRawFetch(`/api/player/${careerId}/tweets`); if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets(d.tweets); } } catch { /* ignore */ }
     finally { setLoading(false); }
   }, [careerId]);
   useEffect(() => { void fetchTweets(); }, [fetchTweets]);
-  useEffect(() => { fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {}); }, [careerId]);
+  useEffect(() => { playerRawFetch(`/api/player/${careerId}/matches`).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {}); }, [careerId]);
 
   const post = async () => {
     if (!composer.trim()) return;
     setPosting(true); setError("");
     try {
-      const res = await fetch(`/api/player/${careerId}/tweets/post`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ content: composer, lang, seasonYear: career?.currentSeason ?? "" }) });
+      const res = await playerRawFetch(`/api/player/${careerId}/tweets/post`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: composer, lang, seasonYear: career?.currentSeason ?? "" }) });
       if (res.ok) { const d = await res.json() as { tweet: PlayerTweet }; setTweets((p) => [d.tweet, ...p]); setComposer(""); } else setError(t.error);
     } catch { setError(t.error); } finally { setPosting(false); }
   };
@@ -124,7 +120,7 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
   const generate = async () => {
     setGenerating(true); setError("");
     try {
-      const res = await fetch(`/api/player/${careerId}/tweets/generate`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }) });
+      const res = await playerRawFetch(`/api/player/${careerId}/tweets/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }) });
       if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets((p) => [...d.tweets, ...p]); setSelMatch(null); } else setError(t.error);
     } catch { setError(t.error); } finally { setGenerating(false); }
   };
@@ -135,9 +131,9 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
       ...(body.liked != null ? { liked: body.liked, likes: Math.max(0, x.likes + (body.liked ? 1 : -1)) } : {}),
       ...(body.reposted != null ? { reposted: body.reposted, retweets: Math.max(0, x.retweets + (body.reposted ? 1 : -1)) } : {}),
     } : x));
-    try { await fetch(`/api/player/${careerId}/tweets/${tw.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { /* ignore */ }
+    try { await playerRawFetch(`/api/player/${careerId}/tweets/${tw.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { /* ignore */ }
   };
-  const del = async (id: number) => { try { await fetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE", headers: authHeader() }); setTweets((p) => p.filter((x) => x.id !== id)); } catch { /* ignore */ } };
+  const del = async (id: number) => { try { await playerRawFetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE" }); setTweets((p) => p.filter((x) => x.id !== id)); } catch { /* ignore */ } };
 
   return (
     <div className="max-w-xl mx-auto">

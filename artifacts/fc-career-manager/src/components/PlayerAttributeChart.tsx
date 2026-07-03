@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerAttributeSnapshot, PlayerCareer } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { getPersonality } from "@/lib/playerPersonalities";
 import { PersonalityLogo } from "@/components/PersonalityLogo";
@@ -9,10 +9,6 @@ import { PlayerDetailedAttributes } from "@/components/PlayerDetailedAttributes"
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang; career?: PlayerCareer | null; onCareerUpdated?: () => void }
 
@@ -89,7 +85,7 @@ export function PlayerAttributeChart({ careerId, lang, career, onCareerUpdated }
   const fetchSnapshots = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/attributes`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/attributes`);
       if (res.ok) {
         const data = await res.json() as { snapshots: PlayerAttributeSnapshot[] };
         setSnapshots(data.snapshots);
@@ -128,13 +124,13 @@ export function PlayerAttributeChart({ careerId, lang, career, onCareerUpdated }
         overall: parseInt(form.overall) || 0,
       };
       if (editing) {
-        const res = await fetch(`/api/player/${careerId}/attributes/${editing.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const res = await playerRawFetch(`/api/player/${careerId}/attributes/${editing.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.ok) {
           const data = await res.json() as { snapshot: PlayerAttributeSnapshot };
           setSnapshots(prev => prev.map(s => s.id === editing.id ? data.snapshot : s));
         }
       } else {
-        const res = await fetch(`/api/player/${careerId}/attributes`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const res = await playerRawFetch(`/api/player/${careerId}/attributes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         if (res.ok) {
           const data = await res.json() as { snapshot: PlayerAttributeSnapshot };
           setSnapshots(prev => [...prev, data.snapshot]);
@@ -149,7 +145,7 @@ export function PlayerAttributeChart({ careerId, lang, career, onCareerUpdated }
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete snapshot?" : lang === "de" ? "Snapshot löschen?" : lang === "es" ? "¿Eliminar snapshot?" : "Excluir snapshot?")) return;
     try {
-      await fetch(`/api/player/${careerId}/attributes/${id}`, { method: "DELETE", headers: authHeader() });
+      await playerRawFetch(`/api/player/${careerId}/attributes/${id}`, { method: "DELETE" });
       setSnapshots(prev => prev.filter(s => s.id !== id));
     } catch { /* ignore */ }
   };

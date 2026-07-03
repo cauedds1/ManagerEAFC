@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer, PlayerChatMessage, PlayerMatch } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import { getSquad, type SquadPlayer } from "@/lib/squadCache";
 import { fetchSquadDeltas } from "@/lib/playerSquadApi";
 import type { Lang } from "@/lib/i18n";
@@ -8,10 +8,6 @@ import type { Lang } from "@/lib/i18n";
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
 type ChatMode = "agent" | "coach" | "teammates";
@@ -82,7 +78,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
 
   // Coach + agent moods
   useEffect(() => {
-    fetch(`/api/player/${careerId}/chat-moods?lang=${lang}`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : null)).then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); }).catch(() => {});
+    playerRawFetch(`/api/player/${careerId}/chat-moods?lang=${lang}`).then((r) => (r.ok ? r.json() : null)).then((d: { coach?: Mood; agent?: Mood } | null) => { if (d) setMoods({ coach: d.coach, agent: d.agent }); }).catch(() => {});
   }, [careerId, lang]);
 
   // Squad + team morale (drives every teammate's mood). The roster is the
@@ -102,7 +98,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
         } catch { /* ignore */ }
       })();
     }
-    fetch(`/api/player/${careerId}/matches`, { headers: authHeader() }).then((r) => (r.ok ? r.json() : { matches: [] })).then((d: { matches: PlayerMatch[] }) => {
+    playerRawFetch(`/api/player/${careerId}/matches`).then((r) => (r.ok ? r.json() : { matches: [] })).then((d: { matches: PlayerMatch[] }) => {
       const last5 = [...(d.matches ?? [])].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
       let s = 50; for (const m of last5) s += m.result === "vitoria" ? 8 : m.result === "empate" ? 0 : -10;
       setMorale(clamp(s));
@@ -134,7 +130,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
       try {
         const persona = personaFor(sel.id);
         const md = teammateMood(sel);
-        const res = await fetch(`/api/player/${careerId}/teammate-chat`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, teammateName: sel.name, teammatePosition: sel.positionPtBr, personality: persona.key, mood: md.label }) });
+        const res = await playerRawFetch(`/api/player/${careerId}/teammate-chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, teammateName: sel.name, teammatePosition: sel.positionPtBr, personality: persona.key, mood: md.label }) });
         if (res.ok) { const d = await res.json() as { reply: string }; setTmsgs((p) => { const arr = [...(p[sel.id] ?? []), { role: "character" as const, content: d.reply }]; try { localStorage.setItem(TM_STORE(careerId, sel.id), JSON.stringify(arr)); } catch { /* ignore */ } return { ...p, [sel.id]: arr }; }); }
         else setError(t.error);
       } catch { setError(t.error); } finally { setLoading(false); }
@@ -146,7 +142,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
     setPmsgs((p) => ({ ...p, [persona]: hist }));
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/${persona}-chat`, { method: "POST", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, playerName: career?.playerName, position: career?.position }) });
+      const res = await playerRawFetch(`/api/player/${careerId}/${persona}-chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, playerName: career?.playerName, position: career?.position }) });
       if (res.ok) { const d = await res.json() as { reply: string; mood?: Mood }; setPmsgs((p) => ({ ...p, [persona]: [...p[persona], { role: "character", content: d.reply }] })); if (d.mood) setMoods((m) => ({ ...m, [persona]: d.mood })); }
       else setError(t.error);
     } catch { setError(t.error); } finally { setLoading(false); }

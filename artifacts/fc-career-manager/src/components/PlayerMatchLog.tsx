@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerMatch, PlayerCareer } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 import { RegistrarPartidaJogadorModal } from "./RegistrarPartidaJogadorModal";
 import { PlayerMatchDetail } from "./PlayerMatchDetail";
@@ -12,10 +12,6 @@ const G = "#00e676";
 const G_RGB = "0,230,118";
 const VIEW_KEY = "fc-player-matches-view-mode";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 type Filter = "todos" | "vitoria" | "empate" | "derrota" | "favoritos";
 const LOC_ICON: Record<string, string> = { casa: "🏟️", fora: "✈️", neutro: "🏳️" };
@@ -129,7 +125,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
   const fetchMatches = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/player/${careerId}/matches`, { headers: authHeader() });
+      const res = await playerRawFetch(`/api/player/${careerId}/matches`);
       if (res.ok) { const data = await res.json() as { matches: PlayerMatch[] }; setMatches(data.matches); }
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -145,12 +141,12 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
 
   const handleDelete = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete match?" : lang === "de" ? "Spiel löschen?" : lang === "es" ? "¿Eliminar partido?" : "Excluir partida?")) return;
-    try { await fetch(`/api/player/${careerId}/matches/${id}`, { method: "DELETE", headers: authHeader() }); setMatches((p) => p.filter(m => m.id !== id)); } catch { /* ignore */ }
+    try { await playerRawFetch(`/api/player/${careerId}/matches/${id}`, { method: "DELETE" }); setMatches((p) => p.filter(m => m.id !== id)); } catch { /* ignore */ }
   };
   const toggleFav = async (m: PlayerMatch) => {
     const next = !m.favorited;
     setMatches((p) => p.map(x => x.id === m.id ? { ...x, favorited: next } : x));
-    try { await fetch(`/api/player/${careerId}/matches/${m.id}`, { method: "PATCH", headers: { ...authHeader(), "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
+    try { await playerRawFetch(`/api/player/${careerId}/matches/${m.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
   };
 
   // Scope to the active season (like the manager's per-season Partidas).

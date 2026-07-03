@@ -1,15 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
+import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerMatch } from "@/types/player";
-import { getEffectiveToken } from "@/lib/careerStorage";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-function authHeader(): Record<string, string> {
-  const token = getEffectiveToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 interface Props { careerId: number; lang: Lang; currentSeason?: string }
 
@@ -60,7 +56,7 @@ export function PlayerStatLeaders({ careerId, lang, currentSeason }: Props) {
 
   useEffect(() => {
     setLoading(true);
-    fetch(`/api/player/${careerId}/matches`, { headers: authHeader() })
+    playerRawFetch(`/api/player/${careerId}/matches`)
       .then(r => r.ok ? r.json() as Promise<{ matches: PlayerMatch[] }> : { matches: [] })
       .then(d => setMatches(d.matches))
       .catch(() => {})
