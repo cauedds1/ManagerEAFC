@@ -123,27 +123,31 @@ router.patch("/player/seasons/:id", requireAuth, async (req: AuthRequest, res) =
       if (dup) { res.status(409).json({ error: `Já existe uma temporada "${newLabel}" nesta carreira` }); return; }
     }
 
-    const [updated] = await db
-      .update(playerSeasonsTable)
-      .set(updates)
-      .where(eq(playerSeasonsTable.id, id))
-      .returning();
+    // The rename + its propagation must land together — a partial failure
+    // would desync the season from its own data (the bug this fix prevents).
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(playerSeasonsTable)
+        .set(updates)
+        .where(eq(playerSeasonsTable.id, id))
+        .returning();
 
-    // Propagate the rename to every season-stamped row of this career.
-    if (newLabel && newLabel !== current.label) {
-      const old = current.label;
-      await db.update(playerMatchesTable).set({ seasonYear: newLabel }).where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.seasonYear, old)));
-      await db.update(playerAgentObjectivesTable).set({ seasonYear: newLabel }).where(and(eq(playerAgentObjectivesTable.playerCareerId, careerId), eq(playerAgentObjectivesTable.seasonYear, old)));
-      await db.update(playerInjuriesTable).set({ seasonYear: newLabel }).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.seasonYear, old)));
-      await db.update(playerNewsFeedTable).set({ seasonYear: newLabel }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.seasonYear, old)));
-      await db.update(playerTweetsTable).set({ seasonYear: newLabel }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.seasonYear, old)));
-      await db.update(playerAttributesTable).set({ seasonYear: newLabel }).where(and(eq(playerAttributesTable.playerCareerId, careerId), eq(playerAttributesTable.seasonYear, old)));
-      // Keep the career pointer in sync when the renamed season is the current one.
-      const [career] = await db.select({ currentSeason: playerCareersTable.currentSeason }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
-      if (career?.currentSeason === old) {
-        await db.update(playerCareersTable).set({ currentSeason: newLabel }).where(eq(playerCareersTable.id, careerId));
+      if (newLabel && newLabel !== current.label) {
+        const old = current.label;
+        await tx.update(playerMatchesTable).set({ seasonYear: newLabel }).where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.seasonYear, old)));
+        await tx.update(playerAgentObjectivesTable).set({ seasonYear: newLabel }).where(and(eq(playerAgentObjectivesTable.playerCareerId, careerId), eq(playerAgentObjectivesTable.seasonYear, old)));
+        await tx.update(playerInjuriesTable).set({ seasonYear: newLabel }).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.seasonYear, old)));
+        await tx.update(playerNewsFeedTable).set({ seasonYear: newLabel }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.seasonYear, old)));
+        await tx.update(playerTweetsTable).set({ seasonYear: newLabel }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.seasonYear, old)));
+        await tx.update(playerAttributesTable).set({ seasonYear: newLabel }).where(and(eq(playerAttributesTable.playerCareerId, careerId), eq(playerAttributesTable.seasonYear, old)));
+        // Keep the career pointer in sync when the renamed season is the current one.
+        const [career] = await tx.select({ currentSeason: playerCareersTable.currentSeason }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
+        if (career?.currentSeason === old) {
+          await tx.update(playerCareersTable).set({ currentSeason: newLabel }).where(eq(playerCareersTable.id, careerId));
+        }
       }
-    }
+      return row;
+    });
 
     res.json({ season: updated });
   } catch (err) {

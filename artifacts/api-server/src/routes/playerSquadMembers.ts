@@ -97,6 +97,12 @@ router.patch("/player/:careerId/squad-members/:id", requireAuth, async (req: Aut
     const body = req.body as Partial<typeof playerSquadMembersTable.$inferInsert>;
     delete (body as Record<string, unknown>).id;
     delete (body as Record<string, unknown>).playerCareerId;
+    // Identity fields are immutable via PATCH — changing them would desync the
+    // canonical clubKey (use delete+re-add to move a player between clubs).
+    delete (body as Record<string, unknown>).clubId;
+    delete (body as Record<string, unknown>).clubName;
+    delete (body as Record<string, unknown>).clubKey;
+    delete (body as Record<string, unknown>).externalId;
     const [updated] = await db
       .update(playerSquadMembersTable)
       .set(body)

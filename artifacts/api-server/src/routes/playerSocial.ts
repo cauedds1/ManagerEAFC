@@ -102,6 +102,7 @@ Responda APENAS JSON válido (sem markdown), um array:
         likes: num(t.likes, 100, 200000), retweets: num(t.retweets, 20, 100000),
         verified: !!t.verified, isUser: false, liked: false, reposted: false,
         replies: replies.length, repliesJson: JSON.stringify(replies),
+        relatedMatchId: matchId && matchId > 0 ? matchId : null,
         createdAt: now - i,
       };
     });

@@ -134,7 +134,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   const refetchDeltas = useCallback(async () => {
     if (!careerId || !hasClub) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
     setDeltas(await fetchSquadDeltas(careerId, clubId, clubName));
-  }, [careerId, clubId]);
+  }, [careerId, clubId, clubName, hasClub]);
   useEffect(() => { void refetchDeltas(); }, [refetchDeltas]);
   const added = deltas.added;
   const removedSet = useMemo(() => new Set(deltas.removedIds), [deltas.removedIds]);

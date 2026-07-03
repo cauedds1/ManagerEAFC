@@ -324,6 +324,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         if (typeof s.redCards === "number" && s.redCards >= 1) np.redCard = true;
         return np;
       });
+      // Keep the scoreline in sync with scanned goals (mirrors setPerfSynced;
+      // only bumps upward — never shrinks a user-set score).
+      if (typeof s.goals === "number" && s.goals > 0) {
+        const delta = s.goals - perf.goals.length;
+        if (delta > 0) setForm((f) => ({ ...f, myGoals: String(N(f.myGoals) + delta) }));
+      }
       setScanMsg(filled ? t.scanned : t.scanFail);
     } catch {
       setScanMsg(t.scanFail);

@@ -237,7 +237,7 @@ function MatesTransfer({ career, allClubs, t }: {
   const refetchDeltas = useCallback(async () => {
     if (!careerId || !hasClub) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
     setDeltas(await fetchSquadDeltas(careerId, clubId, clubName));
-  }, [careerId, clubId]);
+  }, [careerId, clubId, clubName, hasClub]);
 
   useEffect(() => {
     if (!clubId || clubId <= 0) { setBase([]); return; }
