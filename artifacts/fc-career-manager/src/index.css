@@ -627,14 +627,18 @@ option {
 }
 
 /* Player mode: hide native number-input spinners — fill via keyboard only.
-   Scoped to .no-number-spin so the manager's inputs are untouched. */
+   Scoped to .no-number-spin so the manager's inputs are untouched. Matches both
+   a container with the class (descendant inputs) and an input carrying it. */
 .no-number-spin input[type="number"]::-webkit-inner-spin-button,
-.no-number-spin input[type="number"]::-webkit-outer-spin-button {
+.no-number-spin input[type="number"]::-webkit-outer-spin-button,
+input[type="number"].no-number-spin::-webkit-inner-spin-button,
+input[type="number"].no-number-spin::-webkit-outer-spin-button {
   -webkit-appearance: none;
   appearance: none;
   margin: 0;
 }
-.no-number-spin input[type="number"] {
+.no-number-spin input[type="number"],
+input[type="number"].no-number-spin {
   -moz-appearance: textfield;
   appearance: textfield;
 }

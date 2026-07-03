@@ -110,6 +110,7 @@ function AttrRow({ attr, value, lang, editing, selected, onSelect, onChange }: {
         <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{attr.label[lang] ?? attr.label.pt}</span>
         {editing ? (
           <input type="number" min={1} max={99} value={value} onClick={(e) => e.stopPropagation()} onChange={(e) => onChange(Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 0)))}
+            className="no-number-spin"
             style={{ width: 42, padding: "2px 4px", borderRadius: 6, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.15)", color: "white", fontSize: 12, textAlign: "center", outline: "none" }} />
         ) : (
           <span style={{ color, fontSize: 13, fontWeight: 800, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{value}</span>
