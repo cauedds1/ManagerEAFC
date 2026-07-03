@@ -188,6 +188,24 @@ function ClubDetail({ club, careerId, career, lang, t, onBack }: {
       .catch(() => {});
   }, [careerId, club.key, club.name, career?.clubName, career?.clubId]);
 
+  // Name fallback for the CURRENT club: matches saved before the full-XI name
+  // snapshot existed can still resolve teammates from the live squad.
+  const [squadNames, setSquadNames] = useState<Record<number, string>>({});
+  useEffect(() => {
+    const isCurrent = normName(career?.clubName ?? "") === club.key;
+    if (!isCurrent || !career?.clubId || career.clubId <= 0) { setSquadNames({}); return; }
+    let cancelled = false;
+    import("@/lib/squadCache").then(({ getSquad }) =>
+      getSquad(career.clubId!, career.clubName ?? "").then((r) => {
+        if (cancelled) return;
+        const m: Record<number, string> = {};
+        for (const p of r.players) m[p.id] = p.name;
+        setSquadNames(m);
+      }),
+    ).catch(() => {});
+    return () => { cancelled = true; };
+  }, [club.key, career?.clubId, career?.clubName]);
+
   // Aggregate teammates / assists from the eventsJson of this club's matches.
   const detail = useMemo(() => {
     const names = new Map<number, string>();
@@ -213,13 +231,13 @@ function ClubDetail({ club, careerId, career, lang, t, onBack }: {
         if (g.assistId != null && g.assistId !== MY_ID) gaveToMe.set(g.assistId, (gaveToMe.get(g.assistId) ?? 0) + 1);
       }
     }
-    const nameOf = (id: number) => names.get(id) ?? "—";
+    const nameOf = (id: number) => names.get(id) ?? squadNames[id] ?? "—";
     const topTogether = [...together.entries()].filter(([, v]) => v.games > 0).sort((a, b) => b[1].games - a[1].games || b[1].minutes - a[1].minutes).slice(0, 6).map(([id, v]) => ({ id, name: nameOf(id), games: v.games, minutes: v.minutes }));
     const topAssistedTo = [...gotFromMe.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ id, name: nameOf(id), count: n }));
     const topAssistedBy = [...gaveToMe.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => ({ id, name: nameOf(id), count: n }));
     const topMatches = [...club.matches].filter((m) => parseFloat(m.rating) > 0).sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating)).slice(0, 5);
     return { topTogether, topAssistedTo, topAssistedBy, topMatches };
-  }, [club.matches]);
+  }, [club.matches, squadNames]);
 
   const avg = club.ratingN ? (club.ratingSum / club.ratingN) : 0;
   const spellLabel = club.spells.map((s) => s.end ? `${s.start}–${s.end}` : `${s.start || "—"}–${t.current}`).join(" · ");

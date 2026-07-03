@@ -263,6 +263,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
       const referencedIds = new Set<number>([
         ...Object.keys(teamGoals).map(Number),
         ...Object.keys(teamRatings).map(Number),
+        ...Object.keys(teamMinutes).map(Number),
         ...Object.values(teamGoals).flat().map((g) => g.assistId).filter((x): x is number => x != null),
         ...perf.goals.map((g) => g.assistId).filter((x): x is number => x != null),
       ]);
@@ -487,7 +488,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
               onTeamGoalsChange={setTeamGoalsFor}
               teamRatings={teamRatings}
               onTeamRatingChange={(id, r) => setTeamRatings((prev) => { const n = { ...prev }; if (r > 0) n[id] = r; else delete n[id]; return n; })}
-              onTeamMinutesChange={setTeamMinutes}
+              onTeamMinutesChange={editMatch ? undefined : setTeamMinutes}
               onOpenMyPerf={() => setShowMyPerf(true)}
               myRating={perf.rating}
             />
