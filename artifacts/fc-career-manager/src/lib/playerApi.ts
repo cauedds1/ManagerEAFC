@@ -65,6 +65,15 @@ export async function playerApiFetch<T>(path: string, opts?: RequestInit): Promi
     if (fresh) res = await run(fresh);
   }
 
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    // Surface the server's error message when it sends one (e.g. duplicate
+    // season label 409) so callers can show something actionable.
+    let msg = `HTTP ${res.status}`;
+    try {
+      const data = await res.json() as { error?: string };
+      if (data?.error) msg = data.error;
+    } catch { /* keep generic */ }
+    throw new Error(msg);
+  }
   return res.json() as Promise<T>;
 }

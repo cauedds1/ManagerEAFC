@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerSeasonsTable } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { db, playerCareersTable, playerSeasonsTable, playerMatchesTable, playerAgentObjectivesTable, playerInjuriesTable, playerNewsFeedTable, playerTweetsTable, playerAttributesTable } from "@workspace/db";
+import { eq, and, desc, ne } from "drizzle-orm";
 
 const router = Router();
 
@@ -70,6 +70,15 @@ router.post("/player/careers/:careerId/seasons", requireAuth, async (req: AuthRe
     const label = String((req.body as { label?: string }).label ?? "").trim();
     if (!label) { res.status(400).json({ error: "label é obrigatório" }); return; }
 
+    // Labels must be unique per career — everything (matches, objectives,
+    // summaries) keys off the label, so a duplicate corrupts every view.
+    const [dup] = await db
+      .select({ id: playerSeasonsTable.id })
+      .from(playerSeasonsTable)
+      .where(and(eq(playerSeasonsTable.playerCareerId, careerId), eq(playerSeasonsTable.label, label)))
+      .limit(1);
+    if (dup) { res.status(409).json({ error: `Já existe uma temporada "${label}" nesta carreira` }); return; }
+
     await db.update(playerSeasonsTable).set({ isActive: false }).where(eq(playerSeasonsTable.playerCareerId, careerId));
     const [season] = await db
       .insert(playerSeasonsTable)
@@ -85,23 +94,57 @@ router.post("/player/careers/:careerId/seasons", requireAuth, async (req: AuthRe
 });
 
 // Patch a season: rename (label), finalize (+ summaryJson snapshot).
+// A rename PROPAGATES the label everywhere it's referenced (matches,
+// objectives, injuries, news, tweets, attribute snapshots and the career's
+// currentSeason) — otherwise the season desyncs from its own data.
 router.patch("/player/seasons/:id", requireAuth, async (req: AuthRequest, res) => {
   try {
     const id = parseInt(req.params.id, 10);
-    if (await seasonOwnerCareer(id, req.user!.id) === null) { res.status(404).json({ error: "Temporada não encontrada" }); return; }
+    const careerId = await seasonOwnerCareer(id, req.user!.id);
+    if (careerId === null) { res.status(404).json({ error: "Temporada não encontrada" }); return; }
 
     const { label, finalized, summaryJson } = req.body as { label?: string; finalized?: boolean; summaryJson?: string };
     const updates: Record<string, unknown> = {};
-    if (typeof label === "string" && label.trim()) updates.label = label.trim();
+    const newLabel = typeof label === "string" ? label.trim() : "";
+    if (newLabel) updates.label = newLabel;
     if (typeof finalized === "boolean") updates.finalized = finalized;
     if (typeof summaryJson === "string") updates.summaryJson = summaryJson;
     if (Object.keys(updates).length === 0) { res.status(400).json({ error: "Nada para atualizar" }); return; }
+
+    const [current] = await db.select().from(playerSeasonsTable).where(eq(playerSeasonsTable.id, id)).limit(1);
+    if (!current) { res.status(404).json({ error: "Temporada não encontrada" }); return; }
+
+    if (newLabel && newLabel !== current.label) {
+      const [dup] = await db
+        .select({ id: playerSeasonsTable.id })
+        .from(playerSeasonsTable)
+        .where(and(eq(playerSeasonsTable.playerCareerId, careerId), eq(playerSeasonsTable.label, newLabel), ne(playerSeasonsTable.id, id)))
+        .limit(1);
+      if (dup) { res.status(409).json({ error: `Já existe uma temporada "${newLabel}" nesta carreira` }); return; }
+    }
 
     const [updated] = await db
       .update(playerSeasonsTable)
       .set(updates)
       .where(eq(playerSeasonsTable.id, id))
       .returning();
+
+    // Propagate the rename to every season-stamped row of this career.
+    if (newLabel && newLabel !== current.label) {
+      const old = current.label;
+      await db.update(playerMatchesTable).set({ seasonYear: newLabel }).where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.seasonYear, old)));
+      await db.update(playerAgentObjectivesTable).set({ seasonYear: newLabel }).where(and(eq(playerAgentObjectivesTable.playerCareerId, careerId), eq(playerAgentObjectivesTable.seasonYear, old)));
+      await db.update(playerInjuriesTable).set({ seasonYear: newLabel }).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.seasonYear, old)));
+      await db.update(playerNewsFeedTable).set({ seasonYear: newLabel }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.seasonYear, old)));
+      await db.update(playerTweetsTable).set({ seasonYear: newLabel }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.seasonYear, old)));
+      await db.update(playerAttributesTable).set({ seasonYear: newLabel }).where(and(eq(playerAttributesTable.playerCareerId, careerId), eq(playerAttributesTable.seasonYear, old)));
+      // Keep the career pointer in sync when the renamed season is the current one.
+      const [career] = await db.select({ currentSeason: playerCareersTable.currentSeason }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
+      if (career?.currentSeason === old) {
+        await db.update(playerCareersTable).set({ currentSeason: newLabel }).where(eq(playerCareersTable.id, careerId));
+      }
+    }
+
     res.json({ season: updated });
   } catch (err) {
     console.error("[playerSeasons] PATCH:", err);

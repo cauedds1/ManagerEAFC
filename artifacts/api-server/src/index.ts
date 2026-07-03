@@ -414,6 +414,14 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_avg_ovr" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_max_ovr" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_size" integer NOT NULL DEFAULT 0`);
+    // Backfill: matches saved before season stamping (season_year = '') belong
+    // to the career's current season. Views filter by exact label, so empty
+    // rows were counted by some screens and ignored by others.
+    await db.execute(sql`
+      UPDATE "player_matches" pm SET "season_year" = pc."current_season"
+      FROM "player_careers" pc
+      WHERE pm."player_career_id" = pc."id" AND pm."season_year" = '' AND pc."current_season" <> ''
+    `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_matches_career" ON "player_matches" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_attributes_career" ON "player_attributes" ("player_career_id")`);
     await db.execute(sql`ALTER TABLE "player_news_feed" ADD COLUMN IF NOT EXISTS "source" text NOT NULL DEFAULT 'fanpage'`);

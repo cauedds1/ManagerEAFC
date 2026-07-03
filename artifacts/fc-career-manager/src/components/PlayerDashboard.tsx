@@ -229,15 +229,24 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       // New season started → the agent returns with goals based on last season.
       setAgentIntroMode("season");
       setShowAgentIntro(true);
-    } catch { /* ignore */ }
-    finally { setSeasonBusy(false); }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Erro ao criar temporada");
+    } finally { setSeasonBusy(false); }
   };
 
   const handleRename = async (seasonId: number, label: string) => {
-    try { await renameSeason(seasonId, label); await Promise.all([fetchCareer(), loadSeasonData()]); } catch { /* ignore */ }
+    try { await renameSeason(seasonId, label); await Promise.all([fetchCareer(), loadSeasonData()]); }
+    catch (err) { alert(err instanceof Error ? err.message : "Erro ao renomear temporada"); }
   };
 
   const handleActivate = async (season: PlayerSeason) => {
+    // Activating a past season redirects NEW matches to that season's label —
+    // make sure the user understands before switching back.
+    const warn = lang === "en" ? `Activate "${season.label}"? New matches will be registered under this season.`
+      : lang === "de" ? `"${season.label}" aktivieren? Neue Spiele werden dieser Saison zugeordnet.`
+      : lang === "es" ? `¿Activar "${season.label}"? Los nuevos partidos se registrarán en esta temporada.`
+      : `Ativar "${season.label}"? As novas partidas serão registradas nesta temporada.`;
+    if (!confirm(warn)) return;
     try { await activateSeason(season.id); await Promise.all([fetchCareer(), loadSeasonData()]); setShowSeasons(false); } catch { /* ignore */ }
   };
 
@@ -472,7 +481,14 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             matches={seasonMatches}
             career={career}
             lang={lang}
-            onClose={() => setSummaryTarget(null)}
+            onClose={() => {
+              // If the season just finalized is still the active one, nudge the
+              // user into starting the next season so new matches don't keep
+              // landing in the closed season.
+              const wasActive = summaryTarget.label === career?.currentSeason;
+              setSummaryTarget(null);
+              if (wasActive) setShowNewSeason(true);
+            }}
           />
         )}
         {showAgentIntro && career && (
