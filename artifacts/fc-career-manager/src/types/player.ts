@@ -251,6 +251,8 @@ export interface PlayerContractInfo {
   marketValue: string;
   weeklyWage: string;
   contractUntil: string;
+  contractStart: string;
+  contractEnd: string;
   updatedAt: number;
 }
 

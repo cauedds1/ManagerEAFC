@@ -638,6 +638,10 @@ export const playerContractInfoTable = pgTable("player_contract_info", {
   marketValue:    text("market_value").notNull().default(""),
   weeklyWage:     text("weekly_wage").notNull().default(""),
   contractUntil:  text("contract_until").notNull().default(""),
+  // Real dates ("YYYY-MM-DD") so the remaining time counts down as the player
+  // registers matches with later dates (the in-game "now").
+  contractStart:  text("contract_start").notNull().default(""),
+  contractEnd:    text("contract_end").notNull().default(""),
   updatedAt:      bigint("updated_at", { mode: "number" }).notNull(),
 });
 

@@ -1,16 +1,30 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerClubHistoryTable, playerContractInfoTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { db, playerCareersTable, playerClubHistoryTable, playerContractInfoTable, playerMatchesTable } from "@workspace/db";
+import { eq, and, desc } from "drizzle-orm";
 
 const router = Router();
 
-// "2025/26" + N years → "2028/29". Falls back to the raw label for odd input.
-function seasonPlusYears(season: string, years: number): string {
-  const m = (season || "").match(/^(\d{4})\/(\d{2})$/);
-  if (!m) return season;
-  const start = parseInt(m[1], 10) + years;
-  return `${start}/${String(start + 1).slice(2)}`;
+// A season "2025/26" nominally starts on Aug 1 of the first year — used as the
+// reference date for a contract when the player has no registered matches yet.
+function seasonStartDate(season: string): string {
+  const m = (season || "").match(/^(\d{4})\/\d{2}$/);
+  return m ? `${m[1]}-08-01` : new Date().toISOString().slice(0, 10);
+}
+function addYearsToDate(date: string, years: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+  if (!m) return date;
+  const y = parseInt(m[1], 10) + years;
+  let d = parseInt(m[3], 10); const mo = parseInt(m[2], 10);
+  if (mo === 2 && d === 29) d = 28;
+  return `${y}-${m[2]}-${String(d).padStart(2, "0")}`;
+}
+function addMonthsToDate(date: string, months: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+  if (!m) return date;
+  const base = new Date(Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)));
+  base.setUTCMonth(base.getUTCMonth() + months);
+  return base.toISOString().slice(0, 10);
 }
 
 router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
@@ -198,24 +212,32 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
       .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
       .returning();
 
-    // The transfer sets the new contract (the Contract tab reflects it).
-    // Permanent/free → new wage + contract-until = season + years.
-    // Loan → contract-until = loan end; wage kept (loans keep the parent deal).
+    // The transfer signs a NEW contract (the Contract tab reflects it), dated
+    // from the in-game "now" (latest match date) or the season start otherwise.
     const [existingContract] = await db
       .select()
       .from(playerContractInfoTable)
       .where(eq(playerContractInfoTable.playerCareerId, id))
       .limit(1);
+    const [lastMatch] = await db
+      .select({ date: playerMatchesTable.date })
+      .from(playerMatchesTable)
+      .where(eq(playerMatchesTable.playerCareerId, id))
+      .orderBy(desc(playerMatchesTable.date))
+      .limit(1);
+    const startDate = lastMatch?.date || seasonStartDate(season);
     const isLoan = (loanMonths ?? 0) > 0;
-    const until = isLoan
-      ? seasonPlusYears(season, (loanMonths ?? 0) >= 24 ? 2 : (loanMonths ?? 0) >= 12 ? 1 : 0)
-      : seasonPlusYears(season, Math.max(1, contractYears ?? 1));
+    const endDate = isLoan
+      ? addMonthsToDate(startDate, loanMonths ?? 12)
+      : addYearsToDate(startDate, Math.max(1, contractYears ?? 1));
     const contractData = {
       playerCareerId: id,
       currentClub: clubName.trim(),
       marketValue: existingContract?.marketValue ?? "",
       weeklyWage: isLoan ? (existingContract?.weeklyWage ?? "") : (weeklyWage ?? ""),
-      contractUntil: until,
+      contractStart: startDate,
+      contractEnd: endDate,
+      contractUntil: endDate,
       updatedAt: Date.now(),
     };
     if (existingContract) {
