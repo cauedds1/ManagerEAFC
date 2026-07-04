@@ -682,7 +682,7 @@ export default function App() {
             if (stored) {
               try {
                 const parsed = JSON.parse(stored) as AuthUser;
-                const updated = { ...parsed, plan: (data.user.plan ?? parsed.plan) as AuthUser["plan"], playerPlan: data.user.playerPlan ?? "free" };
+                const updated = { ...parsed, plan: (data.user.plan ?? parsed.plan) as AuthUser["plan"], playerPlan: data.user.playerPlan ?? parsed.playerPlan ?? "free" };
                 localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
                 setAuthUser(updated);
               } catch {}

@@ -69,6 +69,13 @@ async function entitlementFromActiveSubs(customerId: string, excludeSubId?: stri
 // active subscription that the new one fully supersedes — otherwise an
 // in-app "upgrade" leaves the old subscription billing alongside the new one.
 async function cancelSupersededSubscriptions(customerId: string, newInfo: { tier: PlanTier; scope: PlanScope }, newSubId: string | null): Promise<void> {
+  // Without the new subscription's id we cannot exclude it from the sweep —
+  // an equal-scope/equal-tier purchase would match its own supersede predicate
+  // and cancel itself. Bail out; double-billing is recoverable, self-cancel isn't.
+  if (!newSubId) {
+    logger.warn({ customerId, newInfo }, "cancelSupersededSubscriptions: no new subscription id, skipping sweep");
+    return;
+  }
   const stripe = await getUncachableStripeClient();
   const covers = (a: PlanScope, b: PlanScope) => a === "total" || a === b;
   const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 20 });
@@ -162,6 +169,13 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
               .set({ ...applied, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
               .where(eq(usersTable.id, existing[0].id));
             logger.info({ userId: existing[0].id, ...info }, "Existing user plan updated via checkout.session.completed");
+            // Same double-billing sweep as the logged-in path: this existing
+            // email may already hold a now-superseded subscription.
+            if (stripeCustomerId) {
+              const newSubId = typeof session.subscription === "string" ? session.subscription : null;
+              cancelSupersededSubscriptions(stripeCustomerId, info, newSubId)
+                .catch((err) => logger.warn({ err, stripeCustomerId }, "cancelSupersededSubscriptions failed (non-fatal)"));
+            }
           }
           break;
         }
@@ -246,12 +260,20 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
           logger.warn({ err, customerId }, "subscription.deleted: entitlement recompute failed, clearing both scopes");
           next = { plan: "free", playerPlan: "free" };
         }
+        // Only rewrite the scope(s) the DELETED subscription covered — a plan
+        // granted outside Stripe (admin/comp) on the OTHER scope must survive
+        // an unrelated cancellation. Unknown scope → rewrite both (revenue-safe).
+        const deletedPriceId = subscription.items?.data?.[0]?.price?.id;
+        const deletedInfo = deletedPriceId ? await getPlanInfoFromPriceId(deletedPriceId).catch(() => null) : null;
+        const set: Partial<{ plan: PlanTier | "free"; playerPlan: PlanTier | "free" }> = {};
+        if (!deletedInfo || deletedInfo.scope === "manager" || deletedInfo.scope === "total") set.plan = next.plan;
+        if (!deletedInfo || deletedInfo.scope === "player" || deletedInfo.scope === "total") set.playerPlan = next.playerPlan;
         await db
           .update(usersTable)
-          .set({ plan: next.plan, playerPlan: next.playerPlan })
+          .set(set)
           .where(eq(usersTable.stripeCustomerId, customerId));
 
-        logger.info({ customerId, next }, "Entitlement recomputed via subscription.deleted");
+        logger.info({ customerId, next, deletedScope: deletedInfo?.scope ?? "unknown", applied: set }, "Entitlement recomputed via subscription.deleted");
         break;
       }
 

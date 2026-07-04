@@ -240,9 +240,10 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
   const [section, setSection] = useState<Section>("geral");
   const [planInfo, setPlanInfo] = useState<PlayerPlanInfo | null>(null);
   useEffect(() => { void fetchPlayerPlan().then(setPlanInfo); }, []);
-  // Portal cap comes from the EFFECTIVE player plan (server) — the manager
-  // plan alone must not decide player-mode gates.
-  const portalCap = planInfo?.maxCustomPortals ?? 0;
+  // Portal cap comes from the EFFECTIVE player plan (server). While the fetch
+  // is pending (or failed), fall back to the local manager-plan entitlement so
+  // the gate never fail-closes on a network hiccup nor flashes "locked".
+  const portalCap = planInfo ? planInfo.maxCustomPortals : getPlanLimits(resolvedPlan).maxCustomPortals;
   const [soundEnabled, setSoundEnabledState] = useState(() => isSoundEnabled());
   const [currencyPref, setCurrencyPrefState] = useState<AppCurrency>(getCurrencyPref);
   useEffect(() => {
