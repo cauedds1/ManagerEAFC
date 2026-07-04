@@ -19,10 +19,20 @@ const FRONTEND_URL = (() => {
 
 const ALLOWED_PLAN_TIERS = new Set(["pro", "ultra"]);
 
+// Which mode(s) a product unlocks: manager (default/legacy), player, or total.
+function planScopeOf(product: Stripe.Product): "manager" | "player" | "total" {
+  const meta = (product.metadata?.planScope ?? "").toLowerCase();
+  if (meta === "player" || meta === "manager" || meta === "total") return meta;
+  const name = (product.name ?? "").toLowerCase();
+  if (name.includes("total")) return "total";
+  if (name.includes("jogador") || name.includes("player")) return "player";
+  return "manager";
+}
+
 const _parsedTTL = parseInt(process.env.STRIPE_PLANS_CACHE_TTL_MINUTES ?? "5", 10);
 const PLANS_CACHE_TTL_MS = (Number.isFinite(_parsedTTL) && _parsedTTL > 0 ? _parsedTTL : 5) * 60 * 1000;
 
-type PlanEntry = { planTier: string; priceId: string; unitAmount: number; currency: string };
+type PlanEntry = { planTier: string; planScope: "manager" | "player" | "total"; priceId: string; unitAmount: number; currency: string };
 let plansCache: { data: PlanEntry[]; expiresAt: number } | null = null;
 
 router.post("/stripe/checkout", requireAuth, async (req: AuthRequest, res) => {
@@ -121,6 +131,7 @@ router.post("/stripe/checkout", requireAuth, async (req: AuthRequest, res) => {
       metadata: {
         userId: String(user.id),
         planTier,
+        planScope: planScopeOf(product),
       },
     });
 
@@ -286,6 +297,7 @@ router.post("/stripe/checkout-register", async (req, res) => {
         userEmail: normalizedEmail,
         userPasswordHash: passwordHash,
         planTier,
+        planScope: planScopeOf(product),
         ...(ref?.trim() ? { referralRef: ref.trim().slice(0, 32) } : {}),
       },
     });
@@ -337,6 +349,7 @@ router.get("/stripe/products-with-plan", async (_req, res) => {
 
       plans.push({
         planTier,
+        planScope: planScopeOf(product),
         priceId: price.id,
         unitAmount: price.unit_amount,
         currency: price.currency,

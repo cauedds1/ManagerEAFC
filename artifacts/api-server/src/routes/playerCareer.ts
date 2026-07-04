@@ -6,6 +6,7 @@ import {
   playerSquadMembersTable, playerNewsFeedTable, playerTweetsTable, playerInjuriesTable,
 } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
+import { getPlayerPlanState } from "../lib/playerPlanLimits";
 
 const router = Router();
 
@@ -30,6 +31,29 @@ function addMonthsToDate(date: string, months: number): string {
   base.setUTCMonth(base.getUTCMonth() + months);
   return base.toISOString().slice(0, 10);
 }
+
+// Effective Player Mode plan + limits + today's AI usage for the current user.
+router.get("/player/plan", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const state = await getPlayerPlanState(req.user!.id);
+    const careers = await db
+      .select({ id: playerCareersTable.id })
+      .from(playerCareersTable)
+      .where(eq(playerCareersTable.userId, req.user!.id));
+    res.json({
+      playerPlan: state.playerPlan,
+      managerPlan: state.managerPlan,
+      maxPlayerCareers: state.limits.maxPlayerCareers === Infinity ? null : state.limits.maxPlayerCareers,
+      aiGenerationsPerDay: state.limits.aiGenerationsPerDay === Infinity ? null : state.limits.aiGenerationsPerDay,
+      aiModel: state.limits.aiModel,
+      aiUsageToday: state.aiUsageToday,
+      careerCount: careers.length,
+    });
+  } catch (err) {
+    console.error("[playerCareer] GET /player/plan:", err);
+    res.status(500).json({ error: "Erro ao buscar plano" });
+  }
+});
 
 router.get("/player/careers", requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -65,6 +89,25 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
       res.status(400).json({ error: "playerName é obrigatório" });
       return;
     }
+
+    // Enforce the player-career cap for the user's effective plan.
+    const { limits, playerPlan } = await getPlayerPlanState(userId);
+    if (Number.isFinite(limits.maxPlayerCareers)) {
+      const existing = await db
+        .select({ id: playerCareersTable.id })
+        .from(playerCareersTable)
+        .where(eq(playerCareersTable.userId, userId));
+      if (existing.length >= limits.maxPlayerCareers) {
+        res.status(403).json({
+          error: `Limite de ${limits.maxPlayerCareers} carreira(s) de jogador atingido no seu plano`,
+          code: "PLAN_LIMIT_REACHED",
+          plan: playerPlan,
+          limit: limits.maxPlayerCareers,
+        });
+        return;
+      }
+    }
+
     const [career] = await db
       .insert(playerCareersTable)
       .values({

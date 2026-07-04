@@ -495,6 +495,11 @@ async function ensurePlayerModeTables() {
       FROM "player_careers" pc
       WHERE h."player_career_id" = pc."id" AND h."start_season" = '' AND h."end_season" = '' AND pc."current_season" <> ''
     `);
+    // Player Mode billing: separate plan + AI-usage counters from the manager's
+    // (`plan`/`ai_usage_count`). A "total" subscription sets both plans.
+    await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_plan" text NOT NULL DEFAULT 'free'`);
+    await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_ai_usage_count" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_ai_usage_reset_date" text NOT NULL DEFAULT ''`);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

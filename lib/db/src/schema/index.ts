@@ -103,6 +103,11 @@ export const usersTable = pgTable("users", {
   plan: text("plan").notNull().default("free"),
   aiUsageCount: integer("ai_usage_count").notNull().default(0),
   aiUsageResetDate: text("ai_usage_reset_date").notNull().default(""),
+  // Player Mode plan is tracked separately from the manager plan (`plan`), so
+  // the two modes bill and gate independently. A "total" subscription sets both.
+  playerPlan: text("player_plan").notNull().default("free"),
+  playerAiUsageCount: integer("player_ai_usage_count").notNull().default(0),
+  playerAiUsageResetDate: text("player_ai_usage_reset_date").notNull().default(""),
   stripeCustomerId: text("stripe_customer_id"),
   lemonSqueezyCustomerId: text("lemon_squeezy_customer_id"),
   lang: text("lang").default("pt"),

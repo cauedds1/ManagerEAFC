@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerTweetsTable, playerMatchesTable, playerTransferInterestsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callNewsWithPlan } from "../lib/aiProvider";
+import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor, getPlayerPlanState } from "../lib/playerPlanLimits";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
@@ -62,7 +63,12 @@ router.post("/player/:careerId/tweets/generate", requireAuth, async (req: AuthRe
     const career = await ownedCareer(careerId, req.user!.id);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
     const { matchId = 0, lang = "pt", seasonYear = career.currentSeason ?? "" } = req.body as { matchId?: number; lang?: string; seasonYear?: string };
-    const plan = req.user!.plan ?? "free";
+    const quota = await checkPlayerAiQuota(req.user!.id);
+    if (!quota.ok) {
+      res.status(403).json({ error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit });
+      return;
+    }
+    const modelPlan = modelPlanFor(quota.aiModel);
     const ctx = await buildContext(career, careerId, seasonYear, matchId);
 
     const sys = `Você gera um feed estilo X (Twitter) de PESSOAS COMUNS (torcedores do clube, torcedores rivais, jornalistas, analistas, companheiros, neutros) opinando sobre o jogador ${career.playerName} e o clube dele. Tom autêntico de rede social: gírias, emojis, opiniões fortes (elogios, cobranças, zoeira, provocações de rival). Use os dados reais; não invente números absurdos; nunca cite OVR.${langLine(lang)}
@@ -81,7 +87,7 @@ Responda APENAS JSON válido (sem markdown), um array:
   "replies": [ { "authorType": "fa", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 } ]
 }]`;
 
-    const raw = await callNewsWithPlan(plan, sys, user);
+    const raw = await callNewsWithPlan(modelPlan, sys, user);
     const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const m = clean.match(/\[[\s\S]*\]/);
     if (!m) { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
@@ -108,6 +114,7 @@ Responda APENAS JSON válido (sem markdown), um array:
     });
     if (rows.length === 0) { res.status(502).json({ error: "Nenhum tweet gerado" }); return; }
     const inserted = await db.insert(playerTweetsTable).values(rows).returning();
+    await incrementPlayerAiUsage(req.user!.id);
     res.json({ tweets: inserted });
   } catch (err) {
     console.error("[playerSocial] generate:", err);
@@ -123,14 +130,17 @@ router.post("/player/:careerId/tweets/post", requireAuth, async (req: AuthReques
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
     const { content, lang = "pt", seasonYear = career.currentSeason ?? "" } = req.body as { content: string; lang?: string; seasonYear?: string };
     if (!content?.trim()) { res.status(400).json({ error: "content é obrigatório" }); return; }
-    const plan = req.user!.plan ?? "free";
+    // Best-effort replies to the user's own tweet — use the player's model but
+    // don't gate/consume the daily quota (it's a side-effect of posting).
+    const { limits: postLimits } = await getPlayerPlanState(req.user!.id);
+    const modelPlan = modelPlanFor(postLimits.aiModel);
 
     let replies: Array<{ authorType: string; authorName: string; authorHandle: string; content: string; likes: number; verified?: boolean }> = [];
     try {
       const ctx = await buildContext(career, careerId, seasonYear);
       const sys = `Você gera RESPOSTAS estilo X (Twitter) ao tweet do jogador ${career.playerName}. Respondem torcedores do clube (apoio/cobrança), torcedores rivais (provocação), jornalistas e neutros. Autêntico, com gírias e emojis.${langLine(lang)}\n\nCONTEXTO:\n${ctx}`;
       const userP = `O jogador ${career.playerName} acabou de tuitar: "${content.trim()}"\nGere de 4 a 7 respostas DISTINTAS reagindo a esse tweet. APENAS JSON (array):\n[{ "authorType": "fa|rival|jornalista|neutro", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 }]`;
-      const raw = await callNewsWithPlan(plan, sys, userP, 2048);
+      const raw = await callNewsWithPlan(modelPlan, sys, userP, 2048);
       const mm = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim().match(/\[[\s\S]*\]/);
       if (mm) replies = (JSON.parse(mm[0]) as typeof replies).slice(0, 8);
     } catch { /* replies are best-effort */ }

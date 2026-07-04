@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
+import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor } from "../lib/playerPlanLimits";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { getMood, nudgeMoodToward, moodInfo, moodPromptBlock, type Persona } from "../lib/playerChatMood";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
@@ -46,7 +47,12 @@ async function handlePersonaChat(req: AuthRequest, res: import("express").Respon
   const career = await ownedCareer(careerId, req.user!.id);
   if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
   const { messages, lang } = readBody(req);
-  const plan = req.user!.plan ?? "free";
+  const quota = await checkPlayerAiQuota(req.user!.id);
+  if (!quota.ok) {
+    res.status(403).json({ error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit });
+    return;
+  }
+  const modelPlan = modelPlanFor(quota.aiModel);
   const ctxObj = await buildPlayerPerfContext(careerId);
   const ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
   const score = await getMood(careerId, persona);
@@ -64,7 +70,8 @@ ${moodPromptBlock(persona, score, lang)}
 
 Máximo 2 parágrafos curtos. Seja realista e humano.${langInstruction(lang)}`;
 
-  const raw = await callDiretoriaChatWithPlan(plan, toAiMessages(systemPrompt, messages), 1024);
+  const raw = await callDiretoriaChatWithPlan(modelPlan, toAiMessages(systemPrompt, messages), 1024);
+  await incrementPlayerAiUsage(req.user!.id);
   const moodMatch = raw.match(/NOVO_HUMOR:\s*(excelente|bom|neutro|tenso|irritado|furioso)/i);
   const reply = raw.replace(/NOVO_HUMOR:\s*(excelente|bom|neutro|tenso|irritado|furioso)/gi, "").trim();
   const newScore = moodMatch ? await nudgeMoodToward(careerId, persona, moodMatch[1].toLowerCase()) : score;
@@ -88,7 +95,12 @@ router.post("/player/:careerId/teammate-chat", requireAuth, async (req: AuthRequ
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
     const { messages, lang } = readBody(req);
     const { teammateName = "Companheiro", teammatePosition = "", personality = "", mood = "" } = req.body as { teammateName?: string; teammatePosition?: string; personality?: string; mood?: string };
-    const plan = req.user!.plan ?? "free";
+    const quota = await checkPlayerAiQuota(req.user!.id);
+    if (!quota.ok) {
+      res.status(403).json({ error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit });
+      return;
+    }
+    const modelPlan = modelPlanFor(quota.aiModel);
     const ctxObj = await buildPlayerPerfContext(careerId);
     const ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
     const persDesc: Record<string, string> = {
@@ -108,7 +120,8 @@ Fale como colega de vestiário de VERDADE — informal, gírias, espontâneo, co
 
 CONTEXTO:
 ${ctx}${langInstruction(lang)}`;
-    const reply = await callDiretoriaChatWithPlan(plan, toAiMessages(systemPrompt, messages), 1024);
+    const reply = await callDiretoriaChatWithPlan(modelPlan, toAiMessages(systemPrompt, messages), 1024);
+    await incrementPlayerAiUsage(req.user!.id);
     res.json({ reply });
   } catch (err) { console.error("[playerChat] teammate-chat:", err); res.status(500).json({ error: "Erro ao processar chat com companheiro" }); }
 });

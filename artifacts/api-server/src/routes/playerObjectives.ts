@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerAgentObjectivesTable, playerMatchesTable, playerSeasonsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
+import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor, getPlayerPlanState } from "../lib/playerPlanLimits";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
@@ -185,6 +186,13 @@ router.post("/player/:careerId/objectives/generate", requireAuth, async (req: Au
       .limit(1);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
 
+    const quota = await checkPlayerAiQuota(req.user!.id);
+    if (!quota.ok) {
+      res.status(403).json({ error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit });
+      return;
+    }
+    const modelPlan = modelPlanFor(quota.aiModel);
+
     const {
       playerOvr, squadAvgOvr, squadMaxOvr, squadSize,
       lang = "pt", seasonYear = career.currentSeason ?? "", replace = false,
@@ -239,7 +247,7 @@ Responda APENAS com um objeto JSON válido, sem texto extra, no formato:
       { role: "user", content: "Gere os objetivos da temporada agora, em JSON." },
     ];
 
-    const raw = await callDiretoriaChatWithPlan(req.user!.plan ?? "free", messages, 900);
+    const raw = await callDiretoriaChatWithPlan(modelPlan, messages, 900);
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) { res.status(502).json({ error: "Falha ao gerar objetivos — tente novamente" }); return; }
 
@@ -247,6 +255,7 @@ Responda APENAS com um objeto JSON válido, sem texto extra, no formato:
     try { parsed = JSON.parse(match[0]); } catch { res.status(502).json({ error: "Falha ao gerar objetivos — tente novamente" }); return; }
     const list = (parsed.objectives ?? []).filter((o) => o.title && o.title.trim()).slice(0, 6);
     if (list.length === 0) { res.status(502).json({ error: "Nenhum objetivo gerado" }); return; }
+    await incrementPlayerAiUsage(req.user!.id);
 
     // Replace prior agent-generated objectives for this season so a re-run
     // doesn't pile up duplicates (only touches this season's pending ones).
@@ -391,7 +400,10 @@ Responda APENAS com JSON válido: {"verdicts":[{"id":<id>,"status":"achieved|fai
     ];
     void lang;
 
-    const raw = await callDiretoriaChatWithPlan(req.user!.plan ?? "free", messages, 600);
+    // Evaluation runs on season finalize (infrequent) — use the player's model
+    // but don't gate/consume the daily quota so finalizing never blocks.
+    const { limits: evalLimits } = await getPlayerPlanState(req.user!.id);
+    const raw = await callDiretoriaChatWithPlan(modelPlanFor(evalLimits.aiModel), messages, 600);
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) { res.status(502).json({ error: "Falha ao avaliar — tente novamente" }); return; }
     let parsed: { verdicts?: Array<{ id?: number; status?: string }> };

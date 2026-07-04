@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerNewsFeedTable, playerMatchesTable, playerTransferInterestsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callNewsWithPlan } from "../lib/aiProvider";
+import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor } from "../lib/playerPlanLimits";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
 
 const router = Router();
@@ -57,8 +58,6 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
       portalName?: string; portalHandle?: string; portalTone?: string; portalDesc?: string;
       manual?: boolean; title?: string; content?: string;
     };
-    const plan = req.user!.plan ?? "free";
-
     const isCustom = source === "custom";
     const resolvedSource = isCustom ? "custom" : source;
     const resolvedName = isCustom ? (portalName || "Portal") : "";
@@ -81,6 +80,14 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
       res.json({ post });
       return;
     }
+
+    // ── Player-mode AI quota (per plan, separate from manager) ──
+    const quota = await checkPlayerAiQuota(req.user!.id);
+    if (!quota.ok) {
+      res.status(403).json({ error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit });
+      return;
+    }
+    const modelPlan = modelPlanFor(quota.aiModel);
 
     // ── Canonical player context (identity, standing, performance, form) ──
     const ctx = await buildPlayerPerfContext(careerId, { seasonYear });
@@ -191,7 +198,7 @@ Responda APENAS com JSON válido (sem markdown):
 }
 Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies (com gente respondendo/debatendo). Reaproveite os SEGUIDORES RECORRENTES (mesmos @handles) quando houver, evoluindo a opinião deles conforme a forma atual. Comentários ESPECÍFICOS e variados — nada genérico ou robótico.`;
 
-    const raw = await callNewsWithPlan(plan, systemPrompt, userPrompt);
+    const raw = await callNewsWithPlan(modelPlan, systemPrompt, userPrompt);
     const clean = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const match = clean.match(/\{[\s\S]*\}/);
     if (!match) { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
@@ -226,6 +233,7 @@ Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies (com gente respondendo
       })
       .returning();
 
+    await incrementPlayerAiUsage(req.user!.id);
     res.json({ post });
   } catch (err) {
     console.error("[playerNews] POST generate:", err);
