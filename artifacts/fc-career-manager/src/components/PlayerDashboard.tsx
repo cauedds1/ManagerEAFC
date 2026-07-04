@@ -291,12 +291,12 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
     <div className="relative h-full flex flex-col" style={{ background: "#09090f" }}>
 
       {/* ── Scrollable area (header + nav + content) ── */}
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)", WebkitOverflowScrolling: "touch" }}>
 
         {/* ── HEADER ── */}
         <header
           className="relative w-full overflow-hidden"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.07)", paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           {/* Gradient glow — green, same opacity as Manager */}
           <div
@@ -393,8 +393,11 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
 
         {/* ── TAB NAV (sticky) ── */}
         <div
-          className="sticky top-0 z-30"
+          className="sticky z-30"
           style={{
+            // Stick below the iOS notch/status bar in standalone PWA
+            // (viewport-fit=cover makes the inset non-zero there; 0 elsewhere).
+            top: "env(safe-area-inset-top, 0px)",
             background: `rgba(${G_RGB},0.04)`,
             backdropFilter: "blur(12px)",
             WebkitBackdropFilter: "blur(12px)",

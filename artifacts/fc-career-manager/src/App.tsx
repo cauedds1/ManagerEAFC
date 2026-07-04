@@ -426,8 +426,8 @@ export default function App() {
     // Restore Player Mode across reloads: entering Player Mode sets this flag,
     // so on refresh we must re-enter it instead of falling back to the manager
     // career selection. Skipped entirely while the mode is gated "coming soon".
-    if (!PLAYER_MODE_COMING_SOON && sessionStorage.getItem("fc_player_mode_enabled") === "1") {
-      const storedCareer = sessionStorage.getItem("fc_player_active_career");
+    if (!PLAYER_MODE_COMING_SOON && localStorage.getItem("fc_player_mode_enabled") === "1") {
+      const storedCareer = localStorage.getItem("fc_player_active_career");
       const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
       if (!isNaN(careerId)) {
         setActivePlayerCareerId(careerId);
@@ -569,6 +569,8 @@ export default function App() {
     localStorage.removeItem(AUTH_USER_KEY);
     localStorage.removeItem("fc-career-manager-careers");
     localStorage.removeItem("fc-career-manager-synced-ids");
+    localStorage.removeItem("fc_player_mode_enabled");
+    localStorage.removeItem("fc_player_active_career");
     sessionStorage.removeItem(AUTH_TOKEN_KEY);
     sessionStorage.removeItem(IMPERSONATION_USER_KEY);
     sessionClear();
@@ -1084,8 +1086,8 @@ export default function App() {
           onCareersChange={handleCareersChange}
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
-          onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
-          onCreatePlayerCareer={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
+          onEnterPlayerMode={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+          onCreatePlayerCareer={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
           userPlan={authUser?.plan ?? "free"}
         />
       );
@@ -1123,8 +1125,8 @@ export default function App() {
     if (view === "player-career-selection") {
       return (
         <PlayerCareerSelection
-          onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setPlayerAutoCreate(false); setView("player-dashboard"); }}
-          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("career-selection"); }}
+          onSelectCareer={(id) => { localStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setPlayerAutoCreate(false); setView("player-dashboard"); }}
+          onBack={() => { localStorage.removeItem("fc_player_mode_enabled"); localStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("career-selection"); }}
           authUser={authUser}
           allClubs={allClubs}
           autoCreate={playerAutoCreate}
@@ -1136,7 +1138,7 @@ export default function App() {
       return (
         <PlayerDashboard
           careerId={activePlayerCareerId}
-          onBack={() => { sessionStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+          onBack={() => { localStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
           lang={lang}
           setLang={setLang}
           allClubs={allClubs}
@@ -1152,8 +1154,8 @@ export default function App() {
         onCareersChange={handleCareersChange}
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
-        onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
-        onCreatePlayerCareer={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
+        onEnterPlayerMode={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+        onCreatePlayerCareer={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
         userPlan={authUser?.plan ?? "free"}
       />
     );

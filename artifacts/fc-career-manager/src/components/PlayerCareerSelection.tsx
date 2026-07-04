@@ -91,7 +91,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
     <div style={{ height: "100%", background: BG, display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
       {/* Header */}
-      <div style={{ position: "relative", overflow: "hidden", borderBottom: "1px solid rgba(255,255,255,0.07)", flexShrink: 0 }}>
+      <div style={{ position: "relative", overflow: "hidden", borderBottom: "1px solid rgba(255,255,255,0.07)", flexShrink: 0, paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.12, backgroundImage: `radial-gradient(circle at 15% 50%, ${G} 0%, transparent 55%), radial-gradient(circle at 85% 50%, rgba(${G_RGB},0.4) 0%, transparent 55%)` }} />
         <div style={{ position: "relative", zIndex: 1, padding: "16px 20px 18px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
@@ -126,7 +126,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "20px 16px 32px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "20px 16px 32px", paddingBottom: "max(32px, env(safe-area-inset-bottom, 0px))", WebkitOverflowScrolling: "touch" as const }}>
         {loading ? (
           <div style={{ display: "flex", justifyContent: "center", paddingTop: 48 }}>
             <div style={{ width: 28, height: 28, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} className="animate-spin" />

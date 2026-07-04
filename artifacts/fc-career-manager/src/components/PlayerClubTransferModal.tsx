@@ -136,8 +136,9 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
             </div>
           </div>
         ) : (
-          /* ── Step 2: confirm with type + fee ── */
-          <div style={{ padding: "20px 22px 22px" }}>
+          /* ── Step 2: confirm with type + fee — scrolls on short screens so
+             the Confirm button is always reachable ── */
+          <div style={{ padding: "20px 22px 22px", flex: 1, minHeight: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", paddingBottom: "max(22px, env(safe-area-inset-bottom, 0px))" }}>
             {/* From → To */}
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 18 }}>
               <ClubChip name={career.clubName || "—"} logo={career.clubLogo} label={t.from} />

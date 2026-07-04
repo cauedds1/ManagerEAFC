@@ -67,7 +67,23 @@ export default defineConfig({
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/admin\//],
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,ico,woff,woff2}"],
+        // Trophy art is ~40MB of PNGs — precaching it made every PWA install
+        // and update download the whole set on mobile. It is cached on demand
+        // via the runtime rule below instead.
+        globIgnores: ["**/trophies/**", "**/reels/**"],
         runtimeCaching: [
+          {
+            urlPattern: /\/trophies\/.*\.(png|jpg|jpeg|webp)$/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "trophy-art",
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 180,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: "CacheFirst",
