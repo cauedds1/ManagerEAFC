@@ -10,6 +10,7 @@ import { getCurrencyPref, setCurrencyPref, CURRENCY_EVENT, type AppCurrency } fr
 import { getUserPlan, getPlanLimits, getPlanLabel, getPlanColor } from "@/lib/userPlan";
 import { ManageSubscriptionModal } from "@/components/ManageSubscriptionModal";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
+import { fetchPlayerPlan, playerPlanLabel, type PlayerPlanInfo } from "@/lib/playerPlanApi";
 import {
   fetchPlayerPortals, createPlayerPortal, updatePlayerPortal, deletePlayerPortal,
   fetchPlayerPortalPhotos, savePlayerPortalPhoto, PLAYER_PORTALS_EVENT,
@@ -238,6 +239,8 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
   const pwa = usePWAInstall();
 
   const [section, setSection] = useState<Section>("geral");
+  const [planInfo, setPlanInfo] = useState<PlayerPlanInfo | null>(null);
+  useEffect(() => { void fetchPlayerPlan().then(setPlanInfo); }, []);
   const [soundEnabled, setSoundEnabledState] = useState(() => isSoundEnabled());
   const [currencyPref, setCurrencyPrefState] = useState<AppCurrency>(getCurrencyPref);
   useEffect(() => {
@@ -583,30 +586,47 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
             <div className="flex flex-col gap-5">
               <SectionCard title={t.planTitle} subtitle={t.planSubtitle}>
                 <div className="flex flex-col gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: `color-mix(in srgb, ${getPlanColor(resolvedPlan)} 12%, transparent)` }}>
-                      <span style={{ color: getPlanColor(resolvedPlan), fontSize: 18 }}>✨</span>
-                    </div>
-                    <div>
-                      <p className="text-white font-bold text-sm">{getPlanLabel(resolvedPlan)}</p>
-                      <p className="text-white/35 text-xs mt-0.5">{t.activePlan}</p>
-                    </div>
-                  </div>
+                  {(() => {
+                    const isUltra = planInfo?.aiModel === "gpt-4.1";
+                    const planColor = isUltra ? "#c084fc" : (planInfo && (planInfo.playerPlan !== "free" || planInfo.managerPlan !== "free")) ? "#60a5fa" : "#94a3b8";
+                    const label = planInfo ? playerPlanLabel(planInfo, lang) : "…";
+                    const careersVal = !planInfo ? "…" : planInfo.maxPlayerCareers == null ? `${planInfo.careerCount} · ∞` : `${planInfo.careerCount} / ${planInfo.maxPlayerCareers}`;
+                    const aiVal = !planInfo ? "…" : planInfo.aiGenerationsPerDay == null ? `${planInfo.aiUsageToday} · ∞` : `${planInfo.aiUsageToday} / ${planInfo.aiGenerationsPerDay}`;
+                    return (
+                      <>
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: `color-mix(in srgb, ${planColor} 12%, transparent)` }}>
+                            <span style={{ color: planColor, fontSize: 18 }}>{isUltra ? "💎" : "✨"}</span>
+                          </div>
+                          <div>
+                            <p className="text-white font-bold text-sm">{label}</p>
+                            <p className="text-white/35 text-xs mt-0.5">{t.activePlan}</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2">
+                          {[
+                            { label: lang === "pt" ? "Carreiras de jogador" : lang === "es" ? "Carreras de jugador" : lang === "de" ? "Spielerkarrieren" : "Player careers", value: careersVal },
+                            { label: lang === "pt" ? "Gerações de IA (hoje)" : lang === "es" ? "Generaciones de IA (hoy)" : lang === "de" ? "KI-Generierungen (heute)" : "AI generations (today)", value: aiVal },
+                            { label: tp.planModelRow, value: isUltra ? "GPT-4.1" : "Gemini Flash" },
+                          ].map(({ label: rl, value }) => (
+                            <div key={rl} className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5" style={rowSt}>
+                              <span className="text-white/45 text-xs">{rl}</span>
+                              <span className="text-white/80 text-xs font-semibold tabular-nums">{value}</span>
+                            </div>
+                          ))}
+                        </div>
+                        {planInfo && planInfo.playerPlan === "free" && planInfo.managerPlan !== "free" && (
+                          <p className="text-white/35 text-xs leading-relaxed">
+                            {lang === "pt"
+                              ? "Você tem acesso de cortesia ao Modo Jogador pela sua assinatura do Modo Treinador. Assine um plano Jogador ou Total para mais carreiras e IA."
+                              : "You have courtesy access to Player Mode from your Manager subscription. Get a Player or Total plan for more careers and AI."}
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
 
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      { label: tp.planModelRow, value: resolvedPlan === "ultra" ? "GPT-4.1" : "Gemini Flash" },
-                      { label: tp.planPortalRow, value: planLimits.maxCustomPortals === 0 ? t.blockedSingle : t.upTo.replace("{n}", String(planLimits.maxCustomPortals)) },
-                      { label: tp.planAiRow, value: tp.planAiSoon },
-                    ].map(({ label, value }) => (
-                      <div key={label} className="flex items-center justify-between gap-3 rounded-xl px-4 py-2.5" style={rowSt}>
-                        <span className="text-white/45 text-xs">{label}</span>
-                        <span className="text-white/80 text-xs font-semibold">{value}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  {resolvedPlan !== "free" && subscription && (
+                  {subscription && (
                     <div className="rounded-xl px-4 py-3 flex flex-col gap-1" style={rowSt}>
                       {subscription.product_name && (
                         <div className="flex items-center justify-between">
@@ -624,13 +644,18 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
                       )}
                     </div>
                   )}
-                  <button onClick={() => setShowManageModal(true)}
-                    className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-80 active:scale-[0.98]"
-                    style={resolvedPlan === "free"
-                      ? { background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)", color: "#f59e0b" }
-                      : { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.7)" }}>
-                    {resolvedPlan === "free" ? (lang === "pt" ? "✨ Ver planos disponíveis" : "✨ View available plans") : `💳 ${t.manageSubBtn}`}
-                  </button>
+                  {(() => {
+                    const paidPlayer = planInfo?.playerPlan === "pro" || planInfo?.playerPlan === "ultra";
+                    return (
+                      <button onClick={() => setShowManageModal(true)}
+                        className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-80 active:scale-[0.98]"
+                        style={!paidPlayer
+                          ? { background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.25)", color: "#f59e0b" }
+                          : { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.7)" }}>
+                        {!paidPlayer ? (lang === "pt" ? "✨ Ver planos disponíveis" : "✨ View available plans") : `💳 ${t.manageSubBtn}`}
+                      </button>
+                    );
+                  })()}
                 </div>
               </SectionCard>
             </div>
