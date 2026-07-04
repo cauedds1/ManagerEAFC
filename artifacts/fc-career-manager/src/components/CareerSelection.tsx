@@ -17,7 +17,7 @@ import { getPreviewPosts } from "@/lib/community";
 import type { CommunityPost, ReactionType } from "@/types/community";
 import { REACTION_EMOJI } from "@/types/community";
 import { WhatsNewModal, hasUnseenWhatsNew } from "@/components/WhatsNewModal";
-import { PLAYER_MODE_COMING_SOON, PLAYER_MODE_SOON_LABEL } from "@/lib/playerModeGate";
+import { playerModeLocked, PLAYER_MODE_SOON_LABEL } from "@/lib/playerModeGate";
 
 interface CareerSelectionProps {
   careers: Career[];
@@ -40,8 +40,8 @@ const MODE_CHOICE = {
   es: { title: "¿Qué carrera quieres crear?", manager: "Entrenador", managerDesc: "Dirige un club: plantilla, tácticas, fichajes y directiva.", player: "Jugador", playerDesc: "Vive la carrera de un atleta: partidos, evolución, contratos y medios.", cancel: "Cancelar" },
 } as const;
 
-function ModeChoiceModal({ lang, onManager, onPlayer, onClose }: {
-  lang: "pt" | "en" | "de" | "es"; onManager: () => void; onPlayer: () => void; onClose: () => void;
+function ModeChoiceModal({ lang, playerLocked, onManager, onPlayer, onClose }: {
+  lang: "pt" | "en" | "de" | "es"; playerLocked: boolean; onManager: () => void; onPlayer: () => void; onClose: () => void;
 }) {
   const m = MODE_CHOICE[lang] ?? MODE_CHOICE.pt;
   const soon = PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt;
@@ -71,7 +71,7 @@ function ModeChoiceModal({ lang, onManager, onPlayer, onClose }: {
         <h3 style={{ color: "white", fontWeight: 900, fontSize: 16, marginBottom: 16, textAlign: "center" }}>{m.title}</h3>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {card("🧑‍💼", m.manager, m.managerDesc, onManager)}
-          {card("🎮", m.player, m.playerDesc, onPlayer, PLAYER_MODE_COMING_SOON)}
+          {card("🎮", m.player, m.playerDesc, onPlayer, playerLocked)}
         </div>
         <button onClick={onClose} style={{ width: "100%", marginTop: 14, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{m.cancel}</button>
       </div>
@@ -470,9 +470,11 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     if (onCreatePlayerCareer) setShowModeChoice(true);
     else onCreateNew();
   };
+  const playerLocked = playerModeLocked();
   const modeChoiceModal = showModeChoice && (
     <ModeChoiceModal
       lang={lang}
+      playerLocked={playerLocked}
       onManager={() => { setShowModeChoice(false); onCreateNew(); }}
       onPlayer={() => { setShowModeChoice(false); onCreatePlayerCareer?.(); }}
       onClose={() => setShowModeChoice(false)}
@@ -692,18 +694,18 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
         )}
         {onEnterPlayerMode && (
           <button
-            onClick={PLAYER_MODE_COMING_SOON ? undefined : onEnterPlayerMode}
-            disabled={PLAYER_MODE_COMING_SOON}
+            onClick={playerLocked ? undefined : onEnterPlayerMode}
+            disabled={playerLocked}
             style={{
               width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
               padding: "12px 0", borderRadius: 12, fontWeight: 600, fontSize: 13,
               color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.09)", cursor: PLAYER_MODE_COMING_SOON ? "default" : "pointer",
-              opacity: PLAYER_MODE_COMING_SOON ? 0.6 : 1,
+              border: "1px solid rgba(255,255,255,0.09)", cursor: playerLocked ? "default" : "pointer",
+              opacity: playerLocked ? 0.6 : 1,
             }}
           >
             🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
-            {PLAYER_MODE_COMING_SOON && (
+            {playerLocked && (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>
                 🔒 {PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt}
               </span>
@@ -857,20 +859,20 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           )}
           {onEnterPlayerMode && (
             <button
-              onClick={PLAYER_MODE_COMING_SOON ? undefined : onEnterPlayerMode}
-              disabled={PLAYER_MODE_COMING_SOON}
+              onClick={playerLocked ? undefined : onEnterPlayerMode}
+              disabled={playerLocked}
               style={{
                 width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
                 padding: "10px 0", borderRadius: 10, fontWeight: 600, fontSize: 12,
                 color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.09)", cursor: PLAYER_MODE_COMING_SOON ? "default" : "pointer", transition: "all 0.2s",
-                opacity: PLAYER_MODE_COMING_SOON ? 0.6 : 1,
+                border: "1px solid rgba(255,255,255,0.09)", cursor: playerLocked ? "default" : "pointer", transition: "all 0.2s",
+                opacity: playerLocked ? 0.6 : 1,
               }}
-              onMouseEnter={PLAYER_MODE_COMING_SOON ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; }}
-              onMouseLeave={PLAYER_MODE_COMING_SOON ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.55)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.09)"; }}
+              onMouseEnter={playerLocked ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; }}
+              onMouseLeave={playerLocked ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.55)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.09)"; }}
             >
               🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
-              {PLAYER_MODE_COMING_SOON && (
+              {playerLocked && (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>
                   🔒 {PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt}
                 </span>
