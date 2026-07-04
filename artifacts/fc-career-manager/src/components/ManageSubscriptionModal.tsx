@@ -10,10 +10,17 @@ const API_BASE = "/api";
 
 interface PlanEntry {
   planTier: string;
+  planScope?: string;
   priceId: string;
   unitAmount: number;
   currency: string;
 }
+
+// This modal sells MANAGER-scope plans. With Player/Total products sharing the
+// same tiers in Stripe, matching must filter by scope or the cheapest product
+// of the tier wins — charging the wrong plan.
+const MODAL_SCOPE = "manager";
+const scopeOf = (p: PlanEntry) => p.planScope ?? "manager";
 
 interface Props {
   currentPlan: Plan;
@@ -236,10 +243,11 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   }, []);
 
   const getPrice = (tier: string) => {
+    const inScope = plans.filter((p) => p.planTier === tier && scopeOf(p) === MODAL_SCOPE);
     const match =
-      plans.find((p) => p.planTier === tier && p.currency === regionCurrency) ??
-      plans.find((p) => p.planTier === tier && p.currency === "usd") ??
-      plans.find((p) => p.planTier === tier);
+      inScope.find((p) => p.currency === regionCurrency) ??
+      inScope.find((p) => p.currency === "usd") ??
+      inScope[0];
     if (!match) return null;
     const amount = (match.unitAmount / 100).toFixed(2).replace(".", ",");
     return { amount, currency: match.currency.toLowerCase() as "brl" | "eur" | "usd", priceId: match.priceId };

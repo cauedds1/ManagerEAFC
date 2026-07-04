@@ -14,7 +14,7 @@ interface AuthPageProps {
   initialPlan?: Plan;
   initialScope?: PlanScope;
   initialMode?: "login" | "signup";
-  checkoutDraft?: { name: string; email: string; plan: "pro" | "ultra" } | null;
+  checkoutDraft?: { name: string; email: string; plan: "pro" | "ultra"; scope?: PlanScope } | null;
   onDraftConsumed?: () => void;
   lang: Lang;
   setLang: (l: Lang) => void;
@@ -403,7 +403,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
   // Which mode's plan the user is buying (manager/player/total) — drives which
   // cards show AND the Stripe product match so a Player/Total plan never
   // resolves to the manager product of the same tier.
-  const [planScope, setPlanScope] = useState<PlanScope>(initialScope);
+  const [planScope, setPlanScope] = useState<PlanScope>(checkoutDraft?.scope ?? initialScope);
   const modeTabs = planModeTabs(lang);
 
   const managerCards = getPlanCards(lang).map(c => {
@@ -572,7 +572,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
         setLoading(false);
         setRedirecting(true);
         try {
-          sessionStorage.setItem("fc_checkout_draft", JSON.stringify({ name: name.trim(), email: email.trim(), plan: selectedPlan }));
+          sessionStorage.setItem("fc_checkout_draft", JSON.stringify({ name: name.trim(), email: email.trim(), plan: selectedPlan, scope: planScope }));
         } catch {}
         const priceRes = await fetch(`${API_BASE}/stripe/products-with-plan`);
         if (!priceRes.ok) throw new Error(t.errPlans);

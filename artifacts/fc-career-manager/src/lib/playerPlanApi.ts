@@ -11,6 +11,7 @@ export interface PlayerPlanInfo {
   managerPlan: PlanTier;
   maxPlayerCareers: number | null; // null = unlimited
   aiGenerationsPerDay: number | null; // null = unlimited
+  maxCustomPortals: number;
   aiModel: string;
   aiUsageToday: number;
   careerCount: number;

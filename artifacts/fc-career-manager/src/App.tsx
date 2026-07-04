@@ -173,6 +173,7 @@ interface AuthUser {
   email: string;
   name: string;
   plan?: "free" | "pro" | "ultra";
+  playerPlan?: string;
 }
 
 type AppView =
@@ -391,7 +392,7 @@ export default function App() {
   const [authInitialPlan, setAuthInitialPlan] = useState<"free" | "pro" | "ultra">("free");
   const [authInitialScope, setAuthInitialScope] = useState<"manager" | "player" | "total">("manager");
   const [authInitialMode, setAuthInitialMode] = useState<"login" | "signup">("login");
-  const [authCheckoutDraft, setAuthCheckoutDraft] = useState<{ name: string; email: string; plan: "pro" | "ultra" } | null>(null);
+  const [authCheckoutDraft, setAuthCheckoutDraft] = useState<{ name: string; email: string; plan: "pro" | "ultra"; scope?: "manager" | "player" | "total" } | null>(null);
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [checkoutConfirmed, setCheckoutConfirmed] = useState(false);
   const [isExiting, setIsExiting] = useState(false);
@@ -594,10 +595,13 @@ export default function App() {
       try {
         const raw = sessionStorage.getItem("fc_checkout_draft");
         if (raw) {
-          const draft = JSON.parse(raw) as { name: string; email: string; plan: "pro" | "ultra" };
+          const draft = JSON.parse(raw) as { name: string; email: string; plan: "pro" | "ultra"; scope?: "manager" | "player" | "total" };
           sessionStorage.removeItem("fc_checkout_draft");
           setAuthCheckoutDraft(draft);
           setAuthInitialPlan(draft.plan);
+          // Restore the plan SCOPE too — otherwise a cancelled Player/Total
+          // checkout retries as a MANAGER purchase.
+          setAuthInitialScope(draft.scope ?? "manager");
           setView("auth");
         }
       } catch {}
@@ -668,14 +672,17 @@ export default function App() {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (!res.ok) return;
-          const data = await res.json() as { user?: { plan?: string } };
-          if (data.user?.plan && data.user.plan !== "free") {
+          const data = await res.json() as { user?: { plan?: string; playerPlan?: string } };
+          // A purchase may set the MANAGER plan, the PLAYER plan, or both
+          // (Total) — confirm as soon as either scope is paid.
+          const paid = (data.user?.plan && data.user.plan !== "free") || (data.user?.playerPlan && data.user.playerPlan !== "free");
+          if (data.user && paid) {
             clearInterval(poll);
             const stored = localStorage.getItem(AUTH_USER_KEY);
             if (stored) {
               try {
                 const parsed = JSON.parse(stored) as AuthUser;
-                const updated = { ...parsed, plan: data.user.plan as AuthUser["plan"] };
+                const updated = { ...parsed, plan: (data.user.plan ?? parsed.plan) as AuthUser["plan"], playerPlan: data.user.playerPlan ?? "free" };
                 localStorage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
                 setAuthUser(updated);
               } catch {}

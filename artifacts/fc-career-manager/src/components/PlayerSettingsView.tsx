@@ -235,12 +235,14 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
   const t = SETTINGS[lang];
   const tp = T[lang] ?? T.pt;
   const resolvedPlan = getUserPlan();
-  const planLimits = getPlanLimits(resolvedPlan);
   const pwa = usePWAInstall();
 
   const [section, setSection] = useState<Section>("geral");
   const [planInfo, setPlanInfo] = useState<PlayerPlanInfo | null>(null);
   useEffect(() => { void fetchPlayerPlan().then(setPlanInfo); }, []);
+  // Portal cap comes from the EFFECTIVE player plan (server) — the manager
+  // plan alone must not decide player-mode gates.
+  const portalCap = planInfo?.maxCustomPortals ?? 0;
   const [soundEnabled, setSoundEnabledState] = useState(() => isSoundEnabled());
   const [currencyPref, setCurrencyPrefState] = useState<AppCurrency>(getCurrencyPref);
   useEffect(() => {
@@ -509,7 +511,7 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
 
               {/* Custom portals */}
               <SectionCard title={tp.customTitle} subtitle={tp.customSubtitle}>
-                {planLimits.maxCustomPortals === 0 ? (
+                {portalCap === 0 ? (
                   <p className="text-white/40 text-sm">🔒 {tp.portalsBlocked}</p>
                 ) : (
                   <div className="flex flex-col gap-3">
@@ -532,14 +534,14 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
                         </div>
                       );
                     })}
-                    {portals.length < planLimits.maxCustomPortals ? (
+                    {portals.length < portalCap ? (
                       <button onClick={() => { setEditingPortal(null); setShowPortalModal(true); }}
                         className="w-full py-3 rounded-xl text-sm font-bold transition-all hover:opacity-90"
                         style={{ background: `rgba(${G_RGB},0.1)`, border: `1px dashed rgba(${G_RGB},0.35)`, color: G, cursor: "pointer" }}>
                         ＋ {tp.newPortal}
                       </button>
                     ) : (
-                      <p className="text-white/30 text-xs text-center">{tp.portalLimit} ({portals.length}/{isFinite(planLimits.maxCustomPortals) ? planLimits.maxCustomPortals : "∞"})</p>
+                      <p className="text-white/30 text-xs text-center">{tp.portalLimit} ({portals.length}/{portalCap})</p>
                     )}
                   </div>
                 )}

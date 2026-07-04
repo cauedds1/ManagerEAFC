@@ -69,13 +69,16 @@ async function startStripeCheckout(requiredPlan: "pro" | "ultra"): Promise<void>
   const ts = UPGRADE_I18N[effectiveLang];
   if (!pricesRes.ok) { throw new Error(ts.errLoadPlans); }
 
-  const prices = await pricesRes.json() as Array<{ planTier: string; priceId: string; currency: string }>;
+  const prices = await pricesRes.json() as Array<{ planTier: string; planScope?: string; priceId: string; currency: string }>;
   const targetCurrency = effectiveLang === "en" ? "usd" : effectiveLang === "de" ? "eur" : effectiveLang === "es" ? "eur" : "brl";
-  const exactMatch = prices.find((p) => p.planTier === requiredPlan && p.currency === targetCurrency);
+  // This prompt upgrades MANAGER plans — must filter by scope now that
+  // Player/Total products share the same tiers.
+  const inScope = prices.filter((p) => p.planTier === requiredPlan && (p.planScope ?? "manager") === "manager");
+  const exactMatch = inScope.find((p) => p.currency === targetCurrency);
   if (!exactMatch && targetCurrency === "usd") {
     console.warn(`[UpgradePrompt] No USD price found for ${requiredPlan}, falling back to BRL`);
   }
-  const match = exactMatch ?? prices.find((p) => p.planTier === requiredPlan);
+  const match = exactMatch ?? inScope[0];
   if (!match?.priceId) { throw new Error(ts.errLoadPlans); }
 
   const checkoutRes = await fetch(`${API_BASE}/stripe/checkout`, {
