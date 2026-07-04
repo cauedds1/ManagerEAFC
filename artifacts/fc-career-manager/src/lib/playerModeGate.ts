@@ -1,8 +1,7 @@
-// Player Mode launch gate. Flip to false when the mode goes live (plans,
-// quotas and Stripe products wired). While true, every entry point renders a
-// locked "coming soon" state and the session-restore path skips player mode —
-// except for the tester allowlist below, which sees the mode unlocked.
-export const PLAYER_MODE_COMING_SOON = true;
+// Player Mode launch gate. False = live for everyone (plans, quotas and
+// Stripe wiring shipped). Flip back to true to re-lock every entry point
+// behind the "coming soon" state (the tester allowlist below keeps access).
+export const PLAYER_MODE_COMING_SOON = false;
 
 const PLAYER_MODE_TESTERS = new Set(["cauedalberto2@gmail.com"]);
 
