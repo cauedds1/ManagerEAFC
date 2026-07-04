@@ -4,6 +4,7 @@ import { LangToggle } from "./LangToggle";
 import { LP, getAiTexts, getFaqItems, type Lang } from "@/lib/i18n";
 import { getPreviewPosts } from "@/lib/community";
 import { useRegionCurrency } from "@/lib/useRegionCurrency";
+import { playerCards, totalCards, managerCourtesyLine, planModeTabs, type PlanMode, type PlanCardData } from "@/lib/planCatalog";
 import type { CommunityPost } from "@/types/community";
 
 function CommunityPreviewSection({ lang }: { lang: Lang }) {
@@ -148,7 +149,7 @@ function CommunityPreviewSection({ lang }: { lang: Lang }) {
 interface LandingPageProps {
   onStart: () => void;
   onLogin: () => void;
-  onStartWithPlan: (plan: "pro" | "ultra") => void;
+  onStartWithPlan: (plan: "pro" | "ultra", scope?: PlanMode) => void;
   lang: Lang;
   setLang: (l: Lang) => void;
 }
@@ -717,6 +718,11 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
   const { currency: regionCurrency } = useRegionCurrency(lang);
   const baseT = LP[lang];
   const prices = REGION_PRICES[regionCurrency];
+  // Pricing section mode toggle: Manager (existing) / Player / Total. Total is
+  // the flagship, so it opens selected.
+  const [planMode, setPlanMode] = useState<PlanMode>("total");
+  const modeTabs = planModeTabs(lang);
+  const catalogCards: PlanCardData[] = planMode === "player" ? playerCards(lang, regionCurrency) : planMode === "total" ? totalCards(lang, regionCurrency) : [];
   const t: Record<string, string> = useMemo(() => ({
     ...baseT,
     pricingFreePriceWhole: prices.free,
@@ -1227,8 +1233,26 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
               {lang === "pt" ? "SIMPLES E DIRETO." : lang === "de" ? "EINFACH UND DIREKT." : lang === "es" ? "SIMPLE Y DIRECTO." : "SIMPLE AND DIRECT."}
             </h2>
           </div>
+
+          {/* Mode toggle: Manager / Player / Total */}
+          <div className="lp-reveal" style={{ display: "flex", justifyContent: "center", marginBottom: 32 }}>
+            <div style={{ display: "inline-flex", gap: 4, padding: 5, borderRadius: 14, background: "#111311", border: "1px solid rgba(255,255,255,0.08)", flexWrap: "wrap", justifyContent: "center" }}>
+              {modeTabs.map((tab) => {
+                const active = planMode === tab.id;
+                return (
+                  <button key={tab.id} onClick={() => setPlanMode(tab.id)}
+                    style={{ display: "flex", alignItems: "center", gap: 7, padding: isMobile ? "9px 13px" : "10px 20px", borderRadius: 10, cursor: "pointer", fontSize: isMobile ? 12 : 13.5, fontWeight: 700, transition: "all 0.2s",
+                      background: active ? "#00e676" : "transparent", color: active ? "#04150b" : "#8a8a8a", border: "none" }}>
+                    <span>{tab.icon}</span> {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="lp-pricing-grid" style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3,1fr)", gap: 20 }}>
 
+            {planMode === "manager" && (<>
             {/* FREE */}
             <div className="lp-reveal lp-delay-1 lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "32px 28px" }}>
               <p style={{ color: "#6b7280", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingFreeForever}</p>
@@ -1274,6 +1298,10 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                     {f}
                   </li>
                 ))}
+                <li style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#00e676", lineHeight: 1.45, fontWeight: 600 }}>
+                  <span style={{ flexShrink: 0, fontSize: 14 }}>🎁</span>
+                  {managerCourtesyLine("pro", lang).replace(/^🎁\s*/, "")}
+                </li>
               </ul>
             </div>
 
@@ -1299,8 +1327,63 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                     {f}
                   </li>
                 ))}
+                <li style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: "#f59e0b", lineHeight: 1.45, fontWeight: 600 }}>
+                  <span style={{ flexShrink: 0, fontSize: 14 }}>🎁</span>
+                  {managerCourtesyLine("ultra", lang).replace(/^🎁\s*/, "")}
+                </li>
               </ul>
             </div>
+            </>)}
+
+            {/* ── Player / Total plans (from the shared catalog) ── */}
+            {planMode !== "manager" && catalogCards.map((card, idx) => {
+              const A = card.accent === "amber"
+                ? { main: "#f59e0b", cta: "linear-gradient(135deg,#f59e0b,#d97706)", ctaText: "#0b0d0b", border: "rgba(245,158,11,0.3)", divider: "rgba(245,158,11,0.12)", feat: "#a2946f" }
+                : card.accent === "purple"
+                ? { main: "#c084fc", cta: "linear-gradient(135deg,#a855f7,#7c3aed)", ctaText: "#ffffff", border: "rgba(168,85,247,0.35)", divider: "rgba(168,85,247,0.15)", feat: "#a99bc0" }
+                : { main: "#00e676", cta: "#00e676", ctaText: "#000000", border: card.badge ? "#00e676" : "rgba(255,255,255,0.08)", divider: "rgba(0,230,118,0.15)", feat: card.tier === "free" ? "#6b7280" : "#c0c0c0" };
+              const isFree = card.tier === "free";
+              return (
+                <div key={`${card.scope}-${card.tier}`} className={`lp-reveal lp-delay-${idx + 1} lp-pricing-card`} style={{ background: "#111311", border: `1px solid ${A.border}`, borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+                  {card.badge && (
+                    <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: A.main, borderRadius: 20, padding: "4px 16px", fontSize: 10, fontWeight: 800, color: "#000", whiteSpace: "nowrap", letterSpacing: "0.06em" }}>{card.badge}</div>
+                  )}
+                  <p style={{ color: A.main, fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{card.forWho}</p>
+                  <div style={{ marginBottom: 4 }}>
+                    <span className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1 }}>{card.price.whole}</span>
+                    {card.price.dec && <span className="font-bebas" style={{ fontSize: 28, color: "#ffffff" }}>{card.price.dec}</span>}
+                  </div>
+                  <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{isFree ? "" : t.pricingPerMonth}</p>
+                  {isFree ? (
+                    <button onClick={onStart}
+                      style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: "#6b7280", background: "transparent", border: "1px solid rgba(255,255,255,0.12)", cursor: "pointer", transition: "all 0.2s" }}
+                      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.28)"; (e.currentTarget as HTMLButtonElement).style.color = "#fff"; }}
+                      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.borderColor = "rgba(255,255,255,0.12)"; (e.currentTarget as HTMLButtonElement).style.color = "#6b7280"; }}>
+                      {card.ctaLabel}
+                    </button>
+                  ) : (
+                    <button onClick={() => onStartWithPlan(card.tier as "pro" | "ultra", card.scope)}
+                      style={{ width: "100%", padding: "12px 0", borderRadius: 6, fontWeight: 700, fontSize: 14, color: A.ctaText, background: A.cta, border: "none", cursor: "pointer", transition: "opacity 0.2s" }}
+                      onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.88"; }}
+                      onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}>
+                      {card.ctaLabel}
+                    </button>
+                  )}
+                  <div style={{ height: 1, background: A.divider, margin: "24px 0" }} />
+                  <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+                    {card.features.map((f) => {
+                      const gift = f.startsWith("🎁");
+                      return (
+                        <li key={f} style={{ display: "flex", alignItems: "flex-start", gap: 10, fontSize: 13, color: gift ? A.main : A.feat, lineHeight: 1.45, fontWeight: gift ? 600 : 400 }}>
+                          <span style={{ color: gift ? undefined : A.main, fontWeight: 700, flexShrink: 0, fontSize: 14 }}>{gift ? "🎁" : "→"}</span>
+                          {gift ? f.replace(/^🎁\s*/, "") : f}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
 
           </div>
         </div>

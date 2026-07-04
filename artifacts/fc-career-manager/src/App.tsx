@@ -389,6 +389,7 @@ export default function App() {
   const [progress, setProgress] = useState<LoadingProgress>({ loaded: 0, total: 0, leagueName: "" });
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authInitialPlan, setAuthInitialPlan] = useState<"free" | "pro" | "ultra">("free");
+  const [authInitialScope, setAuthInitialScope] = useState<"manager" | "player" | "total">("manager");
   const [authInitialMode, setAuthInitialMode] = useState<"login" | "signup">("login");
   const [authCheckoutDraft, setAuthCheckoutDraft] = useState<{ name: string; email: string; plan: "pro" | "ultra" } | null>(null);
   const [checkoutPending, setCheckoutPending] = useState(false);
@@ -516,10 +517,11 @@ export default function App() {
     setView("auth");
   }, []);
 
-  const handleLandingStartWithPlan = useCallback((plan: "pro" | "ultra") => {
+  const handleLandingStartWithPlan = useCallback((plan: "pro" | "ultra", scope: "manager" | "player" | "total" = "manager") => {
     if (exitTimerRef.current) { clearTimeout(exitTimerRef.current); exitTimerRef.current = null; }
     setIsExiting(false);
     setAuthInitialPlan(plan);
+    setAuthInitialScope(scope);
     setAuthInitialMode("signup");
     setView("auth");
   }, []);
@@ -1058,7 +1060,7 @@ export default function App() {
     }
 
     if (view === "auth") {
-      return <AuthPage onBack={handleAuthBack} onAuthSuccess={handleAuthSuccess} initialPlan={authInitialPlan} initialMode={authInitialMode} checkoutDraft={authCheckoutDraft} onDraftConsumed={() => setAuthCheckoutDraft(null)} lang={lang} setLang={setLang} />;
+      return <AuthPage onBack={handleAuthBack} onAuthSuccess={handleAuthSuccess} initialPlan={authInitialPlan} initialScope={authInitialScope} initialMode={authInitialMode} checkoutDraft={authCheckoutDraft} onDraftConsumed={() => setAuthCheckoutDraft(null)} lang={lang} setLang={setLang} />;
     }
 
     if (view === "loading-clubs") {

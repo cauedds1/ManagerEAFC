@@ -5,10 +5,13 @@ import { LangToggle } from "./LangToggle";
 
 type Plan = "free" | "pro" | "ultra";
 
+type PlanScope = "manager" | "player" | "total";
+
 interface AuthPageProps {
   onBack: () => void;
   onAuthSuccess: (token: string, user: { id: number; email: string; name: string; plan?: Plan }) => void;
   initialPlan?: Plan;
+  initialScope?: PlanScope;
   initialMode?: "login" | "signup";
   checkoutDraft?: { name: string; email: string; plan: "pro" | "ultra" } | null;
   onDraftConsumed?: () => void;
@@ -336,9 +339,12 @@ function FieldLines() {
 }
 
 /* ── Main component ── */
-export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialMode, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
+export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "manager", initialMode, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
   const t = AUTH[lang];
   const { currency: regionCurrency } = useRegionCurrency(lang);
+  // Which mode's plan the user is buying (manager/player/total) — drives the
+  // Stripe product match so a Player/Total plan never resolves to a manager one.
+  const [planScope] = useState<PlanScope>(initialScope);
 
   const planCards = getPlanCards(lang).map(c =>
     c.plan === "free" ? { ...c, price: `${currencySymbol(regionCurrency)} 0` } : c
@@ -496,14 +502,15 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialMode, chec
         } catch {}
         const priceRes = await fetch(`${API_BASE}/stripe/products-with-plan`);
         if (!priceRes.ok) throw new Error(t.errPlans);
-        const prices = await priceRes.json() as Array<{ planTier: string; priceId: string; currency: string }>;
-        const exactMatch = prices.find((p) => p.planTier === selectedPlan && p.currency === regionCurrency);
-        if (!exactMatch) {
-          console.warn(`[AuthPage] No ${regionCurrency} price found for ${selectedPlan}, falling back to USD`);
-        }
-        const match = exactMatch
-          ?? prices.find((p) => p.planTier === selectedPlan && p.currency === "usd")
-          ?? prices.find((p) => p.planTier === selectedPlan);
+        const prices = await priceRes.json() as Array<{ planTier: string; planScope?: string; priceId: string; currency: string }>;
+        // Match the product by BOTH tier and scope so a Player/Total plan never
+        // resolves to the manager product of the same tier. Legacy products
+        // without planScope default to "manager".
+        const scopeOf = (p: { planScope?: string }) => (p.planScope ?? "manager");
+        const forScope = prices.filter((p) => p.planTier === selectedPlan && scopeOf(p) === planScope);
+        const match = forScope.find((p) => p.currency === regionCurrency)
+          ?? forScope.find((p) => p.currency === "usd")
+          ?? forScope[0];
         if (!match?.priceId) throw new Error(t.errPlanNotFound);
         const res = await fetch(`${API_BASE}/stripe/checkout-register`, {
           method: "POST",
