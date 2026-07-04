@@ -104,15 +104,15 @@ function OvrRing({ value, size = 96 }: { value: number; size?: number }) {
   );
 }
 
-function StatBox({ value, label, accent = false, sub }: { value: string | number; label: string; accent?: boolean; sub?: string }) {
+function StatBox({ value, label, accent = false, sub, isMobile = false }: { value: string | number; label: string; accent?: boolean; sub?: string; isMobile?: boolean }) {
   return (
     <div style={{
-      padding: "16px 18px", borderRadius: 14,
+      padding: isMobile ? "13px 14px" : "16px 18px", borderRadius: 14,
       background: accent ? `rgba(${G_RGB},0.07)` : "rgba(255,255,255,0.03)",
       border: `1px solid ${accent ? `rgba(${G_RGB},0.2)` : "rgba(255,255,255,0.07)"}`,
       display: "flex", flexDirection: "column", gap: 4,
     }}>
-      <p style={{ color: accent ? G : "white", fontWeight: 900, fontSize: 32, lineHeight: 1 }}>{value}</p>
+      <p style={{ color: accent ? G : "white", fontWeight: 900, fontSize: isMobile ? 26 : 32, lineHeight: 1 }}>{value}</p>
       <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</p>
       {sub && <p style={{ color: "rgba(255,255,255,0.2)", fontSize: 10 }}>{sub}</p>}
     </div>
@@ -155,8 +155,19 @@ function Crest({ src, name, size = 26 }: { src?: string; name: string; size?: nu
   );
 }
 
+function useIsMobile(breakpoint = 900) {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < breakpoint);
+  useEffect(() => {
+    const h = () => setIsMobile(window.innerWidth < breakpoint);
+    window.addEventListener("resize", h);
+    return () => window.removeEventListener("resize", h);
+  }, [breakpoint]);
+  return isMobile;
+}
+
 export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   const t = T[lang] ?? T.pt;
+  const isMobile = useIsMobile();
   const [allMatches, setAllMatches] = useState<PlayerMatch[]>([]);
   const [attrs, setAttrs] = useState<PlayerAttributeSnapshot[]>([]);
   const [objectives, setObjectives] = useState<PlayerAgentObjective[]>([]);
@@ -203,7 +214,7 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   const age = career?.birthYear ? new Date().getFullYear() - career.birthYear : null;
 
   return (
-    <div style={{ padding: "20px 24px 40px", height: "100%", boxSizing: "border-box" }}>
+    <div style={{ padding: isMobile ? "14px 14px 32px" : "20px 24px 40px", height: "100%", boxSizing: "border-box" }}>
 
       {/* ══ TOP: HERO (full width) ══ */}
       <div style={{
@@ -214,7 +225,7 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
           position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.1,
           backgroundImage: `radial-gradient(circle at 90% 50%, ${G} 0%, transparent 60%)`,
         }} />
-        <div style={{ padding: "22px 28px", position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
+        <div style={{ padding: isMobile ? "18px 18px" : "22px 28px", position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: isMobile ? 16 : 28, flexWrap: "wrap" }}>
 
           {/* OVR ring */}
           {latestAttrs ? (
@@ -231,9 +242,9 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
           )}
 
           {/* Name + badges */}
-          <div style={{ flex: 1, minWidth: 200 }}>
+          <div style={{ flex: 1, minWidth: isMobile ? 140 : 200 }}>
             <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 6 }}>{t.career}</p>
-            <h2 style={{ color: "white", fontWeight: 900, fontSize: 30, lineHeight: 1, marginBottom: 12 }}>{career?.playerName ?? "—"}</h2>
+            <h2 style={{ color: "white", fontWeight: 900, fontSize: isMobile ? 24 : 30, lineHeight: 1, marginBottom: 12 }}>{career?.playerName ?? "—"}</h2>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {career?.position && (
                 <span style={{ background: `rgba(${G_RGB},0.12)`, color: G, fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 20, border: `1px solid rgba(${G_RGB},0.25)` }}>
@@ -315,16 +326,16 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
         })}
       </div>
 
-      {/* ══ STATS ROW (full width, 4 cols) ══ */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 18 }}>
-        <StatBox value={stats.total}      label={t.matches} />
-        <StatBox value={stats.goals}      label={t.goals}      accent />
-        <StatBox value={stats.assists}    label={t.assists} />
-        <StatBox value={stats.avgRating}  label={t.avgRating} />
+      {/* ══ STATS ROW (4 cols desktop, 2×2 mobile) ══ */}
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? 10 : 12, marginBottom: 18 }}>
+        <StatBox value={stats.total}      label={t.matches}    isMobile={isMobile} />
+        <StatBox value={stats.goals}      label={t.goals}      accent isMobile={isMobile} />
+        <StatBox value={stats.assists}    label={t.assists}    isMobile={isMobile} />
+        <StatBox value={stats.avgRating}  label={t.avgRating}  isMobile={isMobile} />
       </div>
 
-      {/* ══ MAIN GRID: left=matches, right=attrs+objectives ══ */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", gap: 14, alignItems: "start" }}>
+      {/* ══ MAIN GRID: left=matches, right=attrs+objectives (stacks on mobile) ══ */}
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 360px", gap: 14, alignItems: "start" }}>
 
         {/* ── LEFT: Recent Matches ── */}
         <div style={{ borderRadius: 18, padding: "20px 22px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>

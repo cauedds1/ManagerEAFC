@@ -358,8 +358,10 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   });
 
   return (
-    <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(14px)", zIndex: 200, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "16px" }}>
-      <div style={{ width: "100%", maxWidth: 672, borderRadius: 20, background: "rgba(10,8,22,0.98)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", maxHeight: "calc(100vh - 32px)" }}>
+    <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(14px)", zIndex: 200, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "16px", paddingTop: "max(16px, env(safe-area-inset-top))", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>
+      {/* dvh (not vh) so the footer's Save button stays visible above the iOS
+          Safari toolbar — 100vh overflows the visible viewport on mobile. */}
+      <div style={{ width: "100%", maxWidth: 672, borderRadius: 20, background: "rgba(10,8,22,0.98)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", maxHeight: "calc(100dvh - 32px)" }}>
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
@@ -536,8 +538,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
 
       {/* Your performance editor (full stats card) — opened from the lineup. */}
       {showMyPerf && (
-        <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(10px)", zIndex: 210, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16 }} onClick={() => setShowMyPerf(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, marginTop: "4vh", maxHeight: "92vh", display: "flex", flexDirection: "column", borderRadius: 20, background: "rgba(10,8,22,0.99)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)" }}>
+        <div className="no-number-spin" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", backdropFilter: "blur(10px)", zIndex: 210, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, paddingTop: "max(16px, env(safe-area-inset-top))", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }} onClick={() => setShowMyPerf(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, maxHeight: "calc(100dvh - 32px)", display: "flex", flexDirection: "column", borderRadius: 20, background: "rgba(10,8,22,0.99)", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)" }}>
             {/* Header */}
             <div className="flex items-center gap-3 px-5 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
               <div style={{ width: 38, height: 38, borderRadius: "50%", overflow: "hidden", flexShrink: 0, background: "rgba(255,255,255,0.06)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 0 0 2px #ffd24a" }}>

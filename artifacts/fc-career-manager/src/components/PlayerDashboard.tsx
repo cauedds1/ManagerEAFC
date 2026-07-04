@@ -169,6 +169,11 @@ const TABS: Array<{
   },
 ];
 
+// Tabs temporarily hidden from the nav (still routable/rendered if reached).
+// "dressing" (Vestiário) is hidden for all plans for now.
+const HIDDEN_TABS: ReadonlySet<TabId> = new Set(["dressing"]);
+const VISIBLE_TABS = TABS.filter((t) => !HIDDEN_TABS.has(t.id));
+
 const POSITION_INITIALS: Record<string, string> = {
   GK: "GK", CB: "ZAG", LB: "LE", RB: "LD", CDM: "VOL", CM: "MC",
   CAM: "MEI", LW: "PE", RW: "PD", CF: "SA", ST: "CA",
@@ -421,7 +426,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
               className="flex overflow-x-auto snap-x w-full justify-evenly"
               style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } as React.CSSProperties}
             >
-              {TABS.map((tab) => {
+              {VISIBLE_TABS.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
