@@ -1254,7 +1254,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
 
             {planMode === "manager" && (<>
             {/* FREE */}
-            <div className="lp-reveal lp-delay-1 lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "32px 28px" }}>
+            <div className="lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 8, padding: "32px 28px" }}>
               <p style={{ color: "#6b7280", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingFreeForever}</p>
               <div className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1, marginBottom: 4 }}>{t.pricingFreePriceWhole}</div>
               <p style={{ color: "#6b7280", fontSize: 13, marginBottom: 24 }}>{t.pricingFreeForWho}</p>
@@ -1276,7 +1276,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             </div>
 
             {/* PRO */}
-            <div className="lp-reveal lp-delay-2 lp-pricing-card" style={{ background: "#111311", border: "1px solid #00e676", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+            <div className="lp-pricing-card" style={{ background: "#111311", border: "1px solid #00e676", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
               <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: "#00e676", borderRadius: 20, padding: "4px 16px", fontSize: 10, fontWeight: 800, color: "#000", whiteSpace: "nowrap", letterSpacing: "0.06em" }}>{t.pricingProBadge}</div>
               <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingProForWho}</p>
               <div style={{ marginBottom: 4 }}>
@@ -1306,7 +1306,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
             </div>
 
             {/* ULTRA */}
-            <div className="lp-reveal lp-delay-3 lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+            <div className="lp-pricing-card" style={{ background: "#111311", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "32px 28px", position: "relative" }}>
               <p style={{ color: "#f59e0b", fontSize: 10, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", marginBottom: 20 }}>{t.pricingUltraForWho}</p>
               <div style={{ marginBottom: 4 }}>
                 <span className="font-bebas" style={{ fontSize: 52, color: "#ffffff", lineHeight: 1 }}>{t.pricingUltraPriceWhole}</span>
@@ -1344,7 +1344,7 @@ function LandingPageDesktop({ onStart, onLogin, onStartWithPlan, lang, setLang }
                 : { main: "#00e676", cta: "#00e676", ctaText: "#000000", border: card.badge ? "#00e676" : "rgba(255,255,255,0.08)", divider: "rgba(0,230,118,0.15)", feat: card.tier === "free" ? "#6b7280" : "#c0c0c0" };
               const isFree = card.tier === "free";
               return (
-                <div key={`${card.scope}-${card.tier}`} className={`lp-reveal lp-delay-${idx + 1} lp-pricing-card`} style={{ background: "#111311", border: `1px solid ${A.border}`, borderRadius: 8, padding: "32px 28px", position: "relative" }}>
+                <div key={`${card.scope}-${card.tier}`} className="lp-pricing-card" style={{ background: "#111311", border: `1px solid ${A.border}`, borderRadius: 8, padding: "32px 28px", position: "relative" }}>
                   {card.badge && (
                     <div style={{ position: "absolute", top: -13, left: "50%", transform: "translateX(-50%)", background: A.main, borderRadius: 20, padding: "4px 16px", fontSize: 10, fontWeight: 800, color: "#000", whiteSpace: "nowrap", letterSpacing: "0.06em" }}>{card.badge}</div>
                   )}
