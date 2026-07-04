@@ -1048,7 +1048,7 @@ export default function App() {
     if (view === "init") {
       return (
         <div className="h-full flex items-center justify-center">
-          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary)", borderTopColor: "transparent" }} />
+          <div className="w-8 h-8 rounded-full border-2 animate-spin" style={{ borderColor: "var(--club-primary, #00e676)", borderTopColor: "transparent" }} />
         </div>
       );
     }
