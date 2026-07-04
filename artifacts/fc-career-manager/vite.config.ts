@@ -65,7 +65,10 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin\//],
+        // (\/|$) — "/admin" WITHOUT a trailing slash must also bypass the SPA
+        // fallback, or the service worker swallows the admin panel navigation
+        // and serves the site instead.
+        navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/admin(\/|$)/],
         globPatterns: ["**/*.{js,css,html,svg,png,jpg,jpeg,ico,woff,woff2}"],
         // Trophy art is ~40MB of PNGs — precaching it made every PWA install
         // and update download the whole set on mobile. It is cached on demand
