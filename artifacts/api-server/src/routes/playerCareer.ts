@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerClubHistoryTable, playerContractInfoTable, playerMatchesTable } from "@workspace/db";
+import {
+  db, playerCareersTable, playerClubHistoryTable, playerContractInfoTable, playerMatchesTable,
+  playerSeasonsTable, playerAttributesTable, playerAwardsTable, playerAgentObjectivesTable,
+  playerSquadMembersTable, playerNewsFeedTable, playerTweetsTable, playerInjuriesTable,
+} from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 
 const router = Router();
@@ -250,6 +254,48 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
   } catch (err) {
     console.error("[playerCareer] POST /player/careers/:id/transfer:", err);
     res.status(500).json({ error: "Erro ao transferir o atleta" });
+  }
+});
+
+// Full JSON export of a player career — mirrors the manager's career export.
+router.get("/player/careers/:id/export", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const userId = req.user!.id;
+    const id = parseInt(req.params.id, 10);
+    const [career] = await db
+      .select()
+      .from(playerCareersTable)
+      .where(and(eq(playerCareersTable.id, id), eq(playerCareersTable.userId, userId)))
+      .limit(1);
+    if (!career) { res.status(404).json({ error: "Carreira não encontrada" }); return; }
+
+    const [matches, seasons, attributes, awards, objectives, clubHistory, squadMembers, news, tweets, injuries, contract] = await Promise.all([
+      db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, id)),
+      db.select().from(playerSeasonsTable).where(eq(playerSeasonsTable.playerCareerId, id)),
+      db.select().from(playerAttributesTable).where(eq(playerAttributesTable.playerCareerId, id)),
+      db.select().from(playerAwardsTable).where(eq(playerAwardsTable.playerCareerId, id)),
+      db.select().from(playerAgentObjectivesTable).where(eq(playerAgentObjectivesTable.playerCareerId, id)),
+      db.select().from(playerClubHistoryTable).where(eq(playerClubHistoryTable.playerCareerId, id)),
+      db.select().from(playerSquadMembersTable).where(eq(playerSquadMembersTable.playerCareerId, id)),
+      db.select().from(playerNewsFeedTable).where(eq(playerNewsFeedTable.playerCareerId, id)),
+      db.select().from(playerTweetsTable).where(eq(playerTweetsTable.playerCareerId, id)),
+      db.select().from(playerInjuriesTable).where(eq(playerInjuriesTable.playerCareerId, id)),
+      db.select().from(playerContractInfoTable).where(eq(playerContractInfoTable.playerCareerId, id)),
+    ]);
+
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      format: "fc-career-hub/player-career@1",
+      career, matches, seasons, attributes, awards, objectives, clubHistory, squadMembers, news, tweets, injuries,
+      contract: contract[0] ?? null,
+    };
+    const slug = (career.playerName || "player").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "player";
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Content-Disposition", `attachment; filename="player-career-${slug}.json"`);
+    res.send(JSON.stringify(payload, null, 2));
+  } catch (err) {
+    console.error("[playerCareer] GET export:", err);
+    res.status(500).json({ error: "Erro ao exportar carreira" });
   }
 });
 

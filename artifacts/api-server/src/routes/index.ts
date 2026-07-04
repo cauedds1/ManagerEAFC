@@ -41,6 +41,7 @@ import playerContractRouter from "./playerContract";
 import playerSquadRouter from "./playerSquad";
 import playerSquadMembersRouter from "./playerSquadMembers";
 import playerRecordsRouter from "./playerRecords";
+import playerPortalsRouter from "./playerPortals";
 
 
 const router: IRouter = Router();
@@ -87,6 +88,7 @@ router.use(playerContractRouter);
 router.use(playerSquadRouter);
 router.use(playerSquadMembersRouter);
 router.use(playerRecordsRouter);
+router.use(playerPortalsRouter);
 
 
 export default router;

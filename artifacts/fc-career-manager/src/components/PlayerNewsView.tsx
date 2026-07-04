@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
+import {
+  fetchPlayerPortals, createPlayerPortal, fetchPlayerPortalPhotos, portalHandle,
+  PLAYER_PORTALS_EVENT, type PlayerPortalPhotos,
+} from "@/lib/playerPortalApi";
+import type { PortalTone } from "@/lib/customPortalStorage";
 import type { PlayerNewsPost, PlayerNewsComment, PlayerCareer, PlayerMatch } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 
@@ -43,8 +48,10 @@ const CAT_COLOR: Record<string, string> = {
   treino: "#22d3ee", conquista: "#fbbf24", base: "#2dd4bf", geral: "rgba(255,255,255,0.45)",
 };
 
-// Custom portals (per career, localStorage) + tones — like the manager.
-interface CustomPortal { id: string; name: string; handle: string; tone: string }
+// Custom portals — DB-backed (shared with the Config tab), like the manager.
+// A legacy localStorage list is migrated to the DB on first load.
+interface CustomPortal { id: string; name: string; handle: string; tone: string; photo?: string; desc?: string }
+const PORTAL_DEFAULT_PHOTO: Record<string, string> = { tnt: "/portals/tnt-sports.jpg", espn: "/portals/espn.jpg" };
 const TONES = ["jornalistico", "apaixonado", "critico", "humoristico", "ironico", "serio", "agressivo"];
 const TONE_LABEL: Record<string, Record<Lang, string>> = {
   jornalistico: { pt: "Jornalístico", en: "Journalistic", de: "Journalistisch", es: "Periodístico" },
@@ -56,8 +63,7 @@ const TONE_LABEL: Record<string, Record<Lang, string>> = {
   agressivo: { pt: "Agressivo", en: "Aggressive", de: "Aggressiv", es: "Agresivo" },
 };
 function portalsKey(careerId: number) { return `fc-player-news-portals-${careerId}`; }
-function loadPortals(careerId: number): CustomPortal[] { try { return JSON.parse(localStorage.getItem(portalsKey(careerId)) || "[]") as CustomPortal[]; } catch { return []; } }
-function savePortals(careerId: number, p: CustomPortal[]) { try { localStorage.setItem(portalsKey(careerId), JSON.stringify(p)); } catch { /* noop */ } }
+function loadLegacyPortals(careerId: number): CustomPortal[] { try { return JSON.parse(localStorage.getItem(portalsKey(careerId)) || "[]") as CustomPortal[]; } catch { return []; } }
 
 function fmt(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, "") + "M";
@@ -72,7 +78,11 @@ function timeAgo(ts: number, lang: Lang): string {
 }
 function initials(name: string) { return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join(""); }
 
-function Avatar({ name, color, bg, size = 40 }: { name: string; color: string; bg: string; size?: number }) {
+function Avatar({ name, color, bg, size = 40, photo }: { name: string; color: string; bg: string; size?: number; photo?: string }) {
+  const [err, setErr] = useState(false);
+  if (photo && !err) {
+    return <img src={photo} alt={name} onError={() => setErr(true)} style={{ width: size, height: size, borderRadius: "50%", flexShrink: 0, objectFit: "cover" }} />;
+  }
   return <div style={{ width: size, height: size, borderRadius: "50%", flexShrink: 0, background: bg, color, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: size * 0.38 }}>{initials(name) || "?"}</div>;
 }
 
@@ -98,7 +108,7 @@ function Comment({ c, depth = 0 }: { c: PlayerNewsComment; depth?: number }) {
   );
 }
 
-function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onFav: () => void; onDelete: () => void }) {
+function Post({ p, lang, photo, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; photo?: string; onFav: () => void; onDelete: () => void }) {
   const t = T[lang] ?? T.pt;
   const ss = SOURCE_STYLE[p.source] ?? SOURCE_STYLE.fanpage;
   const [open, setOpen] = useState(false);
@@ -110,7 +120,7 @@ function Post({ p, lang, onFav, onDelete }: { p: PlayerNewsPost; lang: Lang; onF
     <article className="rounded-2xl overflow-hidden" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
       {/* Header */}
       <div className="flex items-center gap-2.5 px-4 pt-3.5">
-        <Avatar name={p.sourceName || ss.name} color={ss.color} bg={ss.bg} />
+        <Avatar name={p.sourceName || ss.name} color={ss.color} bg={ss.bg} photo={photo} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="text-white font-bold text-sm truncate">{p.sourceName || ss.name}</span>
@@ -173,12 +183,44 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [manualTitle, setManualTitle] = useState("");
   const [manualContent, setManualContent] = useState("");
-  // custom portals
-  const [portals, setPortals] = useState<CustomPortal[]>(() => loadPortals(careerId));
+  // custom portals — DB-backed, shared with the Config tab
+  const [portals, setPortals] = useState<CustomPortal[]>([]);
+  const [portalPhotos, setPortalPhotos] = useState<PlayerPortalPhotos>({});
   const [newPortal, setNewPortal] = useState(false);
   const [npName, setNpName] = useState("");
   const [npHandle, setNpHandle] = useState("");
   const [npTone, setNpTone] = useState("jornalistico");
+
+  const loadDbPortals = useCallback(async () => {
+    const dbPortals = await fetchPlayerPortals(careerId);
+    setPortals(dbPortals.map((p) => ({ id: p.id, name: p.name, handle: portalHandle(p.name), tone: p.tone, photo: p.photo, desc: p.description })));
+    setPortalPhotos(await fetchPlayerPortalPhotos(careerId));
+  }, [careerId]);
+
+  useEffect(() => {
+    // One-time: move any legacy localStorage portals into the DB, then load.
+    void (async () => {
+      const legacy = loadLegacyPortals(careerId);
+      if (legacy.length > 0) {
+        for (const lp of legacy) {
+          await createPlayerPortal(careerId, { name: lp.name, description: `Cobertura da carreira de ${career?.playerName ?? "atleta"}`, tone: (lp.tone || "jornalistico") as PortalTone });
+        }
+        try { localStorage.removeItem(portalsKey(careerId)); } catch { /* ignore */ }
+      }
+      await loadDbPortals();
+    })();
+    const h = () => { void loadDbPortals(); };
+    window.addEventListener(PLAYER_PORTALS_EVENT, h);
+    return () => window.removeEventListener(PLAYER_PORTALS_EVENT, h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [careerId, loadDbPortals]);
+
+  // Photo for a post's avatar: custom portals match by sourceName, fixed
+  // sources use the configured photo (or the bundled default art).
+  const photoFor = useCallback((p: PlayerNewsPost): string | undefined => {
+    if (p.source === "custom") return portals.find((cp) => cp.name === p.sourceName)?.photo;
+    return portalPhotos[p.source as keyof PlayerPortalPhotos] ?? PORTAL_DEFAULT_PHOTO[p.source];
+  }, [portals, portalPhotos]);
   // match attach
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [matchPicker, setMatchPicker] = useState(false);
@@ -219,11 +261,17 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
     setUploadingVideo(true); const url = await upload(file, "video"); if (url) setVideoUrl(url); setUploadingVideo(false);
   };
 
-  const createPortal = () => {
+  const createPortal = async () => {
     if (!npName.trim()) return;
-    const p: CustomPortal = { id: `cp-${Date.now()}`, name: npName.trim(), handle: npHandle.trim() || `@${npName.trim().toLowerCase().replace(/\s+/g, "")}`, tone: npTone };
-    const next = [...portals, p]; setPortals(next); savePortals(careerId, next);
-    setSrc(p.id); setNewPortal(false); setNpName(""); setNpHandle(""); setNpTone("jornalistico");
+    const { portal, error: portalErr } = await createPlayerPortal(careerId, {
+      name: npName.trim(),
+      description: `Cobertura da carreira de ${career?.playerName ?? "atleta"}`,
+      tone: (npTone || "jornalistico") as PortalTone,
+    });
+    if (!portal) { setError(portalErr ?? t.error); return; }
+    const p: CustomPortal = { id: portal.id, name: portal.name, handle: npHandle.trim() || portalHandle(portal.name), tone: portal.tone, photo: portal.photo };
+    setPortals((prev) => [...prev, p]);
+    setSrc(p.id); setNewPortal(false); setNpName(""); setNpHandle(""); setNpTone("jornalistico"); setError("");
   };
 
   const resetForm = () => { setDesc(""); setImageUrl(""); setVideoUrl(""); setSrc("auto"); setCat("auto"); setSelMatch(null); setManualTitle(""); setManualContent(""); setMode("auto"); };
@@ -232,7 +280,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
     setGenerating(true); setError("");
     const portal = portals.find(p => p.id === src);
     const sourceField = portal ? "custom" : src;
-    const portalFields = portal ? { portalName: portal.name, portalHandle: portal.handle, portalTone: portal.tone } : {};
+    const portalFields = portal ? { portalName: portal.name, portalHandle: portal.handle, portalTone: portal.tone, portalDesc: portal.desc ?? "" } : {};
     try {
       const body = mode === "manual"
         ? { manual: true, title: manualTitle, content: manualContent, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }
@@ -315,7 +363,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          {filtered.map((p) => <Post key={p.id} p={p} lang={lang} onFav={() => void toggleFav(p)} onDelete={() => void handleDelete(p.id)} />)}
+          {filtered.map((p) => <Post key={p.id} p={p} lang={lang} photo={photoFor(p)} onFav={() => void toggleFav(p)} onDelete={() => void handleDelete(p.id)} />)}
         </div>
       )}
 
@@ -379,7 +427,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
                     <div className="flex gap-1 flex-wrap">
                       {TONES.map((tn) => <button key={tn} onClick={() => setNpTone(tn)} className="px-2 py-1 rounded-md text-[11px] font-semibold" style={{ background: npTone === tn ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.05)", color: npTone === tn ? G : "rgba(255,255,255,0.4)" }}>{TONE_LABEL[tn][lang]}</button>)}
                     </div>
-                    <button onClick={createPortal} disabled={!npName.trim()} className="w-full py-2 rounded-lg text-xs font-bold disabled:opacity-40" style={{ background: G, color: "#09090f" }}>{t.savePortal}</button>
+                    <button onClick={() => void createPortal()} disabled={!npName.trim()} className="w-full py-2 rounded-lg text-xs font-bold disabled:opacity-40" style={{ background: G, color: "#09090f" }}>{t.savePortal}</button>
                   </div>
                 )}
               </div>

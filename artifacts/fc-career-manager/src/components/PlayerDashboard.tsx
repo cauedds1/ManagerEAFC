@@ -25,11 +25,12 @@ const PlayerChatView = lazy(() => import("./PlayerChatView").then(m => ({ defaul
 const PlayerDressingRoom = lazy(() => import("./PlayerDressingRoom").then(m => ({ default: m.PlayerDressingRoom })));
 const PlayerSquadView = lazy(() => import("./PlayerSquadView").then(m => ({ default: m.PlayerSquadView })));
 const PlayerRecordsView = lazy(() => import("./PlayerRecordsView").then(m => ({ default: m.PlayerRecordsView })));
+const PlayerSettingsView = lazy(() => import("./PlayerSettingsView").then(m => ({ default: m.PlayerSettingsView })));
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type TabId = "overview" | "matches" | "craque" | "records" | "elenco" | "clubs" | "transfers" | "news" | "social" | "chat" | "dressing";
+type TabId = "overview" | "matches" | "craque" | "records" | "elenco" | "clubs" | "transfers" | "news" | "social" | "chat" | "dressing" | "config";
 
 interface Props {
   careerId: number;
@@ -156,6 +157,16 @@ const TABS: Array<{
     ),
     label: { pt: "Vestiário", en: "Dressing", de: "Kabine", es: "Vestuario" },
   },
+  {
+    id: "config",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+    label: { pt: "Config", en: "Settings", de: "Optionen", es: "Config" },
+  },
 ];
 
 const POSITION_INITIALS: Record<string, string> = {
@@ -280,6 +291,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       case "social":      return <PlayerTwitterFeed careerId={careerId} career={career} lang={lang} />;
       case "chat":        return <PlayerChatView careerId={careerId} career={career} lang={lang} />;
       case "dressing":    return <PlayerDressingRoom {...commonProps} />;
+      case "config":      return <PlayerSettingsView careerId={careerId} career={career} lang={lang} onDeleted={onBack} />;
       default:            return null;
     }
   };

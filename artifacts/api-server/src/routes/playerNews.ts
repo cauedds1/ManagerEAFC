@@ -49,12 +49,12 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
     const {
       description = "", category = "auto", source = "auto", seasonYear = career.currentSeason ?? "", lang = "pt",
       imageUrl = "", videoUrl = "", matchId = 0,
-      portalName = "", portalHandle = "", portalTone = "",
+      portalName = "", portalHandle = "", portalTone = "", portalDesc = "",
       manual = false, title: manualTitle = "", content: manualContent = "",
     } = req.body as {
       description?: string; category?: string; source?: string; seasonYear?: string; lang?: string;
       imageUrl?: string; videoUrl?: string; matchId?: number;
-      portalName?: string; portalHandle?: string; portalTone?: string;
+      portalName?: string; portalHandle?: string; portalTone?: string; portalDesc?: string;
       manual?: boolean; title?: string; content?: string;
     };
     const plan = req.user!.plan ?? "free";
@@ -147,7 +147,7 @@ router.post("/player/:careerId/news/generate", requireAuth, async (req: AuthRequ
     }
 
     const sourceRule = isCustom
-      ? `A fonte é um portal CUSTOMIZADO chamado "${resolvedName}" (${resolvedHandle}). Use OBRIGATORIAMENTE este nome e handle. Tom do portal: ${portalTone || "livre"} — aplique esse tom ao título, à legenda e aos comentários.`
+      ? `A fonte é um portal CUSTOMIZADO chamado "${resolvedName}" (${resolvedHandle}). Use OBRIGATORIAMENTE este nome e handle. Tom do portal: ${portalTone || "livre"} — aplique esse tom ao título, à legenda e aos comentários.${portalDesc ? ` Personalidade do portal: ${String(portalDesc).slice(0, 300)}` : ""}`
       : source === "auto"
         ? `Escolha a fonte mais adequada entre: "tnt" (TNT Sports), "espn" (ESPN) ou "fanpage" (torcida do clube).`
         : `A fonte do post é OBRIGATORIAMENTE "${source}".`;
