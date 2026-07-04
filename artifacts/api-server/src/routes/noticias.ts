@@ -5,7 +5,7 @@ import { callNewsCompletion, callNewsWithPlan } from "../lib/aiProvider";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { getPlanLimits, getTodayDateString } from "../lib/planLimits";
+import { getPlanLimits, getEffectiveManagerLimits, getTodayDateString } from "../lib/planLimits";
 import { buildFanNamingRule } from "../lib/fanRegion";
 import { checkDemoRateLimit } from "../lib/demoRateLimit";
 import { sendAiLimitReachedEmail } from "../lib/emailClient";
@@ -350,7 +350,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     }
   }
 
-  const limits = getPlanLimits(dbUser.plan);
+  const limits = getEffectiveManagerLimits(dbUser.plan, dbUser.playerPlan);
   const today = getTodayDateString();
   let usageCount = dbUser.aiUsageCount;
   if (dbUser.aiUsageResetDate !== today) {
@@ -640,7 +640,7 @@ router.get("/noticias/ai-usage", requireAuth, async (req: AuthRequest, res) => {
     const userId = req.user!.id;
     const [dbUser] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
     if (!dbUser) { res.status(401).json({ error: "Usuário não encontrado" }); return; }
-    const limits = getPlanLimits(dbUser.plan);
+    const limits = getEffectiveManagerLimits(dbUser.plan, dbUser.playerPlan);
     const today = getTodayDateString();
     let usageCount = dbUser.aiUsageCount;
     if (dbUser.aiUsageResetDate !== today) {
@@ -817,7 +817,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
   const [dbUser] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   if (!dbUser) { res.status(401).json({ error: "Usuário não encontrado" }); return; }
 
-  const limits = getPlanLimits(dbUser.plan);
+  const limits = getEffectiveManagerLimits(dbUser.plan, dbUser.playerPlan);
   if (!limits.rumorsEnabled) {
     res.status(403).json({ error: "Rumores de transferência estão disponíveis apenas no Plano Ultra", code: "PLAN_UPGRADE_REQUIRED", requiredPlan: "ultra" });
     return;

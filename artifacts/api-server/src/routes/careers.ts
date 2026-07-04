@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, careersTable, seasonsTable, usersTable, careerDataTable, seasonDataTable, customPortalsTable, clubsTable } from "@workspace/db";
 import { eq, isNull, or, inArray } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { getPlanLimits } from "../lib/planLimits";
+import { getPlanLimits, getEffectiveManagerLimits } from "../lib/planLimits";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
 import { callDiretoriaWithPlan } from "../lib/aiProvider";
 import { sendTrophyWonEmail, sendNewSeasonEmail } from "../lib/emailClient";
@@ -322,9 +322,10 @@ router.post("/careers", requireAuth, async (req: AuthRequest, res) => {
       return res.status(400).json({ error: "coach and clubName are required" });
     }
 
-    const [dbUser] = await db.select({ plan: usersTable.plan }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    const [dbUser] = await db.select({ plan: usersTable.plan, playerPlan: usersTable.playerPlan }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
     const plan = dbUser?.plan ?? "free";
-    const limits = getPlanLimits(plan);
+    // Symmetric courtesy: a Player subscriber gets a lifted career cap here too.
+    const limits = getEffectiveManagerLimits(plan, dbUser?.playerPlan);
     if (limits.maxCareers !== Infinity) {
       const existing = await db.select({ id: careersTable.id }).from(careersTable).where(eq(careersTable.userId, userId));
       if (existing.length >= limits.maxCareers) {

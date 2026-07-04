@@ -52,6 +52,27 @@ export function getPlanLimits(plan: string): PlanLimits {
   return PLAN_LIMITS.free;
 }
 
+// Symmetric courtesy: a PLAYER subscriber gets a lift inside Manager Mode too —
+// better than free, below the paid manager plans. Only the career count and
+// daily AI quota are raised; richer manager features (diretoria, portals,
+// auto-news, gpt-4.1) stay at the manager plan's own level.
+const PLAYER_COURTESY_IN_MANAGER: Record<"pro" | "ultra", { maxCareers: number; aiGenerationsPerDay: number }> = {
+  pro:   { maxCareers: 2, aiGenerationsPerDay: 6 },
+  ultra: { maxCareers: 3, aiGenerationsPerDay: 10 },
+};
+
+export function getEffectiveManagerLimits(managerPlan: string, playerPlan: string | null | undefined): PlanLimits {
+  const base = getPlanLimits(managerPlan);
+  const pp = playerPlan === "pro" || playerPlan === "ultra" ? playerPlan : null;
+  if (!pp) return base;
+  const c = PLAYER_COURTESY_IN_MANAGER[pp];
+  return {
+    ...base,
+    maxCareers: Math.max(base.maxCareers, c.maxCareers),
+    aiGenerationsPerDay: Math.max(base.aiGenerationsPerDay, c.aiGenerationsPerDay),
+  };
+}
+
 export function getTodayDateString(): string {
   return new Date().toISOString().slice(0, 10);
 }
