@@ -26,7 +26,50 @@ interface CareerSelectionProps {
   onLogout?: () => void;
   onUpgrade?: () => void;
   onEnterPlayerMode?: () => void;
+  onCreatePlayerCareer?: () => void;
   userPlan?: Plan;
+}
+
+// "Nova carreira" first asks which mode the career is for. Kept local (not in
+// lib/i18n) to match the inline lang handling of the Player Mode button below.
+const MODE_CHOICE = {
+  pt: { title: "Qual carreira você quer criar?", manager: "Treinador", managerDesc: "Gerencie um clube: elenco, táticas, transferências e diretoria.", player: "Jogador", playerDesc: "Viva a carreira de um atleta: partidas, evolução, contratos e mídia.", cancel: "Cancelar" },
+  en: { title: "Which career do you want to create?", manager: "Manager", managerDesc: "Run a club: squad, tactics, transfers and the board.", player: "Player", playerDesc: "Live an athlete's career: matches, growth, contracts and media.", cancel: "Cancel" },
+  de: { title: "Welche Karriere möchtest du erstellen?", manager: "Trainer", managerDesc: "Führe einen Verein: Kader, Taktik, Transfers und Vorstand.", player: "Spieler", playerDesc: "Erlebe die Karriere eines Profis: Spiele, Entwicklung, Verträge und Medien.", cancel: "Abbrechen" },
+  es: { title: "¿Qué carrera quieres crear?", manager: "Entrenador", managerDesc: "Dirige un club: plantilla, tácticas, fichajes y directiva.", player: "Jugador", playerDesc: "Vive la carrera de un atleta: partidos, evolución, contratos y medios.", cancel: "Cancelar" },
+} as const;
+
+function ModeChoiceModal({ lang, onManager, onPlayer, onClose }: {
+  lang: "pt" | "en" | "de" | "es"; onManager: () => void; onPlayer: () => void; onClose: () => void;
+}) {
+  const m = MODE_CHOICE[lang] ?? MODE_CHOICE.pt;
+  const card = (emoji: string, title: string, desc: string, onClick: () => void) => (
+    <button
+      onClick={onClick}
+      style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", padding: "16px 16px", borderRadius: 16, textAlign: "left", cursor: "pointer", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.09)", transition: "border-color 0.15s, background 0.15s" }}
+      onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = `rgba(${G_RGB},0.07)`; (e.currentTarget as HTMLElement).style.borderColor = `rgba(${G_RGB},0.4)`; }}
+      onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.03)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.09)"; }}
+    >
+      <div style={{ width: 48, height: 48, borderRadius: 14, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, background: `rgba(${G_RGB},0.08)`, border: `1px solid rgba(${G_RGB},0.18)` }}>{emoji}</div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ color: "white", fontWeight: 800, fontSize: 15, marginBottom: 3 }}>{title}</p>
+        <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 11.5, lineHeight: 1.5 }}>{desc}</p>
+      </div>
+      <span style={{ color: G, fontSize: 18, flexShrink: 0 }}>→</span>
+    </button>
+  );
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 18, background: "rgba(0,0,0,0.78)", backdropFilter: "blur(12px)" }} onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, borderRadius: 20, background: "rgba(14,16,14,0.99)", border: "1px solid rgba(255,255,255,0.1)", padding: "22px 20px" }}>
+        <h3 style={{ color: "white", fontWeight: 900, fontSize: 16, marginBottom: 16, textAlign: "center" }}>{m.title}</h3>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {card("🧑‍💼", m.manager, m.managerDesc, onManager)}
+          {card("🎮", m.player, m.playerDesc, onPlayer)}
+        </div>
+        <button onClick={onClose} style={{ width: "100%", marginTop: 14, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{m.cancel}</button>
+      </div>
+    </div>
+  );
 }
 
 const G = "#00e676";
@@ -409,9 +452,25 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de" | 
   );
 }
 
-export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, onEnterPlayerMode, userPlan }: CareerSelectionProps) {
+export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, onEnterPlayerMode, onCreatePlayerCareer, userPlan }: CareerSelectionProps) {
   const [lang, setLang] = useLang();
   const t = CAREER_SEL[lang];
+
+  // "Nova carreira" opens the mode chooser (player × manager) when the player
+  // flow is available; otherwise it goes straight to the manager wizard.
+  const [showModeChoice, setShowModeChoice] = useState(false);
+  const handleNewCareer = () => {
+    if (onCreatePlayerCareer) setShowModeChoice(true);
+    else onCreateNew();
+  };
+  const modeChoiceModal = showModeChoice && (
+    <ModeChoiceModal
+      lang={lang}
+      onManager={() => { setShowModeChoice(false); onCreateNew(); }}
+      onPlayer={() => { setShowModeChoice(false); onCreatePlayerCareer?.(); }}
+      onClose={() => setShowModeChoice(false)}
+    />
+  );
 
   const resolvedPlan = userPlan ?? getUserPlan();
   const planLimits = getPlanLimits(resolvedPlan);
@@ -547,7 +606,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               <p style={{ color: "rgba(255,255,255,0.38)", fontSize: 13, lineHeight: 1.6 }}>{t.descEmpty}</p>
             </div>
             <PlanBadge plan={resolvedPlan} label={t.planBadgeLabel} upgradeLabel={t.planUpgradeLink} onUpgrade={onUpgrade} />
-            <button onClick={onCreateNew}
+            <button onClick={handleNewCareer}
               style={{ background: G, color: BG, borderRadius: 14, padding: "14px 40px", fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer", boxShadow: "0 4px 22px rgba(0,230,118,0.3)" }}>
               {t.createFirst}
             </button>
@@ -610,7 +669,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               compact
             />
           ) : (
-            <button onClick={onCreateNew}
+            <button onClick={handleNewCareer}
               style={{
                 width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                 padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14,
@@ -644,6 +703,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     {pendingDeleteCareer && (
       <DeleteConfirmModal career={pendingDeleteCareer} t={t} onConfirm={handleConfirmDelete} onCancel={() => setPendingDeleteCareer(null)} />
     )}
+    {modeChoiceModal}
     <WhatsNewModal open={patchOpen} onClose={() => setPatchOpen(false)} />
     </>
   );
@@ -765,7 +825,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               compact
             />
           ) : (
-            <button onClick={onCreateNew}
+            <button onClick={handleNewCareer}
               style={{
                 width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
                 padding: "11px 0", borderRadius: 10, fontWeight: 700, fontSize: 13, color: BG,
@@ -843,7 +903,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               ))}
             </div>
 
-            <button onClick={onCreateNew}
+            <button onClick={handleNewCareer}
               style={{ display: "flex", alignItems: "center", gap: 9, padding: "13px 30px", borderRadius: 14, fontWeight: 700, fontSize: 13, color: BG, background: G, border: "none", cursor: "pointer", boxShadow: "0 4px 22px rgba(0,230,118,0.28)", transition: "all 0.3s", position: "relative" }}
               onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1.04)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 8px 36px rgba(0,230,118,0.38)"; }}
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = "scale(1)"; (e.currentTarget as HTMLElement).style.boxShadow = "0 4px 22px rgba(0,230,118,0.28)"; }}
@@ -885,7 +945,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                   t={t}
                 />
               ))}
-              {!atCareerLimit && <NewCareerCard onClick={onCreateNew} index={localCareers.length} label={t.newCareer} />}
+              {!atCareerLimit && <NewCareerCard onClick={handleNewCareer} index={localCareers.length} label={t.newCareer} />}
             </div>
           </>
         )}
@@ -906,6 +966,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
         onCancel={() => setPendingDeleteCareer(null)}
       />
     )}
+    {modeChoiceModal}
     <WhatsNewModal open={patchOpen} onClose={() => setPatchOpen(false)} />
     </>
   );

@@ -401,6 +401,9 @@ export default function App() {
   const [demoInitialTab, setDemoInitialTab] = useState<string | null>(null);
   const [planPromotion, setPlanPromotion] = useState<{ plan: "pro" | "ultra" } | null>(null);
   const [activePlayerCareerId, setActivePlayerCareerId] = useState<number | null>(null);
+  // "Nova carreira" → "Jogador" lands on the player career list with the
+  // creation modal already open. One-shot: cleared on select/back.
+  const [playerAutoCreate, setPlayerAutoCreate] = useState(false);
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const s = localStorage.getItem("fc_lang");
@@ -419,10 +422,9 @@ export default function App() {
   }, []);
 
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
-    // Restore Player Mode across reloads: the /jogador123 gate (or the
-    // "Player Mode" button) sets this flag and the URL is cleaned to "/",
-    // so on refresh we must re-enter Player Mode instead of falling back to
-    // the manager career selection.
+    // Restore Player Mode across reloads: entering Player Mode sets this flag,
+    // so on refresh we must re-enter it instead of falling back to the manager
+    // career selection.
     if (sessionStorage.getItem("fc_player_mode_enabled") === "1") {
       const storedCareer = sessionStorage.getItem("fc_player_active_career");
       const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
@@ -709,51 +711,6 @@ export default function App() {
 
   useEffect(() => {
     migrateFromLegacy();
-
-    // Player mode URL gate — enables player mode for logged-in users, or auto-auths via demo.
-    // We intentionally KEEP /jogador123 in the URL (no replaceState) so a refresh
-    // re-enters Player Mode — for demo sessions the token is wiped on reload, so the
-    // URL is the only durable signal. The "Careers" back button restores the URL to "/".
-    if (window.location.pathname === "/jogador123") {
-      sessionStorage.setItem("fc_player_mode_enabled", "1");
-      // Load the club list so the Player Mode club picker has options — this
-      // gate returns early and skips the normal club-loading flow.
-      const cachedClubs = getCachedClubList();
-      if (cachedClubs && cachedClubs.length > 0) {
-        setAllClubs(supplementWithStaticFallback(cachedClubs));
-      } else {
-        getDbClubs()
-          .then((dbClubs) => { if (dbClubs && dbClubs.length > 0) setAllClubs(supplementWithStaticFallback(dbClubs)); })
-          .catch(() => {});
-      }
-      // Restore the exact player career if one was open, otherwise land on the list.
-      const goToPlayer = () => {
-        const storedCareer = sessionStorage.getItem("fc_player_active_career");
-        const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
-        if (!isNaN(careerId)) {
-          setActivePlayerCareerId(careerId);
-          setView("player-dashboard");
-        } else {
-          setView("player-career-selection");
-        }
-      };
-      // If user is already authenticated, just enter player mode with their token
-      const existingToken = sessionStorage.getItem(AUTH_TOKEN_KEY) || localStorage.getItem(AUTH_TOKEN_KEY);
-      if (existingToken && authUser) {
-        goToPlayer();
-        return;
-      }
-      // Otherwise fall back to demo auth
-      fetch(`${API_BASE}/auth/demo`)
-        .then(r => r.ok ? r.json() as Promise<{ token: string; user: AuthUser }> : Promise.reject())
-        .then(({ token, user }) => {
-          sessionStorage.setItem(AUTH_TOKEN_KEY, token);
-          setAuthUser(user);
-        })
-        .catch(() => {})
-        .finally(() => { goToPlayer(); });
-      return;
-    }
 
     // One-time guard: any career that already exists when the academy
     // feature ships should NOT be auto-seeded. Mark them so the BaseView
@@ -1126,7 +1083,8 @@ export default function App() {
           onCareersChange={handleCareersChange}
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
-          onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setView("player-career-selection"); }}
+          onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+          onCreatePlayerCareer={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
           userPlan={authUser?.plan ?? "free"}
         />
       );
@@ -1164,10 +1122,11 @@ export default function App() {
     if (view === "player-career-selection") {
       return (
         <PlayerCareerSelection
-          onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setView("player-dashboard"); }}
-          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); if (window.location.pathname === "/jogador123") window.history.replaceState({}, "", "/"); setView("career-selection"); }}
+          onSelectCareer={(id) => { sessionStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setPlayerAutoCreate(false); setView("player-dashboard"); }}
+          onBack={() => { sessionStorage.removeItem("fc_player_mode_enabled"); sessionStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("career-selection"); }}
           authUser={authUser}
           allClubs={allClubs}
+          autoCreate={playerAutoCreate}
         />
       );
     }
@@ -1176,7 +1135,7 @@ export default function App() {
       return (
         <PlayerDashboard
           careerId={activePlayerCareerId}
-          onBack={() => { sessionStorage.removeItem("fc_player_active_career"); setView("player-career-selection"); }}
+          onBack={() => { sessionStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
           lang={lang}
           setLang={setLang}
           allClubs={allClubs}
@@ -1192,7 +1151,8 @@ export default function App() {
         onCareersChange={handleCareersChange}
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
-        onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setView("player-career-selection"); }}
+        onEnterPlayerMode={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+        onCreatePlayerCareer={() => { sessionStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
         userPlan={authUser?.plan ?? "free"}
       />
     );

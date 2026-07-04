@@ -2,12 +2,12 @@ import { getEffectiveToken } from "@/lib/authToken";
 
 // Shared fetch helper for Player Mode endpoints.
 //
-// Player Mode is commonly entered via the /jogador123 demo gate, and demo
-// tokens expire after 1h with no refresh. Without handling that, every call
-// silently 401s once the session ages past an hour. This helper transparently
-// re-auths the demo session on a 401 and retries the request once — but only
-// when the current token is a demo token (or missing), never for a real
-// logged-in user (whose 401 must surface, not be replaced by a demo login).
+// Demo tokens expire after 1h with no refresh. Without handling that, every
+// call silently 401s once the session ages past an hour. This helper
+// transparently re-auths the demo session on a 401 and retries the request
+// once — but only when the current token is a demo token (or missing), never
+// for a real logged-in user (whose 401 must surface, not be replaced by a
+// demo login).
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
 

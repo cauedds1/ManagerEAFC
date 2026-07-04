@@ -26,6 +26,8 @@ interface Props {
   onBack: () => void;
   authUser: { id: number; name: string } | null;
   allClubs: ClubEntry[];
+  /** Open the creation modal immediately (came from "Nova carreira" → Jogador). */
+  autoCreate?: boolean;
 }
 
 const LABELS = {
@@ -55,11 +57,11 @@ function CareerAvatar({ career }: { career: PlayerCareer }) {
   );
 }
 
-export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClubs }: Props) {
+export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClubs, autoCreate }: Props) {
   const [lang, setLang] = useLang();
   const [careers, setCareers] = useState<PlayerCareer[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(!!autoCreate);
   const [deleting, setDeleting] = useState<number | null>(null);
 
   const t = LABELS[lang] ?? LABELS.pt;
