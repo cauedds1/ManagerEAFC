@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { AUTH, getPlanCards, getPlanDetailData, getPlanWelcome, getNewsStories, type Lang } from "@/lib/i18n";
 import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
 import { LangToggle } from "./LangToggle";
+import { playerCards, totalCards, managerCourtesyLine, planModeTabs, type PlanCardData } from "@/lib/planCatalog";
 
 type Plan = "free" | "pro" | "ultra";
 
@@ -136,6 +137,24 @@ type PlanCard = {
   features: string[];
 };
 
+// Adapt a shared-catalog Player/Total card to the AuthPage PlanCard shape.
+function catalogToPlanCard(c: PlanCardData, monthLabel: string): PlanCard {
+  const A = c.accent === "amber" ? { color: "#f59e0b", rgb: "245,158,11" }
+    : c.accent === "purple" ? { color: "#c084fc", rgb: "192,132,252" }
+    : { color: "#00e676", rgb: "0,230,118" };
+  const tierCap = c.tier.charAt(0).toUpperCase() + c.tier.slice(1);
+  const prefix = c.scope === "total" ? "Total" : "Jogador";
+  return {
+    plan: c.tier,
+    label: `${prefix} ${tierCap}`,
+    price: `${c.price.whole}${c.price.dec}`,
+    period: c.tier === "free" ? "" : `/${monthLabel}`,
+    accentColor: A.color,
+    accentRgb: A.rgb,
+    features: c.features,
+  };
+}
+
 type PlanDetail = {
   tagline: string;
   features: string[];
@@ -251,6 +270,45 @@ function PlanDetailPanel({ selectedPlan, planCards, planDetailData, notIncludedL
   );
 }
 
+/* ── Simple catalog plan panel (Player / Total showcase) ── */
+function CatalogPlanPanel({ card }: { card: PlanCard }) {
+  return (
+    <div className="auth-content-enter" style={{ width: "100%", maxWidth: 400, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 4 }}>
+        <img src="/logo.png" alt="FC Career Manager" style={{ width: 36, height: 36, objectFit: "contain", filter: "drop-shadow(0 2px 12px rgba(0,230,118,0.4))" }} />
+        <p style={{ color: "#00e676", fontSize: 10, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", margin: 0 }}>FC Career Hub</p>
+      </div>
+      <div style={{ background: `rgba(${card.accentRgb},0.06)`, border: `1px solid rgba(${card.accentRgb},0.22)`, borderRadius: 20, padding: "24px 24px 22px", boxShadow: `0 8px 32px rgba(${card.accentRgb},0.07)` }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ width: 10, height: 10, borderRadius: "50%", background: card.accentColor, boxShadow: `0 0 10px ${card.accentColor}`, flexShrink: 0 }} />
+            <span style={{ fontFamily: "Bebas Neue, sans-serif", fontSize: 26, letterSpacing: "0.08em", color: card.accentColor, lineHeight: 1 }}>{card.label}</span>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <span style={{ color: card.accentColor, fontWeight: 800, fontSize: 18 }}>{card.price}</span>
+            {card.period && <span style={{ color: "#444466", fontSize: 11, marginLeft: 4 }}>{card.period}</span>}
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+          {card.features.map(f => {
+            const gift = f.startsWith("🎁");
+            return (
+              <div key={f} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 22, height: 22, borderRadius: 7, background: `rgba(${card.accentRgb},0.12)`, border: `1px solid rgba(${card.accentRgb},0.2)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  {gift ? <span style={{ fontSize: 11 }}>🎁</span> : (
+                    <svg style={{ width: 11, height: 11, color: card.accentColor }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                  )}
+                </div>
+                <span style={{ color: gift ? card.accentColor : "#c0c0e0", fontSize: 13, fontWeight: gift ? 600 : 400 }}>{gift ? f.replace(/^🎁\s*/, "") : f}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ── Plan Welcome Panel ── */
 function PlanWelcomePanel({ plan, planWelcome }: { plan: Plan; planWelcome: Record<Plan, PlanWelcomeData> }) {
   const data = planWelcome[plan];
@@ -342,13 +400,29 @@ function FieldLines() {
 export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "manager", initialMode, checkoutDraft, onDraftConsumed, lang, setLang }: AuthPageProps) {
   const t = AUTH[lang];
   const { currency: regionCurrency } = useRegionCurrency(lang);
-  // Which mode's plan the user is buying (manager/player/total) — drives the
-  // Stripe product match so a Player/Total plan never resolves to a manager one.
-  const [planScope] = useState<PlanScope>(initialScope);
+  // Which mode's plan the user is buying (manager/player/total) — drives which
+  // cards show AND the Stripe product match so a Player/Total plan never
+  // resolves to the manager product of the same tier.
+  const [planScope, setPlanScope] = useState<PlanScope>(initialScope);
+  const modeTabs = planModeTabs(lang);
 
-  const planCards = getPlanCards(lang).map(c =>
-    c.plan === "free" ? { ...c, price: `${currencySymbol(regionCurrency)} 0` } : c
-  );
+  const managerCards = getPlanCards(lang).map(c => {
+    const base = c.plan === "free" ? { ...c, price: `${currencySymbol(regionCurrency)} 0` } : c;
+    // Append the player-mode courtesy line to the existing manager Pro/Ultra.
+    if (base.plan === "pro" || base.plan === "ultra") {
+      return { ...base, features: [...base.features, managerCourtesyLine(base.plan, lang)] };
+    }
+    return base;
+  });
+  // Cards shown for the active mode toggle.
+  const displayCards: PlanCard[] = useMemo(() => {
+    const month = AUTH[lang].planBadgeMonth ?? "mês";
+    if (planScope === "player") return playerCards(lang, regionCurrency).map(c => catalogToPlanCard(c, month));
+    if (planScope === "total") return totalCards(lang, regionCurrency).map(c => catalogToPlanCard(c, month));
+    return managerCards;
+  }, [planScope, lang, regionCurrency, managerCards]);
+  // Kept for the manager PlanDetailPanel (right showcase) which uses tier detail.
+  const planCards = managerCards;
   const planDetailData = getPlanDetailData(lang);
   const planWelcome = getPlanWelcome(lang);
   const newsStories = getNewsStories(lang);
@@ -846,8 +920,22 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
           {!isLogin && signupStep === "plan" && (
             <div>
               <FormHeader compact title={t.planSelectTitle} subtitle={t.planSelectSub} />
+
+              {/* Mode toggle: Manager / Player / Total */}
+              <div style={{ display: "flex", gap: 4, padding: 4, borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", marginBottom: 14 }}>
+                {modeTabs.map((tab) => {
+                  const active = planScope === tab.id;
+                  return (
+                    <button key={tab.id} onClick={() => setPlanScope(tab.id)}
+                      style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, padding: "8px 4px", borderRadius: 9, cursor: "pointer", fontSize: 12, fontWeight: 700, transition: "all 0.2s", background: active ? "#00e676" : "transparent", color: active ? "#04150b" : "#7a7a92", border: "none" }}>
+                      <span style={{ fontSize: 13 }}>{tab.icon}</span>{tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-                {planCards.map(card => {
+                {displayCards.map(card => {
                   const sel = selectedPlan === card.plan;
                   return (
                     <button key={card.plan} onClick={() => setSelectedPlan(card.plan)}
@@ -877,7 +965,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
                 })}
               </div>
               <PrimaryBtn onClick={() => setSignupStep("form")}>
-                {t.planContinueBtn} {planCards.find(c => c.plan === selectedPlan)?.label}
+                {t.planContinueBtn} {displayCards.find(c => c.plan === selectedPlan)?.label}
               </PrimaryBtn>
               <p style={{ textAlign: "center", color: "#444466", fontSize: 13, marginTop: 16 }}>
                 {t.planHasAccount}{" "}
@@ -891,7 +979,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 28 }}>
                 {(() => {
-                  const card = planCards.find(c => c.plan === selectedPlan)!;
+                  const card = displayCards.find(c => c.plan === selectedPlan)!;
                   return (
                     <span style={{ fontSize: 12, fontWeight: 700, padding: "4px 12px", borderRadius: 20, background: `rgba(${card.accentRgb},0.12)`, color: card.accentColor, border: `1px solid rgba(${card.accentRgb},0.3)` }}>
                       {t.planBadge} {card.label}{selectedPlan !== "free" && ` — ${card.price}/${t.planBadgeMonth}`}
@@ -938,7 +1026,9 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
 
         <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 420 }}>
           {!isLogin && signupStep === "plan" ? (
-            <PlanDetailPanel key={selectedPlan} selectedPlan={selectedPlan} planCards={planCards} planDetailData={planDetailData} notIncludedLabel={t.notIncludedLabel} />
+            planScope === "manager"
+              ? <PlanDetailPanel key={selectedPlan} selectedPlan={selectedPlan} planCards={planCards} planDetailData={planDetailData} notIncludedLabel={t.notIncludedLabel} />
+              : <CatalogPlanPanel key={`${planScope}-${selectedPlan}`} card={displayCards.find(c => c.plan === selectedPlan) ?? displayCards[0]} />
           ) : !isLogin && signupStep === "form" ? (
             <PlanWelcomePanel key={selectedPlan} plan={selectedPlan} planWelcome={planWelcome} />
           ) : (
