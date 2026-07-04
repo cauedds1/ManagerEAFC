@@ -33,6 +33,7 @@ import { listCareers, saveCareer, migrateFromLegacy, updateCareerSeason, fetchCa
 import { sessionClear } from "@/lib/sessionStore";
 import { PLAN_PROMOTION, DASHBOARD, type Lang, isLang } from "@/lib/i18n";
 import { isChunkLoadError, tryChunkReload } from "@/lib/chunkReload";
+import { PLAYER_MODE_COMING_SOON } from "@/lib/playerModeGate";
 import { applyLangFromServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
@@ -424,8 +425,8 @@ export default function App() {
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
     // Restore Player Mode across reloads: entering Player Mode sets this flag,
     // so on refresh we must re-enter it instead of falling back to the manager
-    // career selection.
-    if (sessionStorage.getItem("fc_player_mode_enabled") === "1") {
+    // career selection. Skipped entirely while the mode is gated "coming soon".
+    if (!PLAYER_MODE_COMING_SOON && sessionStorage.getItem("fc_player_mode_enabled") === "1") {
       const storedCareer = sessionStorage.getItem("fc_player_active_career");
       const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
       if (!isNaN(careerId)) {
