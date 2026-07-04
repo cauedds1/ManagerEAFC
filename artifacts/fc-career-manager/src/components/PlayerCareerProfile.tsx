@@ -2,7 +2,25 @@ import React, { useState, useEffect, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { parseAttributes, computeOverall, hasAttributes, ATTR_BASE, ATTR_CATEGORIES } from "@/lib/playerAttributesSchema";
 import type { Lang } from "@/lib/i18n";
+
+// The 6 FC-style face stats are the average of each attribute category. Source
+// of truth is career.attributesDetail (what the Craque → Atributos tab saves),
+// so the OVR and bars here match that tab even before any DB snapshot exists.
+function faceStatsFromDetail(json: string | undefined): { pace: number; shooting: number; passing: number; dribbling: number; defending: number; physical: number } {
+  const v = parseAttributes(json);
+  const catAvg = (id: string) => {
+    const cat = ATTR_CATEGORIES.find((c) => c.id === id);
+    if (!cat) return 0;
+    const nums = cat.attrs.map((a) => v[a.key] ?? ATTR_BASE);
+    return Math.round(nums.reduce((s, n) => s + n, 0) / nums.length);
+  };
+  return {
+    pace: catAvg("ritmo"), shooting: catAvg("finalizacao"), passing: catAvg("passe"),
+    dribbling: catAvg("conducao"), defending: catAvg("defesa"), physical: catAvg("fisico"),
+  };
+}
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -207,7 +225,16 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
     return { total, wins, draws, losses, goals, assists, avgRating, winPct, drawPct };
   }, [matches]);
 
-  const latestAttrs = attrs.length > 0 ? attrs[attrs.length - 1] : null;
+  const snapshotAttrs = attrs.length > 0 ? attrs[attrs.length - 1] : null;
+  // Prefer the Craque → Atributos values (career.attributesDetail); fall back to
+  // a DB snapshot for older careers that only have one.
+  const hasDetail = hasAttributes(career?.attributesDetail);
+  const faceStats = hasDetail ? faceStatsFromDetail(career?.attributesDetail) : null;
+  const ovrValue = hasDetail ? computeOverall(career?.attributesDetail) : (snapshotAttrs?.overall ?? null);
+  const attrBars = faceStats ?? (snapshotAttrs ? {
+    pace: snapshotAttrs.pace, shooting: snapshotAttrs.shooting, passing: snapshotAttrs.passing,
+    dribbling: snapshotAttrs.dribbling, defending: snapshotAttrs.defending, physical: snapshotAttrs.physical,
+  } : null);
   const recentMatches = [...matches].sort((a, b) => b.id - a.id).slice(0, 8);
   const form5 = [...matches].sort((a, b) => b.id - a.id).slice(0, 5).reverse();
   const activeObjectives = objectives.filter(o => o.status === "pending");
@@ -228,8 +255,8 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
         <div style={{ padding: isMobile ? "18px 18px" : "22px 28px", position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: isMobile ? 16 : 28, flexWrap: "wrap" }}>
 
           {/* OVR ring */}
-          {latestAttrs ? (
-            <OvrRing value={latestAttrs.overall} size={96} />
+          {ovrValue != null ? (
+            <OvrRing value={ovrValue} size={96} />
           ) : (
             <div style={{
               width: 96, height: 96, borderRadius: "50%", flexShrink: 0,
@@ -435,14 +462,14 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
           {/* Attributes */}
           <div style={{ borderRadius: 18, padding: "20px 22px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
             <Label>{t.attrs}</Label>
-            {latestAttrs ? (
+            {attrBars ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
-                <AttrBar label={t.pace}      value={latestAttrs.pace} />
-                <AttrBar label={t.shooting}  value={latestAttrs.shooting} />
-                <AttrBar label={t.passing}   value={latestAttrs.passing} />
-                <AttrBar label={t.dribbling} value={latestAttrs.dribbling} />
-                <AttrBar label={t.defending} value={latestAttrs.defending} />
-                <AttrBar label={t.physical}  value={latestAttrs.physical} />
+                <AttrBar label={t.pace}      value={attrBars.pace} />
+                <AttrBar label={t.shooting}  value={attrBars.shooting} />
+                <AttrBar label={t.passing}   value={attrBars.passing} />
+                <AttrBar label={t.dribbling} value={attrBars.dribbling} />
+                <AttrBar label={t.defending} value={attrBars.defending} />
+                <AttrBar label={t.physical}  value={attrBars.physical} />
               </div>
             ) : (
               <p style={{ color: "rgba(255,255,255,0.2)", fontSize: 12, textAlign: "center", padding: "20px 0" }}>{t.noAttrs}</p>

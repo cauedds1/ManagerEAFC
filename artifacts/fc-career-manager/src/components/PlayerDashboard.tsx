@@ -304,6 +304,15 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const posLabel = career?.position ? (POSITION_INITIALS[career.position] ?? career.position) : null;
   const tabLabel = lang === "pt" ? "Carreiras" : lang === "es" ? "Carreras" : lang === "de" ? "Karrieren" : "Careers";
 
+  // Header avatar: use the player's photo when set (falls back to initials on
+  // load error). Reset the error flag whenever the photo changes.
+  const [avatarErr, setAvatarErr] = useState(false);
+  const rawPhoto = career?.photo ?? "";
+  useEffect(() => { setAvatarErr(false); }, [rawPhoto]);
+  const avatarSrc = !avatarErr && rawPhoto
+    ? (/^(https?:|data:|blob:)/.test(rawPhoto) ? rawPhoto : `/api/storage${rawPhoto}`)
+    : null;
+
   return (
     <div className="relative h-full flex flex-col" style={{ background: "#09090f" }}>
 
@@ -341,18 +350,22 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             {/* Bottom row: player avatar + info */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
               <div className="flex items-center gap-3 sm:gap-4">
-                {/* Avatar — position initials, same shape as club logo */}
+                {/* Avatar — player photo when set, otherwise position initials. */}
                 <div
-                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center flex-shrink-0"
+                  className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center flex-shrink-0 overflow-hidden"
                   style={{
                     background: `rgba(${G_RGB},0.1)`,
                     border: `1px solid rgba(${G_RGB},0.2)`,
                     boxShadow: `0 0 30px rgba(${G_RGB},0.1)`,
                   }}
                 >
-                  <span className="text-base sm:text-xl font-black" style={{ color: G }}>
-                    {posLabel ?? "⚽"}
-                  </span>
+                  {avatarSrc ? (
+                    <img src={avatarSrc} alt={career?.playerName ?? ""} className="w-full h-full object-cover" onError={() => setAvatarErr(true)} />
+                  ) : (
+                    <span className="text-base sm:text-xl font-black" style={{ color: G }}>
+                      {posLabel ?? "⚽"}
+                    </span>
+                  )}
                 </div>
 
                 <div className="min-w-0">
