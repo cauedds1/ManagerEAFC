@@ -85,7 +85,7 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(201).json({
       token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" },
     });
   } catch (err) {
     console.error("POST /auth/register error:", err);
@@ -118,7 +118,7 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
     const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.json({
       token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" },
     });
   } catch (err) {
     console.error("POST /auth/login error:", err);
@@ -129,7 +129,7 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
 router.get("/auth/me", requireAuth, async (req: AuthRequest, res) => {
   try {
     const [freshUser] = await db
-      .select({ id: usersTable.id, email: usersTable.email, name: usersTable.name, plan: usersTable.plan, lang: usersTable.lang })
+      .select({ id: usersTable.id, email: usersTable.email, name: usersTable.name, plan: usersTable.plan, playerPlan: usersTable.playerPlan, lang: usersTable.lang })
       .from(usersTable)
       .where(eq(usersTable.id, req.user!.id))
       .limit(1);
@@ -189,6 +189,11 @@ router.post("/auth/from-checkout", async (req, res) => {
       return res.status(400).json({ error: "Plano inválido na sessão de pagamento" });
     }
     const validPlan: "pro" | "ultra" = planTier;
+    // Which mode(s) the purchased product unlocks — a "player" purchase must
+    // set player_plan, never grant the manager plan (and vice-versa).
+    const scopeRaw = (session.metadata?.planScope ?? "manager").toLowerCase();
+    const scope: "manager" | "player" | "total" = scopeRaw === "player" || scopeRaw === "total" ? scopeRaw : "manager";
+    const RANK: Record<string, number> = { free: 0, pro: 1, ultra: 2 };
     const stripeCustomerId = typeof session.customer === "string" ? session.customer : null;
 
     const existingRows = await db.select().from(usersTable).where(eq(usersTable.email, userEmail)).limit(1);
@@ -198,11 +203,14 @@ router.post("/auth/from-checkout", async (req, res) => {
 
     if (existingRows.length > 0) {
       user = existingRows[0];
-      if (user.plan === "free") {
+      const set: Partial<{ plan: "pro" | "ultra"; playerPlan: "pro" | "ultra" }> = {};
+      if ((scope === "manager" || scope === "total") && (RANK[validPlan] ?? 0) > (RANK[user.plan] ?? 0)) set.plan = validPlan;
+      if ((scope === "player" || scope === "total") && (RANK[validPlan] ?? 0) > (RANK[user.playerPlan ?? "free"] ?? 0)) set.playerPlan = validPlan;
+      if (Object.keys(set).length > 0 || stripeCustomerId) {
         await db.update(usersTable)
-          .set({ plan: validPlan, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
+          .set({ ...set, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
           .where(eq(usersTable.id, user.id));
-        user = { ...user, plan: validPlan };
+        user = { ...user, ...set };
       }
     } else {
       isNewUser = true;
@@ -215,7 +223,8 @@ router.post("/auth/from-checkout", async (req, res) => {
         passwordHash: userPasswordHash,
         name: userName,
         createdAt: Date.now(),
-        plan: validPlan,
+        plan: scope === "manager" || scope === "total" ? validPlan : "free",
+        playerPlan: scope === "player" || scope === "total" ? validPlan : "free",
         aiUsageCount: 0,
         aiUsageResetDate: "",
         referralCode,
@@ -257,7 +266,7 @@ router.post("/auth/from-checkout", async (req, res) => {
     const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.status(200).json({
       token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan },
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free" },
     });
   } catch (err) {
     console.error("POST /auth/from-checkout error:", err);
@@ -361,6 +370,7 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
         email: usersTable.email,
         name: usersTable.name,
         plan: usersTable.plan,
+        playerPlan: usersTable.playerPlan,
         lang: usersTable.lang,
         emailVerified: usersTable.emailVerified,
         emailVerificationToken: usersTable.emailVerificationToken,
@@ -377,7 +387,7 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
     // Already verified — just sign in
     if (user.emailVerified) {
       const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
-      return res.json({ token, user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" } });
+      return res.json({ token, user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" } });
     }
 
     if (user.emailVerificationToken !== code.trim()) {
@@ -399,7 +409,7 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
     const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
     return res.json({
       token,
-      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, lang: user.lang ?? "pt" },
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" },
     });
   } catch (err) {
     console.error("POST /auth/verify-email error:", err);

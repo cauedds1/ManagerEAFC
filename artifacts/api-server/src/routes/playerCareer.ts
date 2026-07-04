@@ -45,6 +45,7 @@ router.get("/player/plan", requireAuth, async (req: AuthRequest, res) => {
       managerPlan: state.managerPlan,
       maxPlayerCareers: state.limits.maxPlayerCareers === Infinity ? null : state.limits.maxPlayerCareers,
       aiGenerationsPerDay: state.limits.aiGenerationsPerDay === Infinity ? null : state.limits.aiGenerationsPerDay,
+      maxCustomPortals: state.limits.maxCustomPortals,
       aiModel: state.limits.aiModel,
       aiUsageToday: state.aiUsageToday,
       careerCount: careers.length,

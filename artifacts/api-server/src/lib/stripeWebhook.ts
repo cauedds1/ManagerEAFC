@@ -45,6 +45,47 @@ async function getPlanInfoFromPriceId(priceId: string): Promise<{ tier: PlanTier
   return { tier, scope: scopeFromProduct(product) };
 }
 
+// Resolve a customer's entitlement from their REMAINING active subscriptions.
+// Used on cancellation so multi-subscription users never lose a scope that
+// another still-active subscription covers, and so an unreadable product can't
+// leak a paid plan forever.
+async function entitlementFromActiveSubs(customerId: string, excludeSubId?: string): Promise<{ plan: PlanTier | "free"; playerPlan: PlanTier | "free" }> {
+  const stripe = await getUncachableStripeClient();
+  const best: { plan: PlanTier | "free"; playerPlan: PlanTier | "free" } = { plan: "free", playerPlan: "free" };
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 20 });
+  for (const s of subs.data) {
+    if (excludeSubId && s.id === excludeSubId) continue;
+    const priceId = s.items?.data?.[0]?.price?.id;
+    if (!priceId) continue;
+    const info = await getPlanInfoFromPriceId(priceId).catch(() => null);
+    if (!info) continue;
+    if ((info.scope === "manager" || info.scope === "total") && (PLAN_RANK[info.tier] ?? 0) > (PLAN_RANK[best.plan] ?? 0)) best.plan = info.tier;
+    if ((info.scope === "player" || info.scope === "total") && (PLAN_RANK[info.tier] ?? 0) > (PLAN_RANK[best.playerPlan] ?? 0)) best.playerPlan = info.tier;
+  }
+  return best;
+}
+
+// After a new purchase, schedule cancellation (at period end) of any OTHER
+// active subscription that the new one fully supersedes — otherwise an
+// in-app "upgrade" leaves the old subscription billing alongside the new one.
+async function cancelSupersededSubscriptions(customerId: string, newInfo: { tier: PlanTier; scope: PlanScope }, newSubId: string | null): Promise<void> {
+  const stripe = await getUncachableStripeClient();
+  const covers = (a: PlanScope, b: PlanScope) => a === "total" || a === b;
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 20 });
+  for (const s of subs.data) {
+    if (newSubId && s.id === newSubId) continue;
+    if (s.cancel_at_period_end) continue;
+    const priceId = s.items?.data?.[0]?.price?.id;
+    if (!priceId) continue;
+    const info = await getPlanInfoFromPriceId(priceId).catch(() => null);
+    if (!info) continue;
+    if (covers(newInfo.scope, info.scope) && (PLAN_RANK[info.tier] ?? 0) <= (PLAN_RANK[newInfo.tier] ?? 0)) {
+      await stripe.subscriptions.update(s.id, { cancel_at_period_end: true });
+      logger.info({ customerId, cancelledSub: s.id, replacedBy: newSubId, old: info, new: newInfo }, "Superseded subscription scheduled for cancellation");
+    }
+  }
+}
+
 // Fields to set on the user for a purchase of (scope, tier), with per-field
 // downgrade protection so renewals / races never lower an existing plan. A
 // "total" scope touches both plans.
@@ -134,6 +175,14 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
 
         logger.info({ userId, ...info, applied, stripeCustomerId }, "Plan activated via checkout.session.completed");
 
+        // Prevent double-billing: an in-app upgrade creates a NEW subscription,
+        // so schedule the now-superseded one(s) to cancel at period end.
+        if (stripeCustomerId) {
+          const newSubId = typeof session.subscription === "string" ? session.subscription : null;
+          cancelSupersededSubscriptions(stripeCustomerId, info, newSubId)
+            .catch((err) => logger.warn({ err, stripeCustomerId }, "cancelSupersededSubscriptions failed (non-fatal)"));
+        }
+
         try {
           const [updatedUser] = await db
             .select({ name: usersTable.name, email: usersTable.email })
@@ -184,22 +233,25 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
         const customerId = typeof subscription.customer === "string" ? subscription.customer : null;
         if (!customerId) break;
 
-        // Only clear the plan(s) this subscription covered.
-        const priceId = subscription.items?.data?.[0]?.price?.id;
-        let scope: PlanScope = "manager";
-        if (priceId) {
-          const info = await getPlanInfoFromPriceId(priceId);
-          if (info) scope = info.scope;
+        // Recompute entitlement from whatever active subscriptions REMAIN,
+        // instead of guessing this subscription's scope. Handles coexisting
+        // manager/player/total subscriptions and unreadable products safely.
+        let next: { plan: PlanTier | "free"; playerPlan: PlanTier | "free" };
+        try {
+          next = await entitlementFromActiveSubs(customerId, subscription.id);
+        } catch (err) {
+          // Can't reach Stripe — safest for revenue is to clear both scopes;
+          // any surviving subscription restores its scope on its next
+          // subscription.updated (renewal) event.
+          logger.warn({ err, customerId }, "subscription.deleted: entitlement recompute failed, clearing both scopes");
+          next = { plan: "free", playerPlan: "free" };
         }
-        const set: Partial<{ plan: "free"; playerPlan: "free" }> = {};
-        if (scope === "manager" || scope === "total") set.plan = "free";
-        if (scope === "player" || scope === "total") set.playerPlan = "free";
         await db
           .update(usersTable)
-          .set(set)
+          .set({ plan: next.plan, playerPlan: next.playerPlan })
           .where(eq(usersTable.stripeCustomerId, customerId));
 
-        logger.info({ customerId, scope }, "Plan(s) downgraded to free via subscription.deleted");
+        logger.info({ customerId, next }, "Entitlement recomputed via subscription.deleted");
         break;
       }
 

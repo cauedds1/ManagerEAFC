@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, customPortalsTable, careerDataTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
-import { getPlanLimits } from "../lib/planLimits";
+import { getPlayerPlanState } from "../lib/playerPlanLimits";
 
 // Player-mode news portals. Reuses the manager's storage tables
 // (custom_portals + career_data) with a namespaced career key so both modes
@@ -58,10 +58,12 @@ router.post("/player/:careerId/portals", requireAuth, async (req: AuthRequest, r
     const careerId = parseInt(req.params.careerId, 10);
     if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
 
-    const plan = req.user!.plan;
-    const limits = getPlanLimits(plan);
+    // Gate by the EFFECTIVE PLAYER plan (paid Jogador/Total plan or manager
+    // courtesy) — never by the raw manager plan, which would lock out paid
+    // Jogador subscribers.
+    const { limits, playerPlan } = await getPlayerPlanState(req.user!.id);
     if (limits.maxCustomPortals === 0) {
-      res.status(403).json({ error: "Portais personalizados não estão disponíveis no seu plano", code: "PLAN_LIMIT_REACHED", plan });
+      res.status(403).json({ error: "Portais personalizados não estão disponíveis no seu plano", code: "PLAN_LIMIT_REACHED", plan: playerPlan });
       return;
     }
 
@@ -77,7 +79,7 @@ router.post("/player/:careerId/portals", requireAuth, async (req: AuthRequest, r
       .from(customPortalsTable)
       .where(eq(customPortalsTable.careerId, key));
     if (existing.length >= limits.maxCustomPortals) {
-      res.status(403).json({ error: `Máximo de ${limits.maxCustomPortals} portal(is) por carreira no plano ${plan}`, code: "PLAN_LIMIT_REACHED", plan, limit: limits.maxCustomPortals });
+      res.status(403).json({ error: `Máximo de ${limits.maxCustomPortals} portal(is) por carreira no seu plano`, code: "PLAN_LIMIT_REACHED", plan: playerPlan, limit: limits.maxCustomPortals });
       return;
     }
 
