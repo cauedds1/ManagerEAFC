@@ -23,6 +23,9 @@ export interface PlayerPerf {
   redCard: boolean; redCardMinute: string;
   injured: boolean; injuryMinute: string;
   substituted: boolean; subMinute: string; subDirection: "off" | "on";
+  // Full per-tab stats captured via the Full Stats drawer (Player Mode).
+  // Persisted verbatim inside the match eventsJson alongside the rest of perf.
+  fullStats?: Record<string, number | string>;
 }
 
 export function defaultPerf(rating = 7): PlayerPerf {
