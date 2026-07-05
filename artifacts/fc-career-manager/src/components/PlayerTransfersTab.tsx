@@ -31,6 +31,7 @@ const T = {
     changeClub: "Mudar de clube", history: "Histórico de clubes", noHistory: "Nenhuma transferência registrada",
     matesIntro: "Contrate ou venda companheiros durante a temporada. As mudanças atualizam o elenco e permanecem na próxima temporada.",
     sign: "Contratar companheiro", squad: "Elenco atual", log: "Movimentações", noLog: "Nenhuma movimentação ainda",
+    createCustom: "Criar jogador manualmente", customHint: "Promovido da base ou jogador que não existe no jogo", customName: "Nome do jogador", customAge: "Idade", customPos: "Posição", customUse: "Usar este jogador",
     searchPh: "Buscar jogador para contratar…", noResults: "Nenhum jogador encontrado", searching: "Buscando…",
     origin: "De onde veio", destination: "Para onde foi", clubPh: "Ex: Real Madrid",
     type: "Tipo", fee: "Valor", feePh: "Ex: € 30M", permanent: "Definitiva", loan: "Empréstimo", free: "Livre",
@@ -45,6 +46,7 @@ const T = {
     changeClub: "Change club", history: "Club history", noHistory: "No transfers recorded",
     matesIntro: "Sign or sell teammates during the season. Changes update the squad and carry into the next season.",
     sign: "Sign teammate", squad: "Current squad", log: "Movements", noLog: "No movements yet",
+    createCustom: "Create player manually", customHint: "Academy promotion or a player that doesn't exist in the game", customName: "Player name", customAge: "Age", customPos: "Position", customUse: "Use this player",
     searchPh: "Search a player to sign…", noResults: "No players found", searching: "Searching…",
     origin: "Came from", destination: "Went to", clubPh: "e.g. Real Madrid",
     type: "Type", fee: "Fee", feePh: "e.g. €30M", permanent: "Permanent", loan: "Loan", free: "Free",
@@ -59,6 +61,7 @@ const T = {
     changeClub: "Verein wechseln", history: "Vereinshistorie", noHistory: "Keine Transfers erfasst",
     matesIntro: "Verpflichte oder verkaufe Mitspieler während der Saison. Änderungen bleiben in der nächsten Saison erhalten.",
     sign: "Mitspieler verpflichten", squad: "Aktueller Kader", log: "Bewegungen", noLog: "Noch keine Bewegungen",
+    createCustom: "Spieler manuell erstellen", customHint: "Jugendspieler oder Spieler, den es im Spiel nicht gibt", customName: "Spielername", customAge: "Alter", customPos: "Position", customUse: "Diesen Spieler nutzen",
     searchPh: "Spieler zum Verpflichten suchen…", noResults: "Keine Spieler gefunden", searching: "Suche…",
     origin: "Kam von", destination: "Ging zu", clubPh: "z.B. Real Madrid",
     type: "Art", fee: "Ablöse", feePh: "z.B. 30 Mio. €", permanent: "Fest", loan: "Leihe", free: "Ablösefrei",
@@ -73,6 +76,7 @@ const T = {
     changeClub: "Cambiar de club", history: "Historial de clubes", noHistory: "Sin transferencias registradas",
     matesIntro: "Ficha o vende compañeros durante la temporada. Los cambios actualizan la plantilla y continúan la próxima temporada.",
     sign: "Fichar compañero", squad: "Plantilla actual", log: "Movimientos", noLog: "Sin movimientos aún",
+    createCustom: "Crear jugador manualmente", customHint: "Promovido de la cantera o jugador que no existe en el juego", customName: "Nombre del jugador", customAge: "Edad", customPos: "Posición", customUse: "Usar este jugador",
     searchPh: "Busca un jugador para fichar…", noResults: "No se encontraron jugadores", searching: "Buscando…",
     origin: "Vino de", destination: "Se fue a", clubPh: "Ej: Real Madrid",
     type: "Tipo", fee: "Valor", feePh: "Ej: € 30M", permanent: "Definitiva", loan: "Cesión", free: "Libre",
@@ -356,6 +360,21 @@ function SignModal({ careerId, clubId, clubName, season, rosterIds, clubs, t, on
   const [results, setResults] = useState<SquadPlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<SquadPlayer | null>(null);
+  // Manual creation — academy promotions / players missing from the game DB.
+  const [showCreate, setShowCreate] = useState(false);
+  const [cName, setCName] = useState("");
+  const [cAge, setCAge] = useState("");
+  const [cPos, setCPos] = useState<PositionPtBr>("MID");
+  const useCustomPlayer = () => {
+    const name = (cName || search).trim();
+    if (!name) return;
+    const group = cPos === "GOL" ? "Goalkeeper" : cPos === "DEF" ? "Defender" : cPos === "ATA" ? "Attacker" : "Midfielder";
+    // Unique NEGATIVE external id so custom players never collide with real
+    // API player ids (and -1 is reserved for the user's own athlete).
+    const id = -(1000 + (Date.now() % 1_000_000_000));
+    setPicked({ id, name, age: parseInt(cAge, 10) || 0, position: group, positionPtBr: cPos, photo: "" });
+    setShowCreate(false);
+  };
   const [origin, setOrigin] = useState("");
   const [type, setType] = useState<"permanent" | "loan" | "free">("permanent");
   const [fee, setFee] = useState("");
@@ -402,6 +421,41 @@ function SignModal({ careerId, clubId, clubName, season, rosterIds, clubs, t, on
       {!picked ? (
         <>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.searchPh} autoFocus style={inputSt} />
+
+          {/* Manual creation — for academy promotions / players not in the game DB */}
+          {!showCreate ? (
+            <button onClick={() => { setShowCreate(true); setCName(search.trim()); }}
+              style={{ width: "100%", marginTop: 8, padding: "9px 12px", borderRadius: 10, textAlign: "left", cursor: "pointer", background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.18)", color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
+              ＋ <span style={{ fontWeight: 700 }}>{t.createCustom}</span>
+              <span style={{ display: "block", fontSize: 10.5, color: "rgba(255,255,255,0.3)", marginTop: 2 }}>{t.customHint}</span>
+            </button>
+          ) : (
+            <div style={{ marginTop: 8, padding: "12px", borderRadius: 12, background: `rgba(${G_RGB},0.05)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", flexDirection: "column", gap: 9 }}>
+              <div>
+                <label style={labelSt}>{t.customName}</label>
+                <input value={cName} onChange={(e) => setCName(e.target.value)} placeholder="Ex: João Silva" style={inputSt} autoFocus />
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={labelSt}>{t.customPos}</label>
+                  <div style={{ display: "flex", gap: 5 }}>
+                    {(["GOL", "DEF", "MID", "ATA"] as PositionPtBr[]).map((pp) => (
+                      <button key={pp} onClick={() => setCPos(pp)} style={{ flex: 1, padding: "8px 4px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700, background: cPos === pp ? POS_STYLE[pp].bg : "rgba(255,255,255,0.04)", border: cPos === pp ? `1.5px solid ${POS_STYLE[pp].color}66` : "1px solid rgba(255,255,255,0.08)", color: cPos === pp ? POS_STYLE[pp].color : "rgba(255,255,255,0.4)" }}>{pp}</button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ width: 72 }}>
+                  <label style={labelSt}>{t.customAge}</label>
+                  <input value={cAge} onChange={(e) => setCAge(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="18" inputMode="numeric" className="no-number-spin" style={inputSt} />
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={() => setShowCreate(false)} style={{ flex: 1, padding: "9px", borderRadius: 9, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.5)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{t.cancel}</button>
+                <button onClick={useCustomPlayer} disabled={!(cName || search).trim()} style={{ flex: 2, padding: "9px", borderRadius: 9, background: G, color: "#09090f", fontSize: 12, fontWeight: 800, border: "none", cursor: "pointer", opacity: (cName || search).trim() ? 1 : 0.5 }}>{t.customUse}</button>
+              </div>
+            </div>
+          )}
+
           <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 5, maxHeight: 320, overflowY: "auto" }}>
             {search.trim().length >= 2 && results.length === 0 ? (
               <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, padding: "8px 4px" }}>{busy ? t.searching : t.noResults}</p>

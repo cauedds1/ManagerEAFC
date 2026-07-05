@@ -36,7 +36,32 @@ const PERSONAS: Array<{ key: string; emoji: string; label: Record<Lang, string> 
   { key: "esforcado", emoji: "💪", label: { pt: "Esforçado", en: "Grafter", de: "Kämpfer", es: "Currante" } },
   { key: "quietao", emoji: "🤐", label: { pt: "Quietão", en: "Quiet one", de: "Der Stille", es: "Callado" } },
 ];
-function personaFor(id: number) { return PERSONAS[Math.abs(id) % PERSONAS.length]; }
+// The user's position (e.g. "ST") mapped to the squad's position groups.
+function posGroupOf(position: string | undefined | null): string | null {
+  if (!position) return null;
+  if (position === "GK") return "GOL";
+  if (["CB", "LB", "RB"].includes(position)) return "DEF";
+  if (["CDM", "CM", "CAM"].includes(position)) return "MID";
+  if (["LW", "RW", "CF", "ST"].includes(position)) return "ATA";
+  return null;
+}
+
+// Persona assignment is deterministic (stable per player id) but WEIGHTED by
+// age and position so it reads believable: líder/veterano only for older
+// players, youngsters lean grafter/quiet/star, and "position rival" is only
+// possible for a teammate in the SAME position group as the user's player.
+function personaFor(p: { id: number; age?: number; positionPtBr?: string }, myPosGroup: string | null) {
+  const age = p.age && p.age > 0 ? p.age : 25;
+  const samePos = myPosGroup != null && p.positionPtBr === myPosGroup;
+  let pool: string[];
+  if (age >= 31) pool = ["veterano", "lider", "quietao", "veterano"];
+  else if (age >= 27) pool = ["lider", "esforcado", "brincalhao", "estrela", "quietao"];
+  else if (age <= 21) pool = ["esforcado", "estrela", "quietao", "brincalhao"];
+  else pool = ["brincalhao", "esforcado", "estrela", "quietao"];
+  if (samePos && age <= 30) pool = ["rival", ...pool];
+  const key = pool[Math.abs(p.id) % pool.length];
+  return PERSONAS.find((x) => x.key === key) ?? PERSONAS[5];
+}
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 function moodFromScore(score: number, lang: Lang): Mood {
@@ -107,11 +132,13 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [pmsgs, tmsgs, mode, sel]);
 
+  const myPosGroup = posGroupOf(career?.position);
+
   const teammateMood = useCallback((p: SquadPlayer): Mood => {
-    const k = personaFor(p.id).key;
+    const k = personaFor(p, myPosGroup).key;
     const off = k === "estrela" ? (morale - 50) * 0.5 : k === "veterano" ? -(morale - 50) * 0.3 : k === "brincalhao" ? 8 : k === "rival" ? -8 : 0;
     return moodFromScore(clamp(morale + off), lang);
-  }, [morale, lang]);
+  }, [morale, lang, myPosGroup]);
 
   const cfg = MODE_CONFIG[mode];
   const curMsgs: PlayerChatMessage[] = mode === "teammates" ? (sel ? tmsgs[sel.id] ?? [] : []) : pmsgs[mode];
@@ -128,7 +155,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
       setTmsgs((p) => { const n = { ...p, [sel.id]: hist }; try { localStorage.setItem(TM_STORE(careerId, sel.id), JSON.stringify(hist)); } catch { /* ignore */ } return n; });
       setLoading(true);
       try {
-        const persona = personaFor(sel.id);
+        const persona = personaFor(sel, myPosGroup);
         const md = teammateMood(sel);
         const res = await playerRawFetch(`/api/player/${careerId}/teammate-chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist, lang, teammateName: sel.name, teammatePosition: sel.positionPtBr, personality: persona.key, mood: md.label }) });
         if (res.ok) { const d = await res.json() as { reply: string }; setTmsgs((p) => { const arr = [...(p[sel.id] ?? []), { role: "character" as const, content: d.reply }]; try { localStorage.setItem(TM_STORE(careerId, sel.id), JSON.stringify(arr)); } catch { /* ignore */ } return { ...p, [sel.id]: arr }; }); }
@@ -161,8 +188,8 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
 
   const headerMood: Mood | undefined = mode === "coach" ? moods.coach : mode === "agent" ? moods.agent : (sel ? teammateMood(sel) : undefined);
   const headerName = mode === "teammates" ? (sel?.name ?? t.teammates) : t[mode];
-  const headerEmoji = mode === "teammates" && sel ? personaFor(sel.id).emoji : cfg.emoji;
-  const headerSub = mode === "teammates" && sel ? personaFor(sel.id).label[lang] : undefined;
+  const headerEmoji = mode === "teammates" && sel ? personaFor(sel, myPosGroup).emoji : cfg.emoji;
+  const headerSub = mode === "teammates" && sel ? personaFor(sel, myPosGroup).label[lang] : undefined;
   const showChat = mode !== "teammates" || !!sel;
 
   return (
@@ -205,7 +232,7 @@ export function PlayerChatView({ careerId, career, lang }: Props) {
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
               {squad.map((p) => {
-                const persona = personaFor(p.id); const md = teammateMood(p);
+                const persona = personaFor(p, myPosGroup); const md = teammateMood(p);
                 return (
                   <button key={p.id} onClick={() => selectTeammate(p)} style={{ textAlign: "left", padding: 12, borderRadius: 14, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 8 }}>
