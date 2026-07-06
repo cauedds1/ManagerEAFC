@@ -121,7 +121,12 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
     setGenerating(true); setError("");
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/tweets/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" }) });
-      if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets((p) => [...d.tweets, ...p]); setSelMatch(null); } else setError(t.error);
+      if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets((p) => [...d.tweets, ...p]); setSelMatch(null); }
+      else {
+        // Surface the daily AI limit instead of a generic retry message.
+        const d = await res.json().catch(() => ({})) as { code?: string; error?: string };
+        setError(d.code === "PLAN_LIMIT_REACHED" && d.error ? d.error : t.error);
+      }
     } catch { setError(t.error); } finally { setGenerating(false); }
   };
 
@@ -133,7 +138,10 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
     } : x));
     try { await playerRawFetch(`/api/player/${careerId}/tweets/${tw.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); } catch { /* ignore */ }
   };
-  const del = async (id: number) => { try { await playerRawFetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE" }); setTweets((p) => p.filter((x) => x.id !== id)); } catch { /* ignore */ } };
+  const del = async (id: number) => {
+    if (!confirm(lang === "en" ? "Delete post?" : lang === "de" ? "Beitrag löschen?" : lang === "es" ? "¿Eliminar publicación?" : "Excluir publicação?")) return;
+    try { await playerRawFetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE" }); setTweets((p) => p.filter((x) => x.id !== id)); } catch { /* ignore */ }
+  };
 
   return (
     <div className="max-w-xl mx-auto">

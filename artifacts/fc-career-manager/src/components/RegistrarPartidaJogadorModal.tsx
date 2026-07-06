@@ -15,7 +15,13 @@ import { getPlayerAutoNewsEnabled } from "@/lib/playerAutoNewsPref";
 
 const MY_ID = -1;
 
-interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number>; lineup?: SavedLineup | null }
+interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number>; lineup?: SavedLineup | null; extra?: boolean; pens?: boolean }
+
+// A boolean flag stored inside eventsJson (extraTime / penalties).
+function flagFromMatch(m: PlayerMatch, key: "extraTime" | "penalties"): boolean {
+  if (!m.eventsJson) return false;
+  try { return !!(JSON.parse(m.eventsJson) as Record<string, unknown>)[key]; } catch { return false; }
+}
 
 // Teammate goals are stored alongside the user's perf inside eventsJson.
 function teamGoalsFromMatch(m: PlayerMatch): Record<number, TeamGoal[]> {
@@ -132,8 +138,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [extra, setExtra] = useState(false);
-  const [pens, setPens] = useState(false);
+  const [extra, setExtra] = useState(editMatch ? flagFromMatch(editMatch, "extraTime") : (draft0?.extra ?? false));
+  const [pens, setPens] = useState(editMatch ? flagFromMatch(editMatch, "penalties") : (draft0?.pens ?? false));
   const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? oppGoalsFromMatch(editMatch) : (draft0?.oppGoals ?? []));
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -185,8 +191,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     if (editMatch) return;
     const meaningful = form.opponentName.trim().length > 0 || perf.goals.length > 0 || oppGoals.length > 0 || Object.keys(teamGoals).length > 0;
     if (!meaningful) return;
-    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup });
-  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, editMatch, careerId]);
+    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens });
+  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -296,7 +302,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
-        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, ...(lineup ? { lineup } : {}) }),
+        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, extraTime: extra, penalties: pens, ...(lineup ? { lineup } : {}) }),
       };
       const autoNewsQS = !editMatch && !getPlayerAutoNewsEnabled(careerId) ? "?autoNews=0" : "";
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches${autoNewsQS}`;

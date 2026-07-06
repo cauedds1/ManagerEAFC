@@ -15,7 +15,9 @@ const T: Record<Lang, Record<string, string>> = {
 function record(matches: PlayerMatch[], label: string) {
   const ms = matches.filter((m) => (m.seasonYear ?? "") === label);
   let w = 0, d = 0, l = 0;
-  for (const m of ms) { if (m.myGoals > m.opponentGoals) w++; else if (m.myGoals === m.opponentGoals) d++; else l++; }
+  // Tally by the SAVED result, not the scoreline — a shootout win is level on
+  // goals but must count as a win, matching the Season tab and Profile.
+  for (const m of ms) { if (m.result === "vitoria") w++; else if (m.result === "empate") d++; else l++; }
   return { w, d, l, total: ms.length };
 }
 

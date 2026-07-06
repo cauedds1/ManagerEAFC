@@ -100,7 +100,7 @@ function MatchCard({ m, lang, allMatches, onClick, onFav, onDelete }: { m: Playe
           {(m.goals > 0 || m.assists > 0) && <span className="text-[10px] font-semibold" style={{ color: `rgba(${G_RGB},0.7)` }}>{m.goals > 0 ? `${m.goals}G` : ""} {m.assists > 0 ? `${m.assists}A` : ""}</span>}
           {m.rating && parseFloat(m.rating) > 0 && <span className="text-[10px] font-bold text-yellow-400/80">★ {parseFloat(m.rating).toFixed(1)}</span>}
           <span className="text-xs opacity-50" title={m.location === "fora" ? t.vsa : t.vsh}>{LOC_ICON[m.location ?? "casa"]}</span>
-          <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="w-5 h-5 flex items-center justify-center text-white/20 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">×</button>
+          <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="w-5 h-5 flex items-center justify-center text-white/25 hover:text-red-400 transition-colors">×</button>
         </div>
       </div>
     </div>

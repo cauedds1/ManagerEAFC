@@ -21,7 +21,7 @@ function readLang(): Lang {
 
 let _syncInFlight = false;
 
-async function syncLangToServer(lang: Lang): Promise<void> {
+export async function syncLangToServer(lang: Lang): Promise<void> {
   if (_syncInFlight) return;
   const token = getEffectiveToken();
   if (!token) return;

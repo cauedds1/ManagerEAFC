@@ -34,7 +34,7 @@ import { sessionClear } from "@/lib/sessionStore";
 import { PLAN_PROMOTION, DASHBOARD, type Lang, isLang } from "@/lib/i18n";
 import { isChunkLoadError, tryChunkReload } from "@/lib/chunkReload";
 import { playerModeLocked } from "@/lib/playerModeGate";
-import { applyLangFromServer } from "@/hooks/useLang";
+import { applyLangFromServer, syncLangToServer } from "@/hooks/useLang";
 
 const AUTH_TOKEN_KEY = "fc_auth_token";
 const AUTH_USER_KEY = "fc_auth_user";
@@ -411,6 +411,8 @@ export default function App() {
     try {
       const s = localStorage.getItem("fc_lang");
       if (isLang(s)) return s;
+      if (navigator.language?.startsWith("de")) return "de";
+      if (navigator.language?.startsWith("es")) return "es";
       return navigator.language?.startsWith("pt") ? "pt" : "en";
     } catch { return "pt"; }
   });
@@ -418,6 +420,8 @@ export default function App() {
     setLangState(l);
     try { localStorage.setItem("fc_lang", l); } catch {}
     window.dispatchEvent(new StorageEvent("storage", { key: "fc_lang", newValue: l }));
+    // Keep users.lang in sync — server-generated content (auto news) uses it.
+    void syncLangToServer(l);
   }, []);
 
   useEffect(() => {

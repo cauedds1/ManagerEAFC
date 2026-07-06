@@ -214,7 +214,9 @@ const SCAN_TABS_I18N: TabConfigI18n[] = [
 // ─── Public API ────────────────────────────────────────────────────────────────
 
 function pickLabel(f: { pt: string; en: string; de: string }, lang: Lang): string {
-  if (lang === "en") return f.en;
+  // No Spanish labels in the config yet — fall back to English (matches
+  // PlayerFullStatsDrawer) instead of leaking Portuguese to es users.
+  if (lang === "en" || lang === "es") return f.en;
   if (lang === "de") return f.de;
   return f.pt;
 }
