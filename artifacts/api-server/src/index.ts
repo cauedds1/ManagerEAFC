@@ -414,6 +414,7 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_avg_ovr" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_max_ovr" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "squad_size" integer NOT NULL DEFAULT 0`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "lineup_json" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_contract_info" ADD COLUMN IF NOT EXISTS "contract_start" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_contract_info" ADD COLUMN IF NOT EXISTS "contract_end" text NOT NULL DEFAULT ''`);
     // Backfill: matches saved before season stamping (season_year = '') belong

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import type { PlayerCareer, PlayerMatch, PlayerInjury } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
+import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import type { Lang } from "@/lib/i18n";
 
 const G = "#00e676";
@@ -87,6 +88,7 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
   const [loading, setLoading] = useState(true);
   const [recovering, setRecovering] = useState<number | null>(null);
   const [section, setSection] = useState<"stats" | "streaks" | "best" | "injuries">("stats");
+  const [viewing, setViewing] = useState<PlayerMatch | null>(null);
   const seasonLabel = career?.currentSeason ?? "";
 
   const fetchAll = useCallback(async () => {
@@ -302,7 +304,7 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
                       const r = parseFloat(m.rating);
                       const rc = resultColor(m.result);
                       return (
-                        <div key={m.id} className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: i === 0 ? `linear-gradient(135deg, rgba(${G_RGB},0.08), rgba(255,255,255,0.02))` : "rgba(255,255,255,0.03)", border: `1px solid ${i === 0 ? `rgba(${G_RGB},0.28)` : "rgba(255,255,255,0.06)"}` }}>
+                        <div key={m.id} onClick={() => setViewing(m)} className="flex items-center gap-3 rounded-2xl px-4 py-3 cursor-pointer transition-transform active:scale-[0.99]" style={{ background: i === 0 ? `linear-gradient(135deg, rgba(${G_RGB},0.08), rgba(255,255,255,0.02))` : "rgba(255,255,255,0.03)", border: `1px solid ${i === 0 ? `rgba(${G_RGB},0.28)` : "rgba(255,255,255,0.06)"}` }}>
                           <span className="text-lg w-6 text-center flex-shrink-0 font-black text-white/40">{medals[i]}</span>
                           <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: `${rc}1a`, border: `1px solid ${rc}40` }}>
                             <span style={{ color: rc, fontSize: 13, fontWeight: 900 }}>{resultLetter(m.result, t)}</span>
@@ -361,6 +363,10 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
           </>
         )}
       </div>
+
+      {viewing && (
+        <PlayerMatchDetail match={viewing} career={career} lang={lang} onClose={() => setViewing(null)} />
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { PlayerCareer, PlayerMatch, PlayerClubEntry, PlayerAward } from "@/
 import type { Lang } from "@/lib/i18n";
 import { playerRawFetch } from "@/lib/playerApi";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { PlayerMatchDetail } from "./PlayerMatchDetail";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -177,6 +178,7 @@ function ClubDetail({ club, careerId, career, lang, t, onBack }: {
   club: ClubAgg; careerId: number; career: PlayerCareer | null; lang: Lang; t: typeof T["pt"]; onBack: () => void;
 }) {
   const [records, setRecords] = useState<ClubRecord[]>([]);
+  const [viewing, setViewing] = useState<PlayerMatch | null>(null);
 
   // Records for this club (past clubs key by name; current club passes its id).
   useEffect(() => {
@@ -294,7 +296,7 @@ function ClubDetail({ club, careerId, career, lang, t, onBack }: {
           {detail.topMatches.length === 0 ? <Empty t={t} /> : detail.topMatches.map((m, i) => {
             const r = parseFloat(m.rating);
             return (
-              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 4px" }}>
+              <div key={m.id} onClick={() => setViewing(m)} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 4px", cursor: "pointer" }}>
                 <span style={{ width: 20, textAlign: "center", color: "rgba(255,255,255,0.35)", fontWeight: 800, fontSize: 12, flexShrink: 0 }}>{["🥇", "🥈", "🥉", "4", "5"][i]}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ color: "white", fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.vs} {m.opponentName} <span style={{ color: "rgba(255,255,255,0.4)", fontWeight: 400 }}>{m.myGoals}–{m.opponentGoals}</span></p>
@@ -321,6 +323,10 @@ function ClubDetail({ club, careerId, career, lang, t, onBack }: {
               </div>
             ))}
           </Section>
+        )}
+
+        {viewing && (
+          <PlayerMatchDetail match={viewing} career={career} lang={lang} onClose={() => setViewing(null)} />
         )}
       </div>
     </div>

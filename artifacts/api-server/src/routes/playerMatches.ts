@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable, playerNewsFeedTable, playerTweetsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { applyMatchMood } from "../lib/playerChatMood";
+import { runPlayerAutoNews } from "../lib/playerAutoNews";
 
 const router = Router();
 
@@ -91,6 +92,12 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
     // Coach + agent moods drift with the player's performance in this match.
     const [pc] = await db.select({ name: playerCareersTable.playerName }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
     if (pc) await applyMatchMood(careerId, pc.name, { result: match.result, rating: match.rating, goals: match.goals, assists: match.assists, minutesPlayed: match.minutesPlayed, motm: match.motm }).catch(() => {});
+    // Auto news: media reaction to this match, generated in the background so
+    // the save responds immediately. ?autoNews=0 (user toggle) opts out.
+    if (req.query.autoNews !== "0") {
+      const userId = req.user!.id;
+      void runPlayerAutoNews(careerId, userId, match).catch((e) => console.error("[playerAutoNews]", e));
+    }
     res.json({ match });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);

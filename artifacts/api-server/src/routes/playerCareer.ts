@@ -164,9 +164,9 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { playerName, position, nationality, birthYear, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize } = req.body as Partial<{
+    const { playerName, position, nationality, birthYear, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson } = req.body as Partial<{
       playerName: string; position: string; nationality: string; birthYear: number; currentSeason: string; attributesDetail: string;
-      clubName: string; clubLogo: string; clubLeague: string; clubId: number; squadAvgOvr: number; squadMaxOvr: number; squadSize: number;
+      clubName: string; clubLogo: string; clubLeague: string; clubId: number; squadAvgOvr: number; squadMaxOvr: number; squadSize: number; lineupJson: string;
     }>;
     const updates: Record<string, unknown> = {};
     if (playerName !== undefined) updates.playerName = playerName;
@@ -182,6 +182,7 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
     if (squadAvgOvr !== undefined) updates.squadAvgOvr = squadAvgOvr;
     if (squadMaxOvr !== undefined) updates.squadMaxOvr = squadMaxOvr;
     if (squadSize !== undefined) updates.squadSize = squadSize;
+    if (lineupJson !== undefined) updates.lineupJson = lineupJson;
     const [updated] = await db
       .update(playerCareersTable)
       .set(updates)

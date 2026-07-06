@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { getSquad, type SquadPlayer, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import type { SavedLineup } from "@/lib/playerLineup";
 import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
 import { fetchSquadDeltas } from "@/lib/playerSquadApi";
 
@@ -60,15 +61,29 @@ interface Props {
   onTeamMinutesChange?: (minutes: Record<number, number>) => void;
   onOpenMyPerf: () => void;
   myRating?: number;
+  /** The lineup this match was saved/drafted with — restored instead of the auto XI. */
+  initialLineup?: SavedLineup | null;
+  /** The career's default XI (Squad tab) — seeds NEW matches when every id is present. */
+  defaultLineup?: SavedLineup | null;
+  /** Fired whenever formation/starters/subs change so the parent can persist them. */
+  onLineupChange?: (lineup: SavedLineup) => void;
+  /** Emit the auto-seeded lineup too (new matches). Edits only emit after a user touch. */
+  emitInitialLineup?: boolean;
 }
 
 function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
 
-export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating }: Props) {
+export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating, initialLineup, defaultLineup, onLineupChange, emitInitialLineup }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
-  const [formation, setFormation] = useState<FormationKey>(DEFAULT_FORMATION);
-  const [starterIds, setStarterIds] = useState<(number | null)[]>(Array(11).fill(null));
+  const [formation, setFormation] = useState<FormationKey>(initialLineup?.formation ?? DEFAULT_FORMATION);
+  const [starterIds, setStarterIds] = useState<(number | null)[]>(
+    initialLineup && initialLineup.starterIds.length > 0
+      ? [...initialLineup.starterIds, ...Array(Math.max(0, 11 - initialLineup.starterIds.length)).fill(null)].slice(0, 11)
+      : Array(11).fill(null),
+  );
+  // A user touched the lineup (swap/auto-fill/formation) — gates emissions on edit.
+  const lineupDirtyRef = useRef(false);
 
   // Manager-identical pitch interaction state.
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -77,9 +92,9 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   const [askMinute, setAskMinute] = useState(false);
   const [subMinute, setSubMinute] = useState("");
   // Players who came ON as a substitution → on-minute (badge + minutes calc).
-  const [subs, setSubs] = useState<Record<number, number>>({});
+  const [subs, setSubs] = useState<Record<number, number>>(initialLineup?.subs ?? {});
   // Players who came OFF as a substitution → off-minute (minutes calc).
-  const [subOff, setSubOff] = useState<Record<number, number>>({});
+  const [subOff, setSubOff] = useState<Record<number, number>>(initialLineup?.subOff ?? {});
 
   const clubId = career?.clubId ?? 0;
   const clubName = career?.clubName ?? "";
@@ -119,10 +134,33 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
     return me ? [me, ...rest] : rest;
   }, [pool, starterSet]);
 
-  // Auto-pick the best XI once the squad is loaded.
+  // Seed the XI once the squad is loaded: a restored lineup wins; otherwise the
+  // career's default lineup (when every id is still in the squad); else auto-pick.
+  const seededRef = useRef(false);
   useEffect(() => {
-    if (pool.length >= 11) setStarterIds((prev) => prev.some((x) => x != null) ? prev : pickBestEleven(pool));
-  }, [pool]);
+    if (seededRef.current || pool.length < 11) return;
+    if (starterIds.some((x) => x != null)) { seededRef.current = true; return; }
+    seededRef.current = true;
+    if (defaultLineup && defaultLineup.starterIds.length === 11) {
+      const ids = new Set(pool.map((p) => p.id));
+      if (defaultLineup.starterIds.every((id) => id != null && ids.has(id))) {
+        setFormation(defaultLineup.formation ?? DEFAULT_FORMATION);
+        setStarterIds([...defaultLineup.starterIds]);
+        return;
+      }
+    }
+    setStarterIds(pickBestEleven(pool));
+  }, [pool, starterIds, defaultLineup]);
+
+  // Surface lineup changes so the parent can persist them with the match. On
+  // edits of old matches (emitInitialLineup=false) only user touches emit —
+  // the auto-seeded XI must not overwrite what the match was saved with.
+  useEffect(() => {
+    if (!onLineupChange) return;
+    if (!emitInitialLineup && !lineupDirtyRef.current) return;
+    if (!starterIds.some((x) => x != null)) return;
+    onLineupChange({ formation, starterIds, subs, subOff });
+  }, [formation, starterIds, subs, subOff, onLineupChange, emitInitialLineup]);
 
   // Surface the pool to the parent (assist candidates for teammate goals).
   useEffect(() => { onPoolChange?.(pool); }, [pool, onPoolChange]);
@@ -145,11 +183,12 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   }, [starterIds, subs, subOff]);
   useEffect(() => { onTeamMinutesChange?.(teamMinutes); }, [teamMinutes, onTeamMinutesChange]);
 
-  const autoFill = () => { if (pool.length) setStarterIds(pickBestEleven(pool)); };
+  const autoFill = () => { if (pool.length) { lineupDirtyRef.current = true; setStarterIds(pickBestEleven(pool)); } };
 
   // ── Selection + swap, mirroring the manager pitch exactly ──
   const handleSwap = (targetId: number) => {
     const sourceId = selectedId;
+    lineupDirtyRef.current = true;
     setSwapMode(false);
     if (sourceId === null || sourceId === targetId) { setSelectedId(null); return; }
     const sourceSlot = starterIds.indexOf(sourceId);
@@ -175,6 +214,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
 
   const applySwapIn = (record: boolean) => {
     if (!swapChoice) return;
+    lineupDirtyRef.current = true;
     const { pitchPlayerId, benchPlayerId } = swapChoice;
     const slotIdx = starterIds.indexOf(pitchPlayerId);
     if (slotIdx === -1) { setSwapChoice(null); setAskMinute(false); return; }
@@ -240,7 +280,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
       {/* Formation */}
       <div className="flex items-center gap-2">
         <span className="text-white/35 text-xs flex-shrink-0">{t.formation}</span>
-        <select value={formation} onChange={(e) => setFormation(e.target.value as FormationKey)} className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}>
+        <select value={formation} onChange={(e) => { lineupDirtyRef.current = true; setFormation(e.target.value as FormationKey); }} className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}>
           {FORMATION_GROUPS.map((group) => (
             <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
               {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
