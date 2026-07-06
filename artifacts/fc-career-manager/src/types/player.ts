@@ -16,6 +16,8 @@ export interface PlayerCareer {
   squadAvgOvr?: number;
   squadMaxOvr?: number;
   squadSize?: number;
+  /** Career default XI: JSON of { formation, starterIds } picked in the Squad tab. */
+  lineupJson?: string;
   createdAt: number;
 }
 

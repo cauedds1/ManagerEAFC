@@ -5,6 +5,7 @@ import { getSquad, type SquadPlayer, type PositionGroup, type PositionPtBr } fro
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { DEFAULT_FORMATION } from "@/lib/formations";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { lineupFromEventsJson } from "@/lib/playerLineup";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -71,7 +72,7 @@ const Section = ({ title, icon, children }: { title: string; icon: string; child
   </div>
 );
 
-interface Props { match: PlayerMatch; career: PlayerCareer | null; lang: Lang; onClose: () => void; onEdit: () => void }
+interface Props { match: PlayerMatch; career: PlayerCareer | null; lang: Lang; onClose: () => void; onEdit?: () => void }
 
 export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: Props) {
   const t = T[lang] ?? T.pt;
@@ -114,7 +115,14 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
   }, [career?.clubId, career?.clubName]);
 
   const pool = useMemo(() => (myPlayer ? [myPlayer, ...squad] : squad), [myPlayer, squad]);
-  const starterIds = useMemo(() => (pool.length >= 11 ? pickBestEleven(pool) : undefined), [pool]);
+  // The XI the match was actually saved with (newer matches); older matches
+  // fall back to the auto-picked best eleven.
+  const savedLineup = useMemo(() => lineupFromEventsJson(m.eventsJson), [m.eventsJson]);
+  const starterIds = useMemo(() => {
+    if (savedLineup) return savedLineup.starterIds;
+    return pool.length >= 11 ? pickBestEleven(pool) : undefined;
+  }, [savedLineup, pool]);
+  const formation = savedLineup?.formation ?? DEFAULT_FORMATION;
   const nameById = useMemo(() => {
     const map: Record<number, string> = {};
     for (const p of squad) map[p.id] = p.name;
@@ -197,10 +205,12 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
             <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
             {t.back}
           </button>
-          <button onClick={onEdit} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 15px", borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-            {t.edit}
-          </button>
+          {onEdit && (
+            <button onClick={onEdit} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 15px", borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+              {t.edit}
+            </button>
+          )}
         </div>
 
         <div className="grid gap-5 items-start grid-cols-1 lg:grid-cols-[320px_1fr]">
@@ -209,7 +219,7 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
             <div>
               <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 10 }}>{t.starters}</p>
               {starterIds ? (
-                <FootballPitch players={pool} starterIds={starterIds} ratings={ratings} formation={DEFAULT_FORMATION} highlightedPlayerId={MY_ID} highlightColor={GOLD} className="w-full" />
+                <FootballPitch players={pool} starterIds={starterIds} ratings={ratings} formation={formation} highlightedPlayerId={MY_ID} highlightColor={GOLD} className="w-full" />
               ) : (
                 <div style={{ borderRadius: 16, padding: "56px 16px", textAlign: "center", background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.25)", fontSize: 13 }}>{t.noClub}</div>
               )}

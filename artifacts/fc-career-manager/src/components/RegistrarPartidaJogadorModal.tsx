@@ -10,10 +10,12 @@ import { type TeamGoal } from "@/components/PlayerTeammateGoals";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { playerAutoFillForCompetition, findFirstLegInfo, recentCompetitions, type FirstLegInfo } from "@/lib/playerMatchAutoFill";
 import { savePlayerDraft, loadPlayerDraft, clearPlayerDraft } from "@/lib/playerMatchDraft";
+import { lineupFromEventsJson, lineupFromCareerJson, type SavedLineup } from "@/lib/playerLineup";
+import { getPlayerAutoNewsEnabled } from "@/lib/playerAutoNewsPref";
 
 const MY_ID = -1;
 
-interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number> }
+interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number>; lineup?: SavedLineup | null }
 
 // Teammate goals are stored alongside the user's perf inside eventsJson.
 function teamGoalsFromMatch(m: PlayerMatch): Record<number, TeamGoal[]> {
@@ -145,6 +147,9 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const [teamRatings, setTeamRatings] = useState<Record<number, number>>(editMatch ? teamRatingsFromMatch(editMatch) : (draft0?.teamRatings ?? {}));
   // Per-teammate minutes for this match (lineup: starter=90 / subbed = calc).
   const [teamMinutes, setTeamMinutes] = useState<Record<number, number>>(editMatch ? teamMinutesFromMatch(editMatch) : (draft0?.teamMinutes ?? {}));
+  // The starting XI + formation this match is being registered with. Restored
+  // from the saved match (edit) or the draft; persisted inside eventsJson.
+  const [lineup, setLineup] = useState<SavedLineup | null>(editMatch ? lineupFromEventsJson(editMatch.eventsJson) : (draft0?.lineup ?? null));
   const [pool, setPool] = useState<SquadPlayer[]>([]);
   // Whether the "my performance" editor (full stats card) is open.
   const [showMyPerf, setShowMyPerf] = useState(false);
@@ -180,8 +185,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     if (editMatch) return;
     const meaningful = form.opponentName.trim().length > 0 || perf.goals.length > 0 || oppGoals.length > 0 || Object.keys(teamGoals).length > 0;
     if (!meaningful) return;
-    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes });
-  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, editMatch, careerId]);
+    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup });
+  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -269,6 +274,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         ...Object.keys(teamMinutes).map(Number),
         ...Object.values(teamGoals).flat().map((g) => g.assistId).filter((x): x is number => x != null),
         ...perf.goals.map((g) => g.assistId).filter((x): x is number => x != null),
+        ...(lineup?.starterIds ?? []).filter((x): x is number => x != null),
       ]);
       for (const id of referencedIds) {
         const p = pool.find((x) => x.id === id);
@@ -290,9 +296,10 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
-        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames }),
+        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, ...(lineup ? { lineup } : {}) }),
       };
-      const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches`;
+      const autoNewsQS = !editMatch && !getPlayerAutoNewsEnabled(careerId) ? "?autoNews=0" : "";
+      const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches${autoNewsQS}`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
       if (!editMatch) clearPlayerDraft(careerId);
       onSaved(data.match);
@@ -557,9 +564,13 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
               onTeamGoalsChange={setTeamGoalsFor}
               teamRatings={teamRatings}
               onTeamRatingChange={(id, r) => setTeamRatings((prev) => { const n = { ...prev }; if (r > 0) n[id] = r; else delete n[id]; return n; })}
-              onTeamMinutesChange={editMatch ? undefined : setTeamMinutes}
+              onTeamMinutesChange={editMatch && !lineup ? undefined : setTeamMinutes}
               onOpenMyPerf={() => setShowMyPerf(true)}
               myRating={perf.rating}
+              initialLineup={lineup}
+              defaultLineup={editMatch ? null : lineupFromCareerJson(career?.lineupJson)}
+              onLineupChange={setLineup}
+              emitInitialLineup={!editMatch}
             />
           </div>
 

@@ -9,6 +9,7 @@ import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 import { fetchSquadDeltas, signTeammate, releaseTeammate, deleteSquadMember, type SquadDeltas } from "@/lib/playerSquadApi";
 import { PlayerClubTransferModal } from "@/components/PlayerClubTransferModal";
+import { lineupFromCareerJson } from "@/lib/playerLineup";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -240,18 +241,45 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
     return me ? [me, ...rest] : rest;
   }, [allPlayers, starterIds, overalls]);
 
-  // Initialize the starting XI once a squad loads (auto-pick best eleven).
+  // Initialize the starting XI once a squad loads: the career's saved lineup
+  // wins (when every id is still in the roster); otherwise auto-pick.
   useEffect(() => {
     if (!squad) return;
+    const saved = lineupFromCareerJson(career?.lineupJson);
+    if (saved && saved.starterIds.length === 11) {
+      const ids = new Set(allPlayers.map((p) => p.id));
+      if (saved.starterIds.every((id) => id != null && ids.has(id))) {
+        setFormation(saved.formation ?? DEFAULT_FORMATION);
+        setStarterIds([...saved.starterIds]);
+        setSelectedId(null);
+        return;
+      }
+    }
     setStarterIds(pickBestEleven(allPlayers));
     setSelectedId(null);
   }, [squad]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Persist lineup edits to the career (default XI for new matches). Only after
+  // a user touch — the auto-pick seed must not overwrite a saved lineup.
+  const lineupDirtyRef = useRef(false);
+  useEffect(() => {
+    if (!lineupDirtyRef.current || !careerId) return;
+    if (starterIds.length !== 11 || !starterIds.some((x) => x != null)) return;
+    const handle = setTimeout(() => {
+      void playerApiFetch(`/player/careers/${careerId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ lineupJson: JSON.stringify({ formation, starterIds }) }),
+      }).catch(() => {});
+    }, 600);
+    return () => clearTimeout(handle);
+  }, [formation, starterIds, careerId]);
 
   // Click a player, then click another → swap them (starter↔starter or sub a
   // bench player in). The selected player pulses until the next action.
   const handleSelect = (id: number) => {
     if (selectedId == null) { setSelectedId(id); return; }
     if (selectedId === id) { setSelectedId(null); return; }
+    lineupDirtyRef.current = true;
     const a = selectedId, b = id;
     setStarterIds((st) => {
       const next = [...st];
@@ -418,7 +446,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
             <p style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(255,255,255,0.4)", marginBottom: 10 }}>{t.starters} (11)</p>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, flexShrink: 0 }}>{t.formation}</span>
-              <select value={formation} onChange={(e) => setFormation(e.target.value as FormationKey)} style={{ flex: 1, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 12, outline: "none", colorScheme: "dark" }}>
+              <select value={formation} onChange={(e) => { lineupDirtyRef.current = true; setFormation(e.target.value as FormationKey); }} style={{ flex: 1, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 12, outline: "none", colorScheme: "dark" }}>
                 {FORMATION_GROUPS.map((group) => (
                   <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
                     {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
