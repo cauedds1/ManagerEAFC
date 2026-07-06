@@ -3,6 +3,7 @@ import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { parseAttributes, computeOverall, hasAttributes, ATTR_BASE, ATTR_CATEGORIES } from "@/lib/playerAttributesSchema";
+import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import type { Lang } from "@/lib/i18n";
 
 // The 6 FC-style face stats are the average of each attribute category. Source
@@ -192,6 +193,7 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   // Default to the current season (resets each new season, like the manager).
   // "Carreira" shows all-time totals.
   const [scope, setScope] = useState<"season" | "career">("season");
+  const [viewing, setViewing] = useState<PlayerMatch | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -379,9 +381,9 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
                 const rColor = !isNaN(rNum) && rNum > 0 ? ratingColor(rNum) : "rgba(255,255,255,0.25)";
                 const rc = resultColor(m.result);
                 return (
-                  <div key={m.id} style={{
+                  <div key={m.id} onClick={() => setViewing(m)} style={{
                     display: "flex", alignItems: "center", gap: 12,
-                    padding: "13px 16px", borderRadius: 12,
+                    padding: "13px 16px", borderRadius: 12, cursor: "pointer",
                     background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.06)",
                   }}>
                     {/* Result */}
@@ -516,6 +518,10 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
 
         </div>
       </div>
+
+      {viewing && (
+        <PlayerMatchDetail match={viewing} career={career} lang={lang} onClose={() => setViewing(null)} />
+      )}
     </div>
   );
 }

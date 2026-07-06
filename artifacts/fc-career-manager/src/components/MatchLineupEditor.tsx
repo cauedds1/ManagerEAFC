@@ -139,10 +139,21 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   const seededRef = useRef(false);
   useEffect(() => {
     if (seededRef.current || pool.length < 11) return;
-    if (starterIds.some((x) => x != null)) { seededRef.current = true; return; }
+    const ids = new Set(pool.map((p) => p.id));
+    if (starterIds.some((x) => x != null)) {
+      seededRef.current = true;
+      // A DRAFT lineup made at a previous club may reference players no longer
+      // in the squad — reseed instead of showing broken slots. Saved matches
+      // (emitInitialLineup=false) keep their historical XI untouched.
+      if (emitInitialLineup && !starterIds.every((id) => id == null || ids.has(id))) {
+        setStarterIds(pickBestEleven(pool));
+        setSubs({});
+        setSubOff({});
+      }
+      return;
+    }
     seededRef.current = true;
     if (defaultLineup && defaultLineup.starterIds.length === 11) {
-      const ids = new Set(pool.map((p) => p.id));
       if (defaultLineup.starterIds.every((id) => id != null && ids.has(id))) {
         setFormation(defaultLineup.formation ?? DEFAULT_FORMATION);
         setStarterIds([...defaultLineup.starterIds]);
@@ -150,7 +161,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
       }
     }
     setStarterIds(pickBestEleven(pool));
-  }, [pool, starterIds, defaultLineup]);
+  }, [pool, starterIds, defaultLineup, emitInitialLineup]);
 
   // Surface lineup changes so the parent can persist them with the match. On
   // edits of old matches (emitInitialLineup=false) only user touches emit —

@@ -53,6 +53,8 @@ export function PlayerContractCard({ careerId, lang }: Props) {
   const [editing, setEditing] = useState(false);
   const [renewing, setRenewing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const errMsg = lang === "en" ? "Couldn't save. Try again." : lang === "de" ? "Speichern fehlgeschlagen. Erneut versuchen." : lang === "es" ? "No se pudo guardar. Inténtalo de nuevo." : "Não foi possível salvar. Tente novamente.";
 
   const load = () => {
     setLoading(true);
@@ -68,10 +70,12 @@ export function PlayerContractCard({ careerId, lang }: Props) {
   const [form, setForm] = useState({ currentClub: "", marketValue: "", weeklyWage: "", years: 4 });
   const openEdit = () => {
     setForm({ currentClub: contract?.currentClub ?? "", marketValue: contract?.marketValue ?? "", weeklyWage: contract?.weeklyWage ?? "", years: 4 });
+    setSaveError(false);
     setEditing(true);
   };
   const saveContract = async () => {
     setSaving(true);
+    setSaveError(false);
     // Start = in-game now (last match) or today; end = start + years.
     const start = currentDate || new Date().toISOString().slice(0, 10);
     const y = parseInt(String(form.years), 10) || 4;
@@ -82,21 +86,24 @@ export function PlayerContractCard({ careerId, lang }: Props) {
         body: JSON.stringify({ currentClub: form.currentClub, marketValue: form.marketValue, weeklyWage: form.weeklyWage, contractStart: start, contractEnd: end }),
       });
       if (res.ok) { const d = await res.json() as { contract: PlayerContractInfo }; setContract(d.contract); setEditing(false); }
-    } catch { /* ignore */ } finally { setSaving(false); }
+      else setSaveError(true);
+    } catch { setSaveError(true); } finally { setSaving(false); }
   };
 
   // ── Renew ──
   const [renewForm, setRenewForm] = useState({ addYears: 2, weeklyWage: "" });
-  const openRenew = () => { setRenewForm({ addYears: 2, weeklyWage: contract?.weeklyWage ?? "" }); setRenewing(true); };
+  const openRenew = () => { setRenewForm({ addYears: 2, weeklyWage: contract?.weeklyWage ?? "" }); setSaveError(false); setRenewing(true); };
   const doRenew = async () => {
     setSaving(true);
+    setSaveError(false);
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/contract/renew`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ addYears: renewForm.addYears, weeklyWage: renewForm.weeklyWage }),
       });
       if (res.ok) { const d = await res.json() as { contract: PlayerContractInfo }; setContract(d.contract); setRenewing(false); }
-    } catch { /* ignore */ } finally { setSaving(false); }
+      else setSaveError(true);
+    } catch { setSaveError(true); } finally { setSaving(false); }
   };
 
   if (loading) {
@@ -138,6 +145,7 @@ export function PlayerContractCard({ careerId, lang }: Props) {
               </div>
             </div>
           </div>
+          {saveError && <p style={{ color: "#f87171", fontSize: 12, fontWeight: 600, marginTop: 12 }}>{errMsg}</p>}
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             <button onClick={() => setEditing(false)} style={{ flex: 1, padding: 11, borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>{t.cancel}</button>
             <button onClick={() => void saveContract()} disabled={saving} style={{ flex: 2, padding: 11, borderRadius: 11, background: G, color: "#09090f", fontSize: 14, fontWeight: 800, cursor: "pointer", border: "none", opacity: saving ? 0.6 : 1 }}>{saving ? "…" : t.save}</button>
@@ -209,6 +217,7 @@ export function PlayerContractCard({ careerId, lang }: Props) {
               <label style={lbl}>{t.wage}</label>
               <input value={renewForm.weeklyWage} onChange={e => setRenewForm(f => ({ ...f, weeklyWage: e.target.value }))} placeholder={`${sym}300k`} style={inp} />
             </div>
+            {saveError && <p style={{ color: "#f87171", fontSize: 12, fontWeight: 600, marginBottom: 10 }}>{errMsg}</p>}
             <div style={{ display: "flex", gap: 10 }}>
               <button onClick={() => setRenewing(false)} style={{ flex: 1, padding: 11, borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>{t.cancel}</button>
               <button onClick={() => void doRenew()} disabled={saving} style={{ flex: 2, padding: 11, borderRadius: 11, background: G, color: "#09090f", fontSize: 14, fontWeight: 800, cursor: "pointer", border: "none", opacity: saving ? 0.6 : 1 }}>{saving ? "…" : t.renew}</button>
