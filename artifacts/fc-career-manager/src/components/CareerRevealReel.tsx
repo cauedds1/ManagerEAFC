@@ -227,7 +227,7 @@ export function CareerRevealReel({ context, club, onComplete, onSkip }: Props) {
       <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.85) 100%)" }} />
 
       {/* Top bar: progress + skip + sound */}
-      <div className="absolute top-0 left-0 right-0 px-4 sm:px-6 pt-4 z-10 flex items-center gap-3">
+      <div className="absolute top-0 left-0 right-0 px-4 sm:px-6 pt-4 z-10 flex items-center gap-3" style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>
         <div className="flex-1 h-1 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
           <div className="h-full rounded-full transition-all duration-200" style={{ width: `${progress}%`, background: "var(--club-primary)" }} />
         </div>

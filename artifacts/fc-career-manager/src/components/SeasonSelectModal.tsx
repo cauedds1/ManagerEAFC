@@ -151,6 +151,7 @@ export function SeasonSelectModal({
           backdropFilter: "blur(24px)",
           WebkitBackdropFilter: "blur(24px)",
           borderLeft: "1px solid rgba(var(--club-primary-rgb),0.15)",
+          paddingTop: "env(safe-area-inset-top, 0px)",
         }}
       >
         <div

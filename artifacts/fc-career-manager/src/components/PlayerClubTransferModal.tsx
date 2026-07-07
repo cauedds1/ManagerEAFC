@@ -112,7 +112,7 @@ export function PlayerClubTransferModal({ career, allClubs, lang, onClose, onTra
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(14px)", zIndex: 120, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }} onClick={() => { if (!busy) onClose(); }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(14px)", zIndex: 120, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, paddingTop: "max(16px, env(safe-area-inset-top))" }} onClick={() => { if (!busy) onClose(); }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 560, height: picked ? "auto" : "82vh", maxHeight: "92vh", display: "flex", flexDirection: "column", borderRadius: 22, background: "rgba(12,10,22,0.99)", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 24px 70px rgba(0,0,0,0.6)", overflow: "hidden" }}>
 
         {/* Header */}

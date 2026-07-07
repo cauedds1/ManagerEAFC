@@ -672,7 +672,7 @@ export function StatScanner({
   return createPortal(
     <div
       className="fixed inset-0 z-[350] flex flex-col"
-      style={{ background: "rgba(0,0,0,0.92)", height: "100dvh" }}
+      style={{ background: "rgba(0,0,0,0.92)", height: "100dvh", paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
       {/* Hidden canvas — rAF loop paints every video frame here for iOS-safe capture */}

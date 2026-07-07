@@ -1404,7 +1404,7 @@ export function MatchDetailPage({
 
       {/* H2H Full-Screen Panel */}
       {showH2H && createPortal(
-        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: `radial-gradient(ellipse 80% 55% at 5% 18%, rgba(var(--club-primary-rgb),0.22) 0%, transparent 100%), radial-gradient(ellipse 80% 55% at 95% 18%, rgba(${oppRgb},0.22) 0%, transparent 100%), #07040f` }}>
+        <div className="fixed inset-0 z-50 flex flex-col" style={{ background: `radial-gradient(ellipse 80% 55% at 5% 18%, rgba(var(--club-primary-rgb),0.22) 0%, transparent 100%), radial-gradient(ellipse 80% 55% at 95% 18%, rgba(${oppRgb},0.22) 0%, transparent 100%), #07040f`, paddingTop: "env(safe-area-inset-top, 0px)" }}>
 
           {/* ═══════════════════════════════════════════════════════
               STICKY HEADER — logos + record

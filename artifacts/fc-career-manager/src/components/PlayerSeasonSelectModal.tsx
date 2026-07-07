@@ -65,7 +65,7 @@ export function PlayerSeasonSelectModal({ seasons, matches, activeLabel, lang, b
 
   return (
     <div className="fixed inset-0 z-[120] flex items-start justify-end" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="h-full w-80 max-w-full flex flex-col shadow-2xl" style={{ background: "#0b0b12", backdropFilter: "blur(24px)", borderLeft: `1px solid rgba(${G_RGB},0.15)` }}>
+      <div className="h-full w-80 max-w-full flex flex-col shadow-2xl" style={{ background: "#0b0b12", backdropFilter: "blur(24px)", borderLeft: `1px solid rgba(${G_RGB},0.15)`, paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: `1px solid rgba(${G_RGB},0.1)` }}>
           <div>
             <h2 className="text-white font-black text-base">{t.title}</h2>

@@ -91,7 +91,7 @@ export function PlayerSeasonSummaryView({ season, matches, career, lang, onClose
 
   return (
     <div className="fixed inset-0 z-[120] overflow-y-auto" style={{ background: "#09090f" }}>
-      <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3" style={{ background: "rgba(9,9,15,0.92)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3" style={{ background: "rgba(9,9,15,0.92)", backdropFilter: "blur(10px)", borderBottom: "1px solid rgba(255,255,255,0.07)", paddingTop: "max(12px, env(safe-area-inset-top))" }}>
         <h2 className="text-white font-black text-base">{t.season} {season.label}</h2>
         <button onClick={onClose} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white/50 hover:text-white hover:bg-white/10 transition-all">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>

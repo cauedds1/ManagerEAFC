@@ -270,6 +270,7 @@ export function ReelsModal({ post, portalPhotos, customPortals, lang = "pt", onC
         background: "rgba(0,0,0,0.72)",
         backdropFilter: "blur(22px)",
         WebkitBackdropFilter: "blur(22px)",
+        paddingTop: "env(safe-area-inset-top, 0px)",
       } as React.CSSProperties}
     >
       <div

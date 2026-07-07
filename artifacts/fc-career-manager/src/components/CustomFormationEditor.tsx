@@ -188,7 +188,7 @@ export function CustomFormationEditor({
   return createPortal(
     <div
       className="fixed inset-0 z-[260] flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)" }}
+      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)", paddingTop: "max(16px, env(safe-area-inset-top))" }}
       onClick={onClose}
     >
       <div
