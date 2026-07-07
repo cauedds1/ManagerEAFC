@@ -387,7 +387,7 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
 
       {/* Generate modal — manager-style */}
       {modal && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.8)", backdropFilter: "blur(12px)" }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.8)", backdropFilter: "blur(12px)", paddingTop: "max(16px, env(safe-area-inset-top))" }} onClick={(e) => { if (e.target === e.currentTarget) setModal(false); }}>
           <div className="w-full max-w-md rounded-2xl overflow-hidden flex flex-col" style={{ background: "#0b0b12", border: "1px solid rgba(255,255,255,0.1)", maxHeight: "calc(100vh - 32px)" }}>
             <div className="flex items-center justify-between px-5 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
               <h3 className="text-white font-black">{t.modalTitle}</h3>

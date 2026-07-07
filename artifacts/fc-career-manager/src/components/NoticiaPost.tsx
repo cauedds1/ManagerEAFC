@@ -367,13 +367,13 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
     ? createPortal(
         <div
           className="fixed inset-0 z-[300] flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.93)" }}
+          style={{ background: "rgba(0,0,0,0.93)", paddingTop: "env(safe-area-inset-top, 0px)" }}
           onClick={() => setLightboxOpen(false)}
         >
           <button
             onClick={() => setLightboxOpen(false)}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-all hover:bg-white/10"
-            style={{ color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.12)" }}
+            className="absolute right-4 w-9 h-9 rounded-full flex items-center justify-center transition-all hover:bg-white/10"
+            style={{ top: "max(16px, env(safe-area-inset-top))", color: "rgba(255,255,255,0.6)", border: "1px solid rgba(255,255,255,0.12)" }}
             aria-label={t.closeBtn}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>

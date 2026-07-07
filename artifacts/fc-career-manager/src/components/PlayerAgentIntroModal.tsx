@@ -77,7 +77,7 @@ export function PlayerAgentIntroModal({ career, lang, mode = "welcome", onClose,
   const finish = () => { onGenerated(objectives); onClose(); };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(14px)", zIndex: 250, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(14px)", zIndex: 250, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, paddingTop: "max(16px, env(safe-area-inset-top))" }}>
       <div style={{ width: "100%", maxWidth: 480, maxHeight: "calc(100vh - 32px)", overflowY: "auto", borderRadius: 22, background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.2)` }}>
 
         {/* Agent header */}

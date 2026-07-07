@@ -197,7 +197,7 @@ export function PlayerMatchDetail({ match: m, career, lang, onClose, onEdit }: P
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(6,5,12,0.96)", backdropFilter: "blur(14px)", zIndex: 200, overflowY: "auto" }} onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 1120, margin: "0 auto", padding: "18px clamp(14px, 3vw, 28px) 60px" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 1120, margin: "0 auto", padding: "18px clamp(14px, 3vw, 28px) 60px", paddingTop: "max(18px, env(safe-area-inset-top))" }}>
 
         {/* Top bar */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>

@@ -59,7 +59,7 @@ function ImpersonationBanner({ userName, onEnd, lang }: { userName: string; onEn
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"
-      style={{ background: "rgba(234,179,8,0.95)", backdropFilter: "blur(8px)", boxShadow: "0 2px 12px rgba(0,0,0,0.4)" }}
+      style={{ background: "rgba(234,179,8,0.95)", backdropFilter: "blur(8px)", boxShadow: "0 2px 12px rgba(0,0,0,0.4)", paddingTop: "max(8px, env(safe-area-inset-top))" }}
     >
       <div className="flex items-center gap-2 min-w-0">
         <svg className="w-4 h-4 flex-shrink-0 text-yellow-900" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -148,7 +148,7 @@ function DemoBanner({ lang, onSignup }: { lang: Lang; onSignup: () => void }) {
   return (
     <div
       className="fixed top-0 left-0 right-0 z-[200] flex items-center justify-between px-4 py-2 gap-3"
-      style={{ background: "rgba(16,185,129,0.95)", backdropFilter: "blur(8px)", boxShadow: "0 2px 12px rgba(0,0,0,0.4)" }}
+      style={{ background: "rgba(16,185,129,0.95)", backdropFilter: "blur(8px)", boxShadow: "0 2px 12px rgba(0,0,0,0.4)", paddingTop: "max(8px, env(safe-area-inset-top))" }}
     >
       <div className="flex items-center gap-2 min-w-0">
         <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} style={{ color: "#065f46" }}>

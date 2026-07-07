@@ -2505,7 +2505,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         <header
           className="relative w-full overflow-hidden glass"
-          style={{ borderBottom: "1px solid var(--surface-border)" }}
+          style={{ borderBottom: "1px solid var(--surface-border)", paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
           <div
             className="absolute inset-0 opacity-15"
@@ -2730,8 +2730,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
         <div
           data-dashboard-nav="1"
-          className="flex sticky top-0 z-30 flex-col"
-          style={{ background: "rgba(var(--club-primary-rgb), 0.06)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderBottom: "1px solid var(--surface-border)" }}
+          className="flex sticky z-30 flex-col"
+          style={{ top: "env(safe-area-inset-top, 0px)", background: "rgba(var(--club-primary-rgb), 0.06)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderBottom: "1px solid var(--surface-border)" }}
         >
           <div className="w-full px-2 sm:px-4">
             <div className="flex overflow-x-auto scrollbar-none snap-x w-full justify-evenly" style={{ WebkitOverflowScrolling: "touch" }}>

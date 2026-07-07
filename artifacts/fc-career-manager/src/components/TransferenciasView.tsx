@@ -1923,7 +1923,7 @@ export function TransferenciasView({
       )}
 
       {!isReadOnly && showForm && createPortal(
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>
           <div
             className="absolute inset-0"
             style={{ background: "rgba(0,0,0,0.45)", backdropFilter: "blur(6px)" }}

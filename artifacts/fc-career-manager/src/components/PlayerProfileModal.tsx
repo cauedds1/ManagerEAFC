@@ -781,7 +781,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
       style={{ backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", background: "rgba(0,0,0,0.72)" }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="flex min-h-full items-start justify-center p-4 py-6">
+      <div className="flex min-h-full items-start justify-center p-4 py-6" style={{ paddingTop: "max(24px, env(safe-area-inset-top))" }}>
         <div
           className="w-full flex flex-col rounded-2xl animate-slide-up overflow-hidden"
           style={{
@@ -1654,7 +1654,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
         style={{ backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", background: "rgba(0,0,0,0.82)" }}
         onClick={(e) => { if (e.target === e.currentTarget) setSelectedMatchDetail(null); }}
       >
-        <div className="min-h-full px-4 sm:px-6 py-6 max-w-5xl mx-auto">
+        <div className="min-h-full px-4 sm:px-6 py-6 max-w-5xl mx-auto" style={{ paddingTop: "max(24px, env(safe-area-inset-top))" }}>
           <MatchDetailPage
             match={selectedMatchDetail as import("@/types/match").MatchRecord}
             clubName={clubName ?? ""}

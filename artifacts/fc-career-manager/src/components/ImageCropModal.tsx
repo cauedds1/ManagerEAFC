@@ -55,7 +55,7 @@ export function ImageCropModal({ imageSrc, onConfirm, onCancel }: ImageCropModal
   return (
     <div
       className="fixed inset-0 z-[200] flex flex-col"
-      style={{ background: "rgba(0,0,0,0.97)" }}
+      style={{ background: "rgba(0,0,0,0.97)", paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       {/* Header */}
       <div
