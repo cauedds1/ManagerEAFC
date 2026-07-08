@@ -15,7 +15,7 @@ const TR = {
     planDistributionSub: "Percentual por tipo de plano", genToday: "Gerações Hoje",
     genTodayReset: "reset diário", noRegistrations: "Sem cadastros nos últimos 30 dias",
     users: "usuários", totalUsers: "Total Usuários", active7d: "Ativos (7d)",
-    active7dSub: "último login", totalCareers: "Total Carreiras", totalMatches: "Total Partidas",
+    active7dSub: "último login", totalCareers: "Total Carreiras", totalPlayerCareers: "Carreiras Jogador", totalMatches: "Total Partidas",
     aiGens: "Gerações de IA", aiGensSub: "acumulado", openBugs: "Bugs em Aberto",
     activityActive: "Ativo", activityRecent: "Recente", activityInactive: "Inativo", activityNever: "Nunca",
     filterAll: "Todos", filterActive: "Ativos (7d)", filterRecent: "Recentes (30d)", filterInactive: "Inativos",
@@ -26,6 +26,8 @@ const TR = {
     prevPage: "← Anterior", nextPage: "Próxima →", viewAsUser: "Visualizar como usuário",
     opening: "Abrindo...", changePlan: "Alterar Plano", planChanged: "Plano alterado para",
     planChangedSuffix: "com sucesso.", careers: "Carreiras", noCareers: "Sem carreiras",
+    playerCareers: "Modo Jogador", noPlayerCareers: "Sem carreiras no modo jogador",
+    colPlayerMode: "Mod. Jogador", sortPlayerCareers: "modo jogador", goalsLbl: "gols", assistsLbl: "assist.",
     bugsReported: "Bugs Reportados", userDetail: "Detalhe do Usuário", aiGensUser: "Gerações IA",
     registration: "Cadastro", lastLogin: "Último Login", seasons: "temp.", matches: "partidas",
     open: "Aberto", resolved: "Resolvido", pageLbl: "Página:",
@@ -123,7 +125,7 @@ const TR = {
     planDistributionSub: "Percentage by plan type", genToday: "Generations Today",
     genTodayReset: "daily reset", noRegistrations: "No registrations in the last 30 days",
     users: "users", totalUsers: "Total Users", active7d: "Active (7d)",
-    active7dSub: "last login", totalCareers: "Total Careers", totalMatches: "Total Matches",
+    active7dSub: "last login", totalCareers: "Total Careers", totalPlayerCareers: "Player Careers", totalMatches: "Total Matches",
     aiGens: "AI Generations", aiGensSub: "all-time", openBugs: "Open Bugs",
     activityActive: "Active", activityRecent: "Recent", activityInactive: "Inactive", activityNever: "Never",
     filterAll: "All", filterActive: "Active (7d)", filterRecent: "Recent (30d)", filterInactive: "Inactive",
@@ -134,6 +136,8 @@ const TR = {
     prevPage: "← Previous", nextPage: "Next →", viewAsUser: "View as user",
     opening: "Opening...", changePlan: "Change Plan", planChanged: "Plan changed to",
     planChangedSuffix: "successfully.", careers: "Careers", noCareers: "No careers",
+    playerCareers: "Player Mode", noPlayerCareers: "No player-mode careers",
+    colPlayerMode: "Player Mode", sortPlayerCareers: "player mode", goalsLbl: "goals", assistsLbl: "assists",
     bugsReported: "Bugs Reported", userDetail: "User Detail", aiGensUser: "AI Generations",
     registration: "Registered", lastLogin: "Last Login", seasons: "seas.", matches: "matches",
     open: "Open", resolved: "Resolved", pageLbl: "Page:",
@@ -384,6 +388,7 @@ function CommunityReportsTab() {
 interface Stats {
   users: { total: number; free: number; pro: number; ultra: number };
   careers: { total: number };
+  playerCareers?: { total: number };
   seasons: { total: number };
   aiUsage: { allTime: number; today: number };
   bugReports: { total: number; open: number };
@@ -410,6 +415,9 @@ interface User {
   seasonCount: number;
   matchCount: number;
   clubs: string[];
+  playerCareerCount: number;
+  playerMatchCount: number;
+  playerNames: string[];
 }
 
 interface UserDetailCareer {
@@ -431,12 +439,26 @@ interface UserDetailBug {
   createdAt: number;
 }
 
+interface UserDetailPlayerCareer {
+  id: number;
+  playerName: string;
+  position: string;
+  nationality: string;
+  clubName: string;
+  currentSeason: string;
+  createdAt: number;
+  matchCount: number;
+  goals: number;
+  assists: number;
+}
+
 interface UserDetail {
   user: {
     id: number; email: string; name: string; plan: string;
     aiUsageCount: number; lastLoginAt: number | null; createdAt: number;
   };
   careers: UserDetailCareer[];
+  playerCareers?: UserDetailPlayerCareer[];
   bugReports: UserDetailBug[];
 }
 
@@ -606,6 +628,7 @@ function OverviewTab() {
         <StatCard label={t.totalUsers} value={stats.users.total} color="#4ade80" />
         <StatCard label={t.active7d} value={analytics.activeUsersLast7Days} color="#34d399" sub={t.active7dSub} />
         <StatCard label={t.totalCareers} value={stats.careers.total} />
+        <StatCard label={t.totalPlayerCareers} value={stats.playerCareers?.total ?? 0} color="#facc15" />
         <StatCard label={t.totalMatches} value={analytics.totalMatches} color="#60a5fa" />
         <StatCard label={t.aiGens} value={stats.aiUsage.allTime} color="#fb923c" sub={t.aiGensSub} />
         <StatCard label={t.openBugs} value={stats.bugReports.open} color={stats.bugReports.open > 0 ? "#f87171" : "white"} sub={`${stats.bugReports.total} total`} />
@@ -937,6 +960,35 @@ function UserDetailModal({ userId, onClose }: { userId: number; onClose: () => v
                 ))}
               </div>
 
+              <div className="flex flex-col gap-3">
+                <h3 className="text-white/50 text-xs font-semibold uppercase tracking-wider">
+                  ⭐ {t.playerCareers} ({data.playerCareers?.length ?? 0})
+                </h3>
+                {(data.playerCareers?.length ?? 0) === 0 && <div className="text-white/20 text-xs text-center py-4">{t.noPlayerCareers}</div>}
+                {(data.playerCareers ?? []).map((c) => (
+                  <div key={c.id} className="rounded-xl p-3 flex flex-col gap-2" style={{ background: "rgba(250,204,21,0.04)", border: "1px solid rgba(250,204,21,0.15)" }}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-white/85 text-sm font-semibold truncate">
+                        {c.playerName}
+                        {c.position && <span className="text-white/35 font-normal"> · {c.position}</span>}
+                      </span>
+                      {c.currentSeason && (
+                        <span className="text-xs px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(250,204,21,0.15)", color: "#facc15" }}>
+                          {c.currentSeason}
+                        </span>
+                      )}
+                    </div>
+                    {c.clubName && <span className="text-white/45 text-xs">{c.clubName}</span>}
+                    <div className="flex gap-4">
+                      <span className="text-white/35 text-xs">{c.matchCount} {t.matches}</span>
+                      <span className="text-white/35 text-xs">{c.goals} {t.goalsLbl}</span>
+                      <span className="text-white/35 text-xs">{c.assists} {t.assistsLbl}</span>
+                      <span className="text-white/25 text-xs">{new Date(c.createdAt).toLocaleDateString(lang === "en" ? "en-GB" : "pt-BR")}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               {data.bugReports.length > 0 && (
                 <div className="flex flex-col gap-3">
                   <h3 className="text-white/50 text-xs font-semibold uppercase tracking-wider">
@@ -982,7 +1034,7 @@ function UsersTab() {
   const [search, setSearch] = useState("");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-  type SortCol = "name" | "lastLoginAt" | "createdAt" | "matchCount" | "aiUsageCount" | "seasonCount" | "careerCount" | "plan";
+  type SortCol = "name" | "lastLoginAt" | "createdAt" | "matchCount" | "aiUsageCount" | "seasonCount" | "careerCount" | "playerCareerCount" | "plan";
   const [sortCol, setSortCol] = useState<SortCol>("lastLoginAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -1030,6 +1082,7 @@ function UsersTab() {
     else if (sortCol === "aiUsageCount") { va = a.aiUsageCount; vb = b.aiUsageCount; }
     else if (sortCol === "seasonCount") { va = a.seasonCount; vb = b.seasonCount; }
     else if (sortCol === "careerCount") { va = a.careerCount; vb = b.careerCount; }
+    else if (sortCol === "playerCareerCount") { va = a.playerCareerCount ?? 0; vb = b.playerCareerCount ?? 0; }
     return sortDir === "desc" ? (vb as number) - (va as number) : (va as number) - (vb as number);
   });
 
@@ -1070,7 +1123,7 @@ function UsersTab() {
               {isFiltering && filtered.length < data.total
                 ? `${filtered.length} ${t.usersOf} ${data.total} ${t.users}`
                 : `${data.total} ${t.usersRegistered}`
-              } {t.sortedBy} {sortCol === "lastLoginAt" ? t.sortActivity : sortCol === "createdAt" ? t.sortRegistration : sortCol === "matchCount" ? t.sortMatches : sortCol === "aiUsageCount" ? t.sortAI : sortCol === "seasonCount" ? t.sortSeasons : sortCol === "careerCount" ? t.sortClubs : sortCol === "name" ? t.sortName : sortCol === "plan" ? t.sortPlan : sortCol} {sortDir === "desc" ? "↓" : "↑"}
+              } {t.sortedBy} {sortCol === "lastLoginAt" ? t.sortActivity : sortCol === "createdAt" ? t.sortRegistration : sortCol === "matchCount" ? t.sortMatches : sortCol === "aiUsageCount" ? t.sortAI : sortCol === "seasonCount" ? t.sortSeasons : sortCol === "careerCount" ? t.sortClubs : sortCol === "playerCareerCount" ? t.sortPlayerCareers : sortCol === "name" ? t.sortName : sortCol === "plan" ? t.sortPlan : sortCol} {sortDir === "desc" ? "↓" : "↑"}
             </p>
           </div>
           <input
@@ -1120,6 +1173,7 @@ function UsersTab() {
                       { label: t.colActivity, col: null, sortable: false },
                       { label: t.colPlan, col: "plan" as SortCol, sortable: true },
                       { label: t.colClubs, col: "careerCount" as SortCol, sortable: true },
+                      { label: t.colPlayerMode, col: "playerCareerCount" as SortCol, sortable: true },
                       { label: t.colMatches, col: "matchCount" as SortCol, sortable: true },
                       { label: t.colAI, col: "aiUsageCount" as SortCol, sortable: true },
                       { label: t.colSeasons, col: "seasonCount" as SortCol, sortable: true },
@@ -1155,7 +1209,7 @@ function UsersTab() {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={10} className="px-4 py-8 text-center text-white/25 text-xs">{t.noUsersFound}</td>
+                    <td colSpan={11} className="px-4 py-8 text-center text-white/25 text-xs">{t.noUsersFound}</td>
                   </tr>
                 )}
                 {filtered.map((u, i) => (
@@ -1179,6 +1233,15 @@ function UsersTab() {
                     <td className="px-4 py-3"><PlanBadge plan={u.plan} /></td>
                     <td className="px-4 py-3 text-white/55 text-xs max-w-[120px]">
                       <span className="truncate block">{u.clubs.length > 0 ? u.clubs.slice(0, 2).join(", ") + (u.clubs.length > 2 ? ` +${u.clubs.length - 2}` : "") : "—"}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs max-w-[130px]">
+                      {(u.playerCareerCount ?? 0) > 0 ? (
+                        <span className="truncate block" style={{ color: "#facc15" }}>
+                          ⭐ {(u.playerNames ?? []).slice(0, 2).join(", ") || u.playerCareerCount}{(u.playerNames?.length ?? 0) > 2 ? ` +${u.playerNames.length - 2}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-white/20">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-white/60 text-xs">{u.matchCount}</td>
                     <td className="px-4 py-3 text-white/60 text-xs">{u.aiUsageCount}</td>
