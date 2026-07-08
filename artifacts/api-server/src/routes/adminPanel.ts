@@ -1,6 +1,6 @@
 import { Router } from "express";
 import jwt from "jsonwebtoken";
-import { db, usersTable, careersTable, seasonsTable, bugReportsTable, notificationsTable, notificationTargetsTable, notificationReadsTable, referralsTable } from "@workspace/db";
+import { db, usersTable, careersTable, seasonsTable, bugReportsTable, notificationsTable, notificationTargetsTable, notificationReadsTable, referralsTable, playerCareersTable } from "@workspace/db";
 import { eq, sql, desc, count, sum, gte, isNotNull } from "drizzle-orm";
 import { getUncachableStripeClient } from "../lib/stripeClient";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
@@ -80,6 +80,10 @@ router.get("/admin-panel/stats", async (req: Request, res: Response) => {
       .select({ total: count(careersTable.id) })
       .from(careersTable);
 
+    const [playerCareerStats] = await db
+      .select({ total: count(playerCareersTable.id) })
+      .from(playerCareersTable);
+
     const [seasonStats] = await db
       .select({ total: count(seasonsTable.id) })
       .from(seasonsTable);
@@ -108,6 +112,7 @@ router.get("/admin-panel/stats", async (req: Request, res: Response) => {
         ultra: Number(userStats?.ultraCount ?? 0),
       },
       careers: { total: Number(careerStats?.total ?? 0) },
+      playerCareers: { total: Number(playerCareerStats?.total ?? 0) },
       seasons: { total: Number(seasonStats?.total ?? 0) },
       aiUsage: {
         allTime: Number(userStats?.totalAiUsage ?? 0),
@@ -217,6 +222,30 @@ router.get("/admin-panel/users", async (req: Request, res: Response) => {
       LIMIT ${limit} OFFSET ${offset}
     `);
 
+    // Player-mode careers for this page's users (aggregated separately to
+    // avoid fanning out the manager-career joins above).
+    const pageIds = rows.rows.map((r: Record<string, unknown>) => Number(r.id)).filter((n: number) => Number.isFinite(n));
+    const playerAgg = new Map<number, { count: number; matches: number; players: string[] }>();
+    if (pageIds.length > 0) {
+      const pcRows = await db.execute(sql`
+        SELECT pc.user_id as uid,
+          COUNT(DISTINCT pc.id) as career_count,
+          COUNT(pm.id) as match_count,
+          ARRAY_AGG(DISTINCT pc.player_name) FILTER (WHERE pc.player_name IS NOT NULL AND pc.player_name <> '') as players
+        FROM player_careers pc
+        LEFT JOIN player_matches pm ON pm.player_career_id = pc.id
+        WHERE pc.user_id IN (${sql.raw(pageIds.join(","))})
+        GROUP BY pc.user_id
+      `);
+      for (const r of pcRows.rows as Record<string, unknown>[]) {
+        playerAgg.set(Number(r.uid), {
+          count: Number(r.career_count ?? 0),
+          matches: Number(r.match_count ?? 0),
+          players: Array.isArray(r.players) ? (r.players as string[]).filter(Boolean) : [],
+        });
+      }
+    }
+
     const users = rows.rows.map((r: Record<string, unknown>) => ({
       id: Number(r.id),
       email: r.email,
@@ -229,6 +258,9 @@ router.get("/admin-panel/users", async (req: Request, res: Response) => {
       seasonCount: Number(r.seasonCount ?? 0),
       matchCount: Number(r.matchCount ?? 0),
       clubs: Array.isArray(r.clubs) ? (r.clubs as string[]).filter(Boolean) : [],
+      playerCareerCount: playerAgg.get(Number(r.id))?.count ?? 0,
+      playerMatchCount: playerAgg.get(Number(r.id))?.matches ?? 0,
+      playerNames: playerAgg.get(Number(r.id))?.players ?? [],
     }));
 
     const [{ total }] = await db.select({ total: count(usersTable.id) }).from(usersTable);
@@ -288,6 +320,31 @@ router.get("/admin-panel/users/:id", async (req: Request, res: Response) => {
       activeSeasonLabel: r.active_season_label ?? null,
     }));
 
+    // Player-mode careers (the athlete side of the app).
+    const playerCareerRows = await db.execute(sql`
+      SELECT pc.id, pc.player_name, pc.position, pc.nationality, pc.club_name, pc.current_season, pc.created_at,
+        COUNT(pm.id) as match_count,
+        COALESCE(SUM(pm.goals), 0) as goals,
+        COALESCE(SUM(pm.assists), 0) as assists
+      FROM player_careers pc
+      LEFT JOIN player_matches pm ON pm.player_career_id = pc.id
+      WHERE pc.user_id = ${userId}
+      GROUP BY pc.id, pc.player_name, pc.position, pc.nationality, pc.club_name, pc.current_season, pc.created_at
+      ORDER BY pc.created_at DESC
+    `);
+    const playerCareers = playerCareerRows.rows.map((r: Record<string, unknown>) => ({
+      id: Number(r.id),
+      playerName: r.player_name,
+      position: r.position,
+      nationality: r.nationality,
+      clubName: r.club_name,
+      currentSeason: r.current_season,
+      createdAt: Number(r.created_at),
+      matchCount: Number(r.match_count ?? 0),
+      goals: Number(r.goals ?? 0),
+      assists: Number(r.assists ?? 0),
+    }));
+
     const bugReports = await db
       .select({
         id: bugReportsTable.id,
@@ -301,7 +358,7 @@ router.get("/admin-panel/users/:id", async (req: Request, res: Response) => {
       .orderBy(desc(bugReportsTable.createdAt))
       .limit(20);
 
-    return res.json({ user, careers, bugReports });
+    return res.json({ user, careers, playerCareers, bugReports });
   } catch (err) {
     console.error("GET /admin-panel/users/:id error:", err);
     return res.status(500).json({ error: "Erro interno" });
