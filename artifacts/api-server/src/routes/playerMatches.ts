@@ -4,6 +4,7 @@ import { db, playerCareersTable, playerMatchesTable, playerInjuriesTable, player
 import { eq, and, desc } from "drizzle-orm";
 import { applyMatchMood } from "../lib/playerChatMood";
 import { runPlayerAutoNews } from "../lib/playerAutoNews";
+import { emitCareerEvent, emitMatchTimelineEvents, removeMatchTimelineEvents } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -46,6 +47,10 @@ async function syncInjuryFromMatch(match: typeof playerMatchesTable.$inferSelect
       status: "active",
       createdAt: Date.now(),
     });
+    void emitCareerEvent(match.playerCareerId, {
+      eventType: "injury", icon: "🩹", category: "lesao", date: match.date, seasonYear: match.seasonYear, matchId: match.id,
+      title: `Injured vs ${match.opponentName}`, meta: { opponent: match.opponentName, minute },
+    }).catch(() => {});
   } else if (injured && existing) {
     await db.update(playerInjuriesTable)
       .set({ seasonYear: match.seasonYear, date: match.date, opponent: match.opponentName, minute })
@@ -98,6 +103,12 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
       const userId = req.user!.id;
       void runPlayerAutoNews(careerId, userId, match).catch((e) => console.error("[playerAutoNews]", e));
     }
+    // Career timeline: standout performances + milestones (fire-and-forget).
+    void (async () => {
+      const all = await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId));
+      const season = all.filter((m) => m.seasonYear === match.seasonYear);
+      await emitMatchTimelineEvents(careerId, match, season, all);
+    })().catch((e) => console.error("[playerTimeline] match hook:", e));
     res.json({ match });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -144,6 +155,7 @@ router.delete("/player/:careerId/matches/:id", requireAuth, async (req: AuthRequ
     // Clear dangling references on generated content (posts stay, link dies).
     await db.update(playerNewsFeedTable).set({ matchId: 0 }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.matchId, id))).catch(() => {});
     await db.update(playerTweetsTable).set({ relatedMatchId: null }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.relatedMatchId, id))).catch(() => {});
+    await removeMatchTimelineEvents(careerId, id).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     console.error("[playerMatches] DELETE:", err);

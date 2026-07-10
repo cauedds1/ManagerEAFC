@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerInjuriesTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
+import { emitCareerEvent } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -53,6 +54,12 @@ router.patch("/player/injuries/:id", requireAuth, async (req: AuthRequest, res) 
       .set({ status: next, recoveredAt: next === "recovered" ? Date.now() : 0 })
       .where(eq(playerInjuriesTable.id, id))
       .returning();
+    if (next === "recovered" && updated) {
+      void emitCareerEvent(updated.playerCareerId, {
+        eventType: "recovery", icon: "💪", category: "lesao", seasonYear: updated.seasonYear ?? "",
+        title: "Recovered from injury", meta: { opponent: updated.opponent ?? "" },
+      }).catch(() => {});
+    }
     res.json({ injury: updated });
   } catch (err) {
     console.error("[playerInjuries] PATCH:", err);

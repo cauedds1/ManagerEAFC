@@ -501,6 +501,25 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_plan" text NOT NULL DEFAULT 'free'`);
     await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_ai_usage_count" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "player_ai_usage_reset_date" text NOT NULL DEFAULT ''`);
+    // Career timeline (Phase 2): unified event log feeding every future system.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_career_events" (
+        "id" serial PRIMARY KEY,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "season_year" text NOT NULL DEFAULT '',
+        "date" text NOT NULL DEFAULT '',
+        "event_type" text NOT NULL,
+        "title" text NOT NULL,
+        "description" text NOT NULL DEFAULT '',
+        "icon" text NOT NULL DEFAULT '',
+        "category" text NOT NULL DEFAULT '',
+        "match_id" integer NOT NULL DEFAULT 0,
+        "meta_json" text NOT NULL DEFAULT '',
+        "created_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_events_career" ON "player_career_events" ("player_career_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_events_career_season" ON "player_career_events" ("player_career_id", "season_year")`);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

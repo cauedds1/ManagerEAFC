@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerAwardsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
+import { emitCareerEvent } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -42,6 +43,11 @@ router.post("/player/:careerId/awards", requireAuth, async (req: AuthRequest, re
       .insert(playerAwardsTable)
       .values({ ...body, playerCareerId: careerId })
       .returning();
+    // Timeline: a trophy/award earned.
+    void emitCareerEvent(careerId, {
+      eventType: "award", icon: "🏆", category: "conquista", seasonYear: award.season ?? "",
+      title: award.awardName || "Award", meta: { awardName: award.awardName, awardType: award.awardType, competition: award.competition ?? "" },
+    }).catch(() => {});
     res.json({ award });
   } catch (err) {
     console.error("[playerAwards] POST:", err);

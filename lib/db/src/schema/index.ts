@@ -602,6 +602,31 @@ export const playerNewsFeedTable = pgTable("player_news_feed", {
   index("idx_player_news_career").on(table.playerCareerId),
 ]);
 
+// Unified career timeline: one row per meaningful career event (transfer,
+// trophy, award, record broken, injury, recovery, milestone, standout
+// performance, season finalized). The foundation every Phase-2 system feeds
+// into and reads from. Populated fire-and-forget from the existing route hooks.
+export const playerCareerEventsTable = pgTable("player_career_events", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  seasonYear:     text("season_year").notNull().default(""),
+  // Game-clock date (YYYY-MM-DD) so events sort alongside matches; blank for
+  // season-level events, which fall back to createdAt ordering.
+  date:           text("date").notNull().default(""),
+  eventType:      text("event_type").notNull(), // transfer|trophy|award|record|injury|recovery|milestone|performance|season|debut|contract
+  title:          text("title").notNull(),
+  description:    text("description").notNull().default(""),
+  icon:           text("icon").notNull().default(""),
+  category:       text("category").notNull().default(""),
+  // Optional back-links + flexible payload for renderers/dedup.
+  matchId:        integer("match_id").notNull().default(0),
+  metaJson:       text("meta_json").notNull().default(""),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_events_career").on(table.playerCareerId),
+  index("idx_player_events_career_season").on(table.playerCareerId, table.seasonYear),
+]);
+
 export const playerChatMoodTable = pgTable("player_chat_mood", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
