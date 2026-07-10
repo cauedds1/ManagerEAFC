@@ -7,6 +7,7 @@ import {
 } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { getPlayerPlanState } from "../lib/playerPlanLimits";
+import { emitCareerEvent } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -136,6 +137,12 @@ router.post("/player/careers", requireAuth, async (req: AuthRequest, res) => {
         startSeason: career.currentSeason ?? "",
       });
     }
+    // Timeline: the career begins.
+    void emitCareerEvent(career.id, {
+      eventType: "debut", icon: "🎬", category: "geral", seasonYear: career.currentSeason ?? "",
+      title: clubName?.trim() ? `Career started at ${clubName.trim()}` : "Career started",
+      meta: { club: clubName?.trim() ?? "", playerName: career.playerName },
+    }).catch(() => {});
     res.json({ career });
   } catch (err) {
     console.error("[playerCareer] POST /player/careers:", err);
@@ -294,6 +301,13 @@ router.post("/player/careers/:id/transfer", requireAuth, async (req: AuthRequest
     } else {
       await db.insert(playerContractInfoTable).values(contractData);
     }
+
+    // Timeline: record the move.
+    void emitCareerEvent(id, {
+      eventType: "transfer", icon: "✈️", category: "transferencia", date: startDate, seasonYear: season,
+      title: `${career.clubName || "—"} → ${clubName.trim()}`,
+      meta: { fromClub: career.clubName ?? "", toClub: clubName.trim(), fee: transferFee ?? "", type: isLoan ? "loan" : (transferType ?? "") },
+    }).catch(() => {});
 
     res.json({ career: updated });
   } catch (err) {

@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerSeasonsTable, playerMatchesTable, playerAgentObjectivesTable, playerInjuriesTable, playerNewsFeedTable, playerTweetsTable, playerAttributesTable } from "@workspace/db";
+import { db, playerCareersTable, playerSeasonsTable, playerMatchesTable, playerAgentObjectivesTable, playerInjuriesTable, playerNewsFeedTable, playerTweetsTable, playerAttributesTable, playerCareerEventsTable } from "@workspace/db";
 import { eq, and, desc, ne } from "drizzle-orm";
+import { emitCareerEvent } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -140,6 +141,7 @@ router.patch("/player/seasons/:id", requireAuth, async (req: AuthRequest, res) =
         await tx.update(playerNewsFeedTable).set({ seasonYear: newLabel }).where(and(eq(playerNewsFeedTable.playerCareerId, careerId), eq(playerNewsFeedTable.seasonYear, old)));
         await tx.update(playerTweetsTable).set({ seasonYear: newLabel }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.seasonYear, old)));
         await tx.update(playerAttributesTable).set({ seasonYear: newLabel }).where(and(eq(playerAttributesTable.playerCareerId, careerId), eq(playerAttributesTable.seasonYear, old)));
+        await tx.update(playerCareerEventsTable).set({ seasonYear: newLabel }).where(and(eq(playerCareerEventsTable.playerCareerId, careerId), eq(playerCareerEventsTable.seasonYear, old)));
         // Keep the career pointer in sync when the renamed season is the current one.
         const [career] = await tx.select({ currentSeason: playerCareersTable.currentSeason }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
         if (career?.currentSeason === old) {
@@ -148,6 +150,20 @@ router.patch("/player/seasons/:id", requireAuth, async (req: AuthRequest, res) =
       }
       return row;
     });
+
+    // Timeline: a season wrapped up. Pull league standing/titles from the summary.
+    if (finalized === true && !current.finalized) {
+      let position = 0, titles: string[] = [];
+      try {
+        const s = JSON.parse(summaryJson || current.summaryJson || "{}") as { league?: { position?: number }; titles?: string[] };
+        position = Number(s.league?.position ?? 0);
+        titles = Array.isArray(s.titles) ? s.titles.filter(Boolean) : [];
+      } catch { /* ignore */ }
+      void emitCareerEvent(careerId, {
+        eventType: "season", icon: "🗓️", category: "geral", seasonYear: updated.label,
+        title: `${updated.label} season finished`, meta: { season: updated.label, position, titles },
+      }).catch(() => {});
+    }
 
     res.json({ season: updated });
   } catch (err) {
