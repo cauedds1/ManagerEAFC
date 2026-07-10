@@ -54,7 +54,8 @@ const TR = {
     clubLogoHint: "Se informado, a logo é gerada automaticamente.", yes: "Sim",
     noAlreadyExisted: "Não (já existia)", optional: "opcional",
     notifications: "Notificações", notifSub: "Envie pop-ups para usuários ao entrarem no app.",
-    notifTitle: "Título *", notifBody: "Corpo *", imageUrlOptional: "URL da Imagem (opcional)",
+    notifTitle: "Título *", notifBody: "Corpo *", imageUrlOptional: "Imagem (opcional)",
+    attachImage: "Anexar imagem", uploadingImage: "Enviando imagem…", removeImage: "Remover", orImageUrl: "ou cole uma URL", imgUploadErr: "Falha ao enviar a imagem. Tente novamente.",
     requestResponse: "Solicitar resposta do usuário", requestResponseSub: "Exibe uma caixinha de texto no pop-up",
     sendAll: "Enviar para todos", sendAllSub: "Todos os usuários verão essa notificação",
     selectUsers: "Selecionar usuários", selected: "selecionados",
@@ -164,7 +165,8 @@ const TR = {
     clubLogoHint: "If provided, the logo is generated automatically.", yes: "Yes",
     noAlreadyExisted: "No (already existed)", optional: "optional",
     notifications: "Notifications", notifSub: "Send pop-ups to users when they enter the app.",
-    notifTitle: "Title *", notifBody: "Body *", imageUrlOptional: "Image URL (optional)",
+    notifTitle: "Title *", notifBody: "Body *", imageUrlOptional: "Image (optional)",
+    attachImage: "Attach image", uploadingImage: "Uploading image…", removeImage: "Remove", orImageUrl: "or paste a URL", imgUploadErr: "Image upload failed. Try again.",
     requestResponse: "Request user response", requestResponseSub: "Shows a text box in the pop-up",
     sendAll: "Send to everyone", sendAllSub: "All users will see this notification",
     selectUsers: "Select users", selected: "selected",
@@ -1733,6 +1735,30 @@ function NotificationsTab() {
   const [userSearch, setUserSearch] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
+
+  // Attach a file: uploads to R2 via the existing storage route and drops the
+  // public URL into imageUrl — same field the user-facing popup renders.
+  async function handleImageFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file) return;
+    setUploadingImg(true);
+    setFormError("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`/api/storage/uploads/file?folder=uploads`, { method: "POST", body: form });
+      if (!res.ok) throw new Error();
+      const d = await res.json() as { url?: string };
+      if (!d.url) throw new Error();
+      setImageUrl(d.url);
+    } catch {
+      setFormError(t.imgUploadErr);
+    } finally {
+      setUploadingImg(false);
+    }
+  }
 
   const { data: notifData, isLoading } = useQuery<{ notifications: AdminNotification[]; total: number }>({
     queryKey: ["admin-notifications", page],
@@ -2031,13 +2057,40 @@ function NotificationsTab() {
 
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-semibold text-white/40 uppercase tracking-wider">{t.imageUrlOptional}</label>
-          <input
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            placeholder="https://..."
-            className="w-full px-3 py-2.5 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20"
-            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
-          />
+
+          {imageUrl.trim() ? (
+            <div className="relative rounded-xl overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.1)" }}>
+              <img src={imageUrl} alt="" className="w-full" style={{ maxHeight: 180, objectFit: "cover" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+              <button
+                type="button"
+                onClick={() => setImageUrl("")}
+                className="absolute top-2 right-2 px-2.5 py-1 rounded-lg text-xs font-semibold"
+                style={{ background: "rgba(0,0,0,0.7)", color: "#f87171", border: "1px solid rgba(248,113,113,0.4)" }}
+              >
+                ✕ {t.removeImage}
+              </button>
+            </div>
+          ) : (
+            <>
+              <label
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-colors"
+                style={{ background: "rgba(139,92,246,0.12)", border: "1px dashed rgba(139,92,246,0.45)", color: "#a78bfa", opacity: uploadingImg ? 0.6 : 1 }}
+              >
+                <input type="file" accept="image/*" className="hidden" disabled={uploadingImg} onChange={(e) => void handleImageFile(e)} />
+                {uploadingImg ? <>⏳ {t.uploadingImage}</> : <>📎 {t.attachImage}</>}
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-white/25 text-[10px] uppercase tracking-wider flex-shrink-0">{t.orImageUrl}</span>
+                <input
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="flex-1 px-3 py-2 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {/* Toggles */}
@@ -2123,13 +2176,13 @@ function NotificationsTab() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || uploadingImg}
           className="py-2.5 rounded-xl text-sm font-bold transition-all"
           style={{
-            background: submitting ? "rgba(139,92,246,0.2)" : "linear-gradient(135deg, #8b5cf6, #6d28d9)",
-            color: submitting ? "rgba(255,255,255,0.3)" : "white",
-            cursor: submitting ? "not-allowed" : "pointer",
-            boxShadow: submitting ? "none" : "0 4px 16px rgba(139,92,246,0.3)",
+            background: submitting || uploadingImg ? "rgba(139,92,246,0.2)" : "linear-gradient(135deg, #8b5cf6, #6d28d9)",
+            color: submitting || uploadingImg ? "rgba(255,255,255,0.3)" : "white",
+            cursor: submitting || uploadingImg ? "not-allowed" : "pointer",
+            boxShadow: submitting || uploadingImg ? "none" : "0 4px 16px rgba(139,92,246,0.3)",
           }}
         >
           {submitting ? t.sending : t.sendNotification}
