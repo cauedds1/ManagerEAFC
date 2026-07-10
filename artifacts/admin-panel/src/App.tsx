@@ -1739,6 +1739,33 @@ function NotificationsTab() {
 
   // Attach a file: uploads to R2 via the existing storage route and drops the
   // public URL into imageUrl — same field the user-facing popup renders.
+  // The server only accepts jpeg/png/webp/gif up to 10MB, but phones hand us
+  // HEIC and huge camera shots — re-encode those to JPEG via canvas first.
+  const UPLOADABLE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+  async function toJpeg(file: File): Promise<Blob> {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("decode"));
+        img.src = url;
+      });
+      const MAX = 1600;
+      const scale = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!blob) throw new Error("encode");
+      return blob;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function handleImageFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (e.target) e.target.value = "";
@@ -1746,15 +1773,24 @@ function NotificationsTab() {
     setUploadingImg(true);
     setFormError("");
     try {
+      // GIFs keep animation; other accepted small files go as-is. Everything
+      // else (HEIC, oversized photos) is re-encoded to JPEG.
+      let payload: Blob = file;
+      let filename = file.name || "image";
+      const fits = UPLOADABLE_TYPES.has(file.type) && file.size <= 9 * 1024 * 1024;
+      if (!fits || (file.type !== "image/gif" && file.size > 2 * 1024 * 1024)) {
+        payload = await toJpeg(file);
+        filename = filename.replace(/\.\w+$/, "") + ".jpg";
+      }
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", payload, filename);
       const res = await fetch(`/api/storage/uploads/file?folder=uploads`, { method: "POST", body: form });
-      if (!res.ok) throw new Error();
-      const d = await res.json() as { url?: string };
-      if (!d.url) throw new Error();
+      const d = await res.json().catch(() => ({})) as { url?: string; error?: string };
+      if (!res.ok || !d.url) throw new Error(d.error || "upload");
       setImageUrl(d.url);
-    } catch {
-      setFormError(t.imgUploadErr);
+    } catch (err) {
+      const detail = err instanceof Error && err.message && !["decode", "encode", "upload"].includes(err.message) ? ` (${err.message})` : "";
+      setFormError(t.imgUploadErr + detail);
     } finally {
       setUploadingImg(false);
     }
