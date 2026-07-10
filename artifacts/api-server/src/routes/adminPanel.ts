@@ -62,6 +62,27 @@ router.post("/admin-panel/auth", (req: Request, res: Response) => {
   return res.json({ token: signAdminToken() });
 });
 
+// GET /api/admin-panel/storage-health — tiny live upload against R2 so the
+// admin UI can surface the REAL storage error (bad credentials, missing
+// bucket, network) instead of a generic failure.
+router.get("/admin-panel/storage-health", async (req: Request, res: Response) => {
+  if (!validateAdminToken(req, res)) return;
+  const { isR2Configured, uploadFileToR2, deleteFileFromR2 } = await import("../lib/r2Storage");
+  const missing = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME", "R2_PUBLIC_URL"].filter((k) => !process.env[k]);
+  if (!isR2Configured()) {
+    return res.json({ ok: false, configured: false, detail: `Variáveis ausentes: ${missing.join(", ")}` });
+  }
+  try {
+    const { key } = await uploadFileToR2("test", Buffer.from("health-check"), "image/png");
+    await deleteFileFromR2(key).catch(() => {});
+    return res.json({ ok: true, configured: true });
+  } catch (err) {
+    const e = err as Error & { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+    const detail = [e.name, e.Code, e.$metadata?.httpStatusCode, e.message].filter(Boolean).join(" · ").slice(0, 300);
+    return res.json({ ok: false, configured: true, detail });
+  }
+});
+
 // GET /api/admin-panel/stats
 router.get("/admin-panel/stats", async (req: Request, res: Response) => {
   if (!validateAdminToken(req, res)) return;

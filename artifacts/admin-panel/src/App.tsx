@@ -1790,7 +1790,14 @@ function NotificationsTab() {
       setImageUrl(d.url);
     } catch (err) {
       const detail = err instanceof Error && err.message && !["decode", "encode", "upload"].includes(err.message) ? ` (${err.message})` : "";
-      setFormError(t.imgUploadErr + detail);
+      // Ask the server WHY storage is failing so the admin sees the real
+      // cause (bad R2 credentials, missing bucket, …) instead of a mystery.
+      let diag = "";
+      try {
+        const h = await apiFetch<{ ok: boolean; configured: boolean; detail?: string }>(`/admin-panel/storage-health`);
+        if (!h.ok && h.detail) diag = ` — Storage: ${h.detail}`;
+      } catch { /* ignore */ }
+      setFormError(t.imgUploadErr + detail + diag);
     } finally {
       setUploadingImg(false);
     }
