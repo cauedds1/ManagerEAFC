@@ -173,7 +173,8 @@ function planUpdateFor(scope: PlanScope, tier: PlanTier, current: { plan: string
 export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode !== "subscription") break;
 
@@ -183,6 +184,43 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
 
         if (!userId && !isNewUser) {
           logger.warn({ sessionId: session.id }, "checkout.session.completed: no userId or newUser metadata");
+          break;
+        }
+
+        // Grant plans only for CONFIRMED money. A card decline / unfinished
+        // 3DS can leave the session "completed" with the invoice unpaid —
+        // granting there gave users a plan they never paid for, which was
+        // later removed ("system keeps downgrading me" complaints). The
+        // unpaid path still persists the account/customer link so the later
+        // async_payment_succeeded or subscription-activation event finds the
+        // user and grants then.
+        const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required";
+        if (!paid) {
+          if (isNewUser) {
+            const { userName, userEmail, userPasswordHash } = session.metadata ?? {};
+            if (userEmail && userPasswordHash && userName) {
+              const existing = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, userEmail)).limit(1);
+              if (existing.length === 0) {
+                await db.insert(usersTable).values({
+                  email: userEmail,
+                  passwordHash: userPasswordHash,
+                  name: userName,
+                  createdAt: Date.now(),
+                  plan: "free",
+                  playerPlan: "free",
+                  aiUsageCount: 0,
+                  aiUsageResetDate: "",
+                  ...(stripeCustomerId ? { stripeCustomerId } : {}),
+                });
+                logger.info({ userEmail, sessionId: session.id }, "User created via unpaid checkout — plan deferred until payment confirms");
+              } else if (stripeCustomerId) {
+                await db.update(usersTable).set({ stripeCustomerId }).where(eq(usersTable.id, existing[0].id));
+              }
+            }
+          } else if (userId && stripeCustomerId) {
+            await db.update(usersTable).set({ stripeCustomerId }).where(eq(usersTable.id, Number(userId)));
+          }
+          logger.info({ sessionId: session.id, paymentStatus: session.payment_status }, "Checkout completed but NOT paid — plan grant deferred");
           break;
         }
 
@@ -272,6 +310,13 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
           }
         } catch { /* non-fatal */ }
 
+        break;
+      }
+
+      case "checkout.session.async_payment_failed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        // Nothing to revoke — unpaid sessions never granted a plan.
+        logger.warn({ sessionId: session.id, userId: session.metadata?.userId }, "Checkout async payment failed — no plan was granted");
         break;
       }
 
