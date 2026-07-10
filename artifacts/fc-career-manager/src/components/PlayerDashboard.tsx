@@ -7,6 +7,7 @@ import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
 import type { Lang } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
+import { NotificationPopup, fetchPendingNotification } from "@/components/NotificationPopup";
 
 const PlayerSeasonSelectModal = lazy(() => import("./PlayerSeasonSelectModal").then(m => ({ default: m.PlayerSeasonSelectModal })));
 const PlayerFinalizeSeasonModal = lazy(() => import("./PlayerFinalizeSeasonModal").then(m => ({ default: m.PlayerFinalizeSeasonModal })));
@@ -181,6 +182,11 @@ const POSITION_INITIALS: Record<string, string> = {
 
 export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: Props) {
   const [career, setCareer] = useState<PlayerCareer | null>(null);
+  // Admin popup (fetches once; fetchPendingNotification no-ops without a token).
+  const [pendingNotification, setPendingNotification] = useState<{ id: number; title: string; body: string; imageUrl: string | null; requiresResponse: boolean } | null>(null);
+  useEffect(() => {
+    fetchPendingNotification().then((notif) => { if (notif) setPendingNotification(notif); });
+  }, []);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
 
   // Season management
@@ -534,6 +540,16 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
           />
         )}
       </Suspense>
+
+      {/* Admin notification popup — same read-once-per-user mechanism as the
+          manager dashboard, so a notification seen in either mode never
+          reappears in the other. */}
+      {pendingNotification && (
+        <NotificationPopup
+          notification={pendingNotification}
+          onDismiss={() => setPendingNotification(null)}
+        />
+      )}
     </div>
   );
 }
