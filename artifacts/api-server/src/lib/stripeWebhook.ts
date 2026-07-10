@@ -93,6 +93,69 @@ async function cancelSupersededSubscriptions(customerId: string, newInfo: { tier
   }
 }
 
+// Heal a customer's state against Stripe (legacy multi-subscription accounts:
+// upgrades made before the supersede sweep existed left the old subscription
+// active, double-billing and clobbering the plan on every renewal):
+// 1) RAISE the DB plans to the entitlement of the active subscriptions —
+//    never lower — so a downgraded-by-old-bug user is re-promoted on the next
+//    event from any of their subscriptions.
+// 2) Schedule cancellation (at period end) of subscriptions made redundant by
+//    another active one: strictly lower tier on a covered scope, or an older
+//    same-scope duplicate of the same tier (keeps the newest).
+async function reconcileCustomerEntitlement(customerId: string): Promise<void> {
+  const stripe = await getUncachableStripeClient();
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: "active", limit: 20 });
+  const infos: Array<{ sub: Stripe.Subscription; info: { tier: PlanTier; scope: PlanScope } }> = [];
+  for (const s of subs.data) {
+    const priceId = s.items?.data?.[0]?.price?.id;
+    if (!priceId) continue;
+    const info = await getPlanInfoFromPriceId(priceId).catch(() => null);
+    if (info) infos.push({ sub: s, info });
+  }
+  if (infos.length === 0) return;
+
+  // 1) Raise-only plan sync.
+  const best: { plan: PlanTier | "free"; playerPlan: PlanTier | "free" } = { plan: "free", playerPlan: "free" };
+  for (const { info } of infos) {
+    if ((info.scope === "manager" || info.scope === "total") && (PLAN_RANK[info.tier] ?? 0) > (PLAN_RANK[best.plan] ?? 0)) best.plan = info.tier;
+    if ((info.scope === "player" || info.scope === "total") && (PLAN_RANK[info.tier] ?? 0) > (PLAN_RANK[best.playerPlan] ?? 0)) best.playerPlan = info.tier;
+  }
+  const [current] = await db
+    .select({ plan: usersTable.plan, playerPlan: usersTable.playerPlan })
+    .from(usersTable)
+    .where(eq(usersTable.stripeCustomerId, customerId))
+    .limit(1);
+  if (current) {
+    const raise: Partial<{ plan: PlanTier; playerPlan: PlanTier }> = {};
+    if (best.plan !== "free" && (PLAN_RANK[best.plan] ?? 0) > (PLAN_RANK[current.plan] ?? 0)) raise.plan = best.plan;
+    if (best.playerPlan !== "free" && (PLAN_RANK[best.playerPlan] ?? 0) > (PLAN_RANK[current.playerPlan] ?? 0)) raise.playerPlan = best.playerPlan;
+    if (Object.keys(raise).length > 0) {
+      await db.update(usersTable).set(raise).where(eq(usersTable.stripeCustomerId, customerId));
+      logger.info({ customerId, raise, current }, "Entitlement raised via reconcile (active subs grant more than DB had)");
+    }
+  }
+
+  // 2) Redundant-subscription sweep (same supersede rule as checkout).
+  const covers = (a: PlanScope, b: PlanScope) => a === "total" || a === b;
+  for (const { sub, info } of infos) {
+    if (sub.cancel_at_period_end) continue;
+    const superseded = infos.some(({ sub: other, info: oi }) => {
+      if (other.id === sub.id) return false;
+      if (!covers(oi.scope, info.scope)) return false;
+      const diff = (PLAN_RANK[oi.tier] ?? 0) - (PLAN_RANK[info.tier] ?? 0);
+      if (diff > 0) return true;
+      // Equal tier: a total-scope sub absorbs a single-scope one; between
+      // same-scope duplicates the NEWEST wins (the older one is the leftover).
+      if (diff === 0) return oi.scope !== info.scope ? true : other.created > sub.created;
+      return false;
+    });
+    if (superseded) {
+      await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true });
+      logger.info({ customerId, cancelledSub: sub.id, tier: info.tier, scope: info.scope }, "Redundant subscription scheduled for cancellation via reconcile");
+    }
+  }
+}
+
 // Fields to set on the user for a purchase of (scope, tier), with per-field
 // downgrade protection so renewals / races never lower an existing plan. A
 // "total" scope touches both plans.
@@ -229,16 +292,22 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
           .where(eq(usersTable.stripeCustomerId, customerId))
           .limit(1);
         const applied = planUpdateFor(info.scope, info.tier, { plan: current?.plan ?? "free", playerPlan: current?.playerPlan ?? "free" });
-        if (Object.keys(applied).length === 0) {
+        if (Object.keys(applied).length > 0) {
+          await db
+            .update(usersTable)
+            .set({ ...applied, stripeCustomerId: customerId })
+            .where(eq(usersTable.stripeCustomerId, customerId));
+          logger.info({ customerId, ...info, applied }, "Plan updated via customer.subscription.updated");
+        } else {
           logger.warn({ customerId, ...info, current }, "subscription.updated would downgrade — skipping");
-          break;
         }
-        await db
-          .update(usersTable)
-          .set({ ...applied, stripeCustomerId: customerId })
-          .where(eq(usersTable.stripeCustomerId, customerId));
 
-        logger.info({ customerId, ...info, applied }, "Plan updated via customer.subscription.updated");
+        // Self-heal legacy multi-subscription customers on every renewal: an
+        // old lower-tier subscription renewing must not leave the user below
+        // what their other active subscriptions grant, and redundant lower
+        // subscriptions stop double-billing (cancelled at period end).
+        reconcileCustomerEntitlement(customerId)
+          .catch((err) => logger.warn({ err, customerId }, "reconcileCustomerEntitlement failed (non-fatal)"));
         break;
       }
 
