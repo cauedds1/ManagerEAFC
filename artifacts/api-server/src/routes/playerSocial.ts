@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable, playerTweetsTable, playerMatchesTable, playerTransferInterestsTable } from "@workspace/db";
+import { db, playerCareersTable, playerTweetsTable, playerMatchesTable, playerTransferInterestsTable, playerSquadMembersTable, squadPlayersTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import { callNewsWithPlan } from "../lib/aiProvider";
 import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor, getPlayerPlanState } from "../lib/playerPlanLimits";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
+import { marketabilityScore, leagueTier } from "../lib/playerSponsors";
 
 const router = Router();
 
@@ -44,6 +45,56 @@ async function buildContext(career: Career, careerId: number, seasonYear: string
   return `${base}\n${intStr ? intStr + "\n" : ""}${attached}`;
 }
 
+// Real teammate names from the club's cached roster + user-signed additions —
+// so "companheiro" replies come from the actual squad, not invented names.
+async function realTeammates(career: Career, careerId: number, limit = 5): Promise<string[]> {
+  const names: string[] = [];
+  try {
+    if (career.clubId > 0) {
+      const rows = await db.select({ name: squadPlayersTable.name }).from(squadPlayersTable)
+        .where(eq(squadPlayersTable.teamId, career.clubId)).limit(limit * 3);
+      for (const r of rows) if (r.name && r.name !== career.playerName) names.push(r.name);
+    }
+    const added = await db.select({ name: playerSquadMembersTable.name, kind: playerSquadMembersTable.kind })
+      .from(playerSquadMembersTable).where(eq(playerSquadMembersTable.playerCareerId, careerId)).limit(20);
+    for (const a of added) if (a.kind === "added" && a.name) names.push(a.name);
+  } catch { /* teammates are flavor, never block */ }
+  // Spread picks across the roster instead of taking the first N goalkeepers.
+  const uniq = [...new Set(names)];
+  if (uniq.length <= limit) return uniq;
+  const step = Math.max(1, Math.floor(uniq.length / limit));
+  return Array.from({ length: limit }, (_, i) => uniq[(i * step + careerId) % uniq.length]);
+}
+
+// Fame drives HOW MUCH the internet cares; form drives the TONE. Both are
+// computed from registered data only (marketability reuses the sponsor engine).
+interface Engagement { score: number; fameMult: number; moodLine: string; clubLine: string }
+async function buildEngagement(career: Career, careerId: number): Promise<Engagement> {
+  let score = 0;
+  try { score = await marketabilityScore(careerId); } catch { /* default low fame */ }
+  const fameMult = 0.25 + (score / 100) * 2.35; // 0.25× nobody → 2.6× global star
+
+  let moodLine = "";
+  try {
+    const ctx = await buildPlayerPerfContext(careerId, { recentLimit: 5 });
+    const f = ctx?.form;
+    moodLine = !f || f.count < 2 ? ""
+      : f.avg >= 7.6 ? "FASE: EM ALTA — a torcida está em êxtase: PREDOMINE apoio, hype e pedidos de convocação/renovação (60-70%), com 1-2 haters teimosos."
+      : f.avg < 6.2 ? "FASE: EM BAIXA — a torcida está cornetando PESADO: PREDOMINE cobrança, ironia e zoeira (60-70%), com 1-2 fiéis defendendo."
+      : "FASE: OSCILANDO — torcida dividida: metade defende, metade corneta, gente discutindo entre si nas respostas.";
+  } catch { /* tone directive is optional */ }
+
+  const lt = leagueTier(career.clubLeague ?? "");
+  const clubLine = lt === "top"
+    ? "ALCANCE: clube GIGANTE de liga top — engajamento enorme, imprensa em cima, rivais provocando, tudo viraliza."
+    : lt === "strong"
+      ? "ALCANCE: clube grande de liga forte — bom engajamento nacional, cobertura constante."
+      : "ALCANCE: clube modesto — engajamento menor e mais local, comentários de nicho (mas fiéis).";
+  return { score, fameMult, moodLine, clubLine };
+}
+
+const scaleN = (v: number, mult: number, max: number) => Math.max(0, Math.min(max, Math.round(v * mult)));
+
 router.get("/player/:careerId/tweets", requireAuth, async (req: AuthRequest, res) => {
   try {
     const careerId = parseInt(req.params.careerId, 10);
@@ -70,12 +121,17 @@ router.post("/player/:careerId/tweets/generate", requireAuth, async (req: AuthRe
     }
     const modelPlan = modelPlanFor(quota.aiModel);
     const ctx = await buildContext(career, careerId, seasonYear, matchId);
+    const eng = await buildEngagement(career, careerId);
+    const teammates = await realTeammates(career, careerId);
 
-    const sys = `Você gera um feed estilo X (Twitter) de PESSOAS COMUNS (torcedores do clube, torcedores rivais, jornalistas, analistas, companheiros, neutros) opinando sobre o jogador ${career.playerName} e o clube dele. Tom autêntico de rede social: gírias, emojis, opiniões fortes (elogios, cobranças, zoeira, provocações de rival). Use os dados reais; não invente números absurdos; nunca cite OVR.${langLine(lang)}
+    const sys = `Você gera um feed estilo X (Twitter) de PESSOAS COMUNS (torcedores do clube, torcedores rivais, jornalistas, analistas, companheiros, neutros) opinando sobre o jogador ${career.playerName} e o clube dele. Tom autêntico de rede social: gírias, emojis, opiniões fortes (elogios, cobranças, zoeira, provocações de rival). Use os dados reais; não invente números absurdos; nunca cite OVR.
+${eng.moodLine}
+${eng.clubLine}${teammates.length ? `\nCOMPANHEIROS DE ELENCO REAIS (se usar a persona "companheiro", use EXATAMENTE um destes nomes, com verified=true): ${teammates.join(", ")}.` : ""}${langLine(lang)}
 
 CONTEXTO:
 ${ctx}`;
-    const user = `Gere de 6 a 8 tweets DISTINTOS de pessoas diferentes. Varie personas e ângulos. 2 a 4 tweets devem ter uma pequena THREAD de respostas (gente respondendo, concordando, discordando ou provocando).
+    const batch = eng.score >= 60 ? "de 8 a 10" : eng.score >= 30 ? "de 6 a 8" : "de 4 a 6";
+    const user = `Gere ${batch} tweets DISTINTOS de pessoas diferentes. Varie personas e ângulos. 2 a 4 tweets devem ter uma pequena THREAD de respostas (gente respondendo, concordando, discordando ou provocando).
 Responda APENAS JSON válido (sem markdown), um array:
 [{
   "authorType": "fa|rival|jornalista|analista|companheiro|neutro",
@@ -97,15 +153,18 @@ Responda APENAS JSON válido (sem markdown), um array:
     const date = new Date().toISOString().slice(0, 10);
     const num = (v: unknown, d: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : d);
 
-    const rows = arr.filter((t) => t.content && t.content.trim()).slice(0, 10).map((t, i) => {
-      const replies = Array.isArray(t.replies) ? t.replies.slice(0, 6) : [];
+    const rows = arr.filter((t) => t.content && t.content.trim()).slice(0, 12).map((t, i) => {
+      const replies = Array.isArray(t.replies) ? t.replies.slice(0, 8) : [];
       return {
         playerCareerId: careerId, date, seasonYear,
         authorType: (t.authorType ?? "neutro").slice(0, 24),
         authorName: (t.authorName ?? "Torcedor").slice(0, 60),
         authorHandle: ("@" + (t.authorHandle ?? "torcedor").replace(/^@/, "")).slice(0, 40),
         content: t.content!.slice(0, 400),
-        likes: num(t.likes, 100, 200000), retweets: num(t.retweets, 20, 100000),
+        // Fame scales reach: the same tweet gets 50 likes at a small club and
+        // 30k at a giant — the AI writes the words, the engine sets the reach.
+        likes: scaleN(num(t.likes, 100, 200000), eng.fameMult, 500000),
+        retweets: scaleN(num(t.retweets, 20, 100000), eng.fameMult, 200000),
         verified: !!t.verified, isUser: false, liked: false, reposted: false,
         replies: replies.length, repliesJson: JSON.stringify(replies),
         relatedMatchId: matchId && matchId > 0 ? matchId : null,
@@ -128,30 +187,46 @@ router.post("/player/:careerId/tweets/post", requireAuth, async (req: AuthReques
     const careerId = parseInt(req.params.careerId, 10);
     const career = await ownedCareer(careerId, req.user!.id);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
-    const { content, lang = "pt", seasonYear = career.currentSeason ?? "" } = req.body as { content: string; lang?: string; seasonYear?: string };
+    const { content, lang = "pt", seasonYear = career.currentSeason ?? "", photoUrl = "" } = req.body as { content: string; lang?: string; seasonYear?: string; photoUrl?: string };
     if (!content?.trim()) { res.status(400).json({ error: "content é obrigatório" }); return; }
+    const photo = typeof photoUrl === "string" ? photoUrl.trim().slice(0, 500) : "";
     // Best-effort replies to the user's own tweet — use the player's model but
     // don't gate/consume the daily quota (it's a side-effect of posting).
     const { limits: postLimits } = await getPlayerPlanState(req.user!.id);
     const modelPlan = modelPlanFor(postLimits.aiModel);
+    const eng = await buildEngagement(career, careerId);
+    const teammates = await realTeammates(career, careerId);
 
     let replies: Array<{ authorType: string; authorName: string; authorHandle: string; content: string; likes: number; verified?: boolean }> = [];
     try {
       const ctx = await buildContext(career, careerId, seasonYear);
-      const sys = `Você gera RESPOSTAS estilo X (Twitter) ao tweet do jogador ${career.playerName}. Respondem torcedores do clube (apoio/cobrança), torcedores rivais (provocação), jornalistas e neutros. Autêntico, com gírias e emojis.${langLine(lang)}\n\nCONTEXTO:\n${ctx}`;
-      const userP = `O jogador ${career.playerName} acabou de tuitar: "${content.trim()}"\nGere de 4 a 7 respostas DISTINTAS reagindo a esse tweet. APENAS JSON (array):\n[{ "authorType": "fa|rival|jornalista|neutro", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 }]`;
-      const raw = await callNewsWithPlan(modelPlan, sys, userP, 2048);
+      const sys = `Você gera RESPOSTAS estilo X (Twitter) ao tweet do jogador ${career.playerName}. Respondem torcedores do clube (apoio/cobrança), torcedores rivais (provocação), jornalistas, neutros e COMPANHEIROS de elenco. Autêntico, com gírias e emojis.
+${eng.moodLine}
+${eng.clubLine}${teammates.length ? `\nCOMPANHEIROS DE ELENCO REAIS: ${teammates.join(", ")}. Inclua 1-2 respostas de companheiros (authorType "companheiro", verified=true, use EXATAMENTE esses nomes) — tom de parceiro de time (zoeira leve, apoio, emojis).` : ""}${photo ? `\nO tweet inclui uma FOTO postada pelo jogador (treino, jogo, comemoração ou bastidor). Várias respostas devem reagir à foto naturalmente.` : ""}${langLine(lang)}\n\nCONTEXTO:\n${ctx}`;
+      const lo = 3 + Math.floor(eng.score / 25);
+      const hi = Math.min(12, 5 + Math.floor(eng.score / 12));
+      const userP = `O jogador ${career.playerName} acabou de tuitar: "${content.trim()}"${photo ? " (com foto)" : ""}\nGere de ${lo} a ${hi} respostas DISTINTAS reagindo a esse tweet. APENAS JSON (array):\n[{ "authorType": "fa|rival|jornalista|companheiro|neutro", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 }]`;
+      const raw = await callNewsWithPlan(modelPlan, sys, userP, 3072);
       const mm = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim().match(/\[[\s\S]*\]/);
-      if (mm) replies = (JSON.parse(mm[0]) as typeof replies).slice(0, 8);
+      if (mm) {
+        replies = (JSON.parse(mm[0]) as typeof replies).slice(0, 12)
+          .map((r) => ({ ...r, likes: scaleN(typeof r.likes === "number" ? r.likes : 20, eng.fameMult, 50000) }));
+      }
     } catch { /* replies are best-effort */ }
+
+    // The player's own post starts with organic reach proportional to fame —
+    // a star's selfie doesn't sit at 0 likes.
+    const baseLikes = Math.round((80 + Math.random() * 240) * eng.fameMult * (photo ? 1.35 : 1));
+    const baseRts = Math.round(baseLikes * (0.12 + Math.random() * 0.1));
 
     const handle = "@" + career.playerName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 15);
     const [tweet] = await db.insert(playerTweetsTable).values({
       playerCareerId: careerId, date: new Date().toISOString().slice(0, 10), seasonYear,
       authorType: "self", authorName: career.playerName, authorHandle: handle,
-      content: content.trim().slice(0, 400), likes: 0, retweets: 0,
+      content: content.trim().slice(0, 400), likes: baseLikes, retweets: baseRts,
       verified: true, isUser: true, liked: false, reposted: false,
       replies: replies.length, repliesJson: JSON.stringify(replies),
+      photoUrl: photo,
       createdAt: Date.now(),
     }).returning();
     res.json({ tweet });

@@ -54,7 +54,25 @@ async function handlePersonaChat(req: AuthRequest, res: import("express").Respon
   }
   const modelPlan = modelPlanFor(quota.aiModel);
   const ctxObj = await buildPlayerPerfContext(careerId);
-  const ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
+  let ctx = ctxObj?.block ?? `JOGADOR: ${career.playerName} (${career.position || "?"}) — clube: ${career.clubName || "?"}.`;
+
+  // The agent (not the coach) also knows the commercial side: marketability,
+  // pending sponsor offers and active deals — so he can advise on them.
+  if (persona === "agent") {
+    try {
+      const { getSponsorState } = await import("../lib/playerSponsors");
+      const st = await getSponsorState(careerId);
+      if (st) {
+        const fmt = (k: number) => k >= 1000 ? `€${(k / 1000).toFixed(1).replace(/\.0$/, "")}M` : `€${k}K`;
+        const offers = st.offers.map((o) => `${o.brandName} (${o.category}, tier ${o.tier}): ${fmt(o.valuePerSeason)}/temporada por ${o.seasons} temporada(s)`).join("; ");
+        const active = st.active.map((a) => `${a.brandName} ${fmt(a.valuePerSeason)}/temporada até ${a.endSeason}`).join("; ");
+        ctx += `\n\nLADO COMERCIAL (você negocia isso): marketabilidade ${st.marketability.score}/100.`;
+        if (offers) ctx += ` PROPOSTAS DE PATROCÍNIO PENDENTES: ${offers}. Dê sua opinião se valem a pena ou se dá para pedir mais (o jogador pode fazer UMA contraproposta por oferta na aba Patrocínios).`;
+        if (active) ctx += ` Contratos ativos: ${active}.`;
+        if (!offers && !active) ctx += ` Sem patrocínios no momento — bom desempenho, títulos e convocação atraem marcas.`;
+      }
+    } catch { /* commercial context is optional */ }
+  }
   const score = await getMood(careerId, persona);
 
   const role = persona === "coach"

@@ -687,6 +687,7 @@ export const playerSponsorshipsTable = pgTable("player_sponsorships", {
   endSeason:      text("end_season").notNull().default(""),
   trigger:        text("trigger").notNull().default(""),     // what fired the offer (season|award|transfer|milestone)
   marketability:  integer("marketability").notNull().default(0), // score snapshot at offer time
+  counterState:   text("counter_state").notNull().default(""),   // ""|accepted|refused — one counter per offer
   createdAt:      bigint("created_at", { mode: "number" }).notNull(),
   decidedAt:      bigint("decided_at", { mode: "number" }).notNull().default(0),
 }, (table) => [
@@ -723,6 +724,7 @@ export const playerTweetsTable = pgTable("player_tweets", {
   reposted:       boolean("reposted").notNull().default(false),
   replies:        integer("replies").notNull().default(0),
   repliesJson:    text("replies_json").notNull().default(""),
+  photoUrl:       text("photo_url").notNull().default(""),
   seasonYear:     text("season_year").notNull().default(""),
   createdAt:      bigint("created_at", { mode: "number" }).notNull().default(0),
 }, (table) => [
