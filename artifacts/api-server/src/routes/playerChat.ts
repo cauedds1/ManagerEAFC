@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { db, playerCareersTable } from "@workspace/db";
+import { db, playerCareersTable, playerTransferInterestsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
 import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor } from "../lib/playerPlanLimits";
@@ -59,6 +59,18 @@ async function handlePersonaChat(req: AuthRequest, res: import("express").Respon
   // The agent (not the coach) also knows the commercial side: marketability,
   // pending sponsor offers and active deals — so he can advise on them.
   if (persona === "agent") {
+    try {
+      // Transfer interest: the agent's bread and butter — advise proactively.
+      const interests = await db
+        .select({ club: playerTransferInterestsTable.clubName, league: playerTransferInterestsTable.leagueName, status: playerTransferInterestsTable.status })
+        .from(playerTransferInterestsTable)
+        .where(eq(playerTransferInterestsTable.playerCareerId, careerId))
+        .limit(6);
+      if (interests.length > 0) {
+        ctx += `\n\nSONDAGENS DE MERCADO (você negocia isso): ${interests.map((i) => `${i.club}${i.league ? ` (${i.league})` : ""} [${i.status}]`).join("; ")}.`;
+        ctx += ` Dê conselho PROATIVO de carreira: compare cada interessado com o clube atual (nível da liga, minutos prováveis, visibilidade/marketabilidade) e recomende claramente ficar ou considerar a mudança, com o porquê. Seja específico, não genérico.`;
+      }
+    } catch { /* market context is optional */ }
     try {
       const { getSponsorState } = await import("../lib/playerSponsors");
       const st = await getSponsorState(careerId);
