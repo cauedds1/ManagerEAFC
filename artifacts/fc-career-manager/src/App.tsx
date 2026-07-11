@@ -8,7 +8,7 @@ import { Career } from "@/types/career";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
-import { setAppPath, bootPathSegments, PLAYER_SLUG_TO_TAB } from "@/lib/routeSync";
+import { setAppPath, bootPathSegments, PLAYER_SLUG_TO_TAB, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
 
 const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
 const AuthPage = lazy(() => import("@/components/AuthPage").then(m => ({ default: m.AuthPage })));
@@ -388,9 +388,14 @@ export default function App() {
   // Deep link captured once at boot: /manager/{aba} or /jogador/{aba} opens
   // straight on that tab after the usual career restore.
   const bootSegsRef = useRef<string[]>(bootPathSegments());
-  const bootManagerTab = bootSegsRef.current[0] === "manager" && bootSegsRef.current[1] !== "selecao" ? bootSegsRef.current[1] : undefined;
-  const bootPlayerTab = bootSegsRef.current[0] === "jogador"
-    ? PLAYER_SLUG_TO_TAB[bootSegsRef.current[1] === "selecao" ? (bootSegsRef.current[2] ?? "") : (bootSegsRef.current[1] ?? "")]
+  // English aliases accepted inbound (/player/sponsors, /manager/transfers,
+  // /jogador/national/...) — the emitted URL always normalizes to pt.
+  const bootSeg0 = bootSegsRef.current[0];
+  const bootIsNatSeg = (s?: string) => s === "selecao" || s === "national";
+  const bootManagerTabRaw = bootSeg0 === "manager" && !bootIsNatSeg(bootSegsRef.current[1]) ? bootSegsRef.current[1] : undefined;
+  const bootManagerTab = bootManagerTabRaw ? (MANAGER_TAB_ALIAS[bootManagerTabRaw] ?? bootManagerTabRaw) : undefined;
+  const bootPlayerTab = (bootSeg0 === "jogador" || bootSeg0 === "player")
+    ? PLAYER_SLUG_TO_TAB[bootIsNatSeg(bootSegsRef.current[1]) ? (bootSegsRef.current[2] ?? "") : (bootSegsRef.current[1] ?? "")]
     : undefined;
   const [view, setView] = useState<AppView>("init");
   // URL mirror for top-level screens (dashboards set their own tab paths).
