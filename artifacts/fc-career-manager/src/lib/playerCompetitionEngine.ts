@@ -161,6 +161,51 @@ export function buildCupRun(compMatches: PlayerMatch[], clubName: string): CupRu
   return { rounds, status, currentStage, eliminatedStage, championName };
 }
 
+// ── Bracket tree (auto-sized from the run) ───────────────────────────────────
+// The player's own path is derived live from `run`; the OTHER slots (the rest of
+// the draw) are supplied by `manual`, keyed by "roundFromFinal:slotIndex".
+export interface BracketSlot {
+  home: string; homeScore: number | null;
+  away: string; awayScore: number | null;
+  isMine: boolean;
+  outcome?: Outcome;
+  twoLeg?: boolean;
+  penalties?: boolean;
+}
+export interface BracketTreeRound {
+  label: string;
+  roundFromFinal: number;
+  slots: BracketSlot[];
+}
+export type ManualSlots = Record<string, { home: string; homeScore: number | null; away: string; awayScore: number | null }>;
+
+export function manualKey(roundFromFinal: number, slot: number): string {
+  return `${roundFromFinal}:${slot}`;
+}
+
+/** Auto-size a symmetric knockout tree from the player's run (deepest round = final). */
+export function buildBracketTree(run: CupRun, clubName: string, manual: ManualSlots): BracketTreeRound[] {
+  const R = run.rounds.length;
+  if (R === 0) return [];
+  const out: BracketTreeRound[] = [];
+  for (let i = 0; i < R; i++) {
+    const r = run.rounds[i];
+    const roundFromFinal = R - 1 - i;
+    const matchCount = Math.pow(2, roundFromFinal);
+    const slots: BracketSlot[] = [];
+    // Slot 0 = the player's own tie (live from matches).
+    slots.push({ home: clubName || "?", homeScore: r.myScore, away: r.opponent, awayScore: r.oppScore, isMine: true, outcome: r.outcome, twoLeg: r.twoLeg, penalties: r.penalties });
+    for (let s = 1; s < matchCount; s++) {
+      const m = manual[manualKey(roundFromFinal, s)];
+      slots.push(m
+        ? { home: m.home, homeScore: m.homeScore, away: m.away, awayScore: m.awayScore, isMine: false }
+        : { home: "", homeScore: null, away: "", awayScore: null, isMine: false });
+    }
+    out.push({ label: r.stage, roundFromFinal, slots });
+  }
+  return out;
+}
+
 // ── League record derived from a season's league matches ──
 export interface LeagueRecord { w: number; d: number; l: number; points: number; gf: number; ga: number; games: number; position: number | null }
 

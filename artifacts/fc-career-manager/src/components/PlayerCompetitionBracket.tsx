@@ -1,64 +1,122 @@
+import { useState, useMemo } from "react";
 import type { Lang } from "@/lib/i18n";
-import type { CupRun, CupRound } from "@/lib/playerCompetitionEngine";
+import type { PlayerCompetition } from "@/types/player";
+import type { CupRun, BracketSlot } from "@/lib/playerCompetitionEngine";
+import { buildBracketTree, manualKey, type ManualSlots } from "@/lib/playerCompetitionEngine";
 import { getCompetitionLogoByName } from "@/lib/footballApiMap";
+import { updatePlayerCompetition } from "@/lib/playerCompetitionsApi";
 
 const G = "#00e676";
+const G_RGB = "0,230,118";
 
 const L: Record<Lang, Record<string, string>> = {
-  pt: { champion: "Campeão", eliminated: "Eliminado", running: "Em andamento", agg: "agregado", empty: "Nenhuma partida de mata-mata registrada", emptySub: "Registre partidas desta copa com o estágio (ex: Oitavas, Semifinal) e o chaveamento se monta sozinho." },
-  en: { champion: "Champion", eliminated: "Eliminated", running: "In progress", agg: "aggregate", empty: "No knockout matches recorded", emptySub: "Register this cup's matches with a stage (e.g. Round of 16, Semi-final) and the bracket builds itself." },
-  de: { champion: "Meister", eliminated: "Ausgeschieden", running: "Läuft", agg: "gesamt", empty: "Keine K.-o.-Spiele erfasst", emptySub: "Erfasse die Spiele dieses Pokals mit einer Phase, und der Baum baut sich selbst." },
-  es: { champion: "Campeón", eliminated: "Eliminado", running: "En curso", agg: "agregado", empty: "Ningún partido de eliminatorias registrado", emptySub: "Registra los partidos de esta copa con la fase y el cuadro se arma solo." },
+  pt: { champion: "Campeão", eliminated: "Eliminado", running: "Em andamento", agg: "agregado", you: "Você", addMatch: "Registrar jogo", home: "Time A", away: "Time B", save: "Salvar", cancel: "Cancelar", empty: "Nenhuma partida de mata-mata registrada", emptySub: "Registre partidas desta copa com o estágio (ex: Oitavas, Semifinal) e o chaveamento se monta sozinho.", hint: "Seu caminho entra sozinho. Toque num slot vazio para registrar os outros jogos da chave." },
+  en: { champion: "Champion", eliminated: "Eliminated", running: "In progress", agg: "aggregate", you: "You", addMatch: "Add match", home: "Team A", away: "Team B", save: "Save", cancel: "Cancel", empty: "No knockout matches recorded", emptySub: "Register this cup's matches with a stage (e.g. Round of 16, Semi-final) and the bracket builds itself.", hint: "Your path fills in automatically. Tap an empty slot to record the other matches of the draw." },
+  de: { champion: "Meister", eliminated: "Ausgeschieden", running: "Läuft", agg: "gesamt", you: "Du", addMatch: "Spiel erfassen", home: "Team A", away: "Team B", save: "Speichern", cancel: "Abbrechen", empty: "Keine K.-o.-Spiele erfasst", emptySub: "Erfasse die Spiele dieses Pokals mit einer Phase, und der Baum baut sich selbst.", hint: "Dein Weg wird automatisch eingetragen. Tippe auf ein leeres Feld, um die anderen Spiele zu erfassen." },
+  es: { champion: "Campeón", eliminated: "Eliminado", running: "En curso", agg: "agregado", you: "Tú", addMatch: "Registrar partido", home: "Equipo A", away: "Equipo B", save: "Guardar", cancel: "Cancelar", empty: "Ningún partido de eliminatorias registrado", emptySub: "Registra los partidos de esta copa con la fase y el cuadro se arma solo.", hint: "Tu camino se rellena solo. Toca un hueco vacío para registrar los otros partidos del cuadro." },
 };
 
-function TeamRow({ name, logo, score, win, dim }: { name: string; logo?: string; score: number; win: boolean; dim: boolean }) {
+function parseManual(json?: string): ManualSlots {
+  try { const v = JSON.parse(json || "{}"); return (v && typeof v === "object") ? v as ManualSlots : {}; }
+  catch { return {}; }
+}
+
+function TeamRow({ name, logo, score, win, dim, placeholder }: { name: string; logo?: string; score: number | null; win: boolean; dim: boolean; placeholder?: boolean }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", opacity: dim ? 0.45 : 1 }}>
-      {logo ? <img src={logo} alt="" style={{ width: 18, height: 18, objectFit: "contain", flexShrink: 0 }} /> : <span style={{ width: 18, textAlign: "center", flexShrink: 0 }}>🛡️</span>}
-      <span style={{ flex: 1, minWidth: 0, color: win ? "white" : "rgba(255,255,255,0.7)", fontWeight: win ? 800 : 600, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
-      <span style={{ color: win ? G : "rgba(255,255,255,0.55)", fontWeight: 900, fontSize: 14, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{score}</span>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 10px", opacity: dim ? 0.5 : 1 }}>
+      {logo ? <img src={logo} alt="" style={{ width: 16, height: 16, objectFit: "contain", flexShrink: 0 }} /> : <span style={{ width: 16, textAlign: "center", flexShrink: 0, fontSize: 12, opacity: 0.5 }}>🛡️</span>}
+      <span style={{ flex: 1, minWidth: 0, color: placeholder ? "rgba(255,255,255,0.25)" : win ? "white" : "rgba(255,255,255,0.7)", fontWeight: win ? 800 : 600, fontSize: 12.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name || "—"}</span>
+      <span style={{ color: win ? G : "rgba(255,255,255,0.5)", fontWeight: 900, fontSize: 13, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{score == null ? "" : score}</span>
     </div>
   );
 }
 
-function RoundCard({ r, clubName, clubLogo, lang }: { r: CupRound; clubName: string; clubLogo?: string; lang: Lang }) {
+function SlotCard({ slot, clubLogo, lang, onEdit }: { slot: BracketSlot; clubLogo?: string; lang: Lang; onEdit?: () => void }) {
   const t = L[lang] ?? L.pt;
-  const won = r.outcome === "won";
-  const lost = r.outcome === "lost";
-  const borderColor = won ? "rgba(0,230,118,0.4)" : lost ? "rgba(248,113,113,0.35)" : "rgba(255,255,255,0.1)";
+  const filled = slot.isMine || (slot.home || slot.away);
+  const won = slot.outcome === "won";
+  const lost = slot.outcome === "lost";
+  const border = slot.isMine ? (won ? "rgba(0,230,118,0.45)" : lost ? "rgba(248,113,113,0.4)" : `rgba(${G_RGB},0.3)`) : "rgba(255,255,255,0.09)";
+
+  if (!filled) {
+    return (
+      <button onClick={onEdit} style={{ width: "100%", borderRadius: 10, border: "1px dashed rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.02)", color: "rgba(255,255,255,0.35)", padding: "12px 10px", fontSize: 11.5, fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+        <span style={{ fontSize: 14 }}>+</span> {t.addMatch}
+      </button>
+    );
+  }
+
   return (
-    <div style={{ flexShrink: 0, width: 210 }}>
-      <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6, paddingLeft: 2 }}>{r.stage || "—"}</div>
-      <div style={{ borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,0.03)", border: `1px solid ${borderColor}` }}>
-        <TeamRow name={clubName} logo={clubLogo} score={r.myScore} win={won} dim={lost} />
-        <div style={{ height: 1, background: "rgba(255,255,255,0.06)" }} />
-        <TeamRow name={r.opponent} logo={r.opponentLogo} score={r.oppScore} win={lost} dim={won} />
-      </div>
-      {(r.twoLeg || r.penalties) && (
-        <div style={{ marginTop: 4, paddingLeft: 2, display: "flex", gap: 6 }}>
-          {r.twoLeg && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 10 }}>{t.agg}</span>}
-          {r.penalties && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 10 }}>· pen</span>}
+    <div style={{ position: "relative", borderRadius: 10, overflow: "hidden", background: slot.isMine ? `rgba(${G_RGB},0.05)` : "rgba(255,255,255,0.03)", border: `1px solid ${border}` }}>
+      {slot.isMine && <div style={{ position: "absolute", top: 4, right: 6, fontSize: 8.5, fontWeight: 800, color: G, letterSpacing: "0.05em" }}>{t.you.toUpperCase()}</div>}
+      <TeamRow name={slot.home} logo={slot.isMine ? clubLogo : undefined} score={slot.homeScore} win={slot.isMine ? won : (slot.homeScore ?? -1) > (slot.awayScore ?? -1)} dim={slot.isMine ? lost : (slot.homeScore ?? 0) < (slot.awayScore ?? 0)} />
+      <div style={{ height: 1, background: "rgba(255,255,255,0.06)" }} />
+      <TeamRow name={slot.away} score={slot.awayScore} win={slot.isMine ? lost : (slot.awayScore ?? -1) > (slot.homeScore ?? -1)} dim={slot.isMine ? won : (slot.awayScore ?? 0) < (slot.homeScore ?? 0)} />
+      {!slot.isMine && onEdit && (
+        <button onClick={onEdit} style={{ position: "absolute", top: 3, right: 4, width: 20, height: 20, borderRadius: 6, background: "rgba(0,0,0,0.3)", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>✎</button>
+      )}
+      {slot.isMine && (slot.twoLeg || slot.penalties) && (
+        <div style={{ padding: "0 10px 5px", display: "flex", gap: 6 }}>
+          {slot.twoLeg && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 9 }}>{t.agg}</span>}
+          {slot.penalties && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 9 }}>· pen</span>}
         </div>
       )}
     </div>
   );
 }
 
-function Connector({ won }: { won: boolean }) {
+function SlotEditor({ initial, lang, onSave, onCancel }: {
+  initial: { home: string; homeScore: number | null; away: string; awayScore: number | null };
+  lang: Lang; onSave: (v: { home: string; homeScore: number | null; away: string; awayScore: number | null }) => void; onCancel: () => void;
+}) {
+  const t = L[lang] ?? L.pt;
+  const [home, setHome] = useState(initial.home);
+  const [away, setAway] = useState(initial.away);
+  const [hs, setHs] = useState(initial.homeScore == null ? "" : String(initial.homeScore));
+  const [as, setAs] = useState(initial.awayScore == null ? "" : String(initial.awayScore));
+  const inp: React.CSSProperties = { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 7, color: "white", fontSize: 12, padding: "6px 8px", outline: "none", boxSizing: "border-box" };
+  const num = (v: string) => v.trim() === "" ? null : Math.max(0, Math.round(Number(v) || 0));
   return (
-    <div style={{ flexShrink: 0, alignSelf: "center", display: "flex", alignItems: "center", paddingTop: 20 }}>
-      <svg width={22} height={14} viewBox="0 0 22 14" fill="none">
-        <path d="M1 7h20M15 1l6 6-6 6" stroke={won ? G : "rgba(255,255,255,0.2)"} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+    <div style={{ borderRadius: 10, border: `1px solid rgba(${G_RGB},0.3)`, background: "#12121c", padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", gap: 5 }}>
+        <input value={home} onChange={(e) => setHome(e.target.value)} placeholder={t.home} style={{ ...inp, flex: 1, minWidth: 0 }} autoFocus />
+        <input value={hs} onChange={(e) => setHs(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" style={{ ...inp, width: 38, textAlign: "center" }} />
+      </div>
+      <div style={{ display: "flex", gap: 5 }}>
+        <input value={away} onChange={(e) => setAway(e.target.value)} placeholder={t.away} style={{ ...inp, flex: 1, minWidth: 0 }} />
+        <input value={as} onChange={(e) => setAs(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" style={{ ...inp, width: 38, textAlign: "center" }} />
+      </div>
+      <div style={{ display: "flex", gap: 5 }}>
+        <button onClick={onCancel} style={{ flex: 1, padding: "6px 0", borderRadius: 7, background: "rgba(255,255,255,0.06)", border: "none", color: "rgba(255,255,255,0.5)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>{t.cancel}</button>
+        <button onClick={() => onSave({ home: home.trim(), homeScore: num(hs), away: away.trim(), awayScore: num(as) })} style={{ flex: 1, padding: "6px 0", borderRadius: 7, background: G, border: "none", color: "#09090f", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>{t.save}</button>
+      </div>
     </div>
   );
 }
 
-export function PlayerCompetitionBracket({ run, compName, clubName, clubLogo, lang }: {
-  run: CupRun; compName: string; clubName: string; clubLogo?: string; lang: Lang;
+export function PlayerCompetitionBracket({ run, comp, careerId, clubName, clubLogo, lang, onSaved }: {
+  run: CupRun; comp: PlayerCompetition; careerId: number; clubName: string; clubLogo?: string; lang: Lang; onSaved?: () => void;
 }) {
   const t = L[lang] ?? L.pt;
-  const compLogo = getCompetitionLogoByName(compName);
+  const compLogo = getCompetitionLogoByName(comp.name);
+  const [manual, setManual] = useState<ManualSlots>(() => parseManual(comp.bracketJson));
+  const [editing, setEditing] = useState<string | null>(null); // manualKey being edited
+
+  const tree = useMemo(() => buildBracketTree(run, clubName, manual), [run, clubName, manual]);
+
+  const persist = async (next: ManualSlots) => {
+    setManual(next);
+    try { await updatePlayerCompetition(careerId, comp.id, { bracketJson: JSON.stringify(next) } as never); onSaved?.(); }
+    catch { /* keep local */ }
+  };
+
+  const saveSlot = (key: string, v: { home: string; homeScore: number | null; away: string; awayScore: number | null }) => {
+    const next = { ...manual };
+    if (!v.home && !v.away && v.homeScore == null && v.awayScore == null) delete next[key];
+    else next[key] = v;
+    setEditing(null);
+    void persist(next);
+  };
 
   if (run.rounds.length === 0) {
     return (
@@ -73,10 +131,10 @@ export function PlayerCompetitionBracket({ run, compName, clubName, clubLogo, la
   return (
     <div>
       {/* Status banner */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
         {compLogo ? <img src={compLogo} alt="" style={{ width: 30, height: 30, objectFit: "contain" }} /> : <span style={{ fontSize: 22 }}>🏆</span>}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ color: "white", fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{compName}</div>
+          <div style={{ color: "white", fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{comp.name}</div>
         </div>
         {run.status === "champion" ? (
           <span style={{ padding: "5px 12px", borderRadius: 999, background: "rgba(251,191,36,0.14)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.3)", fontWeight: 800, fontSize: 12 }}>🏆 {t.champion}</span>
@@ -86,24 +144,31 @@ export function PlayerCompetitionBracket({ run, compName, clubName, clubLogo, la
           <span style={{ padding: "5px 12px", borderRadius: 999, background: "rgba(52,211,153,0.1)", color: "#34d399", border: "1px solid rgba(52,211,153,0.2)", fontWeight: 700, fontSize: 12 }}>{t.running}</span>
         )}
       </div>
+      <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 11.5, margin: "0 0 16px", lineHeight: 1.4 }}>{t.hint}</p>
 
-      {/* Horizontal run / bracket */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 4, overflowX: "auto", paddingBottom: 8 }}>
-        {run.rounds.map((r, i) => (
-          <div key={r.key} style={{ display: "flex", alignItems: "flex-start" }}>
-            <RoundCard r={r} clubName={clubName} clubLogo={clubLogo} lang={lang} />
-            {i < run.rounds.length - 1 && <Connector won={r.outcome === "won"} />}
+      {/* Bracket columns */}
+      <div style={{ display: "flex", gap: 14, overflowX: "auto", paddingBottom: 10, alignItems: "stretch" }}>
+        {tree.map((round) => (
+          <div key={round.roundFromFinal} style={{ flexShrink: 0, width: 208, display: "flex", flexDirection: "column" }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8, paddingLeft: 2 }}>{round.label || "—"}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, justifyContent: "space-around", flex: 1 }}>
+              {round.slots.map((slot, sIdx) => {
+                const key = manualKey(round.roundFromFinal, sIdx);
+                if (editing === key) {
+                  const cur = manual[key] ?? { home: "", homeScore: null, away: "", awayScore: null };
+                  return <SlotEditor key={key} initial={cur} lang={lang} onSave={(v) => saveSlot(key, v)} onCancel={() => setEditing(null)} />;
+                }
+                return <SlotCard key={key} slot={slot} clubLogo={clubLogo} lang={lang} onEdit={slot.isMine ? undefined : () => setEditing(key)} />;
+              })}
+            </div>
           </div>
         ))}
-        {/* Trophy end-cap when champion */}
+        {/* Champion end-cap */}
         {run.status === "champion" && (
-          <>
-            <Connector won />
-            <div style={{ flexShrink: 0, alignSelf: "center", paddingTop: 20, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-              <div style={{ width: 64, height: 64, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", fontSize: 34, filter: "drop-shadow(0 0 12px rgba(251,191,36,0.4))" }}>🏆</div>
-              <span style={{ color: "#fbbf24", fontWeight: 800, fontSize: 12 }}>{t.champion}</span>
-            </div>
-          </>
+          <div style={{ flexShrink: 0, alignSelf: "center", paddingTop: 22, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+            <div style={{ width: 64, height: 64, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", fontSize: 34, filter: "drop-shadow(0 0 12px rgba(251,191,36,0.4))" }}>🏆</div>
+            <span style={{ color: "#fbbf24", fontWeight: 800, fontSize: 12 }}>{t.champion}</span>
+          </div>
         )}
       </div>
     </div>

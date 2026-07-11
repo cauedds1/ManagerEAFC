@@ -652,6 +652,10 @@ export const playerSeasonCompetitionsTable = pgTable("player_season_competitions
   groupDraws:     integer("group_draws"),
   groupLosses:    integer("group_losses"),
   groupPoints:    integer("group_points"),
+  // Manually-filled OTHER matches of the knockout bracket (the slots the player's
+  // own team isn't in), keyed by "roundFromFinal:slot". The player's own path is
+  // always derived live from the match log.
+  bracketJson:    text("bracket_json").notNull().default(""),
   createdAt:      bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_comps_career").on(table.playerCareerId),

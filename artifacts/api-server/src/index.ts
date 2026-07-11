@@ -541,9 +541,11 @@ async function ensurePlayerModeTables() {
         "group_draws" integer,
         "group_losses" integer,
         "group_points" integer,
+        "bracket_json" text NOT NULL DEFAULT '',
         "created_at" bigint NOT NULL
       )
     `);
+    await db.execute(sql`ALTER TABLE "player_season_competitions" ADD COLUMN IF NOT EXISTS "bracket_json" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career" ON "player_season_competitions" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career_season" ON "player_season_competitions" ("player_career_id", "season_year")`);
     logger.info("Player mode tables verified/created");

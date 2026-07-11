@@ -35,6 +35,7 @@ function sanitize(body: Record<string, unknown>): Partial<typeof playerSeasonCom
   }
   if (typeof body.phase === "string") out.phase = body.phase.slice(0, 60);
   if (typeof body.eliminated === "boolean") out.eliminated = body.eliminated;
+  if (typeof body.bracketJson === "string") out.bracketJson = body.bracketJson.slice(0, 40000);
   // Domestic league points are always derived from W/D so they can't drift.
   if (out.type === "domestic_league") {
     const w = (out.wins ?? 0) as number, d = (out.draws ?? 0) as number;
