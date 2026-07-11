@@ -110,9 +110,9 @@ function readCachedOvr(id: number): number | null {
   try { const v = localStorage.getItem(ovrCacheKey(id)); return v ? parseInt(v, 10) : null; } catch { return null; }
 }
 
-interface Props { career: PlayerCareer | null; lang: Lang; allClubs?: ClubEntry[]; onCareerUpdated?: () => void; }
+interface Props { career: PlayerCareer | null; lang: Lang; allClubs?: ClubEntry[]; onCareerUpdated?: () => void; teamContext?: "club" | "national"; }
 
-export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }: Props) {
+export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, teamContext = "club" }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,8 +124,11 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   const fetchedRef = useRef<Set<number>>(new Set());
 
   const careerId = career?.id ?? 0;
-  const clubId = career?.clubId ?? 0;
-  const clubName = career?.clubName ?? "";
+  // In national context, the "team" is the national side — its real current
+  // squad loads from the same api-football-backed cache as clubs, by team id.
+  const national = teamContext === "national";
+  const clubId = national ? (career?.nationalTeamId ?? 0) : (career?.clubId ?? 0);
+  const clubName = national ? (career?.nationalTeamName ?? "") : (career?.clubName ?? "");
   // A club exists when there's a real id OR a custom-club name (clubId=0).
   const hasClub = clubId > 0 || clubName.trim().length > 0;
 
@@ -263,7 +266,8 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated }
   // a user touch — the auto-pick seed must not overwrite a saved lineup.
   const lineupDirtyRef = useRef(false);
   useEffect(() => {
-    if (!lineupDirtyRef.current || !careerId) return;
+    // The career default XI is the CLUB's; don't overwrite it with a national XI.
+    if (national || !lineupDirtyRef.current || !careerId) return;
     if (starterIds.length !== 11 || !starterIds.some((x) => x != null)) return;
     const handle = setTimeout(() => {
       void playerApiFetch(`/player/careers/${careerId}`, {

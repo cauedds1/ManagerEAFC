@@ -21,6 +21,7 @@ export interface PlayerCareer {
   /** National-team call-up (coexists with the club; empty = not called up). */
   nationalTeamName?: string;
   nationalTeamLogo?: string;
+  nationalTeamId?: number;
   createdAt: number;
 }
 

@@ -351,9 +351,11 @@ export const playerCareersTable = pgTable("player_careers", {
   clubLeague:  text("club_league").notNull().default(""),
   clubId:      integer("club_id").notNull().default(0),
   // National-team call-up (coexists with the club; the dashboard toggles between
-  // the two contexts). Empty = not called up yet.
+  // the two contexts). Empty/0 = not called up yet. The id lets us pull the real
+  // current squad from api-football, same mechanism as clubs.
   nationalTeamName: text("national_team_name").notNull().default(""),
   nationalTeamLogo: text("national_team_logo").notNull().default(""),
+  nationalTeamId:   integer("national_team_id").notNull().default(0),
   personality: text("personality").notNull().default(""),
   attributesDetail: text("attributes_detail").notNull().default(""),
   currentSeason: text("current_season").notNull().default("2025/26"),

@@ -199,11 +199,12 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
     const { playerName, position, nationality, birthYear, photo, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson, nationalTeamName, nationalTeamLogo } = req.body as Partial<{
       playerName: string; position: string; nationality: string; birthYear: number; photo: string; currentSeason: string; attributesDetail: string;
       clubName: string; clubLogo: string; clubLeague: string; clubId: number; squadAvgOvr: number; squadMaxOvr: number; squadSize: number; lineupJson: string;
-      nationalTeamName: string; nationalTeamLogo: string;
+      nationalTeamName: string; nationalTeamLogo: string; nationalTeamId: number;
     }>;
     const updates: Record<string, unknown> = {};
     if (nationalTeamName !== undefined) updates.nationalTeamName = nationalTeamName;
     if (nationalTeamLogo !== undefined) updates.nationalTeamLogo = nationalTeamLogo;
+    if ((req.body as { nationalTeamId?: number }).nationalTeamId !== undefined) updates.nationalTeamId = (req.body as { nationalTeamId?: number }).nationalTeamId;
     if (playerName !== undefined) updates.playerName = playerName;
     if (position !== undefined) updates.position = position;
     if (nationality !== undefined) updates.nationality = nationality;
