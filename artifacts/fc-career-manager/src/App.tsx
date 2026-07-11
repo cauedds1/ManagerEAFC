@@ -5,6 +5,8 @@ import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ClubEntry } from "@/types/club";
 import { Career } from "@/types/career";
+import type { PlayerCareer } from "@/types/player";
+import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
 
 const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
@@ -404,6 +406,12 @@ export default function App() {
   const [demoInitialTab, setDemoInitialTab] = useState<string | null>(null);
   const [planPromotion, setPlanPromotion] = useState<{ plan: "pro" | "ultra" } | null>(null);
   const [activePlayerCareerId, setActivePlayerCareerId] = useState<number | null>(null);
+  // Player careers shown alongside manager ones in the unified selection screen.
+  const [playerCareers, setPlayerCareers] = useState<PlayerCareer[]>([]);
+  const refreshPlayerCareers = useCallback(async () => {
+    try { const d = await playerApiFetch<{ careers: PlayerCareer[] }>("/player/careers"); setPlayerCareers(Array.isArray(d.careers) ? d.careers : []); }
+    catch { /* not authed / no player careers */ }
+  }, []);
   // "Nova carreira" → "Jogador" lands on the player career list with the
   // creation modal already open. One-shot: cleared on select/back.
   const [playerAutoCreate, setPlayerAutoCreate] = useState(false);
@@ -433,16 +441,17 @@ export default function App() {
     // so on refresh we must re-enter it instead of falling back to the manager
     // career selection. Skipped entirely while the mode is gated "coming soon"
     // (testers on the allowlist keep the restore).
+    // Restore a player dashboard across reloads only when a specific player
+    // career was open. Otherwise land on the unified career selection (which now
+    // lists both manager and player careers).
     if (!playerModeLocked() && localStorage.getItem("fc_player_mode_enabled") === "1") {
       const storedCareer = localStorage.getItem("fc_player_active_career");
       const careerId = storedCareer ? parseInt(storedCareer, 10) : NaN;
       if (!isNaN(careerId)) {
         setActivePlayerCareerId(careerId);
         setView("player-dashboard");
-      } else {
-        setView("player-career-selection");
+        return;
       }
-      return;
     }
     setView("career-selection");
   }, []);
@@ -553,6 +562,7 @@ export default function App() {
     setAuthUser(user);
     const fetched = await fetchCareersFromApi();
     setCareers(fetched);
+    void refreshPlayerCareers();
     const hasCareers = fetched.length > 0;
     const isFirstTime = !localStorage.getItem(`fc_onboarded_${user.id}`);
     if (isFirstTime) setShowWelcome(true);
@@ -565,7 +575,7 @@ export default function App() {
       return;
     }
     doFetchClubs(() => resolveViewAfterClubs(hasCareers));
-  }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch]);
+  }, [doFetchClubs, resolveViewAfterClubs, scheduleMissingFetch, refreshPlayerCareers]);
 
   const handleWelcomeDismiss = useCallback(() => {
     if (authUser) localStorage.setItem(WELCOME_KEY(authUser.id), "1");
@@ -891,6 +901,7 @@ export default function App() {
 
     fetchCareersFromApi().then((fetchedCareers) => {
       setCareers(fetchedCareers);
+      void refreshPlayerCareers();
       const hasCareers = fetchedCareers.length > 0;
 
       const localCached = getCachedClubList();
@@ -931,7 +942,7 @@ export default function App() {
       setCareers(localCareers);
       setView("landing");
     });
-  }, [startFetching, resolveViewAfterClubs]);
+  }, [startFetching, resolveViewAfterClubs, refreshPlayerCareers]);
 
   const [pendingInitialTab, setPendingInitialTab] = useState<"comunidade" | undefined>(undefined);
   const enterCareer = useCallback(async (career: Career, initialTab?: "comunidade") => {
@@ -1010,13 +1021,29 @@ export default function App() {
     resetTheme();
     const latest = listCareers();
     setCareers(latest);
+    void refreshPlayerCareers();
     setView("career-selection");
-  }, []);
+  }, [refreshPlayerCareers]);
 
   const handleChangeClub = useCallback(() => {
     setWizardMode("change-club");
     setView("create-wizard");
   }, []);
+
+  // Open a player career straight from the unified selection screen (no separate
+  // Player Mode entry). Persist the flags so a reload restores the dashboard.
+  const handleSelectPlayerCareer = useCallback((id: number) => {
+    localStorage.setItem("fc_player_mode_enabled", "1");
+    localStorage.setItem("fc_player_active_career", String(id));
+    setActivePlayerCareerId(id);
+    setPlayerAutoCreate(false);
+    setView("player-dashboard");
+  }, []);
+
+  const handleDeletePlayerCareer = useCallback((id: number) => {
+    setPlayerCareers((prev) => prev.filter((c) => c.id !== id));
+    void playerApiFetch(`/player/careers/${id}`, { method: "DELETE" }).catch(() => {}).then(() => refreshPlayerCareers());
+  }, [refreshPlayerCareers]);
 
   const handleSeasonChange = useCallback(
     (season: string) => {
@@ -1100,8 +1127,10 @@ export default function App() {
           onCareersChange={handleCareersChange}
           onLogout={handleLogout}
           onUpgrade={() => setView("landing")}
-          onEnterPlayerMode={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
           onCreatePlayerCareer={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
+          playerCareers={playerCareers}
+          onSelectPlayerCareer={handleSelectPlayerCareer}
+          onDeletePlayerCareer={handleDeletePlayerCareer}
           userPlan={authUser?.plan ?? "free"}
         />
       );
@@ -1139,8 +1168,8 @@ export default function App() {
     if (view === "player-career-selection") {
       return (
         <PlayerCareerSelection
-          onSelectCareer={(id) => { localStorage.setItem("fc_player_active_career", String(id)); setActivePlayerCareerId(id); setPlayerAutoCreate(false); setView("player-dashboard"); }}
-          onBack={() => { localStorage.removeItem("fc_player_mode_enabled"); localStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("career-selection"); }}
+          onSelectCareer={(id) => handleSelectPlayerCareer(id)}
+          onBack={() => { localStorage.removeItem("fc_player_mode_enabled"); localStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); void refreshPlayerCareers(); setView("career-selection"); }}
           authUser={authUser}
           allClubs={allClubs}
           autoCreate={playerAutoCreate}
@@ -1152,7 +1181,7 @@ export default function App() {
       return (
         <PlayerDashboard
           careerId={activePlayerCareerId}
-          onBack={() => { localStorage.removeItem("fc_player_active_career"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
+          onBack={() => { localStorage.removeItem("fc_player_active_career"); localStorage.removeItem("fc_player_mode_enabled"); setPlayerAutoCreate(false); void refreshPlayerCareers(); setView("career-selection"); }}
           lang={lang}
           setLang={setLang}
           allClubs={allClubs}
@@ -1168,8 +1197,10 @@ export default function App() {
         onCareersChange={handleCareersChange}
         onLogout={handleLogout}
         onUpgrade={() => setView("landing")}
-        onEnterPlayerMode={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(false); setView("player-career-selection"); }}
         onCreatePlayerCareer={() => { localStorage.setItem("fc_player_mode_enabled", "1"); setPlayerAutoCreate(true); setView("player-career-selection"); }}
+        playerCareers={playerCareers}
+        onSelectPlayerCareer={handleSelectPlayerCareer}
+        onDeletePlayerCareer={handleDeletePlayerCareer}
         userPlan={authUser?.plan ?? "free"}
       />
     );
