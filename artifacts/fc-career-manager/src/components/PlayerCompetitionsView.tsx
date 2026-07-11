@@ -435,7 +435,7 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
           <button onClick={() => setBracketComp(null)} style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: 18 }}>×</button>
         </div>
         <div style={{ padding: "4px 20px 22px" }}>
-          <PlayerCompetitionBracket run={runs[bracketComp.id]} compName={bracketComp.name} clubName={clubName} clubLogo={clubLogo} lang={lang} />
+          <PlayerCompetitionBracket run={runs[bracketComp.id]} comp={bracketComp} careerId={careerId} clubName={clubName} clubLogo={clubLogo} lang={lang} />
         </div>
       </div>
     </div>

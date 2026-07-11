@@ -177,6 +177,7 @@ export interface PlayerCompetition {
   groupDraws: number | null;
   groupLosses: number | null;
   groupPoints: number | null;
+  bracketJson?: string;
 }
 
 export interface PlayerAgentObjective {
