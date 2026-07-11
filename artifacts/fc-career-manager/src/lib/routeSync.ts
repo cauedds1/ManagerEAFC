@@ -46,6 +46,20 @@ export const PLAYER_TAB_SLUG: Record<string, string> = {
   social: "social", chat: "diretoria", dressing: "vestiario", config: "config",
 };
 
-export const PLAYER_SLUG_TO_TAB: Record<string, string> = Object.fromEntries(
-  Object.entries(PLAYER_TAB_SLUG).map(([tab, slug]) => [slug, tab]),
-);
+export const PLAYER_SLUG_TO_TAB: Record<string, string> = {
+  // Canonical pt slugs…
+  ...Object.fromEntries(Object.entries(PLAYER_TAB_SLUG).map(([tab, slug]) => [slug, tab])),
+  // …plus INBOUND English aliases (typed/shared URLs work in English too; the
+  // address bar then normalizes to the pt canonical so analytics stays unified).
+  ...Object.fromEntries(Object.keys(PLAYER_TAB_SLUG).map((tab) => [tab, tab])), // raw tab ids are English
+  profile: "overview", squad: "elenco", star: "craque", journey: "timeline",
+  staff: "chat", settings: "config", "dressing-room": "dressing",
+};
+
+// Manager tab ids are already the pt slugs; these are the inbound EN aliases.
+export const MANAGER_TAB_ALIAS: Record<string, string> = {
+  dashboard: "painel", panel: "painel", matches: "partidas", club: "clube",
+  transfers: "transferencias", news: "noticias", staff: "diretoria",
+  boardroom: "diretoria", moments: "momentos", community: "comunidade",
+  settings: "configuracoes", summary: "resumo",
+};
