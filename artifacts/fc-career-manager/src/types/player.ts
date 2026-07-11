@@ -18,8 +18,14 @@ export interface PlayerCareer {
   squadSize?: number;
   /** Career default XI: JSON of { formation, starterIds } picked in the Squad tab. */
   lineupJson?: string;
+  /** National-team call-up (coexists with the club; empty = not called up). */
+  nationalTeamName?: string;
+  nationalTeamLogo?: string;
   createdAt: number;
 }
+
+/** Which side of the career a screen is showing. */
+export type TeamContext = "club" | "national";
 
 export interface PlayerClubEntry {
   id: number;
@@ -85,6 +91,7 @@ export interface PlayerMatch {
   id: number;
   playerCareerId: number;
   date: string;
+  teamContext?: "club" | "national";
   clubName: string;
   opponentName: string;
   clubLogo?: string;

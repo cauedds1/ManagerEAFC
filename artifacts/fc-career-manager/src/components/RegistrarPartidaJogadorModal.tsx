@@ -65,6 +65,8 @@ interface Props {
   editMatch: PlayerMatch | null;
   allMatches?: PlayerMatch[];
   lang: Lang;
+  /** Whether this match belongs to the club or the national-team side. */
+  teamContext?: "club" | "national";
   onClose: () => void;
   onSaved: (match: PlayerMatch) => void;
 }
@@ -132,7 +134,7 @@ const T = {
 
 const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 
-export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, onClose, onSaved }: Props) {
+export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, teamContext = "club", onClose, onSaved }: Props) {
   // Restore an in-progress draft when registering a new match.
   const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId);
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
@@ -177,8 +179,9 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         // before a transfer); season keeps the draft value when already set.
         if (!editMatch) setForm((f) => ({
           ...f,
-          clubName: career.clubName ?? "",
-          clubLogo: career.clubLogo ?? "",
+          // National matches represent the national team as "my team".
+          clubName: teamContext === "national" ? (career.nationalTeamName ?? "") : (career.clubName ?? ""),
+          clubLogo: teamContext === "national" ? (career.nationalTeamLogo ?? "") : (career.clubLogo ?? ""),
           seasonYear: f.seasonYear || (career.currentSeason ?? ""),
         }));
       })
@@ -294,6 +297,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         } catch { /* ignore */ }
       }
       const body = {
+        teamContext: editMatch ? (editMatch.teamContext ?? "club") : teamContext,
         date: form.date, clubName: form.clubName, clubLogo: form.clubLogo, opponentName: form.opponentName, opponentLogo: form.opponentLogo,
         competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
         result, myGoals: my, opponentGoals: op, minutesPlayed: perfMinutes(perf), rating: perf.rating.toFixed(1),
