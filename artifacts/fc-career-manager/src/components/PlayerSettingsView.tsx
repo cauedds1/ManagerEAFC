@@ -120,7 +120,7 @@ async function uploadToR2(file: File, folder: string): Promise<string | null> {
   try {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch(`/api/storage/uploads/file?folder=${folder}`, { method: "POST", body: form });
+    const res = await fetch(`/api/storage/uploads/file?folder=${folder}`, { method: "POST", headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) }, body: form });
     if (!res.ok) return null;
     const { url } = (await res.json()) as { url: string };
     return url ?? null;

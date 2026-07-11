@@ -28,6 +28,7 @@ import {
   generateGoalId,
   applyMatchToPlayerStats,
   getMatches,
+  getNationalMatches,
 } from "@/lib/matchStorage";
 import { getAutoFillForTournament } from "@/lib/matchAutoFill";
 import { getCustomLineup, getFormation, getBenchOrder } from "@/lib/lineupStorage";
@@ -182,8 +183,10 @@ function todayIso(): string {
   return new Date().toISOString().split("T")[0];
 }
 
-function buildInitialDraft(seasonId: string): Pick<MatchDraft, "date" | "tournament" | "stage" | "legType" | "tieId" | "firstLegInfo"> {
-  const matches = getMatches(seasonId);
+function buildInitialDraft(seasonId: string, scope = ""): Pick<MatchDraft, "date" | "tournament" | "stage" | "legType" | "tieId" | "firstLegInfo"> {
+  // Scoped (national) matches have their own history — prefilling from the
+  // club's last match would suggest club tournaments/two-legged ties here.
+  const matches = scope ? getNationalMatches(seasonId) : getMatches(seasonId);
   if (matches.length === 0) return { date: todayIso(), tournament: "", stage: "", legType: "single", tieId: null, firstLegInfo: null };
   const last = matches[matches.length - 1];
   const date = last.date ?? todayIso();
@@ -1660,7 +1663,7 @@ export function RegistrarPartidaModal({
     return "MID";
   }, [sectorMap, playersWithOverrides]);
 
-  const initial = useMemo(() => buildInitialDraft(seasonId), [seasonId]);
+  const initial = useMemo(() => buildInitialDraft(seasonId, draftScope), [seasonId, draftScope]);
 
   const [draft, setDraft] = useState<MatchDraft>(() => {
     if (editMatch) {
@@ -1898,7 +1901,7 @@ export function RegistrarPartidaModal({
   }, []);
 
   const handleTournamentChange = useCallback((tournament: string) => {
-    const allMatches = getMatches(seasonId);
+    const allMatches = draftScope ? getNationalMatches(seasonId) : getMatches(seasonId);
     const result = getAutoFillForTournament(allMatches, tournament);
     const legType = result.twoLeggedContext.isSecondLeg ? "second_leg" as const : "single" as const;
     const tieId = result.twoLeggedContext.isSecondLeg ? result.twoLeggedContext.tieId : null;
@@ -2016,7 +2019,9 @@ export function RegistrarPartidaModal({
   const handleAutoFill = useCallback(() => {
     // Auto Fill must never put injured players on the pitch.
     const healthyPool = playersWithOverrides.filter((p) => !injuredIds.has(p.id));
-    const saved = getCustomLineup(careerId);
+    // The saved custom lineup belongs to the CLUB squad — in national mode its
+    // ids don't exist in this roster and would wipe the pitch to near-empty.
+    const saved = draftScope ? null : getCustomLineup(careerId);
     const candidateIds = saved
       ? saved.filter((id) => !injuredIds.has(id))
       : (healthyPool.length > 0 ? pickBestEleven(healthyPool, pitchFormation) : []);
@@ -2253,7 +2258,7 @@ export function RegistrarPartidaModal({
   const { benchPlayers, notRelatedPlayers } = useMemo(() => {
     const starterSet = new Set(pitchSlots.filter((id): id is number => id != null && id !== 0));
 
-    const customLineup = getCustomLineup(careerId);
+    const customLineup = draftScope ? null : getCustomLineup(careerId);
     const elencoStarterFullIds = new Set(
       (customLineup && customLineup.filter((id) => id !== 0).length > 0
         ? customLineup
@@ -2263,7 +2268,7 @@ export function RegistrarPartidaModal({
 
     const elencoBench = playersWithOverrides.filter((p) => !elencoStarterFullIds.has(p.id));
     const elencoBenchMap = new Map(elencoBench.map((p) => [p.id, p]));
-    const order = getBenchOrder(careerId) ?? [];
+    const order = (draftScope ? null : getBenchOrder(careerId)) ?? [];
     const ordered = order
       .filter((id) => elencoBenchMap.has(id))
       .map((id) => elencoBenchMap.get(id)!);
@@ -2321,7 +2326,7 @@ export function RegistrarPartidaModal({
   // to show a "T" badge in the bench panel so users know which players are
   // their saved starters.
   const elencoStarterIds = useMemo(() => {
-    const customIds = getCustomLineup(careerId);
+    const customIds = draftScope ? null : getCustomLineup(careerId);
     const ids = customIds && customIds.filter((id) => id !== 0).length > 0
       ? customIds
       : pickBestEleven(playersWithOverrides, pitchFormation);
@@ -2417,7 +2422,10 @@ export function RegistrarPartidaModal({
         tieId: draft.tieId ?? undefined,
         playerSnapshot: Object.keys(playerSnapshot).length > 0 ? playerSnapshot : editMatch.playerSnapshot,
       };
-      updateMatch(seasonId, updated);
+      // Scoped (national) matches live in their own store — the caller persists
+      // them via onMatchUpdated; writing here would leak them into the club
+      // match list and career aggregates.
+      if (!draftScope) updateMatch(seasonId, updated);
       onMatchUpdated?.(updated);
       onClose();
     } else {
@@ -2470,8 +2478,14 @@ export function RegistrarPartidaModal({
         createdAt: Date.now(),
         playerSnapshot: Object.keys(playerSnapshot).length > 0 ? playerSnapshot : undefined,
       };
-      addMatch(seasonId, match);
-      applyMatchToPlayerStats(seasonId, denseStarterIds, draft.subIds, draft.playerStats, draft.motmPlayerId);
+      // Scoped (national) matches must NOT touch the club store: addMatch feeds
+      // career W/D/L aggregates + the club season blob, and player stats here
+      // are the CLUB season stats — a call-up's national goals don't belong in
+      // his club numbers. The caller persists national matches separately.
+      if (!draftScope) {
+        addMatch(seasonId, match);
+        applyMatchToPlayerStats(seasonId, denseStarterIds, draft.subIds, draft.playerStats, draft.motmPlayerId);
+      }
       matchSavedRef.current = true;
       clearSavedDraft(careerId, seasonId, draftScope);
       onMatchAdded(match);

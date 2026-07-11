@@ -392,6 +392,13 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "team_context" text NOT NULL DEFAULT 'club'`);
     await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "photo_url" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "national_lineup_json" text NOT NULL DEFAULT ''`);
+    // One-time backfill for the re-enabled email-verification gate: accounts
+    // created while the gate was OFF (register used to set verified=true, but
+    // stripe-webhook/legacy paths left the default false) never received a
+    // code — they have no verification token. Without this, the login gate
+    // would lock out existing users. Post-gate unverified registrations always
+    // carry a token, so they are correctly NOT matched here.
+    await db.execute(sql`UPDATE "users" SET "email_verified" = true WHERE "email_verified" = false AND "email_verification_token" IS NULL`);
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_name" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_id" integer NOT NULL DEFAULT 0`);

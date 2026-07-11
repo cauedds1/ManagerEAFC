@@ -188,6 +188,7 @@ function CustomPortalModal({
       form.append("file", file);
       const res = await fetch(`/api/storage/uploads/file?folder=portals`, {
         method: "POST",
+        headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) },
         body: form,
       });
       if (res.ok) {
@@ -662,6 +663,7 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
       form.append("file", file);
       const res = await fetch(`/api/storage/uploads/file?folder=${folder}`, {
         method: "POST",
+        headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) },
         body: form,
       });
       if (!res.ok) return null;

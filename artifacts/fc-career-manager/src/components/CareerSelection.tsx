@@ -216,7 +216,7 @@ function PlanBadge({ plan, label, upgradeLabel, onUpgrade }: { plan: Plan; label
       </div>
       {isUltra && <span style={{ fontSize: 9, fontWeight: 700, color: "rgba(245,158,11,0.6)", letterSpacing: "0.05em" }}>PREMIUM</span>}
       {canUpgrade && (
-        <button onClick={onUpgrade} style={{ fontSize: 10, fontWeight: 600, color: "rgba(255,255,255,0.22)", background: "none", border: "none", cursor: "pointer", flexShrink: 0 }}>
+        <button onClick={onUpgrade} style={{ fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.45)", background: "none", border: "none", cursor: "pointer", flexShrink: 0, padding: "8px 6px" }}>
           {upgradeLabel}
         </button>
       )}
@@ -605,14 +605,39 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
   useEffect(() => { setLocalCareers(careers); }, [careers]);
   useEffect(() => { setLocalPlayerCareers(playerCareers); }, [playerCareers]);
 
-  const handleDeletePlayer = (id: number) => {
-    const c = localPlayerCareers.find((p) => p.id === id);
-    const label = c?.playerName ?? "";
-    const msg = lang === "en" ? `Delete the player career "${label}"?` : lang === "de" ? `Spielerkarriere "${label}" löschen?` : lang === "es" ? `¿Eliminar la carrera de jugador "${label}"?` : `Excluir a carreira de jogador "${label}"?`;
-    if (!confirm(msg)) return;
+  // Styled confirm (same visual as the manager DeleteConfirmModal beside it) —
+  // a native confirm() next to a themed modal read as broken UI.
+  const [pendingDeletePlayerId, setPendingDeletePlayerId] = useState<number | null>(null);
+  const handleDeletePlayer = (id: number) => setPendingDeletePlayerId(id);
+  const confirmDeletePlayer = () => {
+    const id = pendingDeletePlayerId;
+    setPendingDeletePlayerId(null);
+    if (id == null) return;
     setLocalPlayerCareers((prev) => prev.filter((p) => p.id !== id));
     onDeletePlayerCareer?.(id);
   };
+
+  const pendingDeletePlayer = pendingDeletePlayerId != null ? localPlayerCareers.find((p) => p.id === pendingDeletePlayerId) ?? null : null;
+  const playerDeleteModal = pendingDeletePlayer && (
+    <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "rgba(0,0,0,0.65)", backdropFilter: "blur(6px)" }} onClick={() => setPendingDeletePlayerId(null)}>
+      <div style={{ width: "100%", maxWidth: 360, borderRadius: 20, padding: 24, display: "flex", flexDirection: "column", gap: 16, background: "rgba(13,15,13,0.98)", border: "1px solid rgba(96,165,250,0.2)", boxShadow: "0 24px 64px rgba(0,0,0,0.6)" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.2)" }}>
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#f87171" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <p style={{ color: "white", fontWeight: 900, fontSize: 14 }}>{t.confirmDeleteTitle}</p>
+            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🎮 {pendingDeletePlayer.playerName}</p>
+          </div>
+        </div>
+        <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, lineHeight: 1.6 }}>{t.confirmDeleteBody}</p>
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button onClick={() => setPendingDeletePlayerId(null)} style={{ flex: 1, padding: "10px 0", borderRadius: 12, fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,0.5)", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer" }}>{t.confirmDeleteCancel}</button>
+          <button onClick={confirmDeletePlayer} style={{ flex: 1, padding: "10px 0", borderRadius: 12, fontSize: 14, fontWeight: 700, color: "#f87171", background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.25)", cursor: "pointer" }}>{t.confirmDeleteBtn}</button>
+        </div>
+      </div>
+    </div>
+  );
 
   // Player cards rendered after the manager ones in both layouts.
   const renderPlayerCards = (mobile: boolean) => localPlayerCareers.map((pc, i) => (
@@ -703,7 +728,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     <div style={{ height: "100%", display: "flex", flexDirection: "column", background: BG, overflow: "hidden" }}>
 
       {/* ── Slim single-row header ── */}
-      <div style={{ background: BG_SIDE, padding: "10px 16px", flexShrink: 0, borderBottom: `1px solid ${DIV}` }}>
+      <div style={{ background: BG_SIDE, padding: "10px 16px", paddingTop: "max(10px, env(safe-area-inset-top))", flexShrink: 0, borderBottom: `1px solid ${DIV}` }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: G }}>FC CAREER HUB</p>
@@ -815,7 +840,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           create); at the MANAGER plan limit the button stays — the chooser
           gates only the manager option (player careers have their own quota). */}
       {hasAnyCareer && (
-        <div style={{ flexShrink: 0, padding: "10px 16px 20px", background: BG_SIDE, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ flexShrink: 0, padding: "10px 16px 20px", paddingBottom: "max(20px, env(safe-area-inset-bottom))", background: BG_SIDE, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
           {atCareerLimit && (
             <UpgradePrompt
               currentPlan={resolvedPlan}
@@ -845,6 +870,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     {pendingDeleteCareer && (
       <DeleteConfirmModal career={pendingDeleteCareer} t={t} onConfirm={handleConfirmDelete} onCancel={() => setPendingDeleteCareer(null)} />
     )}
+    {playerDeleteModal}
     {modeChoiceModal}
     <WhatsNewModal open={patchOpen} onClose={() => setPatchOpen(false)} />
     </>
@@ -1092,6 +1118,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
       </div>
     </div>
 
+    {playerDeleteModal}
     {pendingDeleteCareer && (
       <DeleteConfirmModal
         career={pendingDeleteCareer}

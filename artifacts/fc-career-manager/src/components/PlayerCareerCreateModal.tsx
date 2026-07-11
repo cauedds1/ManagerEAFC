@@ -8,6 +8,7 @@ import { proxyImageUrl } from "@/lib/proxyImage";
 import { getLeagueLogoUrl } from "@/lib/footballApiMap";
 import { PERSONALITIES, type PersonalityId } from "@/lib/playerPersonalities";
 import { PersonalityLogo } from "@/components/PersonalityLogo";
+import { getEffectiveToken } from "@/lib/authToken";
 
 const BG = "#09090f";
 const G = "#00e676";
@@ -152,7 +153,7 @@ export async function uploadPhoto(file: File): Promise<string> {
   try {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/storage/uploads/file?folder=player-photos", { method: "POST", body: form });
+    const res = await fetch("/api/storage/uploads/file?folder=player-photos", { method: "POST", headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) }, body: form });
     if (res.ok) {
       const { url } = (await res.json()) as { url?: string };
       if (url) return url;

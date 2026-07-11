@@ -9,6 +9,7 @@ import { ReelsModal } from "./ReelsModal";
 import { NOTICIAS } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
 import { publishPost as publishToCommunity, unpublishPost as unpublishFromCommunity, lookupPublishedPost } from "@/lib/community";
+import { getEffectiveToken } from "@/lib/authToken";
 
 const SOURCE_CONFIG: Record<NewsSource, { color: string; bgColor: string; verified: boolean; emoji: string }> = {
   tnt: {
@@ -321,7 +322,7 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch(`/api/storage/uploads/file?folder=noticias`, { method: "POST", body: form });
+      const res = await fetch(`/api/storage/uploads/file?folder=noticias`, { method: "POST", headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) }, body: form });
       if (!res.ok) throw new Error("upload failed");
       const { url, key } = (await res.json()) as { url: string; key?: string };
       if (!url) throw new Error("no url");
