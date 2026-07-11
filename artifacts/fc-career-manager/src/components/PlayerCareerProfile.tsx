@@ -255,7 +255,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
       {/* National-team context banner */}
       {teamContext === "national" && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, padding: "12px 16px", borderRadius: 16, background: "linear-gradient(135deg, rgba(56,189,248,0.12), rgba(56,189,248,0.03))", border: "1px solid rgba(56,189,248,0.28)" }}>
-          {career?.nationalTeamLogo ? <img src={career.nationalTeamLogo} alt="" style={{ width: 40, height: 40, objectFit: "contain" }} /> : <span style={{ fontSize: 28 }}>🏳️</span>}
+          {career?.nationalTeamLogo ? <img src={proxyImageUrl(career.nationalTeamLogo)} alt="" style={{ width: 40, height: 40, objectFit: "contain" }} /> : <span style={{ fontSize: 28 }}>🏳️</span>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ color: "#38bdf8", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>
               {lang === "pt" ? "Seleção" : lang === "es" ? "Selección" : lang === "de" ? "Nationalteam" : "National team"}
