@@ -144,9 +144,19 @@ export function searchNationalTeams(q: string, limit = 12): NationalTeamEntry[] 
 export function findNationalTeamByNationality(nationality: string): NationalTeamEntry | null {
   const nn = norm(nationality);
   if (!nn) return null;
+  // Pass 1 — EXACT match on names/aliases across the whole catalog first, so
+  // "Argélia" (alias "argelino") never loses to a prefix hit on Argentina.
   for (const n of CATALOG) {
-    const hay = [n.en, n.pt, n.code, ...(n.aliases ?? [])].map(norm);
-    if (hay.some((h) => h === nn || (nn.length >= 3 && (h.startsWith(nn) || nn.startsWith(h))))) return n;
+    const hay = [n.en, n.pt, ...(n.aliases ?? [])].map(norm);
+    if (hay.includes(nn)) return n;
+  }
+  // Pass 2 — prefix on NAMES only (min 4 chars; never the 2-letter ISO codes,
+  // which produced "China"→Switzerland style false positives).
+  if (nn.length >= 4) {
+    for (const n of CATALOG) {
+      const hay = [n.en, n.pt, ...(n.aliases ?? [])].map(norm);
+      if (hay.some((h) => h.startsWith(nn) || nn.startsWith(h))) return n;
+    }
   }
   return null;
 }

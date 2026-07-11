@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
+import { searchNationalTeams, crestUrl, nationalTeamName } from "@/lib/nationalTeams";
 
 // Presentational building blocks recycled from the manager match modal
 // (RegistrarPartidaModal). Kept here so Player Mode reuses the exact same look
@@ -53,26 +54,30 @@ export function OpponentAutocomplete({
   onChange,
   onSelectClub,
   placeholder,
+  nationalMode,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSelectClub: (logo: string | null) => void;
   placeholder?: string;
+  /** National-team matches: suggest SELECTIONS (with crests) before clubs. */
+  nationalMode?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const suggestions = useMemo(() => {
     if (!value.trim() || !open) return [];
+    const national: Array<{ id: number | string; name: string; logo: string; league: string }> = nationalMode
+      ? searchNationalTeams(value, 6).map((n) => ({ id: `nt-${n.code}`, name: nationalTeamName(n, "pt"), logo: crestUrl(n.code), league: "Seleção" }))
+      : [];
     const cached = getCachedClubList();
-    if (cached && cached.length > 0) {
-      const q = value.toLowerCase().trim();
-      return cached
-        .filter((c) => c.name.toLowerCase().includes(q) || c.league.toLowerCase().includes(q))
-        .slice(0, 8);
-    }
-    return searchStaticClubs(value);
-  }, [value, open]);
+    const q = value.toLowerCase().trim();
+    const clubs = cached && cached.length > 0
+      ? cached.filter((c) => c.name.toLowerCase().includes(q) || c.league.toLowerCase().includes(q)).slice(0, nationalMode ? 4 : 8)
+      : searchStaticClubs(value);
+    return [...national, ...clubs].slice(0, 8);
+  }, [value, open, nationalMode]);
 
   return (
     <div className="relative">

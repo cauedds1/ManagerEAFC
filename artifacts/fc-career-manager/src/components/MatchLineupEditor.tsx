@@ -102,6 +102,8 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   const clubId = national ? (career?.nationalTeamId ?? 0) : (career?.clubId ?? 0);
   const clubName = national ? (career?.nationalTeamName ?? "") : (career?.clubName ?? "");
   const hasClub = clubId > 0 || clubName.trim().length > 0;
+  // Same delta scoping as PlayerSquadView for id-less selections.
+  const deltaName = national && clubId <= 0 ? `${clubName} (Seleção)` : clubName;
 
   // Effective squad: base roster (real clubs) − released + signed teammates.
   // Custom clubs (clubId=0) build their squad purely from signings.
@@ -111,7 +113,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
     void (async () => {
       try {
         const base = clubId > 0 ? (await getSquad(clubId, clubName)).players : [];
-        const deltas = career?.id ? await fetchSquadDeltas(career.id, clubId, clubName) : { added: [], removedIds: [] };
+        const deltas = career?.id ? await fetchSquadDeltas(career.id, clubId, deltaName) : { added: [], removedIds: [] };
         if (cancelled) return;
         const removed = new Set(deltas.removedIds);
         const baseIds = new Set(base.map((p) => p.id));

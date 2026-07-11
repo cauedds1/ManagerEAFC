@@ -119,7 +119,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career, teamCont
   const [compFilter, setCompFilter] = useState("");
   const [compMenu, setCompMenu] = useState(false);
   const [viewMode, setViewMode] = useState<"lista" | "grade">(() => { try { return (localStorage.getItem(VIEW_KEY) as "lista" | "grade") || "grade"; } catch { return "grade"; } });
-  const [hasDraft, setHasDraft] = useState(() => hasPlayerDraft(careerId));
+  const [hasDraft, setHasDraft] = useState(() => hasPlayerDraft(careerId, teamContext));
   const compMenuRef = useRef<HTMLDivElement>(null);
 
   const fetchMatches = useCallback(async () => {
@@ -172,7 +172,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career, teamCont
   const filtered = filter === "favoritos" ? favorites : filter === "todos" ? compMatches : compMatches.filter(m => m.result === filter);
   const sorted = [...filtered].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
 
-  const closeModal = () => { setShowModal(false); setEditing(null); setHasDraft(hasPlayerDraft(careerId)); };
+  const closeModal = () => { setShowModal(false); setEditing(null); setHasDraft(hasPlayerDraft(careerId, teamContext)); };
 
   return (
     <div style={{ padding: "16px" }}>
@@ -257,7 +257,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career, teamCont
             <p className="text-white/40 text-xs mt-0.5">{t.draftSub}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <button onClick={() => { clearPlayerDraft(careerId); setHasDraft(false); }} className="text-white/30 text-xs hover:text-white/60 px-2 py-1">{t.draftDiscard}</button>
+            <button onClick={() => { clearPlayerDraft(careerId, teamContext); setHasDraft(false); }} className="text-white/30 text-xs hover:text-white/60 px-2 py-1">{t.draftDiscard}</button>
             <button onClick={() => { setEditing(null); setShowModal(true); }} className="px-3 py-1.5 rounded-xl font-bold text-xs" style={{ background: G, color: "#09090f" }}>{t.draftContinue}</button>
           </div>
         </div>
@@ -302,7 +302,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career, teamCont
           onClose={() => { closeModal(); setViewing(null); }}
           onSaved={(match) => {
             setMatches((prev) => editing ? prev.map(m => m.id === match.id ? match : m) : [match, ...prev]);
-            setShowModal(false); setEditing(null); setViewing(null); setHasDraft(hasPlayerDraft(careerId));
+            setShowModal(false); setEditing(null); setViewing(null); setHasDraft(hasPlayerDraft(careerId, teamContext));
             void fetchMatches();
           }}
         />
