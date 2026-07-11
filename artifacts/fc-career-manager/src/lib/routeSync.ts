@@ -12,6 +12,19 @@ declare global {
 }
 
 let currentPath = "";
+let firstNav = true;
+
+type PathListener = (segments: string[]) => void;
+const listeners = new Set<PathListener>();
+let popstateInstalled = false;
+
+function firePageview(path: string): void {
+  window.gtag?.("event", "page_view", {
+    page_path: path,
+    page_location: window.location.origin + path,
+    page_title: document.title,
+  });
+}
 
 export function setAppPath(path: string): void {
   if (!path.startsWith("/")) path = `/${path}`;
@@ -19,15 +32,35 @@ export function setAppPath(path: string): void {
   currentPath = path;
   try {
     if (window.location.pathname !== path) {
-      window.history.replaceState(null, "", path + window.location.search);
+      // First navigation REPLACES (no dead entry under the app); every later
+      // one PUSHES so the browser/PWA back button walks tabs instead of
+      // exiting the site.
+      if (firstNav) window.history.replaceState({ app: true }, "", path + window.location.search);
+      else window.history.pushState({ app: true }, "", path + window.location.search);
     }
+    firstNav = false;
     // GA4 only auto-tracks the first load — virtual pageviews cover SPA moves.
-    window.gtag?.("event", "page_view", {
-      page_path: path,
-      page_location: window.location.origin + path,
-      page_title: document.title,
-    });
+    firePageview(path);
   } catch { /* sandboxed iframes / very old browsers */ }
+}
+
+/** Subscribe to browser back/forward. The internal handler syncs currentPath
+ *  FIRST (so the subscriber's own setAppPath becomes a no-op instead of
+ *  re-pushing) and fires one GA4 pageview per pop. Returns an unsubscribe. */
+export function subscribePath(listener: PathListener): () => void {
+  listeners.add(listener);
+  if (!popstateInstalled) {
+    popstateInstalled = true;
+    window.addEventListener("popstate", () => {
+      try {
+        currentPath = window.location.pathname;
+        firePageview(currentPath);
+        const segs = currentPath.split("/").filter(Boolean);
+        listeners.forEach((l) => { try { l(segs); } catch { /* listener bug must not break the rest */ } });
+      } catch { /* ignore */ }
+    });
+  }
+  return () => { listeners.delete(listener); };
 }
 
 /** Path the app was opened on (deep link), split into segments. Read once. */

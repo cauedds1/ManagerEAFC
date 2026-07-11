@@ -9,7 +9,7 @@ import { DEFAULT_FORMATION, FORMATION_GROUPS, getFormationLabel, type FormationK
 import { getNationalMatches, addNationalMatch, updateNationalMatch, deleteNationalMatch, generateMatchId } from "@/lib/matchStorage";
 import { putCareerData, loadCareerData } from "@/lib/apiStorage";
 import { RegistrarPartidaModal } from "@/components/RegistrarPartidaModal";
-import { setAppPath } from "@/lib/routeSync";
+import { setAppPath, subscribePath } from "@/lib/routeSync";
 
 const SKY = "#38bdf8";
 const SKY_RGB = "56,189,248";
@@ -64,6 +64,11 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, isRea
 
   const [tab, setTab] = useState<"elenco" | "partidas">("elenco");
   useEffect(() => { setAppPath(`/manager/selecao/${tab}`); }, [tab]);
+  useEffect(() => subscribePath((segs) => {
+    if (segs[0] !== "manager" || (segs[1] !== "selecao" && segs[1] !== "national")) return;
+    const sub = segs[2] === "partidas" || segs[2] === "matches" ? "partidas" : "elenco";
+    setTab(sub);
+  }), []);
 
   // ── Roster state ──
   const [base, setBase] = useState<SquadPlayer[]>([]);

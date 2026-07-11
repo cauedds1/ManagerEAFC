@@ -8,7 +8,7 @@ import { Career } from "@/types/career";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
-import { setAppPath, bootPathSegments, PLAYER_SLUG_TO_TAB, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
+import { setAppPath, bootPathSegments, subscribePath, PLAYER_SLUG_TO_TAB, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
 
 const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
 const AuthPage = lazy(() => import("@/components/AuthPage").then(m => ({ default: m.AuthPage })));
@@ -398,6 +398,12 @@ export default function App() {
     ? PLAYER_SLUG_TO_TAB[bootIsNatSeg(bootSegsRef.current[1]) ? (bootSegsRef.current[2] ?? "") : (bootSegsRef.current[1] ?? "")]
     : undefined;
   const [view, setView] = useState<AppView>("init");
+  // Browser/PWA back past the dashboard's first tab lands on /carreiras —
+  // leave the dashboard the same way the in-app back button does. The ref is
+  // (re)assigned every render further down, once the handlers exist.
+  const appPopRef = useRef<(segs: string[]) => void>(() => {});
+  useEffect(() => subscribePath((segs) => appPopRef.current(segs)), []);
+  // (assigned below via effect once handlers exist)
   // URL mirror for top-level screens (dashboards set their own tab paths).
   useEffect(() => {
     const paths: Partial<Record<AppView, string>> = {
@@ -1060,6 +1066,23 @@ export default function App() {
     setWizardMode("change-club");
     setView("create-wizard");
   }, []);
+
+  // Keep the app-level back handler fresh: popping to /carreiras (or /login)
+  // while a dashboard is open exits it exactly like the in-app back button.
+  appPopRef.current = (segs) => {
+    const seg0 = segs[0] ?? "";
+    if (seg0 !== "carreiras" && seg0 !== "") return;
+    if (view === "dashboard") {
+      if (isDemo) return; // demo exit has its own flow — don't trigger it from history pops
+      handleGoToCareers();
+    } else if (view === "player-dashboard") {
+      localStorage.removeItem("fc_player_active_career");
+      localStorage.removeItem("fc_player_mode_enabled");
+      setPlayerAutoCreate(false);
+      void refreshPlayerCareers();
+      setView("career-selection");
+    }
+  };
 
   // Open a player career straight from the unified selection screen (no separate
   // Player Mode entry). Persist the flags so a reload restores the dashboard.
