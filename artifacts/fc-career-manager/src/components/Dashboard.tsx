@@ -2436,8 +2436,16 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   // (club ⇄ national swap), otherwise a failed club logo leaves the national
   // crest permanently hidden behind the initials fallback.
   useEffect(() => { setImgError(false); setImgLoaded(false); }, [displayLogo]);
+  // Normalize a stale stored "national" context (job left on another device):
+  // otherwise the first toggle tap plays a dead club→club animation.
+  useEffect(() => {
+    if (teamContext === "national" && !career.nationalTeamName) {
+      setTeamContext("club");
+      try { localStorage.setItem(`fc_mgr_ctx_${career.id}`, "club"); } catch { /* private mode */ }
+    }
+  }, [teamContext, career.nationalTeamName, career.id]);
   const handleToggleContext = () => {
-    if (teamContext === "club") {
+    if (!natMode) {
       if (!career.nationalTeamName) { setShowNatModal(true); return; }
       setCtxAnim({ from: logoUrl ?? undefined, to: natLogo, label: career.nationalTeamName });
     } else {
@@ -2652,13 +2660,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
               </div>
 
               <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                {(() => {
+                {!natMode && (() => {
                   const moodInfo = getFanMoodLabel(fanMoodScore, lang);
                   const pct = Math.max(0, Math.min(100, fanMoodScore));
                   const boardInfo = getBoardMoodLabel(boardMoodScore, lang);
                   const bPct = Math.max(0, Math.min(100, boardMoodScore));
                   return (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <div
                         className="flex flex-col gap-0.5 px-2.5 py-1.5 rounded-lg"
                         style={{
@@ -2783,7 +2791,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     {t.swapClub}
                   </button>
                 )}
-                <button
+                {!isDemo && <button
                   onClick={handleToggleContext}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] glass glass-hover"
                   style={natMode ? { color: "#38bdf8", border: "1px solid rgba(56,189,248,0.4)" } : { color: "white" }}
@@ -2791,11 +2799,11 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   {natMode
                     ? (natLogo ? <img src={natLogo} alt="" className="w-4 h-4 object-contain" /> : <span>🏳️</span>)
                     : <span>🌍</span>}
-                  <span className="max-w-[110px] truncate">{natMode ? career.nationalTeamName : (lang === "en" ? "National team" : lang === "de" ? "Nationalteam" : "Seleção")}</span>
+                  <span className="max-w-[110px] truncate">{natMode ? career.nationalTeamName : (lang === "en" ? "National team" : lang === "de" ? "Nationalteam" : lang === "es" ? "Selección" : "Seleção")}</span>
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
                   </svg>
-                </button>
+                </button>}
               </div>
             </div>
           </div>
@@ -2974,6 +2982,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             seasonId={activeSeasonId}
             seasonLabel={displayLabel}
             lang={lang}
+            isReadOnly={effectiveReadOnly || effectiveFinalized || !!isDemo}
             onManageTeam={() => setShowNatModal(true)}
           />
         )}

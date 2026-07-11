@@ -31,6 +31,7 @@ import {
   getNationalMatches,
 } from "@/lib/matchStorage";
 import { getAutoFillForTournament } from "@/lib/matchAutoFill";
+import { searchNationalTeams, crestUrl as natCrestUrl, nationalTeamName as natTeamName } from "@/lib/nationalTeams";
 import { getCustomLineup, getFormation, getBenchOrder } from "@/lib/lineupStorage";
 import { getActiveInjuredIds } from "@/lib/injuryStorage";
 import { getAllPlayerOverrides, applyOverridesToPlayers } from "@/lib/playerStatsStorage";
@@ -563,10 +564,13 @@ function OpponentAutocomplete({
   value,
   onChange,
   onSelectClub,
+  nationalMode = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   onSelectClub: (logo: string | null) => void;
+  /** National matches: opponents are COUNTRIES — search the selections catalog. */
+  nationalMode?: boolean;
 }) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
@@ -575,6 +579,14 @@ function OpponentAutocomplete({
 
   const suggestions = useMemo(() => {
     if (!value.trim() || !open) return [];
+    if (nationalMode) {
+      return searchNationalTeams(value, 8).map((n) => ({
+        id: -1,
+        name: natTeamName(n, lang),
+        league: lang === "en" ? "National team" : lang === "de" ? "Nationalteam" : lang === "es" ? "Selección" : "Seleção",
+        logo: natCrestUrl(n.code),
+      }));
+    }
     const cached = getCachedClubList();
     if (cached && cached.length > 0) {
       const q = value.toLowerCase().trim();
@@ -583,7 +595,7 @@ function OpponentAutocomplete({
         .slice(0, 8);
     }
     return searchStaticClubs(value);
-  }, [value, open]);
+  }, [value, open, nationalMode, lang]);
 
   return (
     <div className="relative">
@@ -606,7 +618,7 @@ function OpponentAutocomplete({
         >
           {suggestions.map((club) => (
             <button
-              key={club.id}
+              key={`${club.id}:${club.name}`}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
@@ -2555,6 +2567,7 @@ export function RegistrarPartidaModal({
               value={draft.opponent}
               onChange={(v) => onChange({ opponent: v })}
               onSelectClub={(logo) => onChange({ opponentLogoUrl: logo })}
+              nationalMode={!!draftScope}
             />
           </div>
 

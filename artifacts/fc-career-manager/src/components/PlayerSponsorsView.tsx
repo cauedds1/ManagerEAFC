@@ -47,8 +47,8 @@ const TIER_LABEL: Record<number, Record<Lang, string>> = {
 // € thousands → compact money string per language.
 function money(kAmount: number, lang: Lang): string {
   if (kAmount >= 1000) {
-    const m = kAmount / 1000;
-    const s = (Math.round(m * 10) / 10).toFixed(m % 1 === 0 ? 0 : 1);
+    const r = Math.round((kAmount / 1000) * 10) / 10;
+    const s = r.toFixed(r % 1 === 0 ? 0 : 1);
     return lang === "pt" ? `€${s.replace(".", ",")} mi` : `€${s}M`;
   }
   return lang === "pt" ? `€${kAmount} mil` : `€${kAmount}K`;
@@ -98,7 +98,9 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
   const [state, setState] = useState<SponsorState | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyAction, setBusyAction] = useState<"accept" | "decline" | "counter" | null>(null);
   const [error, setError] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!careerId) return;
@@ -107,14 +109,15 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
       const res = await playerRawFetch(`/api/player/${careerId}/sponsors/check`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trigger: "panel" }),
       });
-      if (res.ok) setState(await res.json() as SponsorState);
-    } catch { /* panel stays empty; a reload retries */ }
+      if (res.ok) { setState(await res.json() as SponsorState); setLoadFailed(false); }
+      else setLoadFailed(true);
+    } catch { setLoadFailed(true); }
     finally { setLoading(false); }
   }, [careerId]);
   useEffect(() => { void load(); }, [load]);
 
   const counter = async (id: number) => {
-    setBusyId(id); setError(false);
+    setBusyId(id); setBusyAction("counter"); setError(false);
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/sponsors/${id}/counter`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
@@ -123,21 +126,33 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
       const d = await res.json() as { sponsorship: Sponsorship };
       setState((s) => s ? { ...s, offers: s.offers.map((o) => o.id === id ? d.sponsorship : o) } : s);
     } catch { setError(true); }
-    finally { setBusyId(null); }
+    finally { setBusyId(null); setBusyAction(null); }
   };
 
   const decide = async (id: number, action: "accept" | "decline") => {
-    setBusyId(id); setError(false);
+    setBusyId(id); setBusyAction(action); setError(false);
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/sponsors/${id}/${action}`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang }),
       });
       if (!res.ok) { setError(true); return; }
-      // Refresh from server (accept sets start/end seasons + may create news).
+      const d = await res.json().catch(() => null) as { sponsorship?: Sponsorship } | null;
+      // Refresh from server (accept sets start/end seasons + may create news);
+      // if the refresh fails, move the card locally so a signed deal never
+      // re-renders as a pending offer (re-tapping would 404).
       const st = await playerRawFetch(`/api/player/${careerId}/sponsors`, { method: "GET" });
       if (st.ok) setState(await st.json() as SponsorState);
+      else if (d?.sponsorship) {
+        const sp = d.sponsorship;
+        setState((prev) => prev ? {
+          ...prev,
+          offers: prev.offers.filter((o) => o.id !== sp.id),
+          active: action === "accept" ? [...prev.active, sp] : prev.active,
+          history: action === "decline" ? [...prev.history, sp] : prev.history,
+        } : prev);
+      }
     } catch { setError(true); }
-    finally { setBusyId(null); }
+    finally { setBusyId(null); setBusyAction(null); }
   };
 
   const mk = state?.marketability;
@@ -198,7 +213,14 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
       {/* Pending offers */}
       <div>
         <h3 style={{ color: "rgba(255,255,255,0.55)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", margin: "0 0 8px" }}>{t.offers} {state && state.offers.length > 0 ? `(${state.offers.length})` : ""}</h3>
-        {(!state || state.offers.length === 0) ? (
+        {loadFailed && !state ? (
+          <div style={{ ...card, display: "flex", flexDirection: "column", gap: 8 }}>
+            <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>{t.err}</span>
+            <button onClick={() => { setLoading(true); void load(); }} style={{ alignSelf: "flex-start", padding: "8px 14px", borderRadius: 9, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.35)`, color: G, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+              {lang === "en" ? "Retry" : lang === "de" ? "Erneut versuchen" : lang === "es" ? "Reintentar" : "Tentar novamente"}
+            </button>
+          </div>
+        ) : (!state || state.offers.length === 0) ? (
           <div style={{ ...card, color: "rgba(255,255,255,0.4)", fontSize: 13, lineHeight: 1.55 }}>{t.empty}</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -240,7 +262,7 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
                   <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                     <button onClick={() => void decide(o.id, "accept")} disabled={busy}
                       style={{ flex: 1, minWidth: 110, padding: "11px 0", borderRadius: 11, background: `rgba(${G_RGB},0.14)`, border: `1px solid rgba(${G_RGB},0.4)`, color: G, fontWeight: 800, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
-                      {busy ? t.accepting : `✓ ${t.accept}`}
+                      {busy && busyAction === "accept" ? t.accepting : `✓ ${t.accept}`}
                     </button>
                     {!o.counterState && (
                       <button onClick={() => void counter(o.id)} disabled={busy}

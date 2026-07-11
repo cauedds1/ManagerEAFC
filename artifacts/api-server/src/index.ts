@@ -377,6 +377,7 @@ async function ensurePlayerModeTables() {
       )
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_sponsorships_career" ON "player_sponsorships" ("player_career_id")`);
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "uq_player_sponsorships_brand" ON "player_sponsorships" ("player_career_id", "brand_key")`);
     await db.execute(sql`ALTER TABLE "player_sponsorships" ADD COLUMN IF NOT EXISTS "counter_state" text NOT NULL DEFAULT ''`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS "national_team_resolutions" (

@@ -66,8 +66,8 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
   );
 
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onCancel(); }}>
-      <div className="w-full max-w-md rounded-2xl flex flex-col overflow-hidden shadow-2xl" style={{ background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.2)`, maxHeight: "92dvh" }}>
+    <div className="fixed inset-0 z-[130] flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)", paddingTop: "max(16px, env(safe-area-inset-top))", paddingBottom: "max(16px, env(safe-area-inset-bottom))" }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onCancel(); }}>
+      <div className="w-full max-w-md rounded-2xl flex flex-col overflow-hidden shadow-2xl" style={{ background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.2)`, maxHeight: "calc(100dvh - max(32px, env(safe-area-inset-top) + env(safe-area-inset-bottom)))" }}>
         <div className="flex items-center justify-between px-6 py-5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
           <div>
             <h2 className="text-white font-black text-base">{s.title}</h2>
@@ -104,8 +104,8 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
               <span style={{ color: G }}>{s.pointsAuto} <strong>{points} pts</strong></span>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {optNumInput(s.goalsFor, goalsFor, setGoalsFor, "ex: 68")}
-              {optNumInput(s.goalsAgainst, goalsAgainst, setGoalsAgainst, "ex: 32")}
+              {optNumInput(s.goalsFor, goalsFor, setGoalsFor, lang === "en" ? "e.g. 68" : lang === "de" ? "z.B. 68" : lang === "es" ? "ej: 68" : "ex: 68")}
+              {optNumInput(s.goalsAgainst, goalsAgainst, setGoalsAgainst, lang === "en" ? "e.g. 32" : lang === "de" ? "z.B. 32" : lang === "es" ? "ej: 32" : "ex: 32")}
             </div>
 
             {/* Team titles → feeds award suggestions */}
@@ -138,7 +138,7 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
         </div>
 
         <div className="px-6 py-4 flex gap-3" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <button onClick={() => { if (!saving) onCancel(); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/06 transition-all">{s.cancel}</button>
+          <button onClick={() => { if (!saving) onCancel(); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/10 transition-all">{s.cancel}</button>
           <button
             onClick={() => {
               // A typed-but-not-added title still counts (users often forget the +).
