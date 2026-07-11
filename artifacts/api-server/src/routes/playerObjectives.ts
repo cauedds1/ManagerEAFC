@@ -6,6 +6,8 @@ import { callDiretoriaChatWithPlan } from "../lib/aiProvider";
 import { checkPlayerAiQuota, incrementPlayerAiUsage, modelPlanFor, getPlayerPlanState } from "../lib/playerPlanLimits";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { buildPlayerPerfContext } from "../lib/playerPerfContext";
+import { marketabilityScore } from "../lib/playerSponsors";
+import { playerSponsorshipsTable } from "@workspace/db";
 
 const router = Router();
 
@@ -224,6 +226,23 @@ router.post("/player/:careerId/objectives/generate", requireAuth, async (req: Au
 
     const previousSeasonBlock = await buildPreviousSeasonContext(careerId, career.playerName, seasonYear);
 
+    // Commercial + national-team situation: the agent sets image/market goals
+    // grounded in the same numbers the sponsorship engine uses — never invented.
+    let commercialBlock = "";
+    try {
+      const score = await marketabilityScore(careerId);
+      const deals = await db.select({ status: playerSponsorshipsTable.status, value: playerSponsorshipsTable.valuePerSeason })
+        .from(playerSponsorshipsTable)
+        .where(eq(playerSponsorshipsTable.playerCareerId, careerId));
+      const active = deals.filter((d) => d.status === "active");
+      const pending = deals.filter((d) => d.status === "offer").length;
+      const annual = active.reduce((sum, d) => sum + d.value, 0);
+      commercialBlock = `\nLADO COMERCIAL (real): marketabilidade ${score}/100; patrocínios ativos: ${active.length}${annual ? ` (€${annual} mil/temporada)` : ""}; propostas pendentes: ${pending}; seleção nacional: ${career.nationalTeamName ? `SIM (${career.nationalTeamName})` : "não convocado"}.
+- Inclua NO MÁXIMO 1 objetivo de imagem/mercado calibrado nesses números (ex.: subir a marketabilidade a um alvo realista, conquistar um patrocínio de tier maior${career.nationalTeamName ? ", manter o lugar na seleção" : ", conquistar a primeira convocação"}). Os demais objetivos seguem sendo esportivos.`;
+    } catch { /* commercial context is optional */ }
+
+
+
     const sys = `Você é o AGENTE/EMPRESÁRIO do jogador. Sua tarefa é definir os OBJETIVOS DA TEMPORADA para ele, de forma realista e específica, calibrando a ambição pelo contexto.
 
 ${ctx?.block ?? `DADOS DO JOGADOR:\n- Nome: ${career.playerName}\n- Posição: ${career.position || "?"}\n- Clube: ${career.clubName || "?"} (${career.clubLeague || "?"})`}
@@ -236,6 +255,7 @@ COMO CALIBRAR (muito importante):
 - PAPEL DO JOGADOR: se o overall está acima da média do elenco, metas mais ambiciosas (ser decisivo, artilheiro, prêmios). Se está abaixo, metas de evolução (ganhar minutos, ser titular, subir o overall). Considere a idade (jovem com overall baixo = promessa em desenvolvimento, não fracasso).
 
 ${previousSeasonBlock}
+${commercialBlock}
 
 Gere de 3 a 5 objetivos. Cada objetivo deve ser ESPECÍFICO e MENSURÁVEL (com número quando fizer sentido). ${langLine(lang)}
 
