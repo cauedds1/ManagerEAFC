@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
-import { searchNationalTeams, flagUrl, emojiFlag, nationalTeamName, type NationalTeamEntry } from "@/lib/nationalTeams";
+import { searchNationalTeams, crestUrl, nationalTeamAfId, emojiFlag, nationalTeamName, type NationalTeamEntry } from "@/lib/nationalTeams";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -14,11 +14,12 @@ const L: Record<Lang, Record<string, string>> = {
   es: { title: "Convocatoria", sub: "Busca la selección a la que fuiste convocado.", ph: "Ej: Brazil, Portugal, France…", searching: "Buscando…", none: "Ninguna selección encontrada. Escribe el nombre en inglés (ej: Brazil).", current: "Selección actual", remove: "Finalizar selección", removeConfirm: "¿Finalizar tu etapa en la selección? Los partidos registrados se mantienen.", close: "Cerrar", noKey: "Búsqueda de escudos no disponible — puedes usar el nombre.", useName: "Usar solo el nombre", saving: "Guardando…" },
 };
 
-// Flag crest with emoji fallback if the image can't load.
+// National-team crest (real federation badge when known, flag otherwise) with an
+// emoji-flag fallback if the image can't load.
 function FlagImg({ code, size = 30 }: { code: string; size?: number }) {
   const [err, setErr] = useState(false);
   if (err) return <span style={{ fontSize: size * 0.75, width: size, textAlign: "center", flexShrink: 0 }}>{emojiFlag(code)}</span>;
-  return <img src={flagUrl(code)} alt="" onError={() => setErr(true)} style={{ width: size, height: size * 0.72, objectFit: "cover", borderRadius: 4, flexShrink: 0, boxShadow: "0 0 0 1px rgba(255,255,255,0.1)" }} />;
+  return <img src={crestUrl(code)} alt="" onError={() => setErr(true)} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} />;
 }
 
 export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSaved }: {
@@ -45,26 +46,10 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
     finally { setSaving(false); }
   };
 
-  // Pick a nation: save immediately with the flag crest, then best-effort resolve
-  // the real api-football id + crest in the background (for the auto-squad).
-  const pick = async (entry: NationalTeamEntry) => {
-    const name = nationalTeamName(entry, lang);
-    await save(name, flagUrl(entry.code), 0);
-    try {
-      const res = await playerRawFetch(`/api/player/national-teams/search?q=${encodeURIComponent(entry.en)}`);
-      if (res.ok) {
-        const d = await res.json() as { teams?: Array<{ id: number; name: string; logo: string }> };
-        const teams = d.teams ?? [];
-        const hit = teams.find((x) => x.name.trim().toLowerCase() === entry.en.toLowerCase()) ?? teams[0];
-        if (hit?.id) {
-          await playerRawFetch(`/api/player/careers/${careerId}`, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ nationalTeamId: hit.id, nationalTeamLogo: hit.logo || flagUrl(entry.code) }),
-          });
-        }
-      }
-    } catch { /* flag crest + manual squad is fine */ }
-  };
+  // Pick a nation → save the real federation crest (CDN, keyless) + api-football
+  // id (enables the auto-squad). Falls back to the flag for nations without an id.
+  const pick = (entry: NationalTeamEntry) =>
+    save(nationalTeamName(entry, lang), crestUrl(entry.code), nationalTeamAfId(entry.code));
 
   const remove = async () => {
     if (!confirm(t.removeConfirm)) return;
