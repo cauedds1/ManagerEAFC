@@ -151,7 +151,10 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {careers.map((c) => {
-              const age = c.birthYear ? new Date().getFullYear() - c.birthYear : null;
+              // Age relative to the in-game season, not the real-world year.
+              const sy0 = parseInt((c.currentSeason ?? "").slice(0, 4), 10);
+              const refY = isFinite(sy0) && sy0 > 1900 ? sy0 : new Date().getFullYear();
+              const age = c.birthYear ? refY - c.birthYear : null;
               const meta = [c.position, c.nationality, age ? `${age}y` : null].filter(Boolean).join(" · ");
               return (
                 <div
@@ -196,7 +199,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
           allClubs={allClubs}
           lang={lang}
           onClose={() => setShowCreate(false)}
-          onCreated={(career) => { setCareers((prev) => [...prev, career]); setShowCreate(false); }}
+          onCreated={(career) => { setCareers((prev) => [...prev, career]); setShowCreate(false); onSelectCareer(career.id); }}
         />
       )}
     </div>

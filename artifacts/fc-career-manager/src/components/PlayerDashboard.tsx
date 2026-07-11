@@ -228,16 +228,24 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const [finalizeTarget, setFinalizeTarget] = useState<PlayerSeason | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<PlayerSeason | null>(null);
   const [ceremonySeason, setCeremonySeason] = useState<string | null>(null);
+  const [ceremonySuggestions, setCeremonySuggestions] = useState<unknown[] | null>(null);
   const [pendingSummary, setPendingSummary] = useState<PlayerSeason | null>(null);
   const [showNewSeason, setShowNewSeason] = useState(false);
   const [seasonBusy, setSeasonBusy] = useState(false);
 
+  const fetchFailsRef = useRef(0);
   const fetchCareer = useCallback(async () => {
     try {
       const data = await playerApiFetch<{ career: PlayerCareer }>(`/player/careers/${careerId}`);
+      fetchFailsRef.current = 0;
       setCareer(data.career);
-    } catch { /* ignore */ }
-  }, [careerId]);
+    } catch {
+      // A restored career id that no longer exists (deleted on another device)
+      // would strand the user on a permanent skeleton — bail back to the list.
+      fetchFailsRef.current += 1;
+      if (fetchFailsRef.current >= 2) onBack();
+    }
+  }, [careerId, onBack]);
 
   useEffect(() => { void fetchCareer(); }, [fetchCareer]);
 
@@ -355,20 +363,24 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       setFinalizeTarget(null);
       const summaryTgt = { ...done, finalized: true, summaryJson: JSON.stringify(summary) };
       // Award ceremony first (suggests individual honours from the season's own
-      // numbers) — but only when there's something to celebrate; otherwise go
-      // straight to the season summary and skip an empty modal.
-      let hasSuggestions = false;
+      // numbers). Empty list → straight to the summary; a FAILED pre-check
+      // opens the ceremony anyway (it refetches) — the ceremony is the only
+      // chance to confirm this season's awards, never skip it on a hiccup.
+      let suggestions: unknown[] | null = null;
       try {
         const d = await playerApiFetch<{ suggestions?: unknown[] }>(`/player/${careerId}/awards/suggestions?season=${encodeURIComponent(done.label)}`);
-        hasSuggestions = Array.isArray(d.suggestions) && d.suggestions.length > 0;
-      } catch { /* ignore → skip ceremony */ }
-      if (hasSuggestions) {
+        suggestions = Array.isArray(d.suggestions) ? d.suggestions : [];
+      } catch { suggestions = null; /* unknown → let the ceremony retry */ }
+      if (suggestions === null || suggestions.length > 0) {
+        setCeremonySuggestions(suggestions);
         setPendingSummary(summaryTgt);
         setCeremonySeason(done.label);
       } else {
         setSummaryTarget(summaryTgt);
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Erro ao finalizar temporada");
+    }
     finally { setSeasonBusy(false); }
   };
 
@@ -672,9 +684,11 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             careerId={careerId}
             season={ceremonySeason}
             lang={lang}
+            initialSuggestions={ceremonySuggestions as never}
             onConfirmed={() => { void loadSeasonData(); }}
             onClose={() => {
               setCeremonySeason(null);
+              setCeremonySuggestions(null);
               if (pendingSummary) { setSummaryTarget(pendingSummary); setPendingSummary(null); }
             }}
           />
