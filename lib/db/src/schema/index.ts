@@ -366,6 +366,9 @@ export const playerCareersTable = pgTable("player_careers", {
   squadSize:   integer("squad_size").notNull().default(0),
   // Career default XI (Squad tab): JSON of { formation, starterIds }.
   lineupJson:  text("lineup_json").notNull().default(""),
+  // National-team XI, stored separately so club and selection lineups never
+  // overwrite each other when toggling contexts.
+  nationalLineupJson: text("national_lineup_json").notNull().default(""),
   createdAt:   bigint("created_at", { mode: "number" }).notNull(),
 }, (table) => [
   index("idx_player_careers_user_id").on(table.userId),
