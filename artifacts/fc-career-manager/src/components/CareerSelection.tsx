@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Career } from "@/types/career";
+import type { PlayerCareer } from "@/types/player";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { deleteCareer } from "@/lib/careerStorage";
 import { getClubColors, ClubColors } from "@/lib/clubColors";
@@ -26,9 +27,12 @@ interface CareerSelectionProps {
   onCareersChange: (careers: Career[]) => void;
   onLogout?: () => void;
   onUpgrade?: () => void;
-  onEnterPlayerMode?: () => void;
   onCreatePlayerCareer?: () => void;
   userPlan?: Plan;
+  /** Player-mode careers, shown side by side with the manager ones. */
+  playerCareers?: PlayerCareer[];
+  onSelectPlayerCareer?: (id: number) => void;
+  onDeletePlayerCareer?: (id: number) => void;
 }
 
 // "Nova carreira" first asks which mode the career is for. Kept local (not in
@@ -339,6 +343,102 @@ function CareerCard({ career, onSelect, onRequestDelete, index, t, mobileMode }:
   );
 }
 
+// Player-career avatar (photo → position badge → ⚽), mirrors CoachAvatar.
+function PlayerFace({ photo, name, rgb }: { photo?: string; name: string; rgb: string }) {
+  const [err, setErr] = useState(false);
+  const src = photo ? (/^(https?:|data:|blob:)/.test(photo) ? photo : `/api/storage${photo}`) : "";
+  const initials = name.trim().split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <div style={{ width: 26, height: 26, borderRadius: "50%", overflow: "hidden", flexShrink: 0, border: `1.5px solid rgba(${rgb},0.25)` }}>
+      {src && !err ? (
+        <img src={src} alt={name} style={{ width: "100%", height: "100%", objectFit: "cover" }} onError={() => setErr(true)} />
+      ) : (
+        <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 900, color: "rgba(255,255,255,0.5)", background: `rgba(${rgb},0.1)` }}>{initials || "⚽"}</div>
+      )}
+    </div>
+  );
+}
+
+// A PLAYER career card — same shape as the manager CareerCard (club leads,
+// person at the bottom), but the person is the athlete instead of the coach.
+function PlayerCareerCard({ career, onSelect, onRequestDelete, index, t, lang, mobileMode }: {
+  career: PlayerCareer;
+  onSelect: () => void;
+  onRequestDelete: () => void;
+  index: number;
+  t: typeof CAREER_SEL["pt"];
+  lang: string;
+  mobileMode?: boolean;
+}) {
+  const cc = useMemo(() => resolveCareerColors(career.clubName ?? "", undefined, undefined), [career.clubName]);
+  const [hov, setHov] = useState(false);
+  const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
+  const playerTag = lang === "es" ? "Jugador" : lang === "de" ? "Spieler" : lang === "en" ? "Player" : "Jogador";
+
+  return (
+    <div style={{ position: "relative", animationDelay: `${Math.min(index * 60, 300)}ms`, animationFillMode: "both" }} className="animate-slide-up group">
+      <button
+        onClick={onSelect}
+        onMouseEnter={() => setHov(true)}
+        onMouseLeave={() => setHov(false)}
+        style={{
+          width: "100%", textAlign: "left", borderRadius: 14, overflow: "hidden",
+          background: hov ? `rgba(${cc.rgb},0.09)` : `rgba(${cc.rgb},0.05)`,
+          border: `1px solid ${hov ? `rgba(${cc.rgb},0.3)` : `rgba(${cc.rgb},0.12)`}`,
+          boxShadow: hov ? `0 8px 28px rgba(${cc.rgb},0.16)` : `0 2px 12px rgba(0,0,0,0.2)`,
+          transition: "all 0.2s", cursor: "pointer",
+        }}
+      >
+        <div style={{ height: 3, background: cc.gradient }} />
+        <div style={{ padding: "14px 14px 10px" }}>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 10 }}>
+            <ClubLogoLg logo={career.clubLogo ?? ""} name={career.clubName ?? "?"} rgb={cc.rgb} />
+            <div style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+              <h3 style={{ color: "white", fontWeight: 900, fontSize: 14, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{career.clubName || "—"}</h3>
+              <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{career.clubLeague || ""}</p>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginTop: 4, fontSize: 9, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", padding: "2px 7px", borderRadius: 6, background: "rgba(56,189,248,0.12)", border: "1px solid rgba(56,189,248,0.25)", color: "#38bdf8" }}>🎮 {playerTag}</span>
+            </div>
+            {career.currentSeason && (
+              <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 7px", borderRadius: 7, flexShrink: 0, marginTop: 2, background: `rgba(${cc.rgb},0.12)`, color: cc.primary }}>
+                {career.currentSeason}
+              </span>
+            )}
+          </div>
+
+          <div style={{ height: 1, background: `rgba(${cc.rgb},0.08)`, marginBottom: 10 }} />
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <PlayerFace photo={career.photo} name={career.playerName} rgb={cc.rgb} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ color: "rgba(255,255,255,0.75)", fontWeight: 700, fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{career.playerName}</p>
+              <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 9, marginTop: 2 }}>{[career.position, career.nationality, age ? `${age} ${t.coachAge}` : null].filter(Boolean).join(" · ")}</p>
+            </div>
+            <p style={{ color: "rgba(255,255,255,0.2)", fontSize: 9, flexShrink: 0 }}>{formatDate(career.createdAt)}</p>
+          </div>
+        </div>
+
+        <div style={{ padding: "9px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", borderTop: `1px solid rgba(${cc.rgb},0.08)` }}>
+          <span style={{ color: hov ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.22)", fontSize: 11, transition: "color 0.2s" }}>{t.continueCareer}</span>
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke={hov ? "rgba(255,255,255,0.5)" : "rgba(255,255,255,0.2)"} strokeWidth={2} style={{ transition: "all 0.2s", transform: hov ? "translateX(2px)" : "none" }}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+      </button>
+
+      <button
+        onClick={(e) => { e.stopPropagation(); onRequestDelete(); }}
+        title={t.deleteCareer}
+        className={`absolute top-3 right-3 rounded-md flex items-center justify-center hover:!bg-red-500/15 transition-all duration-200 ${mobileMode ? "w-7 h-7 opacity-40 hover:opacity-100" : "w-6 h-6 opacity-0 group-hover:opacity-100"}`}
+        style={{ background: "transparent", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.3)" }}
+      >
+        <svg width="11" height="11" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 function NewCareerCard({ onClick, index, label }: { onClick: () => void; index: number; label: string }) {
   const [hov, setHov] = useState(false);
   return (
@@ -459,7 +559,7 @@ function CommunityPreviewPanel({ lang, onAccess }: { lang: "pt" | "en" | "de" | 
   );
 }
 
-export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, onEnterPlayerMode, onCreatePlayerCareer, userPlan }: CareerSelectionProps) {
+export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareersChange, onLogout, onUpgrade, onCreatePlayerCareer, userPlan, playerCareers = [], onSelectPlayerCareer, onDeletePlayerCareer }: CareerSelectionProps) {
   const [lang, setLang] = useLang();
   const t = CAREER_SEL[lang];
 
@@ -485,12 +585,38 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
   const planLimits = getPlanLimits(resolvedPlan);
   const atCareerLimit = isFinite(planLimits.maxCareers) && careers.length >= planLimits.maxCareers;
   const [localCareers, setLocalCareers] = useState(careers);
+  const [localPlayerCareers, setLocalPlayerCareers] = useState(playerCareers);
   const [seasonCount, setSeasonCount] = useState<number | null>(null);
   const [pendingDeleteCareer, setPendingDeleteCareer] = useState<Career | null>(null);
   const [patchOpen, setPatchOpen] = useState(false);
   const [hasNew] = useState(() => hasUnseenWhatsNew());
 
   useEffect(() => { setLocalCareers(careers); }, [careers]);
+  useEffect(() => { setLocalPlayerCareers(playerCareers); }, [playerCareers]);
+
+  const handleDeletePlayer = (id: number) => {
+    const c = localPlayerCareers.find((p) => p.id === id);
+    const label = c?.playerName ?? "";
+    const msg = lang === "en" ? `Delete the player career "${label}"?` : lang === "de" ? `Spielerkarriere "${label}" löschen?` : lang === "es" ? `¿Eliminar la carrera de jugador "${label}"?` : `Excluir a carreira de jogador "${label}"?`;
+    if (!confirm(msg)) return;
+    setLocalPlayerCareers((prev) => prev.filter((p) => p.id !== id));
+    onDeletePlayerCareer?.(id);
+  };
+
+  // Player cards rendered after the manager ones in both layouts.
+  const renderPlayerCards = (mobile: boolean) => localPlayerCareers.map((pc, i) => (
+    <PlayerCareerCard
+      key={`pc-${pc.id}`}
+      career={pc}
+      index={localCareers.length + i}
+      t={t}
+      lang={lang}
+      mobileMode={mobile}
+      onSelect={() => onSelectPlayerCareer?.(pc.id)}
+      onRequestDelete={() => handleDeletePlayer(pc.id)}
+    />
+  ));
+  const hasAnyCareer = localCareers.length > 0 || localPlayerCareers.length > 0;
 
   const handleConfirmDelete = () => {
     if (!pendingDeleteCareer) return;
@@ -602,7 +728,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
       {/* ── Scrollable content ── */}
       <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none" as const }}>
 
-        {!hasCareer ? (
+        {!hasAnyCareer ? (
           /* ── Empty state ── */
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100%", gap: 20, textAlign: "center", padding: "32px 24px 24px" }}>
             <div style={{ width: 64, height: 64, borderRadius: 20, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,230,118,0.08)", border: "1px solid rgba(0,230,118,0.18)" }} className="animate-float">
@@ -651,17 +777,20 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               </div>
             </div>
 
-            {/* ── Career cards ── */}
+            {/* ── Career cards (manager + player) ── */}
             <div style={{ padding: "14px 16px 0", display: "flex", flexDirection: "column" as const, gap: 10 }}>
               {localCareers.map((career, i) => (
                 <CareerCard key={career.id} career={career} onSelect={() => onSelectCareer(career)} onRequestDelete={() => setPendingDeleteCareer(career)} index={i} t={t} mobileMode />
               ))}
+              {renderPlayerCards(true)}
             </div>
 
             {/* ── Community panel ── */}
-            <div style={{ padding: "16px 16px 24px" }}>
-              <CommunityPreviewPanel lang={lang} onAccess={() => onSelectCareer(localCareers[0], "comunidade")} />
-            </div>
+            {localCareers.length > 0 && (
+              <div style={{ padding: "16px 16px 24px" }}>
+                <CommunityPreviewPanel lang={lang} onAccess={() => onSelectCareer(localCareers[0], "comunidade")} />
+              </div>
+            )}
           </>
         )}
       </div>
@@ -691,26 +820,6 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               {t.newCareer}
             </button>
           )
-        )}
-        {onEnterPlayerMode && (
-          <button
-            onClick={playerLocked ? undefined : onEnterPlayerMode}
-            disabled={playerLocked}
-            style={{
-              width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-              padding: "12px 0", borderRadius: 12, fontWeight: 600, fontSize: 13,
-              color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.09)", cursor: playerLocked ? "default" : "pointer",
-              opacity: playerLocked ? 0.6 : 1,
-            }}
-          >
-            🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
-            {playerLocked && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>
-                🔒 {PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt}
-              </span>
-            )}
-          </button>
         )}
       </div>
 
@@ -779,9 +888,9 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           {/* Heading */}
           <div>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: "white", lineHeight: 1.2 }}>
-              {hasCareer ? t.headingExisting : t.headingNew}
+              {hasAnyCareer ? t.headingExisting : t.headingNew}
             </h1>
-            {!hasCareer && (
+            {!hasAnyCareer && (
               <p style={{ fontSize: 11, color: "rgba(255,255,255,0.28)", marginTop: 6, lineHeight: 1.55 }}>{t.descNew}</p>
             )}
           </div>
@@ -857,35 +966,13 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               {t.newCareer}
             </button>
           )}
-          {onEnterPlayerMode && (
-            <button
-              onClick={playerLocked ? undefined : onEnterPlayerMode}
-              disabled={playerLocked}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
-                padding: "10px 0", borderRadius: 10, fontWeight: 600, fontSize: 12,
-                color: "rgba(255,255,255,0.55)", background: "rgba(255,255,255,0.04)",
-                border: "1px solid rgba(255,255,255,0.09)", cursor: playerLocked ? "default" : "pointer", transition: "all 0.2s",
-                opacity: playerLocked ? 0.6 : 1,
-              }}
-              onMouseEnter={playerLocked ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.85)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.18)"; }}
-              onMouseLeave={playerLocked ? undefined : (e) => { (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.55)"; (e.currentTarget as HTMLElement).style.borderColor = "rgba(255,255,255,0.09)"; }}
-            >
-              🎮 {lang === "pt" ? "Modo Jogador" : lang === "es" ? "Modo Jugador" : lang === "de" ? "Spieler-Modus" : "Player Mode"}
-              {playerLocked && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, fontSize: 9, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>
-                  🔒 {PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt}
-                </span>
-              )}
-            </button>
-          )}
         </div>
       </div>
 
       {/* ── MAIN CONTENT ── */}
       <div className="flex-1 min-w-0 overflow-y-auto" style={{ background: BG, padding: "22px 22px" }}>
 
-        {!hasCareer ? (
+        {!hasAnyCareer ? (
           /* ── Empty State ── */
           <div className="h-full flex flex-col items-center justify-center animate-fade-up relative overflow-hidden">
             {/* Pitch SVG */}
@@ -968,7 +1055,8 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                   t={t}
                 />
               ))}
-              {!atCareerLimit && <NewCareerCard onClick={handleNewCareer} index={localCareers.length} label={t.newCareer} />}
+              {renderPlayerCards(false)}
+              {!atCareerLimit && <NewCareerCard onClick={handleNewCareer} index={localCareers.length + localPlayerCareers.length} label={t.newCareer} />}
             </div>
           </>
         )}
