@@ -24,6 +24,7 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { STATIC_CLUBS } from "@/lib/staticClubList";
 import { getAllPlayerOverrides, setPlayerOverride, deletePlayerStats, deletePlayerOverride } from "@/lib/playerStatsStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { setAppPath } from "@/lib/routeSync";
 import { getTransfers, addTransfer, updateTransfer, removeTransfer, saveTransfers, maybeEmitReturningCriaForTransfer } from "@/lib/transferStorage";
 import { getTransferWindow, saveTransferWindow, type TransferWindowState } from "@/lib/transferWindowStorage";
 import { getRivals } from "@/lib/rivalsStorage";
@@ -2444,6 +2445,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       try { localStorage.setItem(`fc_mgr_ctx_${career.id}`, "club"); } catch { /* private mode */ }
     }
   }, [teamContext, career.nationalTeamName, career.id]);
+  // URL mirror: every tab gets its own path for analytics/deep links. The
+  // national view sets /manager/selecao/{sub} itself while mounted.
+  useEffect(() => {
+    if (natMode) return;
+    setAppPath(`/manager/${activeTab}`);
+  }, [activeTab, natMode]);
   const handleToggleContext = () => {
     if (!natMode) {
       if (!career.nationalTeamName) { setShowNatModal(true); return; }
