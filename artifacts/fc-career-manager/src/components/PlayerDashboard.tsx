@@ -14,6 +14,7 @@ const PlayerFinalizeSeasonModal = lazy(() => import("./PlayerFinalizeSeasonModal
 const PlayerSeasonSummaryView = lazy(() => import("./PlayerSeasonSummaryView").then(m => ({ default: m.PlayerSeasonSummaryView })));
 const PlayerNewSeasonModal = lazy(() => import("./PlayerNewSeasonModal").then(m => ({ default: m.PlayerNewSeasonModal })));
 const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(m => ({ default: m.PlayerAgentIntroModal })));
+const PlayerAwardsCeremonyModal = lazy(() => import("./PlayerAwardsCeremonyModal").then(m => ({ default: m.PlayerAwardsCeremonyModal })));
 
 const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m => ({ default: m.PlayerCareerProfile })));
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
@@ -205,6 +206,8 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const [showSeasons, setShowSeasons] = useState(false);
   const [finalizeTarget, setFinalizeTarget] = useState<PlayerSeason | null>(null);
   const [summaryTarget, setSummaryTarget] = useState<PlayerSeason | null>(null);
+  const [ceremonySeason, setCeremonySeason] = useState<string | null>(null);
+  const [pendingSummary, setPendingSummary] = useState<PlayerSeason | null>(null);
   const [showNewSeason, setShowNewSeason] = useState(false);
   const [seasonBusy, setSeasonBusy] = useState(false);
 
@@ -282,18 +285,32 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
     try { await activateSeason(season.id); await Promise.all([fetchCareer(), loadSeasonData()]); setShowSeasons(false); } catch { /* ignore */ }
   };
 
-  const handleFinalizeConfirm = async (league: PlayerSeasonLeague) => {
+  const handleFinalizeConfirm = async (league: PlayerSeasonLeague, titles: string[]) => {
     if (!finalizeTarget) return;
     setSeasonBusy(true);
     try {
-      const summary: PlayerSeasonSummary = { league, finalizedAt: Date.now() };
+      const summary: PlayerSeasonSummary = { league, titles, finalizedAt: Date.now() };
       await finalizeSeason(finalizeTarget.id, summary);
       // Season is now closed → settle objectives (unmet ones become "failed").
       await evaluateObjectives(careerId, finalizeTarget.label, lang).catch(() => []);
       await loadSeasonData();
       const done = finalizeTarget;
       setFinalizeTarget(null);
-      setSummaryTarget({ ...done, finalized: true, summaryJson: JSON.stringify(summary) });
+      const summaryTgt = { ...done, finalized: true, summaryJson: JSON.stringify(summary) };
+      // Award ceremony first (suggests individual honours from the season's own
+      // numbers) — but only when there's something to celebrate; otherwise go
+      // straight to the season summary and skip an empty modal.
+      let hasSuggestions = false;
+      try {
+        const d = await playerApiFetch<{ suggestions?: unknown[] }>(`/player/${careerId}/awards/suggestions?season=${encodeURIComponent(done.label)}`);
+        hasSuggestions = Array.isArray(d.suggestions) && d.suggestions.length > 0;
+      } catch { /* ignore → skip ceremony */ }
+      if (hasSuggestions) {
+        setPendingSummary(summaryTgt);
+        setCeremonySeason(done.label);
+      } else {
+        setSummaryTarget(summaryTgt);
+      }
     } catch { /* ignore */ }
     finally { setSeasonBusy(false); }
   };
@@ -522,7 +539,19 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             lang={lang}
             saving={seasonBusy}
             onCancel={() => setFinalizeTarget(null)}
-            onConfirm={(league) => void handleFinalizeConfirm(league)}
+            onConfirm={(league, titles) => void handleFinalizeConfirm(league, titles)}
+          />
+        )}
+        {ceremonySeason && (
+          <PlayerAwardsCeremonyModal
+            careerId={careerId}
+            season={ceremonySeason}
+            lang={lang}
+            onConfirmed={() => { void loadSeasonData(); }}
+            onClose={() => {
+              setCeremonySeason(null);
+              if (pendingSummary) { setSummaryTarget(pendingSummary); setPendingSummary(null); }
+            }}
           />
         )}
         {summaryTarget && (

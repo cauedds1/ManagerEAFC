@@ -6,10 +6,10 @@ const G = "#00e676";
 const G_RGB = "0,230,118";
 
 const STR: Record<Lang, Record<string, string>> = {
-  pt: { title: "Finalizar Temporada", warning: "Após finalizar, um Resumo será criado e ficará disponível para esta temporada.", leaguePerf: "Desempenho na liga", leagueHint: "Posição obrigatória — V/E/D e gols são opcionais", finalPos: "Posição final", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", pointsAuto: "Pontos calculados automaticamente:", optional: "opcional", goalsFor: "Gols feitos", goalsAgainst: "Gols sofridos", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁" },
-  en: { title: "Finalize Season", warning: "After finalizing, a Summary will be created and available for this season.", leaguePerf: "League performance", leagueHint: "Final position required — W/D/L and goals are optional", finalPos: "Final position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", pointsAuto: "Points calculated automatically:", optional: "optional", goalsFor: "Goals scored", goalsAgainst: "Goals conceded", cancel: "Cancel", finalizing: "Finalizing...", finalizeBtn: "Finalize Season 🏁" },
-  de: { title: "Saison abschließen", warning: "Nach dem Abschluss wird eine Zusammenfassung für diese Saison erstellt.", leaguePerf: "Ligaleistung", leagueHint: "Abschlussplatz erforderlich — S/U/N und Tore sind optional", finalPos: "Abschlussplatz", numTeams: "Anzahl Teams", wins: "Siege", draws: "Unentsch.", losses: "Niederl.", pointsAuto: "Punkte automatisch berechnet:", optional: "optional", goalsFor: "Tore erzielt", goalsAgainst: "Tore kassiert", cancel: "Abbrechen", finalizing: "Wird abgeschlossen...", finalizeBtn: "Saison abschließen 🏁" },
-  es: { title: "Finalizar Temporada", warning: "Al finalizar, se creará un Resumen disponible para esta temporada.", leaguePerf: "Rendimiento en la liga", leagueHint: "Posición obligatoria — V/E/D y goles son opcionales", finalPos: "Posición final", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", pointsAuto: "Puntos calculados automáticamente:", optional: "opcional", goalsFor: "Goles marcados", goalsAgainst: "Goles encajados", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁" },
+  pt: { title: "Finalizar Temporada", warning: "Após finalizar, um Resumo será criado e ficará disponível para esta temporada.", leaguePerf: "Desempenho na liga", leagueHint: "Posição obrigatória — V/E/D e gols são opcionais", finalPos: "Posição final", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", pointsAuto: "Pontos calculados automaticamente:", optional: "opcional", goalsFor: "Gols feitos", goalsAgainst: "Gols sofridos", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁", titles: "Títulos conquistados", titlesHint: "Copas e ligas vencidas pelo seu time — usadas para sugerir seus prêmios", titlesPh: "ex: Champions League" },
+  en: { title: "Finalize Season", warning: "After finalizing, a Summary will be created and available for this season.", leaguePerf: "League performance", leagueHint: "Final position required — W/D/L and goals are optional", finalPos: "Final position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", pointsAuto: "Points calculated automatically:", optional: "optional", goalsFor: "Goals scored", goalsAgainst: "Goals conceded", cancel: "Cancel", finalizing: "Finalizing...", finalizeBtn: "Finalize Season 🏁", titles: "Titles won", titlesHint: "Cups and leagues your team won — used to suggest your awards", titlesPh: "e.g. Champions League" },
+  de: { title: "Saison abschließen", warning: "Nach dem Abschluss wird eine Zusammenfassung für diese Saison erstellt.", leaguePerf: "Ligaleistung", leagueHint: "Abschlussplatz erforderlich — S/U/N und Tore sind optional", finalPos: "Abschlussplatz", numTeams: "Anzahl Teams", wins: "Siege", draws: "Unentsch.", losses: "Niederl.", pointsAuto: "Punkte automatisch berechnet:", optional: "optional", goalsFor: "Tore erzielt", goalsAgainst: "Tore kassiert", cancel: "Abbrechen", finalizing: "Wird abgeschlossen...", finalizeBtn: "Saison abschließen 🏁", titles: "Gewonnene Titel", titlesHint: "Pokale und Ligen deines Teams — für Auszeichnungsvorschläge", titlesPh: "z.B. Champions League" },
+  es: { title: "Finalizar Temporada", warning: "Al finalizar, se creará un Resumen disponible para esta temporada.", leaguePerf: "Rendimiento en la liga", leagueHint: "Posición obligatoria — V/E/D y goles son opcionales", finalPos: "Posición final", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", pointsAuto: "Puntos calculados automáticamente:", optional: "opcional", goalsFor: "Goles marcados", goalsAgainst: "Goles encajados", cancel: "Cancelar", finalizing: "Finalizando...", finalizeBtn: "Finalizar Temporada 🏁", titles: "Títulos ganados", titlesHint: "Copas y ligas ganadas por tu equipo — para sugerir tus premios", titlesPh: "ej: Champions League" },
 };
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
   lang: Lang;
   saving?: boolean;
   onCancel: () => void;
-  onConfirm: (league: PlayerSeasonLeague) => void;
+  onConfirm: (league: PlayerSeasonLeague, titles: string[]) => void;
 }
 
 export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCancel, onConfirm }: Props) {
@@ -39,8 +39,17 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
   const [losses, setLosses] = useState(def.l);
   const [goalsFor, setGoalsFor] = useState<string>(def.gf ? String(def.gf) : "");
   const [goalsAgainst, setGoalsAgainst] = useState<string>(def.ga ? String(def.ga) : "");
+  const [titles, setTitles] = useState<string[]>([]);
+  const [titleDraft, setTitleDraft] = useState("");
 
   const points = wins * 3 + draws;
+
+  const addTitle = () => {
+    const v = titleDraft.trim();
+    if (!v) return;
+    if (!titles.some((t) => t.toLowerCase() === v.toLowerCase())) setTitles((p) => [...p, v]);
+    setTitleDraft("");
+  };
 
   const numInput = (label: string, value: number, onChange: (v: number) => void, min = 0, max = 999) => (
     <div className="flex flex-col gap-1.5">
@@ -98,13 +107,40 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
               {optNumInput(s.goalsFor, goalsFor, setGoalsFor, "ex: 68")}
               {optNumInput(s.goalsAgainst, goalsAgainst, setGoalsAgainst, "ex: 32")}
             </div>
+
+            {/* Team titles → feeds award suggestions */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-white/40 text-xs font-medium">🏆 {s.titles} <span className="text-white/20">({s.optional})</span></label>
+              <p className="text-white/25 text-[11px] leading-snug -mt-0.5">{s.titlesHint}</p>
+              <div className="flex gap-2 mt-1">
+                <input
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTitle(); } }}
+                  placeholder={s.titlesPh}
+                  className="flex-1 px-3 py-2 rounded-xl text-white text-sm focus:outline-none"
+                  style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}
+                />
+                <button type="button" onClick={addTitle} className="px-3 rounded-xl text-sm font-bold active:scale-95 transition-transform" style={{ background: `rgba(${G_RGB},0.14)`, color: G, border: `1px solid rgba(${G_RGB},0.28)` }}>+</button>
+              </div>
+              {titles.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-1.5">
+                  {titles.map((tt) => (
+                    <span key={tt} className="inline-flex items-center gap-1.5 pl-3 pr-2 py-1 rounded-full text-xs font-semibold" style={{ background: `rgba(${G_RGB},0.10)`, color: G, border: `1px solid rgba(${G_RGB},0.22)` }}>
+                      {tt}
+                      <button type="button" onClick={() => setTitles((p) => p.filter((x) => x !== tt))} className="w-4 h-4 flex items-center justify-center rounded-full hover:bg-white/10 text-white/50">×</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         <div className="px-6 py-4 flex gap-3" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           <button onClick={onCancel} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/06 transition-all">{s.cancel}</button>
           <button
-            onClick={() => onConfirm({ position, totalTeams, wins, draws, losses, points, goalsFor: goalsFor.trim() !== "" ? Number(goalsFor) : undefined, goalsAgainst: goalsAgainst.trim() !== "" ? Number(goalsAgainst) : undefined })}
+            onClick={() => onConfirm({ position, totalTeams, wins, draws, losses, points, goalsFor: goalsFor.trim() !== "" ? Number(goalsFor) : undefined, goalsAgainst: goalsAgainst.trim() !== "" ? Number(goalsAgainst) : undefined }, titles)}
             disabled={saving}
             className="flex-1 py-2.5 rounded-xl text-sm font-black transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
             style={{ background: G, color: "#09090f" }}
