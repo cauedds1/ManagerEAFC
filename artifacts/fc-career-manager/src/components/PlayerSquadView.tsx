@@ -215,7 +215,9 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
   // sofifa overalls are enriched enough, and only when the values change.
   const persistedAvgRef = useRef<number>(-1);
   useEffect(() => {
-    if (!careerId || !clubId) return;
+    // CLUB squad strength only — viewing the national roster must never stamp
+    // its (usually elite) OVRs over the club's numbers used by the AI narrative.
+    if (national || !careerId || !clubId) return;
     const rated = allPlayers.filter((p) => p.id !== MY_ID).map((p) => overalls[p.id]).filter((o): o is number => o != null && o > 0);
     if (rated.length < 5) return;
     const avg = Math.round(rated.reduce((a, b) => a + b, 0) / rated.length);

@@ -68,7 +68,8 @@ export function PlayerClubsTab({ careerId, career, lang }: Props) {
     let cancelled = false;
     setLoading(true);
     Promise.all([
-      playerRawFetch(`/api/player/${careerId}/matches`).then((r) => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => d.matches ?? []),
+      // Club spells only — a national team must never show up as a "club".
+      playerRawFetch(`/api/player/${careerId}/matches`).then((r) => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => (d.matches ?? []).filter((m) => (m.teamContext ?? "club") === "club")),
       playerRawFetch(`/api/player/${careerId}/clubs`).then((r) => r.ok ? r.json() : { clubs: [] }).then((d: { clubs: PlayerClubEntry[] }) => d.clubs ?? []),
       playerRawFetch(`/api/player/${careerId}/awards`).then((r) => r.ok ? r.json() : { awards: [] }).then((d: { awards: PlayerAward[] }) => d.awards ?? []),
     ]).then(([m, c, a]) => { if (!cancelled) { setMatches(m); setHistory(c); setAwards(a); } })

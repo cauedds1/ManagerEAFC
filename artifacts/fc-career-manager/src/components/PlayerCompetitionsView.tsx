@@ -355,7 +355,9 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
     try {
       const mres = await playerRawFetch(`/api/player/${careerId}/matches`);
       const all = mres.ok ? ((await mres.json() as { matches: PlayerMatch[] }).matches ?? []) : [];
-      const seasonMatches = all.filter((m) => (m.seasonYear ?? "") === season);
+      // CLUB competitions tab — national-team matches (World Cup etc.) live in
+      // the national context and must not auto-create club competitions.
+      const seasonMatches = all.filter((m) => (m.seasonYear ?? "") === season && (m.teamContext ?? "club") === "club");
       setMatches(seasonMatches);
 
       let cs = await listPlayerCompetitions(careerId, season);
