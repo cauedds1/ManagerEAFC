@@ -18,6 +18,26 @@ export function flagUrl(code: string): string {
   return `https://flagcdn.com/h120/${code.toLowerCase()}.png`;
 }
 
+// api-football team ids for national teams. The crest CDN (media.api-sports.io)
+// serves these WITHOUT an API key, so we get the real federation badge (CBF, FA,
+// etc.) offline; the id also lets us pull the current squad when the key is live.
+const AF_IDS: Record<string, number> = {
+  br: 6, ar: 26, fr: 2, "gb-eng": 10, es: 9, de: 25, pt: 27, it: 768, nl: 1118, be: 1,
+  hr: 3, uy: 7, co: 8, mx: 16, us: 2384, jp: 12, kr: 17, pl: 24, ch: 15, dk: 21,
+  "gb-wls": 767, sn: 13, rs: 14, ma: 31, ng: 19, gh: 1504, cm: 1530, eg: 32, au: 20,
+  ca: 2385, sa: 23, ir: 22, ec: 2382, cl: 2379,
+};
+
+export function nationalTeamAfId(code: string): number {
+  return AF_IDS[code] ?? 0;
+}
+
+// Real federation crest when we know the api-football id; flag otherwise.
+export function crestUrl(code: string): string {
+  const id = AF_IDS[code];
+  return id ? `https://media.api-sports.io/football/teams/${id}.png` : flagUrl(code);
+}
+
 // Emoji flag from the ISO code (fallback when the image can't load).
 export function emojiFlag(code: string): string {
   try {

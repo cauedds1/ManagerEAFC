@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 
 import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, PlayerSeasonSummary } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
-import { findNationalTeamByNationality, flagUrl, nationalTeamName } from "@/lib/nationalTeams";
+import { findNationalTeamByNationality, crestUrl, nationalTeamAfId, nationalTeamName } from "@/lib/nationalTeams";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
@@ -246,26 +246,18 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const natPreselectRef = useRef(false);
   useEffect(() => {
     if (natPreselectRef.current || !career) return;
-    if (career.nationalTeamName) { natPreselectRef.current = true; return; }
-    if (!career.nationality) return;
-    const entry = findNationalTeamByNationality(career.nationality);
-    if (!entry) return;
+    const src = career.nationality || career.nationalTeamName || "";
+    if (!src) return;
+    const entry = findNationalTeamByNationality(src);
+    if (!entry) { natPreselectRef.current = true; return; }
+    const afId = nationalTeamAfId(entry.code);
+    const needsInit = !career.nationalTeamName;                        // never set → derive from nationality
+    const needsUpgrade = afId > 0 && (career.nationalTeamId ?? 0) === 0; // set but only a flag/no id → real crest + squad
+    if (!needsInit && !needsUpgrade) { natPreselectRef.current = true; return; }
     natPreselectRef.current = true;
-    const body: Record<string, unknown> = { nationalTeamName: nationalTeamName(entry, lang), nationalTeamLogo: flagUrl(entry.code) };
+    const body = { nationalTeamName: career.nationalTeamName || nationalTeamName(entry, lang), nationalTeamLogo: crestUrl(entry.code), nationalTeamId: afId };
     void playerRawFetch(`/api/player/careers/${careerId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(() => fetchCareer()).catch(() => {});
-    // Best-effort: resolve the real api-football id/crest for the auto-squad.
-    void playerRawFetch(`/api/player/national-teams/search?q=${encodeURIComponent(entry.en)}`)
-      .then(async (r) => {
-        if (!r.ok) return;
-        const d = await r.json() as { teams?: Array<{ id: number; name: string; logo: string }> };
-        const teams = d.teams ?? [];
-        const hit = teams.find((x) => x.name.trim().toLowerCase() === entry.en.toLowerCase()) ?? teams[0];
-        if (hit?.id) {
-          await playerRawFetch(`/api/player/careers/${careerId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nationalTeamId: hit.id, nationalTeamLogo: hit.logo || flagUrl(entry.code) }) });
-          void fetchCareer();
-        }
-      }).catch(() => {});
   }, [career, careerId, lang, fetchCareer]);
 
   // Agent intro: on a brand-new career (no objectives yet, not shown before),

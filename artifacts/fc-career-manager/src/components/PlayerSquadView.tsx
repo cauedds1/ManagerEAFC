@@ -355,19 +355,28 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
 
   return (
     <div style={{ padding: "20px 16px 32px" }}>
-      {/* Club header */}
+      {/* Team header — club or national side */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
-        {career?.clubLogo ? (
-          <img src={proxyImageUrl(career.clubLogo)} alt="" style={{ width: 40, height: 40, objectFit: "contain", flexShrink: 0 }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
-        ) : (
-          <div style={{ width: 40, height: 40, borderRadius: 10, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>⚽</div>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 style={{ color: "white", fontWeight: 900, fontSize: 18, lineHeight: 1 }}>{clubName || t.heading}</h2>
-          <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, marginTop: 4 }}>
-            {career?.clubLeague ? `${career.clubLeague} · ` : ""}{total > 0 ? `${total} ${t.players}` : t.heading}
-          </p>
-        </div>
+        {(() => {
+          // In the national context the crest + subtitle follow the selection, not the club.
+          const teamLogo = national ? (career?.nationalTeamLogo ?? "") : (career?.clubLogo ?? "");
+          const leaguePart = national ? "" : (career?.clubLeague ? `${career.clubLeague} · ` : "");
+          return (
+            <>
+              {teamLogo ? (
+                <img src={/^(https?:|data:|blob:)/.test(teamLogo) ? teamLogo : proxyImageUrl(teamLogo)} alt="" style={{ width: 40, height: 40, objectFit: "contain", flexShrink: 0 }} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
+              ) : (
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.2)`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{national ? "🏳️" : "⚽"}</div>
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2 style={{ color: "white", fontWeight: 900, fontSize: 18, lineHeight: 1 }}>{clubName || t.heading}</h2>
+                <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, marginTop: 4 }}>
+                  {leaguePart}{total > 0 ? `${total} ${t.players}` : t.heading}
+                </p>
+              </div>
+            </>
+          );
+        })()}
 
         {/* Transfer + Edit controls */}
         {career && (
