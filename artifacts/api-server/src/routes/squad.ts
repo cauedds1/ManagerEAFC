@@ -166,6 +166,55 @@ function rowsToResponse(rows: typeof squadPlayersTable.$inferSelect[]) {
   };
 }
 
+// The static frontend catalog only maps the most common national teams to their
+// api-football ids. For everything else the server resolves the id by name via
+// /teams?search= (entries flagged national:true), caching the answer permanently —
+// one API call per nation, shared by every user.
+router.get("/national-team/resolve", async (req, res) => {
+  try {
+    const name = String(req.query.name ?? "").trim();
+    if (name.length < 3 || name.length > 60) return res.status(400).json({ error: "Invalid name" });
+    const nameKey = name.toLowerCase();
+
+    const cached = await db
+      .execute(sql`SELECT team_id, team_name, logo FROM national_team_resolutions WHERE name_key = ${nameKey}`)
+      .then((r) => r.rows as Array<{ team_id: number; team_name: string; logo: string }>);
+    if (cached.length > 0) {
+      return res.json({ id: Number(cached[0].team_id), name: cached[0].team_name, logo: cached[0].logo });
+    }
+
+    const apiKey = process.env.API_FOOTBALL_KEY;
+    if (!apiKey) return res.status(204).end();
+
+    const apiRes = await fetch(`${API_FOOTBALL_BASE}/teams?search=${encodeURIComponent(name)}`, {
+      headers: { "x-apisports-key": apiKey },
+    });
+    if (!apiRes.ok) return res.status(204).end();
+    let json: { response?: Array<{ team?: { id: number; name: string; national?: boolean; logo?: string } }> };
+    try { json = await apiRes.json(); } catch { return res.status(204).end(); }
+
+    const nationals = (json.response ?? [])
+      .map((r) => r.team)
+      .filter((t): t is { id: number; name: string; national?: boolean; logo?: string } => !!t && t.national === true && t.id > 0);
+    // Exact name match wins ("Ireland" must not resolve to "Northern Ireland");
+    // otherwise only accept an unambiguous single result.
+    const exact = nationals.find((t) => t.name.toLowerCase() === nameKey);
+    const team = exact ?? (nationals.length === 1 ? nationals[0] : undefined);
+    if (!team) return res.status(204).end();
+
+    const logo = team.logo || `https://media.api-sports.io/football/teams/${team.id}.png`;
+    await db.execute(sql`
+      INSERT INTO national_team_resolutions (name_key, team_id, team_name, logo, cached_at)
+      VALUES (${nameKey}, ${team.id}, ${team.name}, ${logo}, ${Date.now()})
+      ON CONFLICT (name_key) DO NOTHING
+    `);
+    return res.json({ id: team.id, name: team.name, logo });
+  } catch (err) {
+    console.error("GET /national-team/resolve error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.get("/squad/:teamId", async (req, res) => {
   try {
     const teamId = parseInt(req.params.teamId ?? "", 10);
