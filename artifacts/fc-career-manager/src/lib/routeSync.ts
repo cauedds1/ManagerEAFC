@@ -1,0 +1,51 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// URL ⇄ state sync WITHOUT a router. Navigation stays 100% state-driven; this
+// module only REFLECTS the active screen into the address bar (replaceState —
+// no reload, no history spam) and fires a GA4 page_view so analytics breaks
+// down by tab instead of one global "/" bucket. The server already serves
+// index.html for any path and the PWA navigateFallback covers offline, so
+// every path here is reload-safe and shareable.
+// ─────────────────────────────────────────────────────────────────────────────
+
+declare global {
+  interface Window { gtag?: (...args: unknown[]) => void }
+}
+
+let currentPath = "";
+
+export function setAppPath(path: string): void {
+  if (!path.startsWith("/")) path = `/${path}`;
+  if (path === currentPath) return;
+  currentPath = path;
+  try {
+    if (window.location.pathname !== path) {
+      window.history.replaceState(null, "", path + window.location.search);
+    }
+    // GA4 only auto-tracks the first load — virtual pageviews cover SPA moves.
+    window.gtag?.("event", "page_view", {
+      page_path: path,
+      page_location: window.location.origin + path,
+      page_title: document.title,
+    });
+  } catch { /* sandboxed iframes / very old browsers */ }
+}
+
+/** Path the app was opened on (deep link), split into segments. Read once. */
+export function bootPathSegments(): string[] {
+  try {
+    return window.location.pathname.split("/").filter(Boolean);
+  } catch { return []; }
+}
+
+// Player-mode tab ids are English internally; URLs are Portuguese product
+// vocabulary (matches the manager tabs, which are already pt).
+export const PLAYER_TAB_SLUG: Record<string, string> = {
+  overview: "perfil", matches: "partidas", craque: "craque", timeline: "trajetoria",
+  records: "recordes", elenco: "elenco", clubs: "clubes", competitions: "competicoes",
+  transfers: "transferencias", sponsors: "patrocinios", news: "noticias",
+  social: "social", chat: "diretoria", dressing: "vestiario", config: "config",
+};
+
+export const PLAYER_SLUG_TO_TAB: Record<string, string> = Object.fromEntries(
+  Object.entries(PLAYER_TAB_SLUG).map(([tab, slug]) => [slug, tab]),
+);

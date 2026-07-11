@@ -4,6 +4,7 @@ import type { ClubEntry } from "@/types/club";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
 import { findNationalTeamByNationality, crestUrl, nationalTeamAfId, nationalTeamName } from "@/lib/nationalTeams";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { setAppPath, PLAYER_TAB_SLUG } from "@/lib/routeSync";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
@@ -47,6 +48,8 @@ interface Props {
   lang: Lang;
   setLang: (l: Lang) => void;
   allClubs: ClubEntry[];
+  /** Deep-link boot tab (from the URL); falls back to the profile tab. */
+  initialTab?: string;
 }
 
 function TabLoader() {
@@ -219,14 +222,14 @@ const POSITION_INITIALS: Record<string, string> = {
   CAM: "MEI", LW: "PE", RW: "PD", CF: "SA", ST: "CA",
 };
 
-export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: Props) {
+export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs , initialTab }: Props) {
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   // Admin popup (fetches once; fetchPendingNotification no-ops without a token).
   const [pendingNotification, setPendingNotification] = useState<{ id: number; title: string; body: string; imageUrl: string | null; requiresResponse: boolean } | null>(null);
   useEffect(() => {
     fetchPendingNotification().then((notif) => { if (notif) setPendingNotification(notif); });
   }, []);
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>(() => (initialTab && TABS.some((tb) => tb.id === initialTab) ? initialTab as TabId : "overview"));
   // Club ⇄ National context (they coexist; the toggle only switches the view).
   const [teamContext, setTeamContext] = useState<"club" | "national">("club");
   const [showNationalModal, setShowNationalModal] = useState(false);
@@ -458,6 +461,12 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [careerId]);
+  // URL mirror: /jogador/{aba} (or /jogador/selecao/{aba} in national context)
+  // — gives analytics a per-tab breakdown and makes every tab shareable.
+  useEffect(() => {
+    const slug = PLAYER_TAB_SLUG[activeTab] ?? activeTab;
+    setAppPath(teamContext === "national" ? `/jogador/selecao/${slug}` : `/jogador/${slug}`);
+  }, [activeTab, teamContext]);
   const visibleTabs = teamContext === "national" ? VISIBLE_TABS.filter((tb) => NATIONAL_TABS.has(tb.id)) : VISIBLE_TABS;
   // National side runs on the sky-blue accent so the whole nav reads "Seleção".
   const ctxAccent = teamContext === "national" ? "#38bdf8" : G;

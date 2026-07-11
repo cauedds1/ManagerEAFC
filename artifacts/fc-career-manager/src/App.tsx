@@ -8,6 +8,7 @@ import { Career } from "@/types/career";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
+import { setAppPath, bootPathSegments, PLAYER_SLUG_TO_TAB } from "@/lib/routeSync";
 
 const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
 const AuthPage = lazy(() => import("@/components/AuthPage").then(m => ({ default: m.AuthPage })));
@@ -384,7 +385,26 @@ function PlanPromotionModal({ plan, lang, onClose }: { plan: "pro" | "ultra"; la
 }
 
 export default function App() {
+  // Deep link captured once at boot: /manager/{aba} or /jogador/{aba} opens
+  // straight on that tab after the usual career restore.
+  const bootSegsRef = useRef<string[]>(bootPathSegments());
+  const bootManagerTab = bootSegsRef.current[0] === "manager" && bootSegsRef.current[1] !== "selecao" ? bootSegsRef.current[1] : undefined;
+  const bootPlayerTab = bootSegsRef.current[0] === "jogador"
+    ? PLAYER_SLUG_TO_TAB[bootSegsRef.current[1] === "selecao" ? (bootSegsRef.current[2] ?? "") : (bootSegsRef.current[1] ?? "")]
+    : undefined;
   const [view, setView] = useState<AppView>("init");
+  // URL mirror for top-level screens (dashboards set their own tab paths).
+  useEffect(() => {
+    const paths: Partial<Record<AppView, string>> = {
+      landing: "/",
+      auth: "/login",
+      "career-selection": "/carreiras",
+      "create-wizard": "/nova-carreira",
+      "player-career-selection": "/carreiras",
+    };
+    const p = paths[view];
+    if (p) setAppPath(p);
+  }, [view]);
   const [careers, setCareers] = useState<Career[]>([]);
   const [allClubs, setAllClubs] = useState<ClubEntry[]>([]);
   const [activeCareer, setActiveCareer] = useState<Career | null>(null);
@@ -1167,7 +1187,7 @@ export default function App() {
           onDeleteCareer={isDemo ? undefined : handleGoToCareers}
           onSyncData={handleSyncData}
           onCareerUpdated={(updated) => { setActiveCareer(updated); setCareers((prev) => prev.map((c) => c.id === updated.id ? updated : c)); }}
-          initialTab={(pendingInitialTab ?? demoInitialTab) as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
+          initialTab={((pendingInitialTab ?? demoInitialTab) ?? bootManagerTab) as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
           isDemo={isDemo}
         />
       );
@@ -1189,6 +1209,7 @@ export default function App() {
       return (
         <PlayerDashboard
           careerId={activePlayerCareerId}
+          initialTab={bootPlayerTab}
           onBack={() => { localStorage.removeItem("fc_player_active_career"); localStorage.removeItem("fc_player_mode_enabled"); setPlayerAutoCreate(false); void refreshPlayerCareers(); setView("career-selection"); }}
           lang={lang}
           setLang={setLang}
