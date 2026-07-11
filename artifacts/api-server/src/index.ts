@@ -356,6 +356,28 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "national_team_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "national_team_id" integer NOT NULL DEFAULT 0`);
     await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_sponsorships" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "brand_key" text NOT NULL,
+        "brand_name" text NOT NULL,
+        "category" text NOT NULL DEFAULT '',
+        "tier" integer NOT NULL DEFAULT 1,
+        "status" text NOT NULL DEFAULT 'offer',
+        "value_per_season" integer NOT NULL DEFAULT 0,
+        "bonus_text" text NOT NULL DEFAULT '',
+        "seasons" integer NOT NULL DEFAULT 1,
+        "offer_season" text NOT NULL DEFAULT '',
+        "start_season" text NOT NULL DEFAULT '',
+        "end_season" text NOT NULL DEFAULT '',
+        "trigger" text NOT NULL DEFAULT '',
+        "marketability" integer NOT NULL DEFAULT 0,
+        "created_at" bigint NOT NULL,
+        "decided_at" bigint NOT NULL DEFAULT 0
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_sponsorships_career" ON "player_sponsorships" ("player_career_id")`);
+    await db.execute(sql`
       CREATE TABLE IF NOT EXISTS "national_team_resolutions" (
         "name_key" text PRIMARY KEY,
         "team_id" integer NOT NULL,

@@ -671,6 +671,28 @@ export const playerSeasonCompetitionsTable = pgTable("player_season_competitions
   index("idx_player_comps_career_season").on(table.playerCareerId, table.seasonYear),
 ]);
 
+export const playerSponsorshipsTable = pgTable("player_sponsorships", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  brandKey:       text("brand_key").notNull(),
+  brandName:      text("brand_name").notNull(),
+  category:       text("category").notNull().default(""),   // boots|apparel|energy|bank|telecom|games|auto|watch|airline|food
+  tier:           integer("tier").notNull().default(1),      // 1 local → 4 global
+  status:         text("status").notNull().default("offer"), // offer|active|declined|expired
+  valuePerSeason: integer("value_per_season").notNull().default(0), // € thousands
+  bonusText:      text("bonus_text").notNull().default(""),  // structured "goals:20:10" → localized in UI
+  seasons:        integer("seasons").notNull().default(1),
+  offerSeason:    text("offer_season").notNull().default(""),
+  startSeason:    text("start_season").notNull().default(""),
+  endSeason:      text("end_season").notNull().default(""),
+  trigger:        text("trigger").notNull().default(""),     // what fired the offer (season|award|transfer|milestone)
+  marketability:  integer("marketability").notNull().default(0), // score snapshot at offer time
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+  decidedAt:      bigint("decided_at", { mode: "number" }).notNull().default(0),
+}, (table) => [
+  index("idx_player_sponsorships_career").on(table.playerCareerId),
+]);
+
 export const playerChatMoodTable = pgTable("player_chat_mood", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
