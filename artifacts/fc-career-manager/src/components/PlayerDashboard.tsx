@@ -3,6 +3,7 @@ import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, Playe
 import type { ClubEntry } from "@/types/club";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
 import { findNationalTeamByNationality, crestUrl, nationalTeamAfId, nationalTeamName } from "@/lib/nationalTeams";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
@@ -408,7 +409,9 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   // ── Club ⇄ National toggle ──
   const resolveLogo = (raw?: string) => raw ? (/^(https?:|data:|blob:)/.test(raw) ? raw : `/api/storage${raw}`) : undefined;
   const clubLogoSrc = resolveLogo(career?.clubLogo);
-  const natLogoSrc = career?.nationalTeamLogo || undefined; // api-football full URL
+  // Careers saved before the proxy fix hold the raw api-sports URL, which the
+  // CDN refuses to serve to browsers — always route through the image proxy.
+  const natLogoSrc = proxyImageUrl(career?.nationalTeamLogo) || undefined;
   const handleToggleContext = () => {
     if (teamContext === "club") {
       if (!career?.nationalTeamName) { setShowNationalModal(true); return; } // not called up yet

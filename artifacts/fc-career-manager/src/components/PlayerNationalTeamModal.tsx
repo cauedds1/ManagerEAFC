@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
+import { proxyImageUrl } from "@/lib/proxyImage";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { searchNationalTeams, crestUrl, nationalTeamAfId, emojiFlag, nationalTeamName, resolveNationalTeamAfId, type NationalTeamEntry } from "@/lib/nationalTeams";
@@ -91,7 +92,7 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
         <div style={{ padding: "16px 20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           {hasCurrent && (
             <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 14, background: `rgba(${G_RGB},0.06)`, border: `1px solid rgba(${G_RGB},0.18)` }}>
-              {career?.nationalTeamLogo ? <img src={career.nationalTeamLogo} alt="" style={{ width: 34, height: 34, objectFit: "contain" }} /> : <span style={{ fontSize: 24 }}>🏳️</span>}
+              {career?.nationalTeamLogo ? <img src={proxyImageUrl(career.nationalTeamLogo)} alt="" style={{ width: 34, height: 34, objectFit: "contain" }} /> : <span style={{ fontSize: 24 }}>🏳️</span>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{t.current}</div>
                 <div style={{ color: "white", fontWeight: 800, fontSize: 14 }}>{career?.nationalTeamName}</div>

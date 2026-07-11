@@ -6,6 +6,8 @@
 // resolved best-effort elsewhere (for the auto-squad), independent of this.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { proxyImageUrl } from "./proxyImage";
+
 export interface NationalTeamEntry {
   code: string;          // ISO 3166-1 alpha-2 (lowercase)
   en: string;
@@ -33,9 +35,12 @@ export function nationalTeamAfId(code: string): number {
 }
 
 // Real federation crest when we know the api-football id; flag otherwise.
+// media.api-sports.io blocks direct browser requests (hotlink protection), so
+// the crest MUST go through the backend image proxy — the raw URL renders as a
+// broken image in production.
 export function crestUrl(code: string): string {
   const id = AF_IDS[code];
-  return id ? `https://media.api-sports.io/football/teams/${id}.png` : flagUrl(code);
+  return id ? proxyImageUrl(`https://media.api-sports.io/football/teams/${id}.png`) : flagUrl(code);
 }
 
 // Emoji flag from the ISO code (fallback when the image can't load).
@@ -177,6 +182,7 @@ export async function resolveNationalTeamAfId(englishName: string): Promise<{ id
     if (res.status === 204 || !res.ok) return null;
     const data = await res.json() as { id?: number; logo?: string };
     if (!data.id || data.id <= 0) return null;
-    return { id: data.id, logo: data.logo || `https://media.api-sports.io/football/teams/${data.id}.png` };
+    // Proxied — api-sports blocks direct browser loads of these images.
+    return { id: data.id, logo: proxyImageUrl(data.logo || `https://media.api-sports.io/football/teams/${data.id}.png`) };
   } catch { return null; }
 }

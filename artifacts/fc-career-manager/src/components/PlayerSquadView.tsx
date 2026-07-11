@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import type { Lang } from "@/lib/i18n";
-import { getSquad, getAllCachedPlayers, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
+import { getSquad, getAllCachedPlayers, fetchSquadFromBackend, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
 import { findNationalTeamByNationality, resolveNationalTeamAfId } from "@/lib/nationalTeams";
@@ -390,8 +390,10 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
       {/* Team header — club or national side */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         {(() => {
-          // In the national context the crest + subtitle follow the selection, not the club.
-          const teamLogo = national ? (career?.nationalTeamLogo ?? "") : (career?.clubLogo ?? "");
+          // In the national context the crest + subtitle follow the selection, not
+          // the club. The saved crest may be a raw api-sports URL, which the CDN
+          // refuses to serve to browsers — always route it through the proxy.
+          const teamLogo = national ? proxyImageUrl(career?.nationalTeamLogo ?? "") : (career?.clubLogo ?? "");
           const leaguePart = national ? "" : (career?.clubLeague ? `${career.clubLeague} · ` : "");
           return (
             <>
@@ -447,6 +449,31 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
             : lang === "de" ? "Automatischer Kader für dieses Nationalteam nicht verfügbar — füge die Spieler manuell hinzu."
             : lang === "es" ? "La plantilla automática no está disponible para esta selección — añade los convocados manualmente."
             : "Elenco automático indisponível para esta seleção — use Editar elenco para adicionar os convocados manualmente."}
+        </div>
+      )}
+
+      {/* Valid national id but the roster came back empty — the data source
+          (api-football key) is down/inactive on the server. Say so and offer a
+          retry instead of a silently empty pitch. */}
+      {national && clubId > 0 && !loading && (squad?.players?.length ?? 0) === 0 && (
+        <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 12, background: "rgba(56,189,248,0.06)", border: "1px solid rgba(56,189,248,0.2)", color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 8 }}>
+          <span>
+            {lang === "en" ? "Couldn't load this national team's current roster — the data source may be temporarily unavailable. You can retry or add the call-ups manually via Edit squad."
+              : lang === "de" ? "Der aktuelle Kader dieses Nationalteams konnte nicht geladen werden — die Datenquelle ist evtl. vorübergehend nicht verfügbar. Versuche es erneut oder füge die Spieler manuell hinzu."
+              : lang === "es" ? "No se pudo cargar la plantilla actual de esta selección — la fuente de datos puede estar temporalmente no disponible. Reintenta o añade los convocados manualmente."
+              : "Não foi possível carregar o elenco atual desta seleção — a fonte de dados pode estar temporariamente indisponível. Tente novamente ou adicione os convocados manualmente em Editar elenco."}
+          </span>
+          <button
+            onClick={() => {
+              setLoading(true);
+              void fetchSquadFromBackend(clubId)
+                .then((res) => { if (res && res.players.length > 0) setSquad(res); })
+                .finally(() => setLoading(false));
+            }}
+            style={{ alignSelf: "flex-start", padding: "7px 14px", borderRadius: 9, background: "rgba(56,189,248,0.12)", border: "1px solid rgba(56,189,248,0.35)", color: "#38bdf8", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+          >
+            {lang === "en" ? "Retry" : lang === "de" ? "Erneut versuchen" : lang === "es" ? "Reintentar" : "Tentar novamente"}
+          </button>
         </div>
       )}
 
