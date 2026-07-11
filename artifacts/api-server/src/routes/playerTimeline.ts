@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerCareerEventsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
+import { backfillCareerTimeline } from "../lib/playerTimeline";
 
 const router = Router();
 
@@ -26,17 +27,26 @@ router.get("/player/:careerId/timeline", requireAuth, async (req: AuthRequest, r
     const where = season
       ? and(eq(playerCareerEventsTable.playerCareerId, careerId), eq(playerCareerEventsTable.seasonYear, season))
       : eq(playerCareerEventsTable.playerCareerId, careerId);
-    const rows = await db
+    let rows = await db
       .select()
       .from(playerCareerEventsTable)
       .where(where)
       .orderBy(desc(playerCareerEventsTable.createdAt));
-    // Newest-first by (date, createdAt): events with a game date sort by it;
-    // blank-date events keep createdAt ordering.
+    // Careers older than the timeline open empty — rebuild once from history.
+    if (rows.length === 0) {
+      const built = await backfillCareerTimeline(careerId);
+      if (built) {
+        rows = await db.select().from(playerCareerEventsTable).where(where).orderBy(desc(playerCareerEventsTable.createdAt));
+      }
+    }
+    // Newest-first on a SINGLE total-order key: the game date when present,
+    // else the real-world insertion day as a proxy (transitive; createdAt
+    // breaks ties). Avoids the unstable mixed comparator.
     type EventRow = typeof playerCareerEventsTable.$inferSelect;
+    const sortKey = (e: EventRow) => e.date || new Date(e.createdAt).toISOString().slice(0, 10);
     const events = rows.sort((a: EventRow, b: EventRow) => {
-      const da = a.date || "", db_ = b.date || "";
-      if (da && db_ && da !== db_) return da < db_ ? 1 : -1;
+      const ka = sortKey(a), kb = sortKey(b);
+      if (ka !== kb) return ka < kb ? 1 : -1;
       return b.createdAt - a.createdAt;
     });
     res.json({ events });

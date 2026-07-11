@@ -47,6 +47,9 @@ async function syncInjuryFromMatch(match: typeof playerMatchesTable.$inferSelect
       status: "active",
       createdAt: Date.now(),
     });
+    // One injury event per match: clear any previous one (flag toggled
+    // off→on) before emitting, so re-flagging never duplicates.
+    await removeMatchTimelineEvents(match.playerCareerId, match.id, ["injury"]).catch(() => {});
     void emitCareerEvent(match.playerCareerId, {
       eventType: "injury", icon: "🩹", category: "lesao", date: match.date, seasonYear: match.seasonYear, matchId: match.id,
       title: `Injured vs ${match.opponentName}`, meta: { opponent: match.opponentName, minute },
@@ -57,6 +60,8 @@ async function syncInjuryFromMatch(match: typeof playerMatchesTable.$inferSelect
       .where(eq(playerInjuriesTable.id, existing.id));
   } else if (!injured && existing) {
     await db.delete(playerInjuriesTable).where(eq(playerInjuriesTable.id, existing.id));
+    // The injury was un-flagged — its timeline event must go too.
+    await removeMatchTimelineEvents(match.playerCareerId, match.id, ["injury"]).catch(() => {});
   }
 }
 
@@ -107,7 +112,7 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
     void (async () => {
       const all = await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId));
       const season = all.filter((m) => m.seasonYear === match.seasonYear);
-      await emitMatchTimelineEvents(careerId, match, season, all);
+      await emitMatchTimelineEvents(careerId, match, season, all, pc?.name ?? "");
     })().catch((e) => console.error("[playerTimeline] match hook:", e));
     res.json({ match });
   } catch (err) {
@@ -134,6 +139,15 @@ router.patch("/player/:careerId/matches/:id", requireAuth, async (req: AuthReque
       .returning();
     if (!updated) { res.status(404).json({ error: "Partida não encontrada" }); return; }
     await syncInjuryFromMatch(updated).catch(() => {});
+    // Re-run the timeline for this match: the emitter clears the match's old
+    // performance events first, so corrected goals/ratings replace stale cards
+    // and newly-crossed milestones fire (dedup keeps already-fired ones).
+    void (async () => {
+      const [pc] = await db.select({ name: playerCareersTable.playerName }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
+      const all = await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId));
+      const season = all.filter((m) => m.seasonYear === updated.seasonYear);
+      await emitMatchTimelineEvents(careerId, updated, season, all, pc?.name ?? "");
+    })().catch((e) => console.error("[playerTimeline] match edit hook:", e));
     res.json({ match: updated });
   } catch (err) {
     console.error("[playerMatches] PATCH:", err);

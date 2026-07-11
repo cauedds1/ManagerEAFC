@@ -142,6 +142,14 @@ router.patch("/player/seasons/:id", requireAuth, async (req: AuthRequest, res) =
         await tx.update(playerTweetsTable).set({ seasonYear: newLabel }).where(and(eq(playerTweetsTable.playerCareerId, careerId), eq(playerTweetsTable.seasonYear, old)));
         await tx.update(playerAttributesTable).set({ seasonYear: newLabel }).where(and(eq(playerAttributesTable.playerCareerId, careerId), eq(playerAttributesTable.seasonYear, old)));
         await tx.update(playerCareerEventsTable).set({ seasonYear: newLabel }).where(and(eq(playerCareerEventsTable.playerCareerId, careerId), eq(playerCareerEventsTable.seasonYear, old)));
+        // Milestone metaJson embeds the label (kind "season_goals_<label>",
+        // meta.season) — rewrite it so subtitles and dedup keys follow the rename.
+        const evRows = await tx.select({ id: playerCareerEventsTable.id, metaJson: playerCareerEventsTable.metaJson }).from(playerCareerEventsTable).where(and(eq(playerCareerEventsTable.playerCareerId, careerId), eq(playerCareerEventsTable.seasonYear, newLabel)));
+        for (const r of evRows) {
+          if (r.metaJson && r.metaJson.includes(old)) {
+            await tx.update(playerCareerEventsTable).set({ metaJson: r.metaJson.split(old).join(newLabel) }).where(eq(playerCareerEventsTable.id, r.id));
+          }
+        }
         // Keep the career pointer in sync when the renamed season is the current one.
         const [career] = await tx.select({ currentSeason: playerCareersTable.currentSeason }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
         if (career?.currentSeason === old) {
