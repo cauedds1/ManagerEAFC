@@ -177,25 +177,27 @@ export function PlayerTimelineView({ careerId, lang }: Props) {
     return true;
   }), [events, filter]);
 
-  const chips: Array<{ key: typeof filter; label: string }> = [
-    { key: "all", label: t.all }, { key: "performance", label: t.filterPerf },
-    { key: "milestone", label: t.filterMilestone }, { key: "career", label: t.filterCareer },
+  const chips: Array<{ key: typeof filter; label: string; icon: string }> = [
+    { key: "all", label: t.all, icon: "📜" }, { key: "performance", label: t.filterPerf, icon: "⚡" },
+    { key: "milestone", label: t.filterMilestone, icon: "🎯" }, { key: "career", label: t.filterCareer, icon: "💼" },
   ];
 
   return (
-    <div className="w-full" style={{ padding: "20px clamp(16px, 3vw, 32px) 56px", maxWidth: 720, margin: "0 auto" }}>
-      <div style={{ marginBottom: 16 }}>
+    <div className="w-full" style={{ padding: "20px clamp(16px, 3vw, 32px) 56px" }}>
+      <div style={{ marginBottom: 18 }}>
         <h2 style={{ color: "white", fontWeight: 900, fontSize: 20 }}>🧭 {t.title}</h2>
         <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, marginTop: 2 }}>{t.sub}</p>
       </div>
 
-      <div className="flex gap-2 mb-5 flex-wrap">
+      {/* Filter pills — matches the Craque tab's section pills (icon + glow). */}
+      <div className="flex gap-2 mb-6 flex-wrap">
         {chips.map((c) => {
           const active = filter === c.key;
           return (
-            <button key={c.key} onClick={() => setFilter(c.key)} className="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap"
-              style={{ background: active ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.04)", color: active ? G : "rgba(255,255,255,0.5)", border: active ? `1px solid rgba(${G_RGB},0.4)` : "1px solid rgba(255,255,255,0.07)" }}>
-              {c.label}
+            <button key={c.key} onClick={() => setFilter(c.key)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold whitespace-nowrap transition-all"
+              style={{ background: active ? `rgba(${G_RGB},0.16)` : "rgba(255,255,255,0.04)", color: active ? G : "rgba(255,255,255,0.5)", border: active ? `1px solid rgba(${G_RGB},0.4)` : "1px solid rgba(255,255,255,0.07)", boxShadow: active ? `0 4px 18px rgba(${G_RGB},0.14)` : "none" }}>
+              <span>{c.icon}</span>{c.label}
             </button>
           );
         })}
@@ -227,7 +229,7 @@ export function PlayerTimelineView({ careerId, lang }: Props) {
           )}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 0, maxWidth: 760 }}>
           {filtered.map((ev, i) => {
             const { title, subtitle } = renderEvent(ev, lang, t);
             const accent = accentFor(ev);
