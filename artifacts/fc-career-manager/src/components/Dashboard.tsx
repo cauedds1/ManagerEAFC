@@ -24,7 +24,7 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { STATIC_CLUBS } from "@/lib/staticClubList";
 import { getAllPlayerOverrides, setPlayerOverride, deletePlayerStats, deletePlayerOverride } from "@/lib/playerStatsStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { setAppPath } from "@/lib/routeSync";
+import { setAppPath, subscribePath, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
 import { getTransfers, addTransfer, updateTransfer, removeTransfer, saveTransfers, maybeEmitReturningCriaForTransfer } from "@/lib/transferStorage";
 import { getTransferWindow, saveTransferWindow, type TransferWindowState } from "@/lib/transferWindowStorage";
 import { getRivals } from "@/lib/rivalsStorage";
@@ -2451,6 +2451,15 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     if (natMode) return;
     setAppPath(`/manager/${activeTab}`);
   }, [activeTab, natMode]);
+  // Browser/PWA back: walk to the tab in the popped URL instead of leaving.
+  const popHandlerRef = useRef<(segs: string[]) => void>(() => {});
+  popHandlerRef.current = (segs) => {
+    if (natMode || segs[0] !== "manager" || segs[1] === "selecao" || segs[1] === "national") return;
+    const target = (MANAGER_TAB_ALIAS[segs[1] ?? ""] ?? segs[1]) as CareerTab;
+    const VALID: CareerTab[] = ["resumo", "painel", "partidas", "clube", "transferencias", "noticias", "diretoria", "momentos", "comunidade", "configuracoes"];
+    if (target && VALID.includes(target) && target !== activeTab) handleTabChange(target);
+  };
+  useEffect(() => subscribePath((segs) => popHandlerRef.current(segs)), []);
   const handleToggleContext = () => {
     if (!natMode) {
       if (!career.nationalTeamName) { setShowNatModal(true); return; }

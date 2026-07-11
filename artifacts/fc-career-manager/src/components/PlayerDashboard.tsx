@@ -4,7 +4,7 @@ import type { ClubEntry } from "@/types/club";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
 import { findNationalTeamByNationality, crestUrl, nationalTeamAfId, nationalTeamName } from "@/lib/nationalTeams";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { setAppPath, PLAYER_TAB_SLUG } from "@/lib/routeSync";
+import { setAppPath, subscribePath, PLAYER_TAB_SLUG, PLAYER_SLUG_TO_TAB } from "@/lib/routeSync";
 import { nextSeasonLabel, FIRST_SEASON } from "@/lib/playerSeason";
 import { listSeasons, createSeason, renameSeason, finalizeSeason, activateSeason } from "@/lib/playerSeasonsApi";
 import { evaluateObjectives } from "@/lib/playerObjectivesApi";
@@ -467,6 +467,20 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs , in
     const slug = PLAYER_TAB_SLUG[activeTab] ?? activeTab;
     setAppPath(teamContext === "national" ? `/jogador/selecao/${slug}` : `/jogador/${slug}`);
   }, [activeTab, teamContext]);
+  // Browser/PWA back: walk to the popped tab. Context boundaries are ignored
+  // (back never silently flips club ⇄ national — the toggle owns that).
+  const popHandlerRef = useRef<(segs: string[]) => void>(() => {});
+  popHandlerRef.current = (segs) => {
+    if (segs[0] !== "jogador" && segs[0] !== "player") return;
+    const natSeg = segs[1] === "selecao" || segs[1] === "national";
+    if (natSeg !== (teamContext === "national")) return;
+    const slug = natSeg ? (segs[2] ?? "") : (segs[1] ?? "");
+    const target = PLAYER_SLUG_TO_TAB[slug] as TabId | undefined;
+    if (!target || target === activeTab) return;
+    if (teamContext === "national" && !NATIONAL_TABS.has(target)) return;
+    setActiveTab(target);
+  };
+  useEffect(() => subscribePath((segs) => popHandlerRef.current(segs)), []);
   const visibleTabs = teamContext === "national" ? VISIBLE_TABS.filter((tb) => NATIONAL_TABS.has(tb.id)) : VISIBLE_TABS;
   // National side runs on the sky-blue accent so the whole nav reads "Seleção".
   const ctxAccent = teamContext === "national" ? "#38bdf8" : G;
