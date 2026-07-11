@@ -38,9 +38,14 @@ export function ManagerNationalTeamModal({ career, lang, onClose, onSaved }: {
     return searchNationalTeams(nq, 20);
   }, [q, lang]);
 
+  const [error, setError] = useState(false);
   const save = (name: string, logo: string, teamId: number) => {
     const updated = updateCareerNationalTeam(career.id, name, logo, teamId);
-    if (updated) onSaved(updated);
+    if (updated) { onSaved(updated); return; }
+    // Local career cache missing (cleared storage): unlock the UI and say so
+    // instead of leaving every button dead with "saving" forever.
+    setSaving(false);
+    setError(true);
   };
 
   const pick = async (entry: NationalTeamEntry) => {
@@ -88,7 +93,10 @@ export function ManagerNationalTeamModal({ career, lang, onClose, onSaved }: {
             </div>
           )}
 
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.ph} style={{ width: "100%", padding: "11px 14px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" }} />
+          <div style={{ position: "sticky", top: -16, zIndex: 2, background: "#0b0b12", padding: "2px 0 8px" }}>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.ph} style={{ width: "100%", padding: "11px 14px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" }} />
+          </div>
+          {error && <p style={{ color: "#f87171", fontSize: 12.5, margin: 0 }}>{lang === "en" ? "Couldn't save. Reload the page and try again." : lang === "de" ? "Speichern fehlgeschlagen. Seite neu laden und erneut versuchen." : lang === "es" ? "No se pudo guardar. Recarga la página e inténtalo de nuevo." : "Não foi possível salvar. Recarregue a página e tente novamente."}</p>}
 
           {results.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

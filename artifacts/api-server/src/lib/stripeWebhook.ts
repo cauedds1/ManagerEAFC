@@ -268,8 +268,10 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
             logger.info({ userId: newUser.id, ...info, stripeCustomerId }, "New user created via checkout.session.completed");
           } else {
             const applied = planUpdateFor(info.scope, info.tier, { plan: existing[0].plan, playerPlan: existing[0].playerPlan });
+            // Paying with this address proves ownership — never leave a paying
+            // user gated behind the email-verification screen.
             await db.update(usersTable)
-              .set({ ...applied, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
+              .set({ ...applied, emailVerified: true, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
               .where(eq(usersTable.id, existing[0].id));
             logger.info({ userId: existing[0].id, ...info }, "Existing user plan updated via checkout.session.completed");
             // Same double-billing sweep as the logged-in path: this existing

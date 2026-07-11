@@ -37,17 +37,24 @@ const L: Record<Lang, Record<string, string>> = {
   es: { elenco: "Plantilla", partidas: "Partidos", callUp: "Convocar jugadores", createPlayer: "Crear jugador", searchPh: "Buscar jugador…", noResults: "No se encontraron jugadores.", players: "convocados", register: "Registrar partido", noMatches: "Aún no hay partidos de la selección", noMatchesSub: "Registra tu primer partido al mando", deleteConfirm: "¿Eliminar este partido?", formation: "Formación", manage: "Gestionar selección", name: "Nombre", position: "Posición", age: "Edad", overall: "Overall (opcional)", photo: "URL de foto (opcional)", create: "Crear", cancel: "Cancelar", remove: "Quitar", done: "Listo", edit: "Editar plantilla", starters: "TITULARES (11)", bench: "Suplentes", emptySquad: "Sin convocados aún — usa Convocar jugadores o Crear jugador.", loading: "Cargando plantilla…" },
 };
 
-const NAT_COMPETITIONS = ["Amistoso", "Eliminatórias", "Copa do Mundo", "Copa América", "Eurocopa", "Copa Africana", "Copa Asiática", "Nations League", "Copa Ouro"];
+const NAT_COMPETITIONS: Record<Lang, string[]> = {
+  pt: ["Amistoso", "Eliminatórias", "Copa do Mundo", "Copa América", "Eurocopa", "Copa Africana", "Copa Asiática", "Nations League", "Copa Ouro"],
+  en: ["Friendly", "Qualifiers", "World Cup", "Copa América", "Euro", "Africa Cup", "Asian Cup", "Nations League", "Gold Cup"],
+  de: ["Freundschaftsspiel", "Qualifikation", "Weltmeisterschaft", "Copa América", "Europameisterschaft", "Afrika-Cup", "Asien-Cup", "Nations League", "Gold Cup"],
+  es: ["Amistoso", "Eliminatorias", "Copa del Mundo", "Copa América", "Eurocopa", "Copa Africana", "Copa Asiática", "Nations League", "Copa Oro"],
+};
 
 interface Props {
   career: Career;
   seasonId: string;
   seasonLabel: string;
   lang: Lang;
+  /** Past/finalized season or demo account: registration and squad edits lock. */
+  isReadOnly?: boolean;
   onManageTeam: () => void;
 }
 
-export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onManageTeam }: Props) {
+export function ManagerNationalView({ career, seasonId, seasonLabel, lang, isReadOnly = false, onManageTeam }: Props) {
   const t = L[lang] ?? L.pt;
   const careerId = career.id;
   const natId = career.nationalTeamId ?? 0;
@@ -59,8 +66,11 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
   // ── Roster state ──
   const [base, setBase] = useState<SquadPlayer[]>([]);
   const [baseLoading, setBaseLoading] = useState(false);
+  const [baseError, setBaseError] = useState(false);
+  const [baseReloadKey, setBaseReloadKey] = useState(0);
   const [data, setData] = useState<NatSquadData>(EMPTY);
   const dataLoadedRef = useRef(false);
+  const mutatedRef = useRef(false); // user touched the squad before hydration finished
 
   // Local first; fall back to the server mirror so call-ups survive devices.
   useEffect(() => {
@@ -68,7 +78,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
     const local = loadLocalNatSquad(careerId);
     if (local) { setData(local); dataLoadedRef.current = true; return; }
     void loadCareerData(careerId).then((all) => {
-      if (cancelled) return;
+      if (cancelled || mutatedRef.current) return; // a local edit beat the fetch — local wins
       const remote = all["national_squad"] as NatSquadData | undefined;
       if (remote && Array.isArray(remote.added)) {
         setData({ added: remote.added, removedIds: remote.removedIds ?? [], lineup: remote.lineup });
@@ -84,12 +94,13 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
     if (natId <= 0) { setBase([]); return; }
     let cancelled = false;
     setBaseLoading(true);
+    setBaseError(false);
     getSquad(natId, natName)
       .then((res) => { if (!cancelled) setBase(res.players); })
-      .catch(() => { /* manual roster still works */ })
+      .catch(() => { if (!cancelled) setBaseError(true); }) // distinguish from a genuinely empty squad
       .finally(() => { if (!cancelled) setBaseLoading(false); });
     return () => { cancelled = true; };
-  }, [natId, natName]);
+  }, [natId, natName, baseReloadKey]);
 
   const removedSet = useMemo(() => new Set(data.removedIds), [data.removedIds]);
   const roster = useMemo<SquadPlayer[]>(() => {
@@ -99,6 +110,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
   }, [base, data.added, removedSet]);
 
   const persist = useCallback((next: NatSquadData) => {
+    mutatedRef.current = true;
     setData(next);
     saveNatSquad(careerId, next);
   }, [careerId]);
@@ -116,9 +128,12 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
     const saved = data.lineup;
     if (saved && saved.starterIds.length === 11) {
       const ids = new Set(roster.map((p) => p.id));
-      if (saved.starterIds.every((id) => id != null && ids.has(id))) {
+      // Tolerate holes: drop only the ids that left the roster instead of
+      // discarding the whole arrangement.
+      const kept = saved.starterIds.map((id) => (id != null && ids.has(id) ? id : null));
+      if (kept.some((id) => id != null)) {
         setFormation(saved.formation ?? DEFAULT_FORMATION);
-        setStarterIds([...saved.starterIds]);
+        setStarterIds(kept);
         return;
       }
     }
@@ -135,23 +150,22 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
     if (selectedId === id) { setSelectedId(null); return; }
     dirtyRef.current = true;
     const a = selectedId, b = id;
-    setStarterIds((st) => {
-      const next = [...st];
-      const ai = next.indexOf(a), bi = next.indexOf(b);
-      if (ai >= 0 && bi >= 0) { const tmp = next[ai]; next[ai] = next[bi]; next[bi] = tmp; }
-      else if (ai >= 0) next[ai] = b;
-      else if (bi >= 0) next[bi] = a;
-      persistLineup(formation, next);
-      return next;
-    });
+    const next = [...starterIds];
+    const ai = next.indexOf(a), bi = next.indexOf(b);
+    if (ai >= 0 && bi >= 0) { const tmp = next[ai]; next[ai] = next[bi]; next[bi] = tmp; }
+    else if (ai >= 0) next[ai] = b;
+    else if (bi >= 0) next[bi] = a;
+    setStarterIds(next);
+    persistLineup(formation, next);
     setSelectedId(null);
   };
 
   const handleFormation = (f: FormationKey) => {
+    dirtyRef.current = true;
     setFormation(f);
-    const ids = dirtyRef.current && starterIds.length === 11 ? starterIds : pickBestEleven(roster, f);
+    const ids = starterIds.length === 11 ? starterIds : pickBestEleven(roster, f);
     setStarterIds(ids);
-    persistLineup(f, ids);
+    if (!baseLoading) persistLineup(f, ids);
   };
 
   const bench = useMemo(() => {
@@ -241,7 +255,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
   const inp: React.CSSProperties = { width: "100%", padding: "10px 13px", borderRadius: 11, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" };
 
   return (
-    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-24">
+    <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-6">
       {/* Sub-nav: Elenco | Partidas + manage */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
         <button onClick={() => setTab("elenco")} style={btn(tab === "elenco")}>👥 {t.elenco}</button>
@@ -258,9 +272,9 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
               <h2 style={{ color: "white", fontWeight: 900, fontSize: 19, margin: 0 }}>{natName}</h2>
               <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, margin: "2px 0 0" }}>{roster.length} {t.players}</p>
             </div>
-            <button onClick={() => { setShowCallUp((v) => !v); setShowCreate(false); }} style={{ ...btn(showCallUp), background: showCallUp ? `rgba(${SKY_RGB},0.15)` : `rgba(${SKY_RGB},0.1)`, border: `1px solid rgba(${SKY_RGB},0.35)`, color: SKY }}>📣 {t.callUp}</button>
-            <button onClick={() => { setShowCreate((v) => !v); setShowCallUp(false); }} style={btn(showCreate)}>➕ {t.createPlayer}</button>
-            <button onClick={() => setEditList((v) => !v)} style={btn(editList)}>{editList ? `✓ ${t.done}` : `✎ ${t.edit}`}</button>
+            {!isReadOnly && <button onClick={() => { setShowCallUp((v) => !v); setShowCreate(false); }} style={{ ...btn(showCallUp), background: showCallUp ? `rgba(${SKY_RGB},0.15)` : `rgba(${SKY_RGB},0.1)`, border: `1px solid rgba(${SKY_RGB},0.35)`, color: SKY }}>📣 {t.callUp}</button>}
+            {!isReadOnly && <button onClick={() => { setShowCreate((v) => !v); setShowCallUp(false); }} style={btn(showCreate)}>➕ {t.createPlayer}</button>}
+            {!isReadOnly && <button onClick={() => setEditList((v) => !v)} style={btn(editList)}>{editList ? `✓ ${t.done}` : `✎ ${t.edit}`}</button>}
           </div>
 
           {/* Call-up search panel */}
@@ -289,8 +303,8 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
             <div style={{ ...card, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <input value={cName} onChange={(e) => setCName(e.target.value)} placeholder={t.name} style={{ ...inp, gridColumn: "1 / -1" }} autoFocus />
-                <select value={cPos} onChange={(e) => setCPos(e.target.value as PositionPtBr)} style={{ ...inp, appearance: "none" }}>
-                  <option value="GOL">GOL</option><option value="DEF">DEF</option><option value="MID">MID</option><option value="ATA">ATA</option>
+                <select value={cPos} onChange={(e) => setCPos(e.target.value as PositionPtBr)} style={{ ...inp, colorScheme: "dark" }}>
+                  <option style={{ background: "#0c0c14" }} value="GOL">GOL</option><option style={{ background: "#0c0c14" }} value="DEF">DEF</option><option style={{ background: "#0c0c14" }} value="MID">MID</option><option style={{ background: "#0c0c14" }} value="ATA">ATA</option>
                 </select>
                 <input value={cAge} onChange={(e) => setCAge(e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder={t.age} inputMode="numeric" style={inp} />
                 <input value={cPhoto} onChange={(e) => setCPhoto(e.target.value)} placeholder={t.photo} style={inp} />
@@ -302,7 +316,17 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
             </div>
           )}
 
-          {roster.length === 0 && !baseLoading && (
+          {baseError && !baseLoading && (
+            <div style={{ ...card, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 8, border: "1px solid rgba(56,189,248,0.25)" }}>
+              <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 12.5, lineHeight: 1.5 }}>
+                {lang === "en" ? "Couldn't load the roster — connection or data-source issue." : lang === "de" ? "Kader konnte nicht geladen werden — Verbindungs-/Datenquellenproblem." : lang === "es" ? "No se pudo cargar la plantilla — problema de conexión o de la fuente de datos." : "Não foi possível carregar o elenco — problema de conexão ou da fonte de dados."}
+              </span>
+              <button onClick={() => setBaseReloadKey((k) => k + 1)} style={{ alignSelf: "flex-start", padding: "8px 14px", borderRadius: 9, background: "rgba(56,189,248,0.12)", border: "1px solid rgba(56,189,248,0.35)", color: SKY, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                {lang === "en" ? "Retry" : lang === "de" ? "Erneut versuchen" : lang === "es" ? "Reintentar" : "Tentar novamente"}
+              </button>
+            </div>
+          )}
+          {roster.length === 0 && !baseLoading && !baseError && (
             <div style={{ ...card, padding: "18px 16px", color: "rgba(255,255,255,0.45)", fontSize: 13, lineHeight: 1.55 }}>{t.emptySquad}</div>
           )}
           {baseLoading && roster.length === 0 && (
@@ -314,10 +338,10 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
               {/* Formation + pitch */}
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 700 }}>{t.formation}</span>
-                <select value={formation} onChange={(e) => handleFormation(e.target.value as FormationKey)} style={{ ...inp, width: "auto", padding: "8px 12px" }}>
+                <select value={formation} onChange={(e) => handleFormation(e.target.value as FormationKey)} style={{ ...inp, width: "auto", padding: "8px 12px", colorScheme: "dark" }}>
                   {FORMATION_GROUPS.map((g) => (
                     <optgroup key={g.label} label={g.label}>
-                      {g.formations.map((f) => <option key={f.key} value={f.key}>{getFormationLabel(f.key, lang)}</option>)}
+                      {g.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{getFormationLabel(f.key, lang)}</option>)}
                     </optgroup>
                   ))}
                 </select>
@@ -351,7 +375,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
 
       {tab === "partidas" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <button onClick={() => { setEditMatch(null); setShowRegister(true); }} style={{ ...btn(true), alignSelf: "flex-start", padding: "11px 20px" }}>➕ {t.register}</button>
+          {!isReadOnly && <button onClick={() => { setEditMatch(null); setShowRegister(true); }} style={{ ...btn(true), alignSelf: "flex-start", padding: "11px 20px" }}>➕ {t.register}</button>}
 
           {matches.length === 0 ? (
             <div style={{ ...card, padding: "28px 16px", textAlign: "center" }}>
@@ -365,7 +389,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
                 const win = m.myScore > m.opponentScore, loss = m.myScore < m.opponentScore;
                 const color = win ? "#4ade80" : loss ? "#f87171" : "#fbbf24";
                 return (
-                  <div key={m.id} onClick={() => { setEditMatch(m); setShowRegister(true); }} style={{ ...card, borderLeft: `3px solid ${color}`, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, cursor: "pointer" }}>
+                  <div key={m.id} onClick={() => { if (isReadOnly) return; setEditMatch(m); setShowRegister(true); }} style={{ ...card, borderLeft: `3px solid ${color}`, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, cursor: isReadOnly ? "default" : "pointer" }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ color: "white", fontWeight: 800, fontSize: 14.5 }}>
                         {natName} <span style={{ color }}>{m.myScore}–{m.opponentScore}</span> {m.opponent}
@@ -375,7 +399,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
                         {m.tournament || "—"}{m.stage ? ` · ${m.stage}` : ""} · {m.date}
                       </div>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); if (confirm(t.deleteConfirm)) { deleteNationalMatch(seasonId, m.id); setMatches(getNationalMatches(seasonId)); } }} style={{ width: 34, height: 34, borderRadius: 9, background: "transparent", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.3)", cursor: "pointer", fontSize: 15, flexShrink: 0 }}>×</button>
+                    {!isReadOnly && <button onClick={(e) => { e.stopPropagation(); if (confirm(t.deleteConfirm)) { deleteNationalMatch(seasonId, m.id); setMatches(getNationalMatches(seasonId)); } }} style={{ width: 34, height: 34, borderRadius: 9, background: "transparent", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.3)", cursor: "pointer", fontSize: 15, flexShrink: 0 }}>×</button>}
                   </div>
                 );
               })}
@@ -390,7 +414,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, onMan
               clubName={natName}
               clubLogoUrl={natLogo}
               allPlayers={roster}
-              competitions={NAT_COMPETITIONS}
+              competitions={NAT_COMPETITIONS[lang] ?? NAT_COMPETITIONS.pt}
               draftScope=":nat"
               editMatch={editMatch ?? undefined}
               onMatchAdded={(match) => {

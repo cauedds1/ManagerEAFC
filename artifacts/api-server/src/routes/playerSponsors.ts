@@ -58,7 +58,7 @@ router.post("/player/:careerId/sponsors/:id/accept", requireAuth, async (req: Au
       .limit(1);
     if (!row || row.status !== "offer") { res.status(404).json({ error: "Oferta não encontrada" }); return; }
 
-    const start = career.currentSeason ?? row.offerSeason;
+    const start = (career.currentSeason || row.offerSeason || "").trim();
     const end = addSeasonsToLabel(start, Math.max(0, row.seasons - 1));
     const [updated] = await db.update(playerSponsorshipsTable)
       .set({ status: "active", startSeason: start, endSeason: end, decidedAt: Date.now() })

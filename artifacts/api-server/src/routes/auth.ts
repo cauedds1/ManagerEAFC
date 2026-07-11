@@ -27,6 +27,17 @@ const authRateLimit = rateLimit({
   message: { error: "Muitas tentativas. Tente novamente em 15 minutos." },
 });
 
+// Separate budget for the verification-code dance (verify + resend): a
+// legitimate signup mistyping a code a few times must not lock them out of
+// LOGIN for 15 minutes — the shared instance did exactly that.
+const codeRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Muitas tentativas. Tente novamente em 15 minutos." },
+});
+
 function generateReferralCode(): string {
   return crypto.randomBytes(4).toString("hex");
 }
@@ -55,16 +66,18 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       // An UNVERIFIED account was never claimed by the email's owner — let a
       // re-register retake it (new password/name) and send a fresh code.
       if (!existing[0].emailVerified) {
-        const retakeHash = await bcrypt.hash(password, 12);
+        // Re-send a fresh code but NEVER overwrite the password/name: doing so
+        // would let anyone reset an unverified account's password before its
+        // real owner finishes verifying (griefing). If the original registrant
+        // forgot their password, forgot-password works after verifying.
         const code = generateCode();
         await db.update(usersTable)
           .set({
-            passwordHash: retakeHash, name: name.trim(), lang,
             emailVerificationToken: code,
             emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
           })
           .where(eq(usersTable.id, existing[0].id));
-        sendVerificationEmail(normEmail, name.trim(), code, lang as "pt" | "en" | "de" | "es")
+        sendVerificationEmail(normEmail, existing[0].name, code, (existing[0].lang ?? lang) as "pt" | "en" | "de" | "es")
           .catch((err) => console.error("[email] verification email failed:", err));
         return res.status(201).json({ requiresEmailVerification: true, emailSent: true, email: normEmail });
       }
@@ -95,10 +108,6 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       emailVerificationToken: verificationToken,
       emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
     }).returning();
-
-    await db.update(careersTable)
-      .set({ userId: user.id })
-      .where(isNull(careersTable.userId));
 
     sendVerificationEmail(user.email, user.name, verificationToken, lang as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] verification email failed:", err));
@@ -235,11 +244,11 @@ router.post("/auth/from-checkout", async (req, res) => {
       const set: Partial<{ plan: "pro" | "ultra"; playerPlan: "pro" | "ultra" }> = {};
       if ((scope === "manager" || scope === "total") && (RANK[validPlan] ?? 0) > (RANK[user.plan] ?? 0)) set.plan = validPlan;
       if ((scope === "player" || scope === "total") && (RANK[validPlan] ?? 0) > (RANK[user.playerPlan ?? "free"] ?? 0)) set.playerPlan = validPlan;
-      if (Object.keys(set).length > 0 || stripeCustomerId) {
+      if (Object.keys(set).length > 0 || stripeCustomerId || !user.emailVerified) {
         await db.update(usersTable)
-          .set({ ...set, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
+          .set({ ...set, emailVerified: true, ...(stripeCustomerId ? { stripeCustomerId } : {}) })
           .where(eq(usersTable.id, user.id));
-        user = { ...user, ...set };
+        user = { ...user, ...set, emailVerified: true };
       }
     } else {
       isNewUser = true;
@@ -390,7 +399,7 @@ router.get("/auth/demo", demoRateLimit, async (_req, res) => {
 });
 
 // POST /api/auth/verify-email — accepts { email, code } and returns JWT on success
-router.post("/auth/verify-email", authRateLimit, async (req, res) => {
+router.post("/auth/verify-email", codeRateLimit, async (req, res) => {
   try {
     const { email, code } = req.body as { email?: string; code?: string };
     if (!email?.trim() || !code?.trim()) {
@@ -434,6 +443,12 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
       .set({ emailVerificationToken: null, emailVerificationTokenExpiresAt: null, emailVerified: true })
       .where(eq(usersTable.id, user.id));
 
+    // Orphan-career claim moved here from register: only a VERIFIED owner may
+    // vacuum unowned careers (register is reachable by anyone typing an email).
+    await db.update(careersTable)
+      .set({ userId: user.id })
+      .where(isNull(careersTable.userId));
+
     sendWelcomeEmail(user.email, user.name, (user.lang ?? "pt") as "pt" | "en" | "de" | "es")
       .catch((err) => console.error("[email] welcome email failed:", err));
     sendAdminAlertNewUser(user.name, user.email)
@@ -451,7 +466,7 @@ router.post("/auth/verify-email", authRateLimit, async (req, res) => {
 });
 
 // POST /api/auth/resend-verification
-router.post("/auth/resend-verification", authRateLimit, async (req, res) => {
+router.post("/auth/resend-verification", codeRateLimit, async (req, res) => {
   try {
     const { email } = req.body as { email?: string };
     if (!email?.trim()) return res.status(400).json({ error: "E-mail obrigatório" });
@@ -572,8 +587,10 @@ router.post("/auth/reset-password", authRateLimit, async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    // Completing a reset proves control of the inbox — count it as verification
+    // so the user isn't bounced back to the code screen at login.
     await db.update(usersTable)
-      .set({ passwordHash, passwordResetToken: null, passwordResetTokenExpiresAt: null })
+      .set({ passwordHash, passwordResetToken: null, passwordResetTokenExpiresAt: null, emailVerified: true, emailVerificationToken: null, emailVerificationTokenExpiresAt: null })
       .where(eq(usersTable.id, user.id));
 
     return res.json({ ok: true, message: "Senha redefinida com sucesso!" });

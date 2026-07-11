@@ -30,16 +30,20 @@ export interface MarketabilityBreakdown {
   score: number;
 }
 
-// Season labels: "2025/26" + 2 → "2027/28".
+// Season labels: "2025/26" + 2 → "2027/28". Labels are free text — anything
+// carrying a 4-digit year ("2025-26", "Season 2025") normalizes to the
+// standard form so multi-season deals keep a real end date; yearless labels
+// return unchanged (expiry then simply never fires for them).
 export function addSeasonsToLabel(label: string, n: number): string {
-  const m = /^(\d{4})\/(\d{2})$/.exec(label || "");
+  const m = /(\d{4})/.exec(label || "");
   if (!m) return label;
   const y = parseInt(m[1], 10) + n;
   return `${y}/${String((y + 1) % 100).padStart(2, "0")}`;
 }
 
 function seasonStartYear(label: string): number {
-  const y = parseInt((label || "").slice(0, 4), 10);
+  const m = /(\d{4})/.exec(label || "");
+  const y = m ? parseInt(m[1], 10) : NaN;
   return isFinite(y) ? y : 0;
 }
 
@@ -112,13 +116,24 @@ async function expireStale(careerId: number, currentSeason: string, rows: Sponso
   const nowY = seasonStartYear(currentSeason);
   if (!nowY) return;
   for (const r of rows) {
-    if (r.status !== "active") continue;
-    const endY = seasonStartYear(r.endSeason);
-    if (endY && endY < nowY) {
-      await db.update(playerSponsorshipsTable)
-        .set({ status: "expired", decidedAt: Date.now() })
-        .where(eq(playerSponsorshipsTable.id, r.id));
-      r.status = "expired";
+    if (r.status === "active") {
+      const endY = seasonStartYear(r.endSeason);
+      if (endY && endY < nowY) {
+        await db.update(playerSponsorshipsTable)
+          .set({ status: "expired", decidedAt: Date.now() })
+          .where(eq(playerSponsorshipsTable.id, r.id));
+        r.status = "expired";
+      }
+    } else if (r.status === "offer") {
+      // An undedecided offer from a past season is stale — the snapshot value
+      // no longer reflects the player. Expire it instead of keeping it live.
+      const offY = seasonStartYear(r.offerSeason);
+      if (offY && offY < nowY) {
+        await db.update(playerSponsorshipsTable)
+          .set({ status: "expired", decidedAt: Date.now() })
+          .where(eq(playerSponsorshipsTable.id, r.id));
+        r.status = "expired";
+      }
     }
   }
 }
@@ -205,7 +220,7 @@ export async function generateSponsorOffers(careerId: number, trigger: string): 
 
   const season = career.currentSeason ?? "";
   const pending = existing.filter((r) => r.status === "offer");
-  const offeredThisSeason = existing.filter((r) => r.offerSeason === season).length;
+  const offeredThisSeason = existing.filter((r) => r.offerSeason === season && r.status !== "declined").length;
   if (pending.length >= MAX_PENDING_OFFERS || offeredThisSeason >= MAX_OFFERS_PER_SEASON) return [];
 
   const seenBrands = new Set(existing.map((r) => r.brandKey));
@@ -224,7 +239,12 @@ export async function generateSponsorOffers(careerId: number, trigger: string): 
   const picks = eligible.slice(0, slots);
 
   const created: SponsorRow[] = [];
+  const batchCategories = new Set<string>();
   for (const { b } of picks) {
+    // One offer per category also WITHIN a batch (two boots brands at once
+    // read as a glitch).
+    if (batchCategories.has(b.category)) continue;
+    batchCategories.add(b.category);
     const value = offerValue(b.tier, mk.score, ctx.league);
     const seasons = b.tier >= 3 ? (mk.score >= 85 ? 3 : 2) : (mk.score >= 55 ? 2 : 1);
     const [row] = await db.insert(playerSponsorshipsTable).values({
@@ -241,7 +261,7 @@ export async function generateSponsorOffers(careerId: number, trigger: string): 
       trigger,
       marketability: mk.score,
       createdAt: Date.now(),
-    }).returning();
+    }).onConflictDoNothing().returning();
     if (row) created.push(row);
   }
   return created;

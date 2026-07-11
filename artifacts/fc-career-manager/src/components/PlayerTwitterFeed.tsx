@@ -63,16 +63,16 @@ function TweetCard({ t, lang, onLike, onRepost, onDelete }: { t: PlayerTweet; la
             {t.verified && <Check color={c} />}
             {t.isUser && <span className="text-[10px] px-1.5 py-0.5 rounded font-black" style={{ background: `${GOLD}26`, color: GOLD }}>{tl.you}</span>}
             <span className="text-white/30 text-xs truncate">{t.authorHandle} · {t.date}</span>
-            <button onClick={onDelete} className="ml-auto text-white/20 hover:text-red-400 text-sm">×</button>
+            <button onClick={onDelete} className="ml-auto text-white/20 hover:text-red-400 text-base px-2 py-1 -my-1" style={{ minWidth: 36, minHeight: 36 }}>×</button>
           </div>
           <p className="text-white/85 text-sm leading-relaxed mt-1 whitespace-pre-line">{t.content}</p>
           {t.photoUrl && (
             <img src={t.photoUrl} alt="" loading="lazy" className="mt-2 rounded-2xl w-full object-cover" style={{ maxHeight: 320, border: "1px solid rgba(255,255,255,0.08)" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
           )}
           <div className="flex items-center gap-6 mt-2.5 text-xs">
-            <button onClick={() => replies.length && setOpen((o) => !o)} className="flex items-center gap-1.5 text-white/35 hover:text-blue-400 transition-colors">💬 {fmt(t.replies || replies.length)}</button>
-            <button onClick={onRepost} className="flex items-center gap-1.5 transition-colors" style={{ color: t.reposted ? G : "rgba(255,255,255,0.35)" }}>🔁 {fmt(t.retweets)}</button>
-            <button onClick={onLike} className="flex items-center gap-1.5 transition-colors" style={{ color: t.liked ? "#f43f5e" : "rgba(255,255,255,0.35)" }}>{t.liked ? "❤️" : "🤍"} {fmt(t.likes)}</button>
+            <button onClick={() => replies.length && setOpen((o) => !o)} className="flex items-center gap-1.5 text-white/35 hover:text-blue-400 transition-colors py-2 -my-2 px-1" style={{ minHeight: 40 }}>💬 {fmt(t.replies || replies.length)}</button>
+            <button onClick={onRepost} className="flex items-center gap-1.5 transition-colors py-2 -my-2 px-1" style={{ color: t.reposted ? G : "rgba(255,255,255,0.35)", minHeight: 40 }}>🔁 {fmt(t.retweets)}</button>
+            <button onClick={onLike} className="flex items-center gap-1.5 transition-colors py-2 -my-2 px-1" style={{ color: t.liked ? "#f43f5e" : "rgba(255,255,255,0.35)", minHeight: 40 }}>{t.liked ? "❤️" : "🤍"} {fmt(t.likes)}</button>
           </div>
           {replies.length > 0 && (
             <div className="mt-3">
@@ -124,14 +124,18 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
 
   const fetchTweets = useCallback(async () => {
     setLoading(true);
-    try { const res = await playerRawFetch(`/api/player/${careerId}/tweets`); if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets(d.tweets); } } catch { /* ignore */ }
+    try {
+      const res = await playerRawFetch(`/api/player/${careerId}/tweets`);
+      if (res.ok) { const d = await res.json() as { tweets: PlayerTweet[] }; setTweets(d.tweets); setError(""); }
+      else setError(t.error);
+    } catch { setError(t.error); }
     finally { setLoading(false); }
   }, [careerId]);
   useEffect(() => { void fetchTweets(); }, [fetchTweets]);
   useEffect(() => { playerRawFetch(`/api/player/${careerId}/matches`).then(r => r.ok ? r.json() : { matches: [] }).then((d: { matches: PlayerMatch[] }) => setMatches(d.matches ?? [])).catch(() => {}); }, [careerId]);
 
   const post = async () => {
-    if (!composer.trim()) return;
+    if (!composer.trim() && !photoUrl) return;
     setPosting(true); setError("");
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/tweets/post`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: composer, lang, seasonYear: career?.currentSeason ?? "", photoUrl }) });
@@ -162,7 +166,10 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
   };
   const del = async (id: number) => {
     if (!confirm(lang === "en" ? "Delete post?" : lang === "de" ? "Beitrag löschen?" : lang === "es" ? "¿Eliminar publicación?" : "Excluir publicação?")) return;
-    try { await playerRawFetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE" }); setTweets((p) => p.filter((x) => x.id !== id)); } catch { /* ignore */ }
+    try {
+      const res = await playerRawFetch(`/api/player/${careerId}/tweets/${id}`, { method: "DELETE" });
+      if (res.ok) setTweets((p) => p.filter((x) => x.id !== id)); else setError(t.error);
+    } catch { setError(t.error); }
   };
 
   return (
@@ -182,12 +189,12 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0] ?? null)} />
             <div className="flex items-center justify-between mt-1 gap-2">
               <div className="flex items-center gap-3 min-w-0">
-                <button onClick={() => fileRef.current?.click()} disabled={photoUploading || posting} className="text-xs font-bold flex items-center gap-1 disabled:opacity-40" style={{ color: "#60a5fa" }}>
+                <button onClick={() => fileRef.current?.click()} disabled={photoUploading || posting} className="text-xs font-bold flex items-center gap-1 disabled:opacity-40 py-2 pr-2" style={{ color: "#60a5fa", minHeight: 40 }}>
                   📷 {photoUploading ? t.uploading : t.photo}
                 </button>
                 <span className="text-white/25 text-xs">{composer.length}/280</span>
               </div>
-              <button onClick={() => void post()} disabled={!composer.trim() || posting || photoUploading} className="px-4 py-1.5 rounded-full font-bold text-sm disabled:opacity-40" style={{ background: GOLD, color: "#09090f" }}>{posting ? t.posting : t.post}</button>
+              <button onClick={() => void post()} disabled={(!composer.trim() && !photoUrl) || posting || photoUploading} className="px-4 py-1.5 rounded-full font-bold text-sm disabled:opacity-40" style={{ background: GOLD, color: "#09090f" }}>{posting ? t.posting : t.post}</button>
             </div>
           </div>
         </div>
@@ -205,7 +212,7 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
           <div className="relative">
             <button onClick={() => setMatchPicker((v) => !v)} className="px-3 py-1.5 rounded-full text-xs font-semibold" style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.45)" }}>📎 {t.attach}</button>
             {matchPicker && (
-              <div className="absolute left-0 top-full mt-1 z-30 w-64 rounded-xl py-1 max-h-56 overflow-y-auto" style={{ background: "#12121c", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 8px 24px rgba(0,0,0,0.5)" }}>
+              <div className="absolute left-0 top-full mt-1 z-30 rounded-xl py-1 max-h-56 overflow-y-auto" style={{ width: "min(16rem, calc(100vw - 48px))", background: "#12121c", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 8px 24px rgba(0,0,0,0.5)" }}>
                 {matches.length === 0 ? <p className="text-white/25 text-xs text-center py-3">{t.noMatches}</p> : matches.slice(0, 40).map((m) => (
                   <button key={m.id} onClick={() => { setSelMatch(m); setMatchPicker(false); }} className="w-full text-left px-3 py-1.5 text-xs hover:bg-white/5 flex items-center gap-2">
                     <span style={{ color: m.result === "vitoria" ? G : m.result === "derrota" ? "#f87171" : "#fbbf24", fontWeight: 900 }}>{m.myGoals}–{m.opponentGoals}</span>

@@ -150,7 +150,7 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, initialSugge
   const pickedCount = picked.size;
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(16px)", zIndex: 220, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(16px)", zIndex: 220, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, paddingTop: "max(20px, env(safe-area-inset-top))", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
       <div style={{ width: "100%", maxWidth: 480, borderRadius: 24, background: "rgba(12,11,20,0.98)", border: `1px solid rgba(${G_RGB},0.18)`, boxShadow: "0 32px 96px rgba(0,0,0,0.7)", maxHeight: "88dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
         {/* Header */}

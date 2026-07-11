@@ -92,7 +92,16 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
     "matches",
   );
 
-  if (data.matches_national !== undefined) hydrateNationalMatches(seasonId, data.matches_national);
+  // Same freshness guard as club matches: a just-registered national match
+  // whose fire-and-forget mirror hasn't landed yet must not be clobbered by
+  // the older server copy on a quick reload.
+  resolveField(
+    seasonId,
+    `fc-career-manager-natmatches-${seasonId}`,
+    data.matches_national as unknown[] | undefined,
+    (v) => hydrateNationalMatches(seasonId, v),
+    "matches_national",
+  );
 
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);
@@ -133,6 +142,8 @@ async function migrateSeasonToDb(seasonId: string): Promise<void> {
 
   const tasks: Promise<void>[] = [];
   if (matches) { sessionSet(matchesKey(seasonId), matches); tasks.push(putSeasonData(seasonId, "matches", matches)); }
+  const natMatches = getLocal(`fc-career-manager-natmatches-${seasonId}`);
+  if (natMatches) { sessionSet(`fc-career-manager-natmatches-${seasonId}`, natMatches); tasks.push(putSeasonData(seasonId, "matches_national", natMatches)); }
   if (stats) { sessionSet(statsKey(seasonId), stats); tasks.push(putSeasonData(seasonId, "player_stats", stats)); }
   if (transfers) { sessionSet(transfersKey(seasonId), transfers); tasks.push(putSeasonData(seasonId, "transfers", transfers)); }
   if (league) { sessionSet(leagueKey(seasonId), league); tasks.push(putSeasonData(seasonId, "league_position", league)); }
