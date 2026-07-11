@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { playerRawFetch } from "@/lib/playerApi";
+import { SponsorBrandLogo } from "@/components/SponsorBrandLogos";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -81,23 +82,6 @@ function bonusLabel(raw: string, lang: Lang): string | null {
       : `+${pct}% de bônus com nota média ${th}+`;
   }
   return null;
-}
-
-// Deterministic brand monogram color from the key.
-function brandHue(key: string): number {
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360;
-  return h;
-}
-
-function Monogram({ name, brandKey, size = 44 }: { name: string; brandKey: string; size?: number }) {
-  const hue = brandHue(brandKey);
-  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-  return (
-    <div style={{ width: size, height: size, borderRadius: size * 0.28, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: size * 0.36, color: "white", background: `linear-gradient(135deg, hsl(${hue},70%,42%), hsl(${(hue + 40) % 360},70%,30%))`, border: "1px solid rgba(255,255,255,0.14)", letterSpacing: "-0.02em" }}>
-      {initials}
-    </div>
-  );
 }
 
 // Templated offer letter — structured fields keep it localized and offline-safe.
@@ -212,7 +196,7 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
               return (
                 <div key={o.id} style={{ ...card, border: `1px solid rgba(${G_RGB},0.22)` }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                    <Monogram name={o.brandName} brandKey={o.brandKey} />
+                    <SponsorBrandLogo name={o.brandName} brandKey={o.brandKey} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ color: "white", fontWeight: 900, fontSize: 15.5 }}>{o.brandName}</div>
                       <div style={{ display: "flex", gap: 6, marginTop: 3, flexWrap: "wrap" }}>
@@ -256,7 +240,7 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
               const cat = CAT_META[d.category];
               return (
                 <div key={d.id} style={{ ...card, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-                  <Monogram name={d.brandName} brandKey={d.brandKey} size={38} />
+                  <SponsorBrandLogo name={d.brandName} brandKey={d.brandKey} size={38} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ color: "white", fontWeight: 800, fontSize: 14 }}>{d.brandName} {cat ? cat.emoji : ""}</div>
                     <div style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, marginTop: 2 }}>{d.startSeason} {t.until} {d.endSeason}</div>
@@ -276,7 +260,7 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {state.history.map((d) => (
               <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderRadius: 12, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.05)" }}>
-                <Monogram name={d.brandName} brandKey={d.brandKey} size={28} />
+                <SponsorBrandLogo name={d.brandName} brandKey={d.brandKey} size={28} />
                 <span style={{ flex: 1, color: "rgba(255,255,255,0.5)", fontSize: 12.5, fontWeight: 700 }}>{d.brandName}</span>
                 <span style={{ color: "rgba(255,255,255,0.3)", fontSize: 11 }}>{d.status === "expired" ? `${t.expired} · ${money(d.valuePerSeason, lang)}${t.perSeason}` : t.declined}</span>
               </div>
