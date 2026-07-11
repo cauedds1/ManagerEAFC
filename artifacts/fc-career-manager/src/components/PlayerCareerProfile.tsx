@@ -4,6 +4,7 @@ import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObj
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { parseAttributes, computeOverall, hasAttributes, ATTR_BASE, ATTR_CATEGORIES } from "@/lib/playerAttributesSchema";
 import { PlayerMatchDetail } from "./PlayerMatchDetail";
+import { PlayerProfileEditModal } from "./PlayerProfileEditModal";
 import type { Lang } from "@/lib/i18n";
 
 // The 6 FC-style face stats are the average of each attribute category. Source
@@ -31,6 +32,7 @@ interface Props {
   careerId: number;
   career: PlayerCareer | null;
   lang: Lang;
+  onCareerUpdated?: () => void;
 }
 
 const T = {
@@ -41,7 +43,7 @@ const T = {
     attrs: "Atributos Atuais", noAttrs: "Nenhum snapshot de atributos ainda",
     objectives: "Objetivos Ativos", noObjectives: "Nenhum objetivo cadastrado",
     overall: "Overall", form: "Forma", winRate: "Aproveitamento",
-    age: "anos", vs: "vs", min: "min", career: "Carreira", season: "Temporada",
+    age: "anos", vs: "vs", min: "min", career: "Carreira", season: "Temporada", editProfile: "Editar perfil",
     pace: "Velocidade", shooting: "Finalização", passing: "Passe",
     dribbling: "Drible", defending: "Defesa", physical: "Físico",
   },
@@ -52,7 +54,7 @@ const T = {
     attrs: "Current Attributes", noAttrs: "No attribute snapshot yet",
     objectives: "Active Objectives", noObjectives: "No objectives set",
     overall: "Overall", form: "Form", winRate: "Win Rate",
-    age: "y.o.", vs: "vs", min: "min", career: "Career", season: "Season",
+    age: "y.o.", vs: "vs", min: "min", career: "Career", season: "Season", editProfile: "Edit profile",
     pace: "Pace", shooting: "Shooting", passing: "Passing",
     dribbling: "Dribbling", defending: "Defending", physical: "Physical",
   },
@@ -63,7 +65,7 @@ const T = {
     attrs: "Aktuelle Attribute", noAttrs: "Noch keine Attribut-Daten",
     objectives: "Aktive Ziele", noObjectives: "Keine Ziele gesetzt",
     overall: "Overall", form: "Form", winRate: "Siegquote",
-    age: "J.", vs: "vs", min: "Min", career: "Karriere", season: "Saison",
+    age: "J.", vs: "vs", min: "Min", career: "Karriere", season: "Saison", editProfile: "Profil bearbeiten",
     pace: "Tempo", shooting: "Schuss", passing: "Passen",
     dribbling: "Dribbling", defending: "Verteidigung", physical: "Physis",
   },
@@ -74,7 +76,7 @@ const T = {
     attrs: "Atributos Actuales", noAttrs: "Sin datos de atributos",
     objectives: "Objetivos Activos", noObjectives: "Sin objetivos",
     overall: "Overall", form: "Forma", winRate: "Eficiencia",
-    age: "años", vs: "vs", min: "min", career: "Carrera", season: "Temporada",
+    age: "años", vs: "vs", min: "min", career: "Carrera", season: "Temporada", editProfile: "Editar perfil",
     pace: "Ritmo", shooting: "Tiro", passing: "Pase",
     dribbling: "Regate", defending: "Defensa", physical: "Físico",
   },
@@ -184,7 +186,7 @@ function useIsMobile(breakpoint = 900) {
   return isMobile;
 }
 
-export function PlayerCareerProfile({ careerId, career, lang }: Props) {
+export function PlayerCareerProfile({ careerId, career, lang, onCareerUpdated }: Props) {
   const t = T[lang] ?? T.pt;
   const isMobile = useIsMobile();
   const [allMatches, setAllMatches] = useState<PlayerMatch[]>([]);
@@ -194,6 +196,7 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
   // "Carreira" shows all-time totals.
   const [scope, setScope] = useState<"season" | "career">("season");
   const [viewing, setViewing] = useState<PlayerMatch | null>(null);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -254,6 +257,27 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
           position: "absolute", inset: 0, pointerEvents: "none", opacity: 0.1,
           backgroundImage: `radial-gradient(circle at 90% 50%, ${G} 0%, transparent 60%)`,
         }} />
+
+        {/* Minimal edit (pencil) — name, photo, country, position, age. */}
+        {career && (
+          <button
+            onClick={() => setEditing(true)}
+            title={t.editProfile ?? "Editar perfil"}
+            style={{
+              position: "absolute", top: 12, right: 12, zIndex: 2,
+              width: 32, height: 32, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center",
+              background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+              color: "rgba(255,255,255,0.5)", cursor: "pointer", transition: "color 0.15s, background 0.15s",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = G; e.currentTarget.style.background = `rgba(${G_RGB},0.1)`; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.5)"; e.currentTarget.style.background = "rgba(255,255,255,0.05)"; }}
+          >
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+          </button>
+        )}
+
         <div style={{ padding: isMobile ? "18px 18px" : "22px 28px", position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: isMobile ? 16 : 28, flexWrap: "wrap" }}>
 
           {/* OVR ring */}
@@ -521,6 +545,15 @@ export function PlayerCareerProfile({ careerId, career, lang }: Props) {
 
       {viewing && (
         <PlayerMatchDetail match={viewing} career={career} lang={lang} onClose={() => setViewing(null)} />
+      )}
+
+      {editing && career && (
+        <PlayerProfileEditModal
+          career={career}
+          lang={lang}
+          onClose={() => setEditing(false)}
+          onSaved={() => { setEditing(false); onCareerUpdated?.(); }}
+        />
       )}
     </div>
   );

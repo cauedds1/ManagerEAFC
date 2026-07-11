@@ -129,7 +129,7 @@ function LeagueLogo({ leagueId, size = 30 }: { leagueId: number; size?: number }
   );
 }
 
-function FlagIcon({ country, size = 24 }: { country: { name: string; flag: string }; size?: number }) {
+export function FlagIcon({ country, size = 24 }: { country: { name: string; flag: string }; size?: number }) {
   const [err, setErr] = useState(false);
   const code = flagCode(country);
   if (code && !err) {
@@ -148,7 +148,7 @@ function FlagIcon({ country, size = 24 }: { country: { name: string; flag: strin
   return <span style={{ fontSize: size * 0.85, flexShrink: 0 }}>{country.flag}</span>;
 }
 
-async function uploadPhoto(file: File): Promise<string> {
+export async function uploadPhoto(file: File): Promise<string> {
   try {
     const form = new FormData();
     form.append("file", file);
@@ -460,7 +460,7 @@ export function PlayerCareerCreateModal({ allClubs, lang, onClose, onCreated }: 
 }
 
 /* ─────────────── Country picker ─────────────── */
-function CountryPicker({ t, lang, onPick, onClose }: { t: Record<string, string>; lang: Lang; onPick: (c: { name: string; flag: string }) => void; onClose: () => void }) {
+export function CountryPicker({ t, lang, onPick, onClose }: { t: Record<string, string>; lang: Lang; onPick: (c: { name: string; flag: string }) => void; onClose: () => void }) {
   const [q, setQ] = useState("");
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();

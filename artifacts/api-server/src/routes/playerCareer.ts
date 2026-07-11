@@ -171,8 +171,8 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { playerName, position, nationality, birthYear, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson } = req.body as Partial<{
-      playerName: string; position: string; nationality: string; birthYear: number; currentSeason: string; attributesDetail: string;
+    const { playerName, position, nationality, birthYear, photo, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson } = req.body as Partial<{
+      playerName: string; position: string; nationality: string; birthYear: number; photo: string; currentSeason: string; attributesDetail: string;
       clubName: string; clubLogo: string; clubLeague: string; clubId: number; squadAvgOvr: number; squadMaxOvr: number; squadSize: number; lineupJson: string;
     }>;
     const updates: Record<string, unknown> = {};
@@ -180,6 +180,7 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
     if (position !== undefined) updates.position = position;
     if (nationality !== undefined) updates.nationality = nationality;
     if (birthYear !== undefined) updates.birthYear = birthYear;
+    if (photo !== undefined) updates.photo = photo;
     if (currentSeason !== undefined) updates.currentSeason = currentSeason;
     if (attributesDetail !== undefined) updates.attributesDetail = attributesDetail;
     if (clubName !== undefined) updates.clubName = clubName;
