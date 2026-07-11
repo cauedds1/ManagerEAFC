@@ -9,17 +9,15 @@ import {
 import {
   getCompetitionLogoByName, isEuropeanCompetition, isDomesticCupCompetition, isDomesticLeagueCompetition, ALL_COMPETITIONS,
 } from "@/lib/footballApiMap";
+import { buildCupRun, computeLeagueRecord, extractPhase, type CupRun } from "@/lib/playerCompetitionEngine";
+import { PlayerCompetitionBracket } from "./PlayerCompetitionBracket";
 
 // Player-mode accent (replaces manager's club gradient/primary CSS vars).
 const G = "#00e676";
 const G_RGB = "0,230,118";
 const GRAD = "linear-gradient(135deg, #00e676 0%, #00b894 100%)";
 
-// Canonical cup phases — stored identically to manager mode, localized for display.
-const CUP_PHASES = [
-  "Fase de Grupos", "Playoff de Acesso", "Fase 1", "Fase 2", "Fase 3", "Fase 4", "Fase 5",
-  "Oitavas de Final", "Quartas de Final", "Semifinal", "Final", "Campeão 🏆",
-] as const;
+// Champion / group markers (phases are derived from the match log now).
 const CHAMPION = "Campeão 🏆";
 const GROUPS = "Fase de Grupos";
 
@@ -38,10 +36,10 @@ function phaseLabel(phase: string, lang: Lang): string {
 }
 
 const CC_T: Record<Lang, Record<string, string>> = {
-  pt: { league: "Liga", cup: "Copa", european: "Europeia", noPosition: "Posição não registrada", eliminated: "Eliminado", noPhase: "Fase não registrada", type: "Tipo", position: "Posição", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", points: "Pontos", autoPoints: "ℹ Pontos calculados automaticamente", currentPhase: "Fase alcançada", selectPhase: "Selecionar fase...", eliminatedPhase: "Eliminado nesta fase", group: "Grupo", save: "Salvar", cancel: "Cancelar", remove: "Remover competição", newComp: "Nova competição", compName: "Nome da competição", add: "Adicionar", noComps: "Nenhuma competição registrada", addBtn: "+ Adicionar", title: "Competições", addTitle: "Adicionar competição", editTitle: "Editar competição atual", calcFromMatches: "Calculado das suas partidas", total: "Geral", matches: "jogos", comps: "competições", season: "Temporada", intro: "Registre o desempenho do seu time em cada competição." },
-  en: { league: "League", cup: "Cup", european: "European", noPosition: "Position not recorded", eliminated: "Eliminated", noPhase: "Stage not recorded", type: "Type", position: "Position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", points: "Points", autoPoints: "ℹ Points calculated automatically", currentPhase: "Stage reached", selectPhase: "Select stage...", eliminatedPhase: "Eliminated at this stage", group: "Group", save: "Save", cancel: "Cancel", remove: "Remove competition", newComp: "New competition", compName: "Competition name", add: "Add", noComps: "No competitions recorded", addBtn: "+ Add", title: "Competitions", addTitle: "Add competition", editTitle: "Edit current competition", calcFromMatches: "Calculated from your matches", total: "Overall", matches: "matches", comps: "competitions", season: "Season", intro: "Record your team's performance in each competition." },
-  de: { league: "Liga", cup: "Pokal", european: "Europäisch", noPosition: "Position nicht eingetragen", eliminated: "Ausgeschieden", noPhase: "Phase nicht eingetragen", type: "Typ", position: "Position", numTeams: "Anz. Teams", wins: "Siege", draws: "Unentschieden", losses: "Niederlagen", points: "Punkte", autoPoints: "ℹ Punkte automatisch berechnet", currentPhase: "Erreichte Phase", selectPhase: "Phase wählen...", eliminatedPhase: "In dieser Phase ausgeschieden", group: "Gruppe", save: "Speichern", cancel: "Abbrechen", remove: "Wettbewerb entfernen", newComp: "Neuer Wettbewerb", compName: "Name des Wettbewerbs", add: "Hinzufügen", noComps: "Keine Wettbewerbe eingetragen", addBtn: "+ Hinzufügen", title: "Wettbewerbe", addTitle: "Wettbewerb hinzufügen", editTitle: "Aktuellen Wettbewerb bearbeiten", calcFromMatches: "Aus deinen Spielen berechnet", total: "Gesamt", matches: "Spiele", comps: "Wettbewerbe", season: "Saison", intro: "Erfasse die Leistung deines Teams in jedem Wettbewerb." },
-  es: { league: "Liga", cup: "Copa", european: "Europea", noPosition: "Posición no registrada", eliminated: "Eliminado", noPhase: "Fase no registrada", type: "Tipo", position: "Posición", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", points: "Puntos", autoPoints: "ℹ Puntos calculados automáticamente", currentPhase: "Fase alcanzada", selectPhase: "Seleccionar fase...", eliminatedPhase: "Eliminado en esta fase", group: "Grupo", save: "Guardar", cancel: "Cancelar", remove: "Eliminar competición", newComp: "Nueva competición", compName: "Nombre de la competición", add: "Añadir", noComps: "Ninguna competición registrada", addBtn: "+ Añadir", title: "Competiciones", addTitle: "Añadir competición", editTitle: "Editar competición actual", calcFromMatches: "Calculado de tus partidos", total: "General", matches: "partidos", comps: "competiciones", season: "Temporada", intro: "Registra el rendimiento de tu equipo en cada competición." },
+  pt: { league: "Liga", cup: "Copa", european: "Europeia", noPosition: "Posição não registrada", eliminated: "Eliminado", noPhase: "Fase não registrada", type: "Tipo", position: "Posição", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", points: "Pontos", autoPoints: "ℹ Pontos calculados automaticamente", currentPhase: "Fase alcançada", selectPhase: "Selecionar fase...", eliminatedPhase: "Eliminado nesta fase", group: "Grupo", save: "Salvar", cancel: "Cancelar", remove: "Remover competição", newComp: "Nova competição", compName: "Nome da competição", add: "Adicionar", noComps: "Nenhuma competição registrada", addBtn: "+ Adicionar", title: "Competições", addTitle: "Adicionar competição", editTitle: "Editar competição atual", calcFromMatches: "Calculado das suas partidas", total: "Geral", matches: "jogos", comps: "competições", season: "Temporada", intro: "Registre o desempenho do seu time em cada competição.", cupAutoNote: "A fase, o chaveamento e o campeão são montados automaticamente pelas partidas que você registrar nesta copa." },
+  en: { league: "League", cup: "Cup", european: "European", noPosition: "Position not recorded", eliminated: "Eliminated", noPhase: "Stage not recorded", type: "Type", position: "Position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", points: "Points", autoPoints: "ℹ Points calculated automatically", currentPhase: "Stage reached", selectPhase: "Select stage...", eliminatedPhase: "Eliminated at this stage", group: "Group", save: "Save", cancel: "Cancel", remove: "Remove competition", newComp: "New competition", compName: "Competition name", add: "Add", noComps: "No competitions recorded", addBtn: "+ Add", title: "Competitions", addTitle: "Add competition", editTitle: "Edit current competition", calcFromMatches: "Calculated from your matches", total: "Overall", matches: "matches", comps: "competitions", season: "Season", intro: "Record your team's performance in each competition.", cupAutoNote: "The stage, bracket and champion are built automatically from the matches you register in this cup." },
+  de: { league: "Liga", cup: "Pokal", european: "Europäisch", noPosition: "Position nicht eingetragen", eliminated: "Ausgeschieden", noPhase: "Phase nicht eingetragen", type: "Typ", position: "Position", numTeams: "Anz. Teams", wins: "Siege", draws: "Unentschieden", losses: "Niederlagen", points: "Punkte", autoPoints: "ℹ Punkte automatisch berechnet", currentPhase: "Erreichte Phase", selectPhase: "Phase wählen...", eliminatedPhase: "In dieser Phase ausgeschieden", group: "Gruppe", save: "Speichern", cancel: "Abbrechen", remove: "Wettbewerb entfernen", newComp: "Neuer Wettbewerb", compName: "Name des Wettbewerbs", add: "Hinzufügen", noComps: "Keine Wettbewerbe eingetragen", addBtn: "+ Hinzufügen", title: "Wettbewerbe", addTitle: "Wettbewerb hinzufügen", editTitle: "Aktuellen Wettbewerb bearbeiten", calcFromMatches: "Aus deinen Spielen berechnet", total: "Gesamt", matches: "Spiele", comps: "Wettbewerbe", season: "Saison", intro: "Erfasse die Leistung deines Teams in jedem Wettbewerb.", cupAutoNote: "Phase, Turnierbaum und Meister werden automatisch aus den Spielen dieses Pokals erstellt." },
+  es: { league: "Liga", cup: "Copa", european: "Europea", noPosition: "Posición no registrada", eliminated: "Eliminado", noPhase: "Fase no registrada", type: "Tipo", position: "Posición", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", points: "Puntos", autoPoints: "ℹ Puntos calculados automáticamente", currentPhase: "Fase alcanzada", selectPhase: "Seleccionar fase...", eliminatedPhase: "Eliminado en esta fase", group: "Grupo", save: "Guardar", cancel: "Cancelar", remove: "Eliminar competición", newComp: "Nueva competición", compName: "Nombre de la competición", add: "Añadir", noComps: "Ninguna competición registrada", addBtn: "+ Añadir", title: "Competiciones", addTitle: "Añadir competición", editTitle: "Editar competición actual", calcFromMatches: "Calculado de tus partidos", total: "General", matches: "partidos", comps: "competiciones", season: "Temporada", intro: "Registra el rendimiento de tu equipo en cada competición.", cupAutoNote: "La fase, el cuadro y el campeón se arman automáticamente con los partidos que registres en esta copa." },
 };
 
 function getTypeLabels(lang: Lang): Record<PlayerCompetitionType, string> {
@@ -143,35 +141,52 @@ function LeagueContent({ s, autoGoals, lang }: { s: PlayerCompetition; autoGoals
   );
 }
 
-// ── Slide: cup / european ────────────────────────────────────────────────────
-function CupContent({ s, goals, lang }: { s: PlayerCompetition; goals?: Goals | null; lang: Lang }) {
+// ── Slide: cup / european (DERIVED from the match log) ───────────────────────
+const DC_T: Record<Lang, { champion: string; running: string; noRun: string; viewBracket: string; groupPhase: string }> = {
+  pt: { champion: "Campeão 🏆", running: "Em andamento", noRun: "Registre partidas para montar o chaveamento", viewBracket: "Ver chaveamento", groupPhase: "Grupos" },
+  en: { champion: "Champion 🏆", running: "In progress", noRun: "Register matches to build the bracket", viewBracket: "View bracket", groupPhase: "Groups" },
+  de: { champion: "Meister 🏆", running: "Läuft", noRun: "Erfasse Spiele, um den Baum zu bauen", viewBracket: "Baum ansehen", groupPhase: "Gruppen" },
+  es: { champion: "Campeón 🏆", running: "En curso", noRun: "Registra partidos para armar el cuadro", viewBracket: "Ver cuadro", groupPhase: "Grupos" },
+};
+
+function DerivedCupContent({ run, goals, groupRec, lang, onOpenBracket }: {
+  run: CupRun | undefined; goals?: Goals | null;
+  groupRec: { w: number; d: number; l: number; points: number } | null;
+  lang: Lang; onOpenBracket: () => void;
+}) {
   const t = CC_T[lang] ?? CC_T.pt;
-  const isElim = s.eliminated === true;
-  const isChampion = s.phase === CHAMPION;
-  const inGroups = s.phase === GROUPS;
-  const hasGroupStats = inGroups && s.type === "european" && (s.groupWins != null || s.groupDraws != null || s.groupLosses != null);
+  const dt = DC_T[lang] ?? DC_T.pt;
   const gf = goals?.goalsFor ?? 0;
   const ga = goals?.goalsAgainst ?? 0;
   const diff = gf - ga;
+  const status = run?.status ?? "empty";
+  const hasRun = (run?.rounds.length ?? 0) > 0;
+
+  const pill = status === "champion"
+    ? { text: dt.champion, style: { background: "rgba(251,191,36,0.12)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.2)" } }
+    : status === "eliminated"
+    ? { text: `${t.eliminated} · ${phaseLabel(run?.eliminatedStage ?? "", lang)}`, style: { background: "rgba(248,113,113,0.12)", color: "#f87171", border: "1px solid rgba(248,113,113,0.2)" } }
+    : hasRun
+    ? { text: phaseLabel(run?.currentStage ?? "", lang) || dt.running, style: { background: "rgba(52,211,153,0.10)", color: "#34d399", border: "1px solid rgba(52,211,153,0.18)" } }
+    : null;
+
   return (
     <div className="flex flex-col gap-2 mt-1">
-      {s.phase ? (
+      {pill ? (
         <div className="flex items-center gap-2 flex-wrap">
-          {isElim && !isChampion && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: "rgba(248,113,113,0.12)", color: "#f87171", border: "1px solid rgba(248,113,113,0.2)" }}>{t.eliminated}</span>
-          )}
-          <span className="px-2.5 py-1 rounded-full text-xs font-semibold" style={isChampion ? { background: "rgba(251,191,36,0.12)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.2)" } : isElim ? { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)", border: "1px solid rgba(255,255,255,0.08)" } : { background: "rgba(52,211,153,0.10)", color: "#34d399", border: "1px solid rgba(52,211,153,0.18)" }}>{phaseLabel(s.phase, lang)}</span>
+          <span className="px-2.5 py-1 rounded-full text-xs font-semibold" style={pill.style}>{pill.text}</span>
         </div>
-      ) : (
-        <p className="text-white/25 text-xs">{t.noPhase}</p>
+      ) : groupRec ? null : (
+        <p className="text-white/25 text-xs">{dt.noRun}</p>
       )}
-      {hasGroupStats && (
+      {groupRec && (
         <div className="flex items-center gap-2.5">
-          <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{s.groupWins ?? 0}V</span>
-          <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{s.groupDraws ?? 0}E</span>
-          <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{s.groupLosses ?? 0}D</span>
+          <span className="text-white/30 text-[10px] font-bold uppercase">{dt.groupPhase}</span>
+          <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{groupRec.w}V</span>
+          <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{groupRec.d}E</span>
+          <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{groupRec.l}D</span>
           <span className="text-white/15 text-xs">·</span>
-          <span className="text-xs font-black text-white tabular-nums">{s.groupPoints ?? 0} pts</span>
+          <span className="text-xs font-black text-white tabular-nums">{groupRec.points} pts</span>
         </div>
       )}
       {goals != null && (
@@ -181,6 +196,11 @@ function CupContent({ s, goals, lang }: { s: PlayerCompetition; goals?: Goals | 
           <span className="text-white/15 text-xs">·</span>
           <span className="text-xs font-semibold tabular-nums" style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}>{diff > 0 ? "+" : ""}{diff} SG</span>
         </div>
+      )}
+      {hasRun && (
+        <button onClick={onOpenBracket} className="mt-1 self-start px-3 py-1.5 rounded-lg text-xs font-bold transition-all hover:opacity-90 active:scale-95 flex items-center gap-1.5" style={{ background: `rgba(${G_RGB},0.12)`, color: G, border: `1px solid rgba(${G_RGB},0.28)` }}>
+          🏆 {dt.viewBracket}
+        </button>
       )}
     </div>
   );
@@ -207,7 +227,6 @@ function EditForm({ draft, onChange, onSave, onDelete, onCancel, canDelete, lang
   );
   const isLeague = draft.type === "domestic_league";
   const isCup = draft.type !== "domestic_league";
-  const inGroups = draft.phase === GROUPS;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
@@ -231,32 +250,9 @@ function EditForm({ draft, onChange, onSave, onDelete, onCancel, canDelete, lang
         </>
       )}
       {isCup && (
-        <>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-white/40 text-xs">{t.currentPhase}</label>
-            <select value={draft.phase ?? ""} onChange={(e) => onChange({ phase: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg text-white text-sm font-semibold focus:outline-none" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.08)" }}>
-              <option value="" style={{ background: "#0b0b12" }}>{t.selectPhase}</option>
-              {CUP_PHASES.map((p) => <option key={p} value={p} style={{ background: "#0b0b12" }}>{phaseLabel(p, lang)}</option>)}
-            </select>
-          </div>
-          {draft.phase !== CHAMPION && (
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input type="checkbox" checked={draft.eliminated ?? false} onChange={(e) => onChange({ eliminated: e.target.checked })} className="rounded" />
-              <span className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>{t.eliminatedPhase}</span>
-            </label>
-          )}
-          {draft.type === "european" && inGroups && (
-            <>
-              <p className="text-white/40 text-xs font-medium tracking-wide uppercase">{t.group}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {numInput(t.wins, "groupWins", 0, 20)}
-                {numInput(t.draws, "groupDraws", 0, 20)}
-                {numInput(t.losses, "groupLosses", 0, 20)}
-                {numInput(t.points, "groupPoints", 0, 60)}
-              </div>
-            </>
-          )}
-        </>
+        <div className="rounded-lg px-3 py-2.5 text-xs leading-relaxed" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.5)" }}>
+          🏆 {t.cupAutoNote}
+        </div>
       )}
       <div className="flex gap-2 pt-1">
         <button onClick={onSave} disabled={saving} className="flex-1 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 active:scale-95 disabled:opacity-50" style={{ background: GRAD, color: "#09090f" }}>{saving ? "…" : t.save}</button>
@@ -324,6 +320,10 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
   const t = CC_T[lang] ?? CC_T.pt;
   const TYPE_LABELS = getTypeLabels(lang);
   const clubLeague = career?.clubLeague ?? "";
+  const clubName = career?.clubName ?? "";
+  const rawClubLogo = career?.clubLogo ?? "";
+  const clubLogo = rawClubLogo ? (/^(https?:|data:|blob:)/.test(rawClubLogo) ? rawClubLogo : `/api/storage${rawClubLogo}`) : undefined;
+  const [bracketComp, setBracketComp] = useState<PlayerCompetition | null>(null);
 
   const [season, setSeason] = useState<string>(career?.currentSeason ?? "");
   const [seasonOpts, setSeasonOpts] = useState<string[]>([]);
@@ -353,18 +353,31 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
     if (!season) return;
     setLoading(true);
     try {
-      const [cs, mres] = await Promise.all([
-        listPlayerCompetitions(careerId, season),
-        playerRawFetch(`/api/player/${careerId}/matches`),
-      ]);
-      setStandings(cs);
-      if (mres.ok) {
-        const all = (await mres.json() as { matches: PlayerMatch[] }).matches ?? [];
-        setMatches(all.filter((m) => (m.seasonYear ?? "") === season));
+      const mres = await playerRawFetch(`/api/player/${careerId}/matches`);
+      const all = mres.ok ? ((await mres.json() as { matches: PlayerMatch[] }).matches ?? []) : [];
+      const seasonMatches = all.filter((m) => (m.seasonYear ?? "") === season);
+      setMatches(seasonMatches);
+
+      let cs = await listPlayerCompetitions(careerId, season);
+      // Auto-create competitions the user already has matches for but hasn't added
+      // yet, so a competition appears the moment a match is registered in it.
+      const have = new Set(cs.map((c) => c.name.trim().toLowerCase()));
+      const missing = new Map<string, string>();
+      for (const m of seasonMatches) {
+        const nm = (m.competition ?? "").trim();
+        if (nm && !have.has(nm.toLowerCase())) missing.set(nm.toLowerCase(), nm);
       }
+      if (missing.size > 0) {
+        for (const nm of missing.values()) {
+          try { await createPlayerCompetition(careerId, { season, name: nm, type: classifyComp(nm, clubLeague) } as never); }
+          catch { /* ignore */ }
+        }
+        cs = await listPlayerCompetitions(careerId, season);
+      }
+      setStandings(cs);
     } catch { /* ignore */ }
     finally { setLoading(false); }
-  }, [careerId, season]);
+  }, [careerId, season, clubLeague]);
   useEffect(() => { void load(); setCurrentIndex(0); setMode("view"); }, [load]);
 
   const showTotal = standings.length >= 2;
@@ -394,6 +407,39 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
     return out;
   }, [matches]);
   const goalsOf = (name: string): Goals | null => goalsByName[(name || "").trim().toLowerCase()] ?? null;
+
+  const matchesOfComp = useCallback((name: string): PlayerMatch[] =>
+    matches.filter((m) => (m.competition ?? "").trim().toLowerCase() === (name || "").trim().toLowerCase()), [matches]);
+
+  // Derive each cup/european run (bracket) straight from its matches.
+  const runs = useMemo<Record<number, CupRun>>(() => {
+    const out: Record<number, CupRun> = {};
+    for (const c of standings) {
+      if (c.type === "domestic_league") continue;
+      out[c.id] = buildCupRun(matchesOfComp(c.name), clubName);
+    }
+    return out;
+  }, [standings, matchesOfComp, clubName]);
+
+  // Group-stage record (round-robin) per competition, when the user logged group games.
+  const groupRecOf = (name: string) => {
+    const gm = matchesOfComp(name).filter((m) => (extractPhase(m.stage || "") ?? extractPhase(m.competition)) === "Fase de Grupos");
+    return gm.length ? computeLeagueRecord(gm) : null;
+  };
+
+  // Bracket modal (opened from a cup slide).
+  const bracketOverlay = bracketComp ? (
+    <div onClick={(e) => { if (e.target === e.currentTarget) setBracketComp(null); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(14px)", zIndex: 220, display: "flex", alignItems: "center", justifyContent: "center", padding: 16, paddingTop: "max(16px, env(safe-area-inset-top))" }}>
+      <div style={{ width: "100%", maxWidth: 760, borderRadius: 20, background: "#0b0b12", border: "1px solid rgba(255,255,255,0.1)", maxHeight: "88vh", overflow: "auto", boxShadow: "0 32px 96px rgba(0,0,0,0.7)" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 12px 0" }}>
+          <button onClick={() => setBracketComp(null)} style={{ width: 32, height: 32, borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.6)", cursor: "pointer", fontSize: 18 }}>×</button>
+        </div>
+        <div style={{ padding: "4px 20px 22px" }}>
+          <PlayerCompetitionBracket run={runs[bracketComp.id]} compName={bracketComp.name} clubName={clubName} clubLogo={clubLogo} lang={lang} />
+        </div>
+      </div>
+    </div>
+  ) : null;
 
   const totalStats = useMemo<TotalStats>(() => {
     let gf = 0, ga = 0, w = 0, d = 0, l = 0;
@@ -524,7 +570,7 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
   }
 
   // ── Carousel ──
-  return shell(
+  return (<>{shell(
     <div className="glass rounded-2xl p-5 flex flex-col gap-3 relative" style={{ minHeight: 180 }}
       onTouchStart={(e) => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => {
@@ -575,7 +621,7 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
             {current.type === "domestic_league" ? (
               <LeagueContent s={current} autoGoals={goalsOf(current.name)} lang={lang} />
             ) : (
-              <CupContent s={current} goals={goalsOf(current.name)} lang={lang} />
+              <DerivedCupContent run={runs[current.id]} goals={goalsOf(current.name)} groupRec={groupRecOf(current.name)} lang={lang} onOpenBracket={() => setBracketComp(current)} />
             )}
           </>
         ) : null}
@@ -601,5 +647,5 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
         </div>
       )}
     </div>
-  );
+  )}{bracketOverlay}</>);
 }
