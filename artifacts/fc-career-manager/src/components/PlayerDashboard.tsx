@@ -433,7 +433,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   // cache), the switch must still happen — don't leave the toggle dead.
   useEffect(() => {
     if (!switchAnim) return;
-    const id = setTimeout(() => finishSwitch(), 2200);
+    const id = setTimeout(() => finishSwitch(), 2800);
     return () => clearTimeout(id);
   }, [switchAnim, finishSwitch]);
   // Restore the last-used context for this career (World Cup runs survive reloads).

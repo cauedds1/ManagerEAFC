@@ -20,7 +20,7 @@ export function PlayerContextSwitchOverlay({ fromLogo, toLogo, toLabel, accent =
   const fire = () => { if (!firedRef.current) { firedRef.current = true; onDoneRef.current(); } };
   useEffect(() => {
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const id = setTimeout(fire, reduced ? 250 : 1150);
+    const id = setTimeout(fire, reduced ? 250 : 1700);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -32,7 +32,7 @@ export function PlayerContextSwitchOverlay({ fromLogo, toLogo, toLabel, accent =
   );
 
   return (
-    <div onClick={fire} style={{ position: "fixed", inset: 0, zIndex: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 26, animation: "ctxDim 1.15s ease forwards", pointerEvents: "all", cursor: "pointer" }}>
+    <div onClick={fire} style={{ position: "fixed", inset: 0, zIndex: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 26, animation: "ctxDim 1.7s ease forwards", pointerEvents: "all", cursor: "pointer" }}>
       <style>{`
         @keyframes ctxDim { 0%{background:rgba(9,9,15,0)} 18%{background:rgba(9,9,15,0.94)} 82%{background:rgba(9,9,15,0.94)} 100%{background:rgba(9,9,15,0)} }
         @keyframes ctxOut { 0%{opacity:0;transform:scale(0.6) rotateY(0deg)} 14%{opacity:1;transform:scale(1) rotateY(0deg)} 40%{opacity:1;transform:scale(1.04) rotateY(0deg)} 52%{opacity:0;transform:scale(0.8) rotateY(90deg)} 100%{opacity:0} }
@@ -43,14 +43,14 @@ export function PlayerContextSwitchOverlay({ fromLogo, toLogo, toLabel, accent =
 
       <div style={{ position: "relative", width: 160, height: 160, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {/* Expanding ring at the swap moment */}
-        <div style={{ position: "absolute", width: 150, height: 150, borderRadius: "50%", border: `2px solid ${accent}`, animation: "ctxRing 1.15s ease forwards" }} />
+        <div style={{ position: "absolute", width: 150, height: 150, borderRadius: "50%", border: `2px solid ${accent}`, animation: "ctxRing 1.7s ease forwards" }} />
         {/* Outgoing crest */}
-        <div style={{ position: "absolute", animation: "ctxOut 1.15s ease forwards", backfaceVisibility: "hidden" }}><Crest logo={fromLogo} /></div>
+        <div style={{ position: "absolute", animation: "ctxOut 1.7s ease forwards", backfaceVisibility: "hidden" }}><Crest logo={fromLogo} /></div>
         {/* Incoming crest */}
-        <div style={{ position: "absolute", opacity: 0, animation: "ctxIn 1.15s ease forwards", backfaceVisibility: "hidden" }}><Crest logo={toLogo} /></div>
+        <div style={{ position: "absolute", opacity: 0, animation: "ctxIn 1.7s ease forwards", backfaceVisibility: "hidden" }}><Crest logo={toLogo} /></div>
       </div>
 
-      <div style={{ animation: "ctxLabel 1.15s ease forwards", textAlign: "center" }}>
+      <div style={{ animation: "ctxLabel 1.7s ease forwards", textAlign: "center" }}>
         <div style={{ color: "white", fontWeight: 900, fontSize: 22, letterSpacing: "-0.02em" }}>{toLabel}</div>
       </div>
     </div>
