@@ -76,6 +76,8 @@ export interface PlayerSeasonLeague {
 
 export interface PlayerSeasonSummary {
   league?: PlayerSeasonLeague;
+  /** Team titles the user reported at finalize (used for award suggestions). */
+  titles?: string[];
   finalizedAt: number;
 }
 
