@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { PlayerCareer, PlayerCompetition, PlayerCompetitionType, PlayerMatch } from "@/types/player";
 import { playerRawFetch } from "@/lib/playerApi";
@@ -10,15 +10,18 @@ import {
   getCompetitionLogoByName, isEuropeanCompetition, isDomesticCupCompetition, isDomesticLeagueCompetition, ALL_COMPETITIONS,
 } from "@/lib/footballApiMap";
 
+// Player-mode accent (replaces manager's club gradient/primary CSS vars).
 const G = "#00e676";
 const G_RGB = "0,230,118";
+const GRAD = "linear-gradient(135deg, #00e676 0%, #00b894 100%)";
 
-/* Canonical phase keys — stored identically to manager mode, localized for display. */
+// Canonical cup phases — stored identically to manager mode, localized for display.
 const CUP_PHASES = [
   "Fase de Grupos", "Playoff de Acesso", "Fase 1", "Fase 2", "Fase 3", "Fase 4", "Fase 5",
   "Oitavas de Final", "Quartas de Final", "Semifinal", "Final", "Campeão 🏆",
 ] as const;
 const CHAMPION = "Campeão 🏆";
+const GROUPS = "Fase de Grupos";
 
 const PHASE_LABELS: Record<string, Partial<Record<Lang, string>>> = {
   "Fase de Grupos": { en: "Group Stage", de: "Gruppenphase", es: "Fase de Grupos" },
@@ -34,17 +37,18 @@ function phaseLabel(phase: string, lang: Lang): string {
   return PHASE_LABELS[phase]?.[lang] ?? phase;
 }
 
-const T: Record<Lang, Record<string, string>> = {
-  pt: { title: "Competições", sub: "Registre o desempenho do seu time em cada competição da temporada.", season: "Temporada", add: "Adicionar", addComp: "Adicionar competição", editComp: "Editar competição", empty: "Nenhuma competição registrada", emptySub: "Adicione as competições que seu time disputou para acompanhar os resultados do clube.", total: "Geral", comps: "competições", matches: "jogos", league: "Liga", cup: "Copa", european: "Europeia", type: "Tipo", position: "Posição", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", points: "Pontos", autoPoints: "Pontos calculados automaticamente", phase: "Fase alcançada", selectPhase: "Selecionar fase...", eliminated: "Eliminado nesta fase", champion: "Campeão", group: "Fase de grupos", save: "Salvar", cancel: "Cancelar", del: "Excluir", confirmDel: "Excluir esta competição?", name: "Nome da competição", noPosition: "Posição não registrada", noPhase: "Fase não registrada", goalsFor: "GM", goalsAgainst: "GS", autoGoals: "Gols calculados das suas partidas" },
-  en: { title: "Competitions", sub: "Record your team's performance in each competition of the season.", season: "Season", add: "Add", addComp: "Add competition", editComp: "Edit competition", empty: "No competitions recorded", emptySub: "Add the competitions your team played to track the club's results.", total: "Overall", comps: "competitions", matches: "matches", league: "League", cup: "Cup", european: "European", type: "Type", position: "Position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", points: "Points", autoPoints: "Points calculated automatically", phase: "Stage reached", selectPhase: "Select stage...", eliminated: "Eliminated at this stage", champion: "Champion", group: "Group stage", save: "Save", cancel: "Cancel", del: "Delete", confirmDel: "Delete this competition?", name: "Competition name", noPosition: "Position not recorded", noPhase: "Stage not recorded", goalsFor: "GF", goalsAgainst: "GA", autoGoals: "Goals calculated from your matches" },
-  de: { title: "Wettbewerbe", sub: "Erfasse die Leistung deines Teams in jedem Wettbewerb der Saison.", season: "Saison", add: "Hinzufügen", addComp: "Wettbewerb hinzufügen", editComp: "Wettbewerb bearbeiten", empty: "Keine Wettbewerbe erfasst", emptySub: "Füge die Wettbewerbe hinzu, die dein Team gespielt hat, um die Ergebnisse zu verfolgen.", total: "Gesamt", comps: "Wettbewerbe", matches: "Spiele", league: "Liga", cup: "Pokal", european: "Europäisch", type: "Typ", position: "Position", numTeams: "Anz. Teams", wins: "Siege", draws: "Unentsch.", losses: "Niederl.", points: "Punkte", autoPoints: "Punkte automatisch berechnet", phase: "Erreichte Phase", selectPhase: "Phase wählen...", eliminated: "In dieser Phase ausgeschieden", champion: "Meister", group: "Gruppenphase", save: "Speichern", cancel: "Abbrechen", del: "Löschen", confirmDel: "Diesen Wettbewerb löschen?", name: "Name des Wettbewerbs", noPosition: "Position nicht eingetragen", noPhase: "Phase nicht eingetragen", goalsFor: "TE", goalsAgainst: "GT", autoGoals: "Tore aus deinen Spielen berechnet" },
-  es: { title: "Competiciones", sub: "Registra el rendimiento de tu equipo en cada competición de la temporada.", season: "Temporada", add: "Añadir", addComp: "Añadir competición", editComp: "Editar competición", empty: "Ninguna competición registrada", emptySub: "Añade las competiciones que jugó tu equipo para seguir los resultados del club.", total: "General", comps: "competiciones", matches: "partidos", league: "Liga", cup: "Copa", european: "Europea", type: "Tipo", position: "Posición", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", points: "Puntos", autoPoints: "Puntos calculados automáticamente", phase: "Fase alcanzada", selectPhase: "Seleccionar fase...", eliminated: "Eliminado en esta fase", champion: "Campeón", group: "Fase de grupos", save: "Guardar", cancel: "Cancelar", del: "Eliminar", confirmDel: "¿Eliminar esta competición?", name: "Nombre de la competición", noPosition: "Posición no registrada", noPhase: "Fase no registrada", goalsFor: "GF", goalsAgainst: "GC", autoGoals: "Goles calculados de tus partidos" },
+const CC_T: Record<Lang, Record<string, string>> = {
+  pt: { league: "Liga", cup: "Copa", european: "Europeia", noPosition: "Posição não registrada", eliminated: "Eliminado", noPhase: "Fase não registrada", type: "Tipo", position: "Posição", numTeams: "Nº de times", wins: "Vitórias", draws: "Empates", losses: "Derrotas", points: "Pontos", autoPoints: "ℹ Pontos calculados automaticamente", currentPhase: "Fase alcançada", selectPhase: "Selecionar fase...", eliminatedPhase: "Eliminado nesta fase", group: "Grupo", save: "Salvar", cancel: "Cancelar", remove: "Remover competição", newComp: "Nova competição", compName: "Nome da competição", add: "Adicionar", noComps: "Nenhuma competição registrada", addBtn: "+ Adicionar", title: "Competições", addTitle: "Adicionar competição", editTitle: "Editar competição atual", calcFromMatches: "Calculado das suas partidas", total: "Geral", matches: "jogos", comps: "competições", season: "Temporada", intro: "Registre o desempenho do seu time em cada competição." },
+  en: { league: "League", cup: "Cup", european: "European", noPosition: "Position not recorded", eliminated: "Eliminated", noPhase: "Stage not recorded", type: "Type", position: "Position", numTeams: "No. of teams", wins: "Wins", draws: "Draws", losses: "Losses", points: "Points", autoPoints: "ℹ Points calculated automatically", currentPhase: "Stage reached", selectPhase: "Select stage...", eliminatedPhase: "Eliminated at this stage", group: "Group", save: "Save", cancel: "Cancel", remove: "Remove competition", newComp: "New competition", compName: "Competition name", add: "Add", noComps: "No competitions recorded", addBtn: "+ Add", title: "Competitions", addTitle: "Add competition", editTitle: "Edit current competition", calcFromMatches: "Calculated from your matches", total: "Overall", matches: "matches", comps: "competitions", season: "Season", intro: "Record your team's performance in each competition." },
+  de: { league: "Liga", cup: "Pokal", european: "Europäisch", noPosition: "Position nicht eingetragen", eliminated: "Ausgeschieden", noPhase: "Phase nicht eingetragen", type: "Typ", position: "Position", numTeams: "Anz. Teams", wins: "Siege", draws: "Unentschieden", losses: "Niederlagen", points: "Punkte", autoPoints: "ℹ Punkte automatisch berechnet", currentPhase: "Erreichte Phase", selectPhase: "Phase wählen...", eliminatedPhase: "In dieser Phase ausgeschieden", group: "Gruppe", save: "Speichern", cancel: "Abbrechen", remove: "Wettbewerb entfernen", newComp: "Neuer Wettbewerb", compName: "Name des Wettbewerbs", add: "Hinzufügen", noComps: "Keine Wettbewerbe eingetragen", addBtn: "+ Hinzufügen", title: "Wettbewerbe", addTitle: "Wettbewerb hinzufügen", editTitle: "Aktuellen Wettbewerb bearbeiten", calcFromMatches: "Aus deinen Spielen berechnet", total: "Gesamt", matches: "Spiele", comps: "Wettbewerbe", season: "Saison", intro: "Erfasse die Leistung deines Teams in jedem Wettbewerb." },
+  es: { league: "Liga", cup: "Copa", european: "Europea", noPosition: "Posición no registrada", eliminated: "Eliminado", noPhase: "Fase no registrada", type: "Tipo", position: "Posición", numTeams: "Nº de equipos", wins: "Victorias", draws: "Empates", losses: "Derrotas", points: "Puntos", autoPoints: "ℹ Puntos calculados automáticamente", currentPhase: "Fase alcanzada", selectPhase: "Seleccionar fase...", eliminatedPhase: "Eliminado en esta fase", group: "Grupo", save: "Guardar", cancel: "Cancelar", remove: "Eliminar competición", newComp: "Nueva competición", compName: "Nombre de la competición", add: "Añadir", noComps: "Ninguna competición registrada", addBtn: "+ Añadir", title: "Competiciones", addTitle: "Añadir competición", editTitle: "Editar competición actual", calcFromMatches: "Calculado de tus partidos", total: "General", matches: "partidos", comps: "competiciones", season: "Temporada", intro: "Registra el rendimiento de tu equipo en cada competición." },
 };
 
-function typeLabel(t: PlayerCompetitionType, s: Record<string, string>): string {
-  return t === "domestic_league" ? s.league : t === "european" ? s.european : s.cup;
+function getTypeLabels(lang: Lang): Record<PlayerCompetitionType, string> {
+  const t = CC_T[lang] ?? CC_T.pt;
+  return { domestic_league: t.league, domestic_cup: t.cup, european: t.european };
 }
-function classify(name: string, clubLeague: string): PlayerCompetitionType {
+function classifyComp(name: string, clubLeague: string): PlayerCompetitionType {
   if (name.toLowerCase() === (clubLeague || "").toLowerCase()) return "domestic_league";
   if (isEuropeanCompetition(name)) return "european";
   if (isDomesticCupCompetition(name)) return "domestic_cup";
@@ -52,41 +56,299 @@ function classify(name: string, clubLeague: string): PlayerCompetitionType {
   return "domestic_cup";
 }
 
-/* Competition logo (crest) with graceful trophy fallback. */
-function CompLogo({ name, size = 40 }: { name: string; size?: number }) {
+// ── Competition logo ─────────────────────────────────────────────────────────
+function CompLogo({ name, size = 36 }: { name: string; size?: number }) {
   const logo = getCompetitionLogoByName(name);
   const [err, setErr] = useState(false);
   if (!logo || err) {
     return (
-      <div style={{ width: size, height: size, borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: size * 0.45 }}>🏆</div>
+      <div className="rounded-lg flex items-center justify-center" style={{ width: size, height: size, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", flexShrink: 0, fontSize: size * 0.45 }}>🏆</div>
     );
   }
   return <img src={logo} alt={name} onError={() => setErr(true)} style={{ width: size, height: size, objectFit: "contain", flexShrink: 0 }} />;
 }
 
-interface Goals { gf: number; ga: number; n: number }
+// ── Stacked logos for the Total slide ───────────────────────────────────────
+function StackedLogos({ standings }: { standings: PlayerCompetition[] }) {
+  const visible = standings.slice(0, 5);
+  return (
+    <div className="flex items-center" style={{ flexShrink: 0 }}>
+      {visible.map((s, i) => (
+        <div key={s.id} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: visible.length - i, position: "relative", borderRadius: 8, background: "rgba(255,255,255,0.04)", border: "1.5px solid rgba(255,255,255,0.08)", width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <CompLogo name={s.name} size={26} />
+        </div>
+      ))}
+    </div>
+  );
+}
 
+interface TotalStats { goalsFor: number; goalsAgainst: number; matchCount: number; wins: number; draws: number; losses: number }
+interface Goals { goalsFor: number; goalsAgainst: number; matchCount: number }
+
+// ── Slide: total across all competitions ─────────────────────────────────────
+function TotalContent({ stats, standings, lang }: { stats: TotalStats; standings: PlayerCompetition[]; lang: Lang }) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const diff = stats.goalsFor - stats.goalsAgainst;
+  return (
+    <div className="flex flex-col gap-1.5 mt-1">
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{stats.wins}V</span>
+        <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{stats.draws}E</span>
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{stats.losses}D</span>
+        <span className="text-white/15 text-xs">·</span>
+        <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.4)" }}>{stats.matchCount} {t.matches}</span>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{stats.goalsFor}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GM</span></span>
+        <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{stats.goalsAgainst}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GS</span></span>
+        <span className="text-white/15 text-xs">·</span>
+        <span className="text-xs font-semibold tabular-nums" style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}>{diff > 0 ? "+" : ""}{diff} SG</span>
+      </div>
+      <p className="text-white/20 text-[10px]">{standings.length} {t.comps}</p>
+    </div>
+  );
+}
+
+// ── Slide: domestic league ───────────────────────────────────────────────────
+function LeagueContent({ s, autoGoals, lang }: { s: PlayerCompetition; autoGoals: Goals | null; lang: Lang }) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const gf = autoGoals?.goalsFor ?? 0;
+  const ga = autoGoals?.goalsAgainst ?? 0;
+  const diff = gf - ga;
+  const hasGoals = autoGoals != null;
+  if (s.position == null) return <p className="text-white/25 text-xs py-2">{t.noPosition}</p>;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-end gap-2">
+        <span className="text-4xl font-black text-white tabular-nums leading-none">{s.position}°</span>
+        <span className="text-white/35 text-xs mb-1">/ {s.totalTeams ?? 20}</span>
+      </div>
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{s.wins ?? 0}V</span>
+        <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{s.draws ?? 0}E</span>
+        <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{s.losses ?? 0}D</span>
+        <span className="text-white/15 text-xs">·</span>
+        <span className="text-xs font-black text-white tabular-nums">{s.points ?? 0} pts</span>
+      </div>
+      {hasGoals && (
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{gf}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GM</span></span>
+          <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{ga}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GS</span></span>
+          <span className="text-white/15 text-xs">·</span>
+          <span className="text-xs font-semibold tabular-nums" style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}>{diff > 0 ? "+" : ""}{diff} SG</span>
+          <span className="text-white/15 text-[10px] ml-auto" title={t.calcFromMatches}>⚡</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Slide: cup / european ────────────────────────────────────────────────────
+function CupContent({ s, goals, lang }: { s: PlayerCompetition; goals?: Goals | null; lang: Lang }) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const isElim = s.eliminated === true;
+  const isChampion = s.phase === CHAMPION;
+  const inGroups = s.phase === GROUPS;
+  const hasGroupStats = inGroups && s.type === "european" && (s.groupWins != null || s.groupDraws != null || s.groupLosses != null);
+  const gf = goals?.goalsFor ?? 0;
+  const ga = goals?.goalsAgainst ?? 0;
+  const diff = gf - ga;
+  return (
+    <div className="flex flex-col gap-2 mt-1">
+      {s.phase ? (
+        <div className="flex items-center gap-2 flex-wrap">
+          {isElim && !isChampion && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-bold" style={{ background: "rgba(248,113,113,0.12)", color: "#f87171", border: "1px solid rgba(248,113,113,0.2)" }}>{t.eliminated}</span>
+          )}
+          <span className="px-2.5 py-1 rounded-full text-xs font-semibold" style={isChampion ? { background: "rgba(251,191,36,0.12)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.2)" } : isElim ? { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.35)", border: "1px solid rgba(255,255,255,0.08)" } : { background: "rgba(52,211,153,0.10)", color: "#34d399", border: "1px solid rgba(52,211,153,0.18)" }}>{phaseLabel(s.phase, lang)}</span>
+        </div>
+      ) : (
+        <p className="text-white/25 text-xs">{t.noPhase}</p>
+      )}
+      {hasGroupStats && (
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-semibold tabular-nums" style={{ color: "#34d399" }}>{s.groupWins ?? 0}V</span>
+          <span className="text-xs tabular-nums" style={{ color: "rgba(255,255,255,0.35)" }}>{s.groupDraws ?? 0}E</span>
+          <span className="text-xs font-semibold tabular-nums" style={{ color: "#f87171" }}>{s.groupLosses ?? 0}D</span>
+          <span className="text-white/15 text-xs">·</span>
+          <span className="text-xs font-black text-white tabular-nums">{s.groupPoints ?? 0} pts</span>
+        </div>
+      )}
+      {goals != null && (
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{gf}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GM</span></span>
+          <span className="text-xs tabular-nums"><span className="font-semibold" style={{ color: "rgba(255,255,255,0.65)" }}>{ga}</span><span style={{ color: "rgba(255,255,255,0.25)" }}> GS</span></span>
+          <span className="text-white/15 text-xs">·</span>
+          <span className="text-xs font-semibold tabular-nums" style={{ color: diff > 0 ? "#34d399" : diff < 0 ? "#f87171" : "rgba(255,255,255,0.3)" }}>{diff > 0 ? "+" : ""}{diff} SG</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Edit form ────────────────────────────────────────────────────────────────
+type EditDraft = {
+  id: number; name: string; type: PlayerCompetitionType;
+  position?: number | null; totalTeams?: number | null; wins?: number | null; draws?: number | null; losses?: number | null; points?: number | null;
+  phase?: string; eliminated?: boolean;
+  groupWins?: number | null; groupDraws?: number | null; groupLosses?: number | null; groupPoints?: number | null;
+};
+
+function EditForm({ draft, onChange, onSave, onDelete, onCancel, canDelete, lang, saving }: {
+  draft: EditDraft; onChange: (patch: Partial<EditDraft>) => void; onSave: () => void; onDelete: () => void; onCancel: () => void; canDelete: boolean; lang: Lang; saving: boolean;
+}) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const TYPE_LABELS = getTypeLabels(lang);
+  const numInput = (label: string, field: keyof EditDraft, min = 0, max = 99) => (
+    <div className="flex flex-col gap-1">
+      <label className="text-white/40 text-xs">{label}</label>
+      <input type="number" min={min} max={max} value={(draft[field] as number | null) ?? ""} onChange={(e) => onChange({ [field]: e.target.value === "" ? null : Math.max(min, Math.min(max, Number(e.target.value) || 0)) })} className="w-full px-2.5 py-1.5 rounded-lg text-white text-sm font-semibold focus:outline-none glass tabular-nums" />
+    </div>
+  );
+  const isLeague = draft.type === "domestic_league";
+  const isCup = draft.type !== "domestic_league";
+  const inGroups = draft.phase === GROUPS;
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <label className="text-white/40 text-xs">{t.type}</label>
+        <div className="flex gap-1.5">
+          {(["domestic_league", "domestic_cup", "european"] as PlayerCompetitionType[]).map((ct) => (
+            <button key={ct} onClick={() => onChange({ type: ct })} className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all" style={draft.type === ct ? { background: GRAD, color: "#09090f" } : { background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}>{TYPE_LABELS[ct]}</button>
+          ))}
+        </div>
+      </div>
+      {isLeague && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {numInput(t.position, "position", 1, 40)}
+            {numInput(t.numTeams, "totalTeams", 2, 40)}
+            {numInput(t.wins, "wins", 0, 99)}
+            {numInput(t.draws, "draws", 0, 99)}
+            {numInput(t.losses, "losses", 0, 99)}
+          </div>
+          <p className="text-white/30 text-xs">{t.autoPoints} ({(draft.wins ?? 0) * 3 + (draft.draws ?? 0)} pts)</p>
+        </>
+      )}
+      {isCup && (
+        <>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-white/40 text-xs">{t.currentPhase}</label>
+            <select value={draft.phase ?? ""} onChange={(e) => onChange({ phase: e.target.value })} className="w-full px-2.5 py-1.5 rounded-lg text-white text-sm font-semibold focus:outline-none" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.08)" }}>
+              <option value="" style={{ background: "#0b0b12" }}>{t.selectPhase}</option>
+              {CUP_PHASES.map((p) => <option key={p} value={p} style={{ background: "#0b0b12" }}>{phaseLabel(p, lang)}</option>)}
+            </select>
+          </div>
+          {draft.phase !== CHAMPION && (
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" checked={draft.eliminated ?? false} onChange={(e) => onChange({ eliminated: e.target.checked })} className="rounded" />
+              <span className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>{t.eliminatedPhase}</span>
+            </label>
+          )}
+          {draft.type === "european" && inGroups && (
+            <>
+              <p className="text-white/40 text-xs font-medium tracking-wide uppercase">{t.group}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {numInput(t.wins, "groupWins", 0, 20)}
+                {numInput(t.draws, "groupDraws", 0, 20)}
+                {numInput(t.losses, "groupLosses", 0, 20)}
+                {numInput(t.points, "groupPoints", 0, 60)}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      <div className="flex gap-2 pt-1">
+        <button onClick={onSave} disabled={saving} className="flex-1 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 active:scale-95 disabled:opacity-50" style={{ background: GRAD, color: "#09090f" }}>{saving ? "…" : t.save}</button>
+        {canDelete && (
+          <button onClick={onDelete} disabled={saving} className="px-3 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-80 active:scale-95 disabled:opacity-50" style={{ background: "rgba(248,113,113,0.12)", color: "#f87171" }} title={t.remove}>
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+          </button>
+        )}
+        <button onClick={onCancel} className="px-3 py-2 rounded-xl text-xs transition-all glass" style={{ color: "rgba(255,255,255,0.35)" }}>{t.cancel}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Add form ─────────────────────────────────────────────────────────────────
+function AddForm({ clubLeague, onAdd, onCancel, lang, saving }: {
+  clubLeague: string; onAdd: (name: string, type: PlayerCompetitionType) => void; onCancel: () => void; lang: Lang; saving: boolean;
+}) {
+  const t = CC_T[lang] ?? CC_T.pt;
+  const TYPE_LABELS = getTypeLabels(lang);
+  const [name, setName] = useState("");
+  const [type, setType] = useState<PlayerCompetitionType>("domestic_cup");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const allNames = useMemo(() => ALL_COMPETITIONS.map((c) => c.displayName ?? c.name), []);
+  useEffect(() => {
+    if (name.length < 2) { setSuggestions([]); return; }
+    const q = name.toLowerCase();
+    setSuggestions(allNames.filter((n) => n.toLowerCase().includes(q)).slice(0, 6));
+  }, [name, allNames]);
+  const pick = (n: string) => { setName(n); setType(classifyComp(n, clubLeague)); setSuggestions([]); setShowSuggestions(false); };
+  const submit = () => { if (!name.trim()) return; onAdd(name.trim(), type); };
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-white/50 text-xs font-semibold uppercase tracking-wide">{t.newComp}</p>
+      <div className="relative">
+        <input type="text" placeholder={t.compName} value={name} onChange={(e) => { setName(e.target.value); setShowSuggestions(true); }} onFocus={() => setShowSuggestions(true)} onBlur={() => setTimeout(() => setShowSuggestions(false), 150)} className="w-full px-2.5 py-1.5 rounded-lg text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.08)" }} autoFocus />
+        {showSuggestions && suggestions.length > 0 && (
+          <div className="absolute z-20 top-full left-0 right-0 mt-1 rounded-xl overflow-hidden" style={{ background: "#15131f", border: "1px solid rgba(255,255,255,0.1)" }}>
+            {suggestions.map((sug) => (
+              <button key={sug} onMouseDown={() => pick(sug)} className="w-full text-left px-3 py-2 text-xs transition-colors flex items-center gap-2" style={{ color: "rgba(255,255,255,0.7)" }} onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                <CompLogo name={sug} size={18} /> {sug}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="flex gap-1.5">
+        {(["domestic_league", "domestic_cup", "european"] as PlayerCompetitionType[]).map((ct) => (
+          <button key={ct} onClick={() => setType(ct)} className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all" style={type === ct ? { background: GRAD, color: "#09090f" } : { background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}>{TYPE_LABELS[ct]}</button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <button onClick={submit} disabled={saving || !name.trim()} className="flex-1 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-90 active:scale-95 disabled:opacity-50" style={{ background: GRAD, color: "#09090f" }}>{saving ? "…" : t.add}</button>
+        <button onClick={onCancel} className="px-3 py-2 rounded-xl text-xs glass transition-all" style={{ color: "rgba(255,255,255,0.35)" }}>{t.cancel}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
 
 export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
-  const s = T[lang] ?? T.pt;
+  const t = CC_T[lang] ?? CC_T.pt;
+  const TYPE_LABELS = getTypeLabels(lang);
+  const clubLeague = career?.clubLeague ?? "";
+
   const [season, setSeason] = useState<string>(career?.currentSeason ?? "");
   const [seasonOpts, setSeasonOpts] = useState<string[]>([]);
-  const [comps, setComps] = useState<PlayerCompetition[]>([]);
+  const [standings, setStandings] = useState<PlayerCompetition[]>([]);
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<PlayerCompetition | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  // Season list for the switcher.
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [mode, setMode] = useState<"view" | "edit" | "add">("view");
+  const [editDraft, setEditDraft] = useState<EditDraft | null>(null);
+
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const touchStartX = useRef<number | null>(null);
+
+  // ── Season list ──
   useEffect(() => {
     void listSeasons(careerId).then((ss) => {
       const labels = ss.map((x) => x.label);
       setSeasonOpts(labels);
-      if (!season && labels.length) setSeason(career?.currentSeason ?? labels[0]);
+      setSeason((cur) => cur || career?.currentSeason || labels[0] || "");
     }).catch(() => {});
   }, [careerId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Load standings + matches for the active season ──
   const load = useCallback(async () => {
     if (!season) return;
     setLoading(true);
@@ -95,7 +357,7 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
         listPlayerCompetitions(careerId, season),
         playerRawFetch(`/api/player/${careerId}/matches`),
       ]);
-      setComps(cs);
+      setStandings(cs);
       if (mres.ok) {
         const all = (await mres.json() as { matches: PlayerMatch[] }).matches ?? [];
         setMatches(all.filter((m) => (m.seasonYear ?? "") === season));
@@ -103,356 +365,241 @@ export function PlayerCompetitionsView({ careerId, career, lang }: Props) {
     } catch { /* ignore */ }
     finally { setLoading(false); }
   }, [careerId, season]);
+  useEffect(() => { void load(); setCurrentIndex(0); setMode("view"); }, [load]);
 
-  useEffect(() => { void load(); }, [load]);
+  const showTotal = standings.length >= 2;
+  const totalSlides = standings.length + (showTotal ? 1 : 0);
 
-  // Auto-goals per competition, computed from the season's match log by name.
+  // ── Carousel auto-advance ──
+  const startTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (totalSlides <= 1) return;
+    timerRef.current = setInterval(() => setCurrentIndex((i) => (i + 1) % totalSlides), 6000);
+  }, [totalSlides]);
+  useEffect(() => {
+    if (mode !== "view") { if (timerRef.current) clearInterval(timerRef.current); return; }
+    startTimer();
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [mode, startTimer]);
+
+  // ── Goals per competition, from the season's match log (by name) ──
   const goalsByName = useMemo<Record<string, Goals>>(() => {
     const out: Record<string, Goals> = {};
     for (const m of matches) {
       const key = (m.competition ?? "").trim().toLowerCase();
       if (!key) continue;
-      const g = (out[key] ??= { gf: 0, ga: 0, n: 0 });
-      g.gf += m.myGoals; g.ga += m.opponentGoals; g.n += 1;
+      const g = (out[key] ??= { goalsFor: 0, goalsAgainst: 0, matchCount: 0 });
+      g.goalsFor += m.myGoals; g.goalsAgainst += m.opponentGoals; g.matchCount += 1;
     }
     return out;
   }, [matches]);
-  const goalsFor = (name: string): Goals | null => goalsByName[(name || "").trim().toLowerCase()] ?? null;
+  const goalsOf = (name: string): Goals | null => goalsByName[(name || "").trim().toLowerCase()] ?? null;
 
-  // Overall totals across the whole season match log.
-  const totals = useMemo(() => {
+  const totalStats = useMemo<TotalStats>(() => {
     let gf = 0, ga = 0, w = 0, d = 0, l = 0;
     for (const m of matches) {
       gf += m.myGoals; ga += m.opponentGoals;
       if (m.myGoals > m.opponentGoals) w++; else if (m.myGoals === m.opponentGoals) d++; else l++;
     }
-    return { gf, ga, w, d, l, n: matches.length };
+    return { goalsFor: gf, goalsAgainst: ga, matchCount: matches.length, wins: w, draws: d, losses: l };
   }, [matches]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm(s.confirmDel)) return;
-    const prev = comps;
-    setComps((p) => p.filter((c) => c.id !== id));
-    try { await deletePlayerCompetition(careerId, id); }
-    catch { setComps(prev); }
-  };
+  const safeIdx = Math.min(currentIndex, Math.max(0, totalSlides - 1));
+  const isOnTotalSlide = showTotal && safeIdx === standings.length;
+  const current = isOnTotalSlide ? null : (standings[safeIdx] ?? null);
 
-  const clubLeague = career?.clubLeague ?? "";
+  const goTo = (idx: number) => { setCurrentIndex(idx); startTimer(); };
+  const prev = () => goTo((safeIdx - 1 + totalSlides) % totalSlides);
+  const next = () => goTo((safeIdx + 1) % totalSlides);
 
-  return (
-    <div style={{ padding: "20px 24px 48px" }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 6 }}>
-        <div>
-          <h2 style={{ color: "white", fontWeight: 900, fontSize: 22, margin: 0, letterSpacing: "-0.02em" }}>{s.title}</h2>
-          <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 13, margin: "4px 0 0", maxWidth: 520 }}>{s.sub}</p>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {seasonOpts.length > 1 && (
-            <select value={season} onChange={(e) => setSeason(e.target.value)} style={{ padding: "9px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 13, fontWeight: 600, outline: "none" }}>
-              {seasonOpts.map((o) => <option key={o} value={o} style={{ background: "#0b0b12" }}>{o}</option>)}
-            </select>
-          )}
-          <button onClick={() => setAdding(true)} style={{ padding: "10px 18px", borderRadius: 12, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 7, whiteSpace: "nowrap" }}>
-            <span style={{ fontSize: 18, lineHeight: 1 }}>+</span> {s.add}
-          </button>
-        </div>
-      </div>
+  // ── Mutations (server-backed) ──
+  const openEdit = () => { if (!current) return; setEditDraft({ ...current }); setMode("edit"); };
 
-      {loading ? (
-        <div style={{ display: "flex", justifyContent: "center", padding: 80 }}>
-          <div style={{ width: 32, height: 32, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent", animation: "spin 0.8s linear infinite" }} />
-        </div>
-      ) : comps.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "48px 8px" }}>
-          <div style={{ fontSize: 40, marginBottom: 10, opacity: 0.5 }}>🏆</div>
-          <p style={{ color: "rgba(255,255,255,0.6)", fontWeight: 800, fontSize: 16, margin: "0 0 6px" }}>{s.empty}</p>
-          <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, margin: "0 auto 24px", maxWidth: 380, lineHeight: 1.5 }}>{s.emptySub}</p>
-          <button onClick={() => setAdding(true)} style={{ padding: "11px 26px", borderRadius: 12, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>+ {s.add}</button>
-        </div>
-      ) : (
-        <>
-          {/* Overall summary */}
-          {totals.n > 0 && (
-            <div style={{ marginTop: 20, marginBottom: 18, padding: "14px 18px", borderRadius: 16, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{s.total}</span>
-              <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <b style={{ color: "#34d399", fontSize: 13 }}>{totals.w}V</b>
-                <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 13 }}>{totals.d}E</span>
-                <b style={{ color: "#f87171", fontSize: 13 }}>{totals.l}D</b>
-                <span style={{ color: "rgba(255,255,255,0.15)" }}>·</span>
-                <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 13 }}>{totals.n} {s.matches}</span>
-              </span>
-              <span style={{ display: "flex", gap: 8, alignItems: "center", marginLeft: "auto" }}>
-                <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 13 }}><b>{totals.gf}</b> {s.goalsFor}</span>
-                <span style={{ color: "rgba(255,255,255,0.6)", fontSize: 13 }}><b>{totals.ga}</b> {s.goalsAgainst}</span>
-                <span style={{ color: (totals.gf - totals.ga) >= 0 ? "#34d399" : "#f87171", fontSize: 13, fontWeight: 700 }}>{totals.gf - totals.ga >= 0 ? "+" : ""}{totals.gf - totals.ga}</span>
-              </span>
-            </div>
-          )}
-
-          {/* Competition cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
-            {comps.map((c) => (
-              <CompCard key={c.id} c={c} goals={goalsFor(c.name)} lang={lang} s={s} onEdit={() => setEditing(c)} onDelete={() => void handleDelete(c.id)} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {(adding || editing) && (
-        <CompModal
-          careerId={careerId}
-          season={season}
-          clubLeague={clubLeague}
-          existing={editing}
-          lang={lang}
-          s={s}
-          onClose={() => { setAdding(false); setEditing(null); }}
-          onSaved={() => { setAdding(false); setEditing(null); void load(); }}
-        />
-      )}
-    </div>
-  );
-}
-
-/* ── Competition card ─────────────────────────────────────────────────────── */
-function CompCard({ c, goals, lang, s, onEdit, onDelete }: {
-  c: PlayerCompetition; goals: Goals | null; lang: Lang; s: Record<string, string>;
-  onEdit: () => void; onDelete: () => void;
-}) {
-  const isLeague = c.type === "domestic_league";
-  const isChampion = c.phase === CHAMPION;
-  const inGroups = c.phase === "Fase de Grupos";
-  const typeColor = isLeague ? G : c.type === "european" ? "#38bdf8" : "#fbbf24";
-  const diff = goals ? goals.gf - goals.ga : 0;
-
-  return (
-    <div style={{ position: "relative", borderRadius: 18, padding: "16px 16px 14px", background: "rgba(255,255,255,0.03)", border: `1px solid ${isChampion ? "rgba(251,191,36,0.35)" : "rgba(255,255,255,0.07)"}` }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 12 }}>
-        <CompLogo name={c.name} size={40} />
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={{ color: "white", fontWeight: 800, fontSize: 14, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</div>
-          <span style={{ display: "inline-block", marginTop: 4, fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 6, background: `${typeColor}22`, color: typeColor }}>{typeLabel(c.type, s)}</span>
-        </div>
-        <div style={{ display: "flex", gap: 4 }}>
-          <button onClick={onEdit} title={s.editComp} style={{ width: 28, height: 28, borderRadius: 8, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-          </button>
-          <button onClick={onDelete} title={s.del} style={{ width: 28, height: 28, borderRadius: 8, background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.22)", color: "rgba(239,68,68,0.8)", cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
-        </div>
-      </div>
-
-      {/* Body */}
-      {isLeague ? (
-        c.position == null ? (
-          <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, margin: 0 }}>{s.noPosition}</p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-              <span style={{ fontSize: 34, fontWeight: 900, color: "white", lineHeight: 1 }}>{c.position}°</span>
-              <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, marginBottom: 3 }}>/ {c.totalTeams ?? 20}</span>
-            </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <b style={{ color: "#34d399", fontSize: 12 }}>{c.wins ?? 0}V</b>
-              <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12 }}>{c.draws ?? 0}E</span>
-              <b style={{ color: "#f87171", fontSize: 12 }}>{c.losses ?? 0}D</b>
-              <span style={{ color: "rgba(255,255,255,0.15)" }}>·</span>
-              <b style={{ color: "white", fontSize: 12 }}>{c.points ?? 0} pts</b>
-            </div>
-            {goals && <GoalLine g={goals} diff={diff} s={s} />}
-          </div>
-        )
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-          {c.phase ? (
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {c.eliminated && !isChampion && (
-                <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, background: "rgba(248,113,113,0.12)", color: "#f87171", border: "1px solid rgba(248,113,113,0.2)" }}>{s.eliminated.split(" ")[0]}</span>
-              )}
-              <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700, ...(isChampion
-                ? { background: "rgba(251,191,36,0.14)", color: "#fbbf24", border: "1px solid rgba(251,191,36,0.28)" }
-                : c.eliminated
-                ? { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.08)" }
-                : { background: "rgba(52,211,153,0.1)", color: "#34d399", border: "1px solid rgba(52,211,153,0.18)" }) }}>{phaseLabel(c.phase, lang)}</span>
-            </div>
-          ) : (
-            <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, margin: 0 }}>{s.noPhase}</p>
-          )}
-          {c.type === "european" && inGroups && (c.groupWins != null || c.groupDraws != null || c.groupLosses != null) && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <b style={{ color: "#34d399", fontSize: 12 }}>{c.groupWins ?? 0}V</b>
-              <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12 }}>{c.groupDraws ?? 0}E</span>
-              <b style={{ color: "#f87171", fontSize: 12 }}>{c.groupLosses ?? 0}D</b>
-              <span style={{ color: "rgba(255,255,255,0.15)" }}>·</span>
-              <b style={{ color: "white", fontSize: 12 }}>{c.groupPoints ?? 0} pts</b>
-            </div>
-          )}
-          {goals && <GoalLine g={goals} diff={diff} s={s} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function GoalLine({ g, diff, s }: { g: Goals; diff: number; s: Record<string, string> }) {
-  return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }} title={s.autoGoals}>
-      <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 12 }}><b>{g.gf}</b> {s.goalsFor}</span>
-      <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 12 }}><b>{g.ga}</b> {s.goalsAgainst}</span>
-      <span style={{ color: diff >= 0 ? "#34d399" : "#f87171", fontSize: 12, fontWeight: 700 }}>{diff >= 0 ? "+" : ""}{diff}</span>
-      <span style={{ marginLeft: "auto", color: "rgba(255,255,255,0.2)", fontSize: 11 }}>⚡</span>
-    </div>
-  );
-}
-
-/* ── Add / Edit modal ─────────────────────────────────────────────────────── */
-type Draft = {
-  name: string; type: PlayerCompetitionType;
-  position: string; totalTeams: string; wins: string; draws: string; losses: string;
-  phase: string; eliminated: boolean;
-  groupWins: string; groupDraws: string; groupLosses: string; groupPoints: string;
-};
-const numOrNull = (v: string): number | null => v.trim() === "" ? null : Math.max(0, Math.round(Number(v) || 0));
-
-function CompModal({ careerId, season, clubLeague, existing, lang, s, onClose, onSaved }: {
-  careerId: number; season: string; clubLeague: string; existing: PlayerCompetition | null;
-  lang: Lang; s: Record<string, string>; onClose: () => void; onSaved: () => void;
-}) {
-  const [d, setD] = useState<Draft>(() => existing ? {
-    name: existing.name, type: existing.type,
-    position: existing.position?.toString() ?? "", totalTeams: existing.totalTeams?.toString() ?? "20",
-    wins: existing.wins?.toString() ?? "", draws: existing.draws?.toString() ?? "", losses: existing.losses?.toString() ?? "",
-    phase: existing.phase ?? "", eliminated: existing.eliminated,
-    groupWins: existing.groupWins?.toString() ?? "", groupDraws: existing.groupDraws?.toString() ?? "", groupLosses: existing.groupLosses?.toString() ?? "", groupPoints: existing.groupPoints?.toString() ?? "",
-  } : { name: "", type: "domestic_cup", position: "", totalTeams: "20", wins: "", draws: "", losses: "", phase: "", eliminated: false, groupWins: "", groupDraws: "", groupLosses: "", groupPoints: "" });
-  const [saving, setSaving] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [showSug, setShowSug] = useState(false);
-
-  const patch = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }));
-  const allNames = useMemo(() => ALL_COMPETITIONS.map((c) => c.displayName ?? c.name), []);
-  useEffect(() => {
-    if (d.name.length < 2) { setSuggestions([]); return; }
-    const q = d.name.toLowerCase();
-    setSuggestions(allNames.filter((n) => n.toLowerCase().includes(q)).slice(0, 6));
-  }, [d.name, allNames]);
-
-  const isLeague = d.type === "domestic_league";
-  const inGroups = d.phase === "Fase de Grupos";
-  const points = (numOrNull(d.wins) ?? 0) * 3 + (numOrNull(d.draws) ?? 0);
-
-  const save = async () => {
-    if (!d.name.trim()) return;
+  const saveEdit = async () => {
+    if (!editDraft) return;
     setSaving(true);
-    const payload: Record<string, unknown> = {
-      season, name: d.name.trim(), type: d.type,
-      ...(isLeague
-        ? { position: numOrNull(d.position), totalTeams: numOrNull(d.totalTeams), wins: numOrNull(d.wins), draws: numOrNull(d.draws), losses: numOrNull(d.losses), phase: "", eliminated: false }
-        : { phase: d.phase, eliminated: d.phase === CHAMPION ? false : d.eliminated,
-            groupWins: d.type === "european" && inGroups ? numOrNull(d.groupWins) : null,
-            groupDraws: d.type === "european" && inGroups ? numOrNull(d.groupDraws) : null,
-            groupLosses: d.type === "european" && inGroups ? numOrNull(d.groupLosses) : null,
-            groupPoints: d.type === "european" && inGroups ? numOrNull(d.groupPoints) : null }),
-    };
-    try {
-      if (existing) await updatePlayerCompetition(careerId, existing.id, payload);
-      else await createPlayerCompetition(careerId, payload as never);
-      onSaved();
-    } catch { setSaving(false); }
+    const isLeague = editDraft.type === "domestic_league";
+    const inGroups = editDraft.phase === GROUPS;
+    const payload: Record<string, unknown> = isLeague
+      ? { name: editDraft.name, type: editDraft.type, position: editDraft.position ?? null, totalTeams: editDraft.totalTeams ?? null, wins: editDraft.wins ?? null, draws: editDraft.draws ?? null, losses: editDraft.losses ?? null, phase: "", eliminated: false }
+      : { name: editDraft.name, type: editDraft.type, phase: editDraft.phase ?? "", eliminated: editDraft.phase === CHAMPION ? false : (editDraft.eliminated ?? false),
+          groupWins: editDraft.type === "european" && inGroups ? (editDraft.groupWins ?? null) : null,
+          groupDraws: editDraft.type === "european" && inGroups ? (editDraft.groupDraws ?? null) : null,
+          groupLosses: editDraft.type === "european" && inGroups ? (editDraft.groupLosses ?? null) : null,
+          groupPoints: editDraft.type === "european" && inGroups ? (editDraft.groupPoints ?? null) : null };
+    try { await updatePlayerCompetition(careerId, editDraft.id, payload); await load(); }
+    catch { /* ignore */ }
+    finally { setSaving(false); setMode("view"); setEditDraft(null); }
   };
 
-  const inp: React.CSSProperties = { width: "100%", padding: "9px 12px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" };
-  const numField = (label: string, key: keyof Draft, ph = "") => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-      <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600 }}>{label}</label>
-      <input type="number" min={0} value={d[key] as string} placeholder={ph} onChange={(e) => patch({ [key]: e.target.value } as Partial<Draft>)} style={inp} />
+  const deleteComp = async () => {
+    if (!editDraft) return;
+    setSaving(true);
+    try { await deletePlayerCompetition(careerId, editDraft.id); await load(); if (safeIdx >= standings.length - 1) setCurrentIndex(0); }
+    catch { /* ignore */ }
+    finally { setSaving(false); setMode("view"); setEditDraft(null); }
+  };
+
+  const addComp = async (name: string, type: PlayerCompetitionType) => {
+    setSaving(true);
+    try { await createPlayerCompetition(careerId, { season, name, type } as never); await load(); setCurrentIndex(standings.length); setMode("view"); }
+    catch { /* ignore */ }
+    finally { setSaving(false); }
+  };
+
+  // Season switcher (player-mode adaptation — the manager card lives on a dashboard
+  // that already has a season context; here the tab owns it).
+  const seasonSwitcher = seasonOpts.length > 1 ? (
+    <div className="flex items-center gap-2 mb-3">
+      <span className="text-white/30 text-xs">{t.season}</span>
+      <select value={season} onChange={(e) => setSeason(e.target.value)} className="px-2.5 py-1 rounded-lg text-white text-xs font-semibold focus:outline-none" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}>
+        {seasonOpts.map((o) => <option key={o} value={o} style={{ background: "#0b0b12" }}>{o}</option>)}
+      </select>
+    </div>
+  ) : null;
+
+  // Wrap the manager-style card centered in the full-width tab.
+  const shell = (inner: React.ReactNode) => (
+    <div style={{ padding: "20px 24px 48px" }}>
+      <div style={{ maxWidth: 460, margin: "0 auto" }}>
+        <h2 style={{ color: "white", fontWeight: 900, fontSize: 22, margin: "0 0 4px", letterSpacing: "-0.02em" }}>{t.title}</h2>
+        <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, margin: "0 0 16px" }}>{t.intro}</p>
+        {seasonSwitcher}
+        {inner}
+      </div>
     </div>
   );
 
-  return (
-    <div onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(14px)", zIndex: 210, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, paddingTop: "max(20px, env(safe-area-inset-top))" }}>
-      <div style={{ width: "100%", maxWidth: 460, borderRadius: 22, background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.18)`, maxHeight: "88vh", overflowY: "auto", boxShadow: "0 32px 96px rgba(0,0,0,0.7)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "18px 20px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <h3 style={{ color: "white", fontWeight: 900, fontSize: 16, margin: 0 }}>{existing ? s.editComp : s.addComp}</h3>
-          <button onClick={onClose} style={{ width: 30, height: 30, borderRadius: 8, background: "transparent", border: "none", color: "rgba(255,255,255,0.4)", cursor: "pointer", fontSize: 20 }}>×</button>
+  if (loading) {
+    return shell(
+      <div className="glass rounded-2xl p-5 flex justify-center" style={{ minHeight: 160, alignItems: "center" }}>
+        <div style={{ width: 30, height: 30, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent", animation: "spin 0.8s linear infinite" }} />
+      </div>
+    );
+  }
+
+  // ── Edit mode ──
+  if (mode === "edit" && editDraft) {
+    return shell(
+      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
+        <style>{`@keyframes compSlideIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}`}</style>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <CompLogo name={editDraft.name} size={24} />
+            <span className="text-white/75 text-sm font-bold truncate max-w-[160px]">{editDraft.name}</span>
+          </div>
+          <button onClick={() => { setMode("view"); setEditDraft(null); }} className="text-white/25 hover:text-white/55 transition-colors">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
         </div>
+        <EditForm draft={editDraft} onChange={(patch) => setEditDraft((d) => d ? { ...d, ...patch } : d)} onSave={() => void saveEdit()} onDelete={() => void deleteComp()} onCancel={() => { setMode("view"); setEditDraft(null); }} canDelete={standings.length > 1} lang={lang} saving={saving} />
+      </div>
+    );
+  }
 
-        <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 14 }}>
-          {/* Name + autocomplete */}
-          <div style={{ position: "relative" }}>
-            <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600, display: "block", marginBottom: 5 }}>{s.name}</label>
-            <input value={d.name} autoFocus placeholder="Champions League" onChange={(e) => { patch({ name: e.target.value }); setShowSug(true); }} onFocus={() => setShowSug(true)} onBlur={() => setTimeout(() => setShowSug(false), 150)} style={inp} />
-            {showSug && suggestions.length > 0 && (
-              <div style={{ position: "absolute", zIndex: 30, top: "100%", left: 0, right: 0, marginTop: 4, borderRadius: 12, overflow: "hidden", background: "#15131f", border: "1px solid rgba(255,255,255,0.12)" }}>
-                {suggestions.map((n) => (
-                  <button key={n} onMouseDown={() => { patch({ name: n, type: classify(n, clubLeague) }); setShowSug(false); }} style={{ width: "100%", textAlign: "left", padding: "9px 13px", fontSize: 13, color: "rgba(255,255,255,0.75)", background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 9 }}>
-                    <CompLogo name={n} size={20} /> {n}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+  // ── Add mode ──
+  if (mode === "add") {
+    return shell(
+      <div className="glass rounded-2xl p-5 flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <span className="text-white/50 text-xs font-bold uppercase tracking-wide">{t.title}</span>
+          <button onClick={() => setMode("view")} className="text-white/25 hover:text-white/55 transition-colors">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <AddForm clubLeague={clubLeague} onAdd={(n, ty) => void addComp(n, ty)} onCancel={() => setMode("view")} lang={lang} saving={saving} />
+      </div>
+    );
+  }
 
-          {/* Type selector */}
-          <div>
-            <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600, display: "block", marginBottom: 6 }}>{s.type}</label>
-            <div style={{ display: "flex", gap: 6 }}>
-              {(["domestic_league", "domestic_cup", "european"] as PlayerCompetitionType[]).map((ct) => (
-                <button key={ct} onClick={() => patch({ type: ct })} style={{ flex: 1, padding: "8px 0", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", border: "none", background: d.type === ct ? G : "rgba(255,255,255,0.06)", color: d.type === ct ? "#09090f" : "rgba(255,255,255,0.45)" }}>{typeLabel(ct, s)}</button>
-              ))}
-            </div>
-          </div>
+  // ── Empty ──
+  if (standings.length === 0) {
+    return shell(
+      <div className="glass rounded-2xl p-5 flex flex-col gap-3 items-center justify-center text-center" style={{ minHeight: 160 }}>
+        <span className="text-white/50 text-xs font-bold uppercase tracking-wide">{t.title}</span>
+        <p className="text-white/25 text-xs">{t.noComps}</p>
+        <button onClick={() => setMode("add")} className="px-4 py-1.5 rounded-lg text-xs font-semibold transition-all hover:opacity-80" style={{ background: `rgba(${G_RGB},0.15)`, color: G }}>{t.addBtn}</button>
+      </div>
+    );
+  }
 
-          {isLeague ? (
-            <>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                {numField(s.position, "position", "1")}
-                {numField(s.numTeams, "totalTeams", "20")}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
-                {numField(s.wins, "wins")}
-                {numField(s.draws, "draws")}
-                {numField(s.losses, "losses")}
-              </div>
-              <div style={{ padding: "8px 12px", borderRadius: 10, background: `rgba(${G_RGB},0.08)`, border: `1px solid rgba(${G_RGB},0.15)`, color: G, fontSize: 12, fontWeight: 600 }}>ℹ {s.autoPoints}: <b>{points} pts</b></div>
-            </>
-          ) : (
-            <>
-              <div>
-                <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 600, display: "block", marginBottom: 5 }}>{s.phase}</label>
-                <select value={d.phase} onChange={(e) => patch({ phase: e.target.value })} style={inp}>
-                  <option value="" style={{ background: "#0b0b12" }}>{s.selectPhase}</option>
-                  {CUP_PHASES.map((p) => <option key={p} value={p} style={{ background: "#0b0b12" }}>{phaseLabel(p, lang)}</option>)}
-                </select>
-              </div>
-              {d.phase !== CHAMPION && (
-                <label style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}>
-                  <input type="checkbox" checked={d.eliminated} onChange={(e) => patch({ eliminated: e.target.checked })} />
-                  <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 13 }}>{s.eliminated}</span>
-                </label>
-              )}
-              {d.type === "european" && inGroups && (
-                <>
-                  <label style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.group}</label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 8 }}>
-                    {numField(s.wins, "groupWins")}
-                    {numField(s.draws, "groupDraws")}
-                    {numField(s.losses, "groupLosses")}
-                    {numField(s.points, "groupPoints")}
-                  </div>
-                </>
-              )}
-            </>
+  // ── Carousel ──
+  return shell(
+    <div className="glass rounded-2xl p-5 flex flex-col gap-3 relative" style={{ minHeight: 180 }}
+      onTouchStart={(e) => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null || totalSlides <= 1) return;
+        const dx = (e.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) < 40) return;
+        if (dx < 0) next(); else prev();
+      }}
+    >
+      <style>{`@keyframes compSlideIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}`}</style>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <span className="text-white/40 text-xs font-bold uppercase tracking-widest">{t.title}</span>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setMode("add")} className="text-white/25 hover:text-white/55 transition-colors" title={t.addTitle}>
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" /></svg>
+          </button>
+          {!isOnTotalSlide && (
+            <button onClick={openEdit} className="text-white/25 hover:text-white/55 transition-colors" title={t.editTitle}>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+            </button>
           )}
         </div>
-
-        <div style={{ display: "flex", gap: 10, padding: "14px 20px 18px", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <button onClick={onClose} disabled={saving} style={{ flex: 1, padding: 12, borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.55)", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>{s.cancel}</button>
-          <button onClick={() => void save()} disabled={saving || !d.name.trim()} style={{ flex: 2, padding: 12, borderRadius: 12, background: G, color: "#09090f", fontSize: 14, fontWeight: 900, cursor: saving || !d.name.trim() ? "not-allowed" : "pointer", border: "none", opacity: saving || !d.name.trim() ? 0.5 : 1 }}>{saving ? "…" : s.save}</button>
-        </div>
       </div>
+      {/* Slide */}
+      <div key={isOnTotalSlide ? "total" : `${safeIdx}-${current?.id ?? ""}`} className="flex flex-col gap-2 flex-1" style={{ animation: "compSlideIn 0.28s ease" }}>
+        {isOnTotalSlide ? (
+          <>
+            <div className="flex items-center gap-2.5">
+              <StackedLogos standings={standings} />
+              <div className="flex flex-col min-w-0">
+                <span className="text-white/85 text-sm font-bold leading-snug">{t.total}</span>
+                <span className="text-[10px] font-semibold mt-0.5 w-fit px-1.5 py-px rounded-md" style={{ background: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.4)" }}>{standings.length} {t.comps}</span>
+              </div>
+            </div>
+            <TotalContent stats={totalStats} standings={standings} lang={lang} />
+          </>
+        ) : current ? (
+          <>
+            <div className="flex items-center gap-2.5">
+              <CompLogo name={current.name} size={36} />
+              <div className="flex flex-col min-w-0">
+                <span className="text-white/85 text-sm font-bold leading-snug truncate">{current.name}</span>
+                <span className="text-[10px] font-semibold mt-0.5 w-fit px-1.5 py-px rounded-md" style={current.type === "domestic_league" ? { background: `rgba(${G_RGB},0.12)`, color: G } : current.type === "european" ? { background: "rgba(52,211,153,0.10)", color: "#34d399" } : { background: "rgba(251,191,36,0.10)", color: "#fbbf24" }}>{TYPE_LABELS[current.type]}</span>
+              </div>
+            </div>
+            {current.type === "domestic_league" ? (
+              <LeagueContent s={current} autoGoals={goalsOf(current.name)} lang={lang} />
+            ) : (
+              <CupContent s={current} goals={goalsOf(current.name)} lang={lang} />
+            )}
+          </>
+        ) : null}
+      </div>
+      {/* Navigation */}
+      {totalSlides > 1 && (
+        <div className="flex items-center justify-between mt-auto pt-0.5">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: totalSlides }).map((_, i) => {
+              const isTotal = showTotal && i === standings.length;
+              const isActive = i === safeIdx;
+              return <button key={i} onClick={() => goTo(i)} className="rounded-full transition-all duration-300" style={{ width: isActive ? 18 : 6, height: 6, background: isActive ? (isTotal ? "rgba(255,255,255,0.55)" : G) : "rgba(255,255,255,0.15)" }} />;
+            })}
+          </div>
+          <div className="flex items-center gap-0.5">
+            <button onClick={prev} className="p-1.5 rounded-lg transition-colors" style={{ color: "rgba(255,255,255,0.3)" }} onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.7)")} onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.3)")}>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <button onClick={next} className="p-1.5 rounded-lg transition-colors" style={{ color: "rgba(255,255,255,0.3)" }} onMouseEnter={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.7)")} onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(255,255,255,0.3)")}>
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
