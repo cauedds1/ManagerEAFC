@@ -568,6 +568,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
             <MatchLineupEditor
               career={career}
               lang={lang}
+              teamContext={editMatch ? (editMatch.teamContext ?? "club") : teamContext}
               onPoolChange={setPool}
               goalCountById={goalCountById}
               teamGoals={teamGoals}

@@ -69,11 +69,13 @@ interface Props {
   onLineupChange?: (lineup: SavedLineup) => void;
   /** Emit the auto-seeded lineup too (new matches). Edits only emit after a user touch. */
   emitInitialLineup?: boolean;
+  /** Club vs national side — picks which squad (and id) to load. */
+  teamContext?: "club" | "national";
 }
 
 function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
 
-export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating, initialLineup, defaultLineup, onLineupChange, emitInitialLineup }: Props) {
+export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating, initialLineup, defaultLineup, onLineupChange, emitInitialLineup, teamContext = "club" }: Props) {
   const t = T[lang] ?? T.pt;
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [formation, setFormation] = useState<FormationKey>(initialLineup?.formation ?? DEFAULT_FORMATION);
@@ -96,8 +98,9 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
   // Players who came OFF as a substitution → off-minute (minutes calc).
   const [subOff, setSubOff] = useState<Record<number, number>>(initialLineup?.subOff ?? {});
 
-  const clubId = career?.clubId ?? 0;
-  const clubName = career?.clubName ?? "";
+  const national = teamContext === "national";
+  const clubId = national ? (career?.nationalTeamId ?? 0) : (career?.clubId ?? 0);
+  const clubName = national ? (career?.nationalTeamName ?? "") : (career?.clubName ?? "");
   const hasClub = clubId > 0 || clubName.trim().length > 0;
 
   // Effective squad: base roster (real clubs) − released + signed teammates.

@@ -199,7 +199,7 @@ const HIDDEN_TABS: ReadonlySet<TabId> = new Set(["dressing"]);
 
 // The national-team side has its own (currently reduced) menu; more tabs land
 // here as the national squad/board/competitions ship.
-const NATIONAL_TABS: ReadonlySet<TabId> = new Set(["overview", "matches"]);
+const NATIONAL_TABS: ReadonlySet<TabId> = new Set(["overview", "matches", "elenco"]);
 const VISIBLE_TABS = TABS.filter((t) => !HIDDEN_TABS.has(t.id));
 
 const POSITION_INITIALS: Record<string, string> = {
@@ -343,7 +343,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       case "craque":      return <PlayerStarHub careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
       case "timeline":    return <PlayerTimelineView careerId={careerId} career={career} lang={lang} />;
       case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
-      case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;
+      case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} teamContext={teamContext} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
       case "competitions": return <PlayerCompetitionsView careerId={careerId} career={career} lang={lang} />;
       case "transfers":   return <PlayerTransfersTab career={career} allClubs={allClubs} lang={lang} onCareerUpdated={fetchCareer} />;

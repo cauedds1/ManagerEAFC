@@ -47,12 +47,12 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
     return () => clearTimeout(id);
   }, [q, search, career?.nationality]);
 
-  const save = async (name: string, logo: string) => {
+  const save = async (name: string, logo: string, teamId = 0) => {
     setSaving(true);
     try {
       await playerRawFetch(`/api/player/careers/${careerId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nationalTeamName: name, nationalTeamLogo: logo }),
+        body: JSON.stringify({ nationalTeamName: name, nationalTeamLogo: logo, nationalTeamId: teamId }),
       });
       onSaved();
     } catch { /* ignore */ }
@@ -99,7 +99,7 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
           ) : results.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {results.map((nt) => (
-                <button key={nt.id} onClick={() => void save(nt.name, nt.logo)} disabled={saving} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left" }}>
+                <button key={nt.id} onClick={() => void save(nt.name, nt.logo, nt.id)} disabled={saving} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left" }}>
                   {nt.logo ? <img src={nt.logo} alt="" style={{ width: 30, height: 30, objectFit: "contain", flexShrink: 0 }} /> : <span style={{ fontSize: 22 }}>🏳️</span>}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{nt.name}</div>
