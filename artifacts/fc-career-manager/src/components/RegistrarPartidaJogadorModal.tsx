@@ -15,7 +15,7 @@ import { getPlayerAutoNewsEnabled } from "@/lib/playerAutoNewsPref";
 
 const MY_ID = -1;
 
-interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number>; lineup?: SavedLineup | null; extra?: boolean; pens?: boolean }
+interface DraftShape { form: MatchForm; perf: PlayerPerf; oppGoals: OppGoal[]; teamGoals?: Record<number, TeamGoal[]>; teamRatings?: Record<number, number>; teamMinutes?: Record<number, number>; lineup?: SavedLineup | null; extra?: boolean; pens?: boolean; penWinner?: "us" | "them" | "" }
 
 // A boolean flag stored inside eventsJson (extraTime / penalties).
 function flagFromMatch(m: PlayerMatch, key: "extraTime" | "penalties"): boolean {
@@ -142,6 +142,14 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   const [saveError, setSaveError] = useState<string | null>(null);
   const [extra, setExtra] = useState(editMatch ? flagFromMatch(editMatch, "extraTime") : (draft0?.extra ?? false));
   const [pens, setPens] = useState(editMatch ? flagFromMatch(editMatch, "penalties") : (draft0?.pens ?? false));
+  // Who won the shootout — needed by the competition engine when a knockout tie
+  // is level (the result field is derived from the leg score, so it can't tell).
+  const [penWinner, setPenWinner] = useState<"us" | "them" | "">(() => {
+    if (editMatch) {
+      try { const v = (JSON.parse(editMatch.eventsJson || "{}") as { penaltyWinner?: string }).penaltyWinner; return v === "us" || v === "them" ? v : ""; } catch { return ""; }
+    }
+    return draft0?.penWinner ?? "";
+  });
   const [oppGoals, setOppGoals] = useState<OppGoal[]>(editMatch ? oppGoalsFromMatch(editMatch) : (draft0?.oppGoals ?? []));
   const [career, setCareer] = useState<PlayerCareer | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -194,8 +202,8 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     if (editMatch) return;
     const meaningful = form.opponentName.trim().length > 0 || perf.goals.length > 0 || oppGoals.length > 0 || Object.keys(teamGoals).length > 0;
     if (!meaningful) return;
-    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens });
-  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, editMatch, careerId]);
+    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, penWinner });
+  }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, penWinner, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [field]: e.target.value }));
@@ -212,8 +220,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
   // Flipping the leg type: a second leg gets a tie id + looks up its first leg.
   const handleLegChange = (lt: Leg) => {
     if (lt === "second_leg") {
-      const tieId = form.tieId || `tie_${Date.now().toString(36)}`;
-      setFirstLegInfo(findFirstLegInfo({ tieId, competition: form.competition, opponent: form.opponentName, excludeId: editMatch?.id }, allMatches));
+      // Adopt the FIRST leg's tie key when one exists for this competition +
+      // opponent — a random id would split the two legs into separate ties
+      // (breaking the aggregate) in the competition engine.
+      const found = findFirstLegInfo({ tieId: form.tieId || null, competition: form.competition, opponent: form.opponentName, excludeId: editMatch?.id }, allMatches);
+      const tieId = form.tieId || (found ? (found.tieId || `tie_${found.id}`) : `tie_${Date.now().toString(36)}`);
+      setFirstLegInfo(found);
       patch({ legType: lt, tieId });
     } else {
       setFirstLegInfo(null);
@@ -306,7 +318,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
         dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
-        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, extraTime: extra, penalties: pens, ...(lineup ? { lineup } : {}) }),
+        eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, extraTime: extra, penalties: pens, ...(pens && penWinner ? { penaltyWinner: penWinner } : {}), ...(lineup ? { lineup } : {}) }),
       };
       const autoNewsQS = !editMatch && !getPlayerAutoNewsEnabled(careerId) ? "?autoNews=0" : "";
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches${autoNewsQS}`;
@@ -495,6 +507,22 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
             <button type="button" onClick={() => setExtra(!extra)} className="px-3 py-1.5 rounded-xl text-xs font-semibold flex-shrink-0" style={{ background: extra ? "rgba(251,191,36,0.18)" : "rgba(255,255,255,0.05)", color: extra ? "#fbbf24" : "rgba(255,255,255,0.35)", border: extra ? "1px solid rgba(251,191,36,0.35)" : "1px solid rgba(255,255,255,0.08)" }}>⏱ {t.extra}</button>
             <button type="button" onClick={() => setPens(!pens)} className="px-3 py-1.5 rounded-xl text-xs font-semibold flex-shrink-0" style={{ background: pens ? "rgba(168,85,247,0.18)" : "rgba(255,255,255,0.05)", color: pens ? "#c084fc" : "rgba(255,255,255,0.35)", border: pens ? "1px solid rgba(168,85,247,0.35)" : "1px solid rgba(255,255,255,0.08)" }}>🥅 {t.pens}</button>
           </div>
+
+          {/* Shootout winner — drives knockout advance/eliminate when level */}
+          {pens && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+                {lang === "en" ? "Who won the shootout?" : lang === "de" ? "Wer gewann das Elfmeterschießen?" : lang === "es" ? "¿Quién ganó los penaltis?" : "Quem venceu nos pênaltis?"}
+              </span>
+              {(["us", "them"] as const).map((w) => (
+                <button key={w} type="button" onClick={() => setPenWinner(penWinner === w ? "" : w)} className="px-3 py-1.5 rounded-xl text-xs font-bold" style={{ background: penWinner === w ? (w === "us" ? "rgba(0,230,118,0.18)" : "rgba(248,113,113,0.18)") : "rgba(255,255,255,0.05)", color: penWinner === w ? (w === "us" ? "#00e676" : "#f87171") : "rgba(255,255,255,0.4)", border: penWinner === w ? `1px solid ${w === "us" ? "rgba(0,230,118,0.4)" : "rgba(248,113,113,0.4)"}` : "1px solid rgba(255,255,255,0.08)" }}>
+                  {w === "us"
+                    ? (lang === "en" ? "We did" : lang === "de" ? "Wir" : lang === "es" ? "Nosotros" : "Nós")
+                    : (lang === "en" ? "Opponent" : lang === "de" ? "Gegner" : lang === "es" ? "El rival" : "Adversário")}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Date + Venue */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

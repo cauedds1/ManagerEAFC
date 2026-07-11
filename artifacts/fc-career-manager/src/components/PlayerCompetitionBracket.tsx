@@ -5,6 +5,23 @@ import type { CupRun, BracketSlot } from "@/lib/playerCompetitionEngine";
 import { buildBracketTree, manualKey, type ManualSlots } from "@/lib/playerCompetitionEngine";
 import { getCompetitionLogoByName } from "@/lib/footballApiMap";
 import { updatePlayerCompetition } from "@/lib/playerCompetitionsApi";
+import { extractPhase } from "@/lib/playerCompetitionEngine";
+
+// Canonical phases are stored in pt — localize the column headers.
+const ROUND_LABELS: Record<string, Partial<Record<Lang, string>>> = {
+  "Fase de Grupos": { en: "Group Stage", de: "Gruppenphase", es: "Fase de Grupos" },
+  "Playoff de Acesso": { en: "Play-off Round", de: "Playoff-Runde", es: "Playoff de Acceso" },
+  "Oitavas de Final": { en: "Round of 16", de: "Achtelfinale", es: "Octavos de Final" },
+  "Quartas de Final": { en: "Quarter-finals", de: "Viertelfinale", es: "Cuartos de Final" },
+  "Semifinal": { en: "Semi-finals", de: "Halbfinale", es: "Semifinal" },
+  "Final": { en: "Final", de: "Finale", es: "Final" },
+};
+function roundLabel(raw: string, lang: Lang): string {
+  const canon = extractPhase(raw);
+  if (canon && ROUND_LABELS[canon]?.[lang]) return ROUND_LABELS[canon][lang] as string;
+  if (canon && lang === "pt") return canon;
+  return raw;
+}
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -53,7 +70,7 @@ function SlotCard({ slot, clubLogo, lang, onEdit }: { slot: BracketSlot; clubLog
       <div style={{ height: 1, background: "rgba(255,255,255,0.06)" }} />
       <TeamRow name={slot.away} score={slot.awayScore} win={slot.isMine ? lost : (slot.awayScore ?? -1) > (slot.homeScore ?? -1)} dim={slot.isMine ? won : (slot.awayScore ?? 0) < (slot.homeScore ?? 0)} />
       {!slot.isMine && onEdit && (
-        <button onClick={onEdit} style={{ position: "absolute", top: 3, right: 4, width: 20, height: 20, borderRadius: 6, background: "rgba(0,0,0,0.3)", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>✎</button>
+        <button onClick={onEdit} style={{ position: "absolute", top: 0, right: 0, width: 34, height: 34, borderRadius: 8, background: "rgba(0,0,0,0.3)", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", fontSize: 10, display: "flex", alignItems: "center", justifyContent: "center" }}>✎</button>
       )}
       {slot.isMine && (slot.twoLeg || slot.penalties) && (
         <div style={{ padding: "0 10px 5px", display: "flex", gap: 6 }}>
@@ -79,11 +96,11 @@ function SlotEditor({ initial, lang, onSave, onCancel }: {
   return (
     <div style={{ borderRadius: 10, border: `1px solid rgba(${G_RGB},0.3)`, background: "#12121c", padding: 8, display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ display: "flex", gap: 5 }}>
-        <input value={home} onChange={(e) => setHome(e.target.value)} placeholder={t.home} style={{ ...inp, flex: 1, minWidth: 0 }} autoFocus />
+        <input value={home} onChange={(e) => setHome(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} placeholder={t.home} style={{ ...inp, flex: 1, minWidth: 0 }} autoFocus />
         <input value={hs} onChange={(e) => setHs(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" style={{ ...inp, width: 38, textAlign: "center" }} />
       </div>
       <div style={{ display: "flex", gap: 5 }}>
-        <input value={away} onChange={(e) => setAway(e.target.value)} placeholder={t.away} style={{ ...inp, flex: 1, minWidth: 0 }} />
+        <input value={away} onChange={(e) => setAway(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center", behavior: "smooth" })} placeholder={t.away} style={{ ...inp, flex: 1, minWidth: 0 }} />
         <input value={as} onChange={(e) => setAs(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" style={{ ...inp, width: 38, textAlign: "center" }} />
       </div>
       <div style={{ display: "flex", gap: 5 }}>
@@ -150,10 +167,10 @@ export function PlayerCompetitionBracket({ run, comp, careerId, clubName, clubLo
       <div style={{ display: "flex", gap: 14, overflowX: "auto", paddingBottom: 10, alignItems: "stretch" }}>
         {tree.map((round) => (
           <div key={round.roundFromFinal} style={{ flexShrink: 0, width: 208, display: "flex", flexDirection: "column" }}>
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8, paddingLeft: 2 }}>{round.label || "—"}</div>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8, paddingLeft: 2 }}>{roundLabel(round.label, lang) || "—"}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, justifyContent: "space-around", flex: 1 }}>
               {round.slots.map((slot, sIdx) => {
-                const key = manualKey(round.roundFromFinal, sIdx);
+                const key = manualKey(round.keyBase, sIdx);
                 if (editing === key) {
                   const cur = manual[key] ?? { home: "", homeScore: null, away: "", awayScore: null };
                   return <SlotEditor key={key} initial={cur} lang={lang} onSave={(v) => saveSlot(key, v)} onCancel={() => setEditing(null)} />;
