@@ -627,6 +627,37 @@ export const playerCareerEventsTable = pgTable("player_career_events", {
   index("idx_player_events_career_season").on(table.playerCareerId, table.seasonYear),
 ]);
 
+// The player's TEAM performance in each competition of a season — mirrors the
+// manager-mode "Competições" card so the app knows the club's result in every
+// competition (league standing, cup phase, european group stats), not just the
+// league. One row per competition per season.
+export const playerSeasonCompetitionsTable = pgTable("player_season_competitions", {
+  id:             serial("id").primaryKey(),
+  playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
+  seasonYear:     text("season_year").notNull().default(""),
+  name:           text("name").notNull(),
+  type:           text("type").notNull().default("domestic_cup"), // domestic_league|domestic_cup|european
+  // ── Domestic league standing ──
+  position:       integer("position"),
+  totalTeams:     integer("total_teams"),
+  wins:           integer("wins"),
+  draws:          integer("draws"),
+  losses:         integer("losses"),
+  points:         integer("points"),
+  // ── Cup / European run ──
+  phase:          text("phase").notNull().default(""),
+  eliminated:     boolean("eliminated").notNull().default(false),
+  // ── European group-stage stats ──
+  groupWins:      integer("group_wins"),
+  groupDraws:     integer("group_draws"),
+  groupLosses:    integer("group_losses"),
+  groupPoints:    integer("group_points"),
+  createdAt:      bigint("created_at", { mode: "number" }).notNull(),
+}, (table) => [
+  index("idx_player_comps_career").on(table.playerCareerId),
+  index("idx_player_comps_career_season").on(table.playerCareerId, table.seasonYear),
+]);
+
 export const playerChatMoodTable = pgTable("player_chat_mood", {
   id:             serial("id").primaryKey(),
   playerCareerId: integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),

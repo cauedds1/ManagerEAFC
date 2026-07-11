@@ -20,6 +20,7 @@ const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m =>
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
 const PlayerStarHub = lazy(() => import("./PlayerStarHub").then(m => ({ default: m.PlayerStarHub })));
 const PlayerClubTimeline = lazy(() => import("./PlayerClubTimeline").then(m => ({ default: m.PlayerClubTimeline })));
+const PlayerCompetitionsView = lazy(() => import("./PlayerCompetitionsView").then(m => ({ default: m.PlayerCompetitionsView })));
 const PlayerTransfersTab = lazy(() => import("./PlayerTransfersTab").then(m => ({ default: m.PlayerTransfersTab })));
 const PlayerNewsView = lazy(() => import("./PlayerNewsView").then(m => ({ default: m.PlayerNewsView })));
 const PlayerTwitterFeed = lazy(() => import("./PlayerTwitterFeed").then(m => ({ default: m.PlayerTwitterFeed })));
@@ -33,7 +34,7 @@ const PlayerSettingsView = lazy(() => import("./PlayerSettingsView").then(m => (
 const G = "#00e676";
 const G_RGB = "0,230,118";
 
-type TabId = "overview" | "matches" | "craque" | "timeline" | "records" | "elenco" | "clubs" | "transfers" | "news" | "social" | "chat" | "dressing" | "config";
+type TabId = "overview" | "matches" | "craque" | "timeline" | "records" | "elenco" | "clubs" | "competitions" | "transfers" | "news" | "social" | "chat" | "dressing" | "config";
 
 interface Props {
   careerId: number;
@@ -123,6 +124,15 @@ const TABS: Array<{
       </svg>
     ),
     label: { pt: "Clubes", en: "Clubs", de: "Vereine", es: "Clubes" },
+  },
+  {
+    id: "competitions",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0V4zM6 8H4a2 2 0 01-2-2V5a1 1 0 011-1h2m12 4h2a2 2 0 002-2V5a1 1 0 00-1-1h-2" />
+      </svg>
+    ),
+    label: { pt: "Competições", en: "Competitions", de: "Wettbewerbe", es: "Competiciones" },
   },
   {
     id: "transfers",
@@ -325,6 +335,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
       case "elenco":      return <PlayerSquadView career={career} lang={lang} allClubs={allClubs} onCareerUpdated={fetchCareer} />;
       case "clubs":       return <PlayerClubTimeline {...commonProps} />;
+      case "competitions": return <PlayerCompetitionsView careerId={careerId} career={career} lang={lang} />;
       case "transfers":   return <PlayerTransfersTab career={career} allClubs={allClubs} lang={lang} onCareerUpdated={fetchCareer} />;
       case "news":        return <PlayerNewsView careerId={careerId} career={career} lang={lang} />;
       case "social":      return <PlayerTwitterFeed careerId={careerId} career={career} lang={lang} />;
