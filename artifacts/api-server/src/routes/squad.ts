@@ -48,15 +48,25 @@ async function fetchApiFootballSquad(teamId: number, apiKey: string): Promise<Sq
   const res = await fetch(`${API_FOOTBALL_BASE}/players/squads?team=${teamId}`, {
     headers: { "x-apisports-key": apiKey },
   });
-  if (!res.ok) return null;
-  let json: { response?: Array<{ players?: ApiFootballPlayer[] }> };
+  if (!res.ok) {
+    console.error(`[squad] api-football /players/squads team=${teamId} HTTP ${res.status}`);
+    return null;
+  }
+  let json: { response?: Array<{ players?: ApiFootballPlayer[] }>; errors?: unknown; results?: number };
   try {
     json = await res.json();
   } catch {
+    console.error(`[squad] api-football /players/squads team=${teamId} unparseable body`);
     return null;
   }
   const raw = json.response?.[0]?.players;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
+  if (!Array.isArray(raw) || raw.length === 0) {
+    // api-football reports auth/plan/rate-limit problems as HTTP 200 with an
+    // empty response and the real reason in `errors` — surface it or debugging
+    // dead-ends at a generic 502.
+    console.error(`[squad] api-football empty squad team=${teamId} results=${json.results ?? "?"} errors=${JSON.stringify(json.errors ?? {})}`);
+    return null;
+  }
 
   return raw.map((p) => {
     const pos = normalizePosToGroup(p.position);
