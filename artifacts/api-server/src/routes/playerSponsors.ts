@@ -3,6 +3,7 @@ import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { db, playerCareersTable, playerSponsorshipsTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { getSponsorState, generateSponsorOffers, addSeasonsToLabel } from "../lib/playerSponsors";
+import { TIER_MIN_SCORE } from "../lib/sponsorBrands";
 import { emitCareerEvent } from "../lib/playerTimeline";
 import { generatePlayerNewsPost } from "../lib/playerNewsGen";
 
@@ -88,6 +89,40 @@ router.post("/player/:careerId/sponsors/:id/accept", requireAuth, async (req: Au
   } catch (err) {
     console.error("[playerSponsors] accept:", err);
     res.status(500).json({ error: "Erro ao aceitar oferta" });
+  }
+});
+
+// One counter-offer per offer (Agent 2.0). Deterministic rule: the further the
+// player's marketability sits above the brand's tier floor, the more leverage —
+// no leverage, no bump. The offer NEVER gets withdrawn (asking is safe).
+router.post("/player/:careerId/sponsors/:id/counter", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const careerId = parseInt(req.params.careerId, 10);
+    const id = parseInt(req.params.id, 10);
+    if (!await ownedCareer(careerId, req.user!.id)) { res.status(403).json({ error: "Acesso negado" }); return; }
+    const [row] = await db.select().from(playerSponsorshipsTable)
+      .where(and(eq(playerSponsorshipsTable.id, id), eq(playerSponsorshipsTable.playerCareerId, careerId)))
+      .limit(1);
+    if (!row || row.status !== "offer") { res.status(404).json({ error: "Oferta não encontrada" }); return; }
+    if (row.counterState) { res.status(409).json({ error: "Contraproposta já usada" }); return; }
+
+    const floor = TIER_MIN_SCORE[(Math.min(4, Math.max(1, row.tier)) as 1 | 2 | 3 | 4)];
+    const margin = row.marketability - floor;
+    const pct = margin >= 20 ? 18 : margin >= 10 ? 12 : margin >= 4 ? 6 : 0;
+    const accepted = pct > 0;
+    const step = row.valuePerSeason < 500 ? 10 : row.valuePerSeason < 2000 ? 50 : 100;
+    const newValue = accepted
+      ? Math.round((row.valuePerSeason * (1 + pct / 100)) / step) * step
+      : row.valuePerSeason;
+
+    const [updated] = await db.update(playerSponsorshipsTable)
+      .set({ valuePerSeason: newValue, counterState: accepted ? "accepted" : "refused" })
+      .where(eq(playerSponsorshipsTable.id, id))
+      .returning();
+    res.json({ accepted, pct, sponsorship: updated });
+  } catch (err) {
+    console.error("[playerSponsors] counter:", err);
+    res.status(500).json({ error: "Erro na contraproposta" });
   }
 });
 

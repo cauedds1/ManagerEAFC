@@ -17,7 +17,7 @@ type SponsorRow = typeof playerSponsorshipsTable.$inferSelect;
 const TOP_LEAGUES = ["premier league", "la liga", "laliga", "serie a", "bundesliga", "ligue 1"];
 const STRONG_LEAGUES = ["eredivisie", "primeira liga", "liga portugal", "brasileir", "championship", "mls", "saudi", "roshn", "süper lig", "super lig", "liga mx", "pro league", "argentin"];
 
-function leagueTier(league: string): "top" | "strong" | "other" {
+export function leagueTier(league: string): "top" | "strong" | "other" {
   const l = (league || "").toLowerCase();
   if (TOP_LEAGUES.some((n) => l.includes(n))) return "top";
   if (STRONG_LEAGUES.some((n) => l.includes(n))) return "strong";
@@ -73,6 +73,18 @@ export function computeMarketability(
 
   const score = Math.max(0, Math.min(100, Math.round(performance + visibility + overall + achievements + national + momentum)));
   return { performance: Math.round(performance), visibility, overall: Math.round(overall), achievements, national, momentum, score };
+}
+
+// Lightweight fame proxy for other systems (social engagement, agent talk):
+// the same 0-100 marketability score, without loading the full sponsor state.
+export async function marketabilityScore(careerId: number): Promise<number> {
+  const [career] = await db.select().from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
+  if (!career) return 0;
+  const ctx = await buildPlayerPerfContext(careerId, { recentLimit: 5 });
+  if (!ctx) return 0;
+  const mk = computeMarketability(ctx, await awardCounts(careerId));
+  if (career.nationalTeamName) mk.national = 9;
+  return Math.max(0, Math.min(100, mk.score + mk.national));
 }
 
 export interface SponsorState {

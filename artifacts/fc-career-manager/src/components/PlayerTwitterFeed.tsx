@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerTweet, PlayerTweetReply, PlayerCareer, PlayerMatch } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
@@ -10,10 +10,10 @@ const GOLD = "#ffd24a";
 interface Props { careerId: number; career: PlayerCareer | null; lang: Lang }
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { placeholder: "O que está acontecendo?", post: "Postar", posting: "Postando…", generate: "Gerar tweets", generating: "Gerando…", noData: "Nada por aqui ainda", noDataSub: "Poste algo ou gere a repercussão sobre você", error: "Erro. Tente novamente.", attach: "Anexar partida", you: "você", reposted: "Você repostou", noMatches: "Sem partidas", responses: "Ver respostas" },
-  en: { placeholder: "What's happening?", post: "Post", posting: "Posting…", generate: "Generate tweets", generating: "Generating…", noData: "Nothing here yet", noDataSub: "Post something or generate buzz about you", error: "Error. Try again.", attach: "Attach match", you: "you", reposted: "You reposted", noMatches: "No matches", responses: "View replies" },
-  de: { placeholder: "Was läuft?", post: "Posten", posting: "Poste…", generate: "Tweets erstellen", generating: "Erstelle…", noData: "Hier ist noch nichts", noDataSub: "Poste etwas oder erzeuge Wirbel um dich", error: "Fehler. Erneut versuchen.", attach: "Spiel anhängen", you: "du", reposted: "Du hast repostet", noMatches: "Keine Spiele", responses: "Antworten ansehen" },
-  es: { placeholder: "¿Qué está pasando?", post: "Publicar", posting: "Publicando…", generate: "Generar tweets", generating: "Generando…", noData: "Nada por aquí aún", noDataSub: "Publica algo o genera la repercusión sobre ti", error: "Error. Inténtalo de nuevo.", attach: "Adjuntar partido", you: "tú", reposted: "Has reposteado", noMatches: "Sin partidos", responses: "Ver respuestas" },
+  pt: { placeholder: "O que está acontecendo?", post: "Postar", posting: "Postando…", generate: "Gerar tweets", generating: "Gerando…", noData: "Nada por aqui ainda", noDataSub: "Poste algo ou gere a repercussão sobre você", error: "Erro. Tente novamente.", attach: "Anexar partida", you: "você", reposted: "Você repostou", noMatches: "Sem partidas", responses: "Ver respostas", photo: "Foto", uploading: "Enviando foto…", photoErr: "Falha ao enviar a foto." },
+  en: { placeholder: "What's happening?", post: "Post", posting: "Posting…", generate: "Generate tweets", generating: "Generating…", noData: "Nothing here yet", noDataSub: "Post something or generate buzz about you", error: "Error. Try again.", attach: "Attach match", you: "you", reposted: "You reposted", noMatches: "No matches", responses: "View replies", photo: "Photo", uploading: "Uploading photo…", photoErr: "Photo upload failed." },
+  de: { placeholder: "Was läuft?", post: "Posten", posting: "Poste…", generate: "Tweets erstellen", generating: "Erstelle…", noData: "Hier ist noch nichts", noDataSub: "Poste etwas oder erzeuge Wirbel um dich", error: "Fehler. Erneut versuchen.", attach: "Spiel anhängen", you: "du", reposted: "Du hast repostet", noMatches: "Keine Spiele", responses: "Antworten ansehen", photo: "Foto", uploading: "Lade Foto hoch…", photoErr: "Foto-Upload fehlgeschlagen." },
+  es: { placeholder: "¿Qué está pasando?", post: "Publicar", posting: "Publicando…", generate: "Generar tweets", generating: "Generando…", noData: "Nada por aquí aún", noDataSub: "Publica algo o genera la repercusión sobre ti", error: "Error. Inténtalo de nuevo.", attach: "Adjuntar partido", you: "tú", reposted: "Has reposteado", noMatches: "Sin partidos", responses: "Ver respuestas", photo: "Foto", uploading: "Subiendo foto…", photoErr: "Error al subir la foto." },
 };
 
 const PERSONA: Record<string, string> = {
@@ -66,6 +66,9 @@ function TweetCard({ t, lang, onLike, onRepost, onDelete }: { t: PlayerTweet; la
             <button onClick={onDelete} className="ml-auto text-white/20 hover:text-red-400 text-sm">×</button>
           </div>
           <p className="text-white/85 text-sm leading-relaxed mt-1 whitespace-pre-line">{t.content}</p>
+          {t.photoUrl && (
+            <img src={t.photoUrl} alt="" loading="lazy" className="mt-2 rounded-2xl w-full object-cover" style={{ maxHeight: 320, border: "1px solid rgba(255,255,255,0.08)" }} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
+          )}
           <div className="flex items-center gap-6 mt-2.5 text-xs">
             <button onClick={() => replies.length && setOpen((o) => !o)} className="flex items-center gap-1.5 text-white/35 hover:text-blue-400 transition-colors">💬 {fmt(t.replies || replies.length)}</button>
             <button onClick={onRepost} className="flex items-center gap-1.5 transition-colors" style={{ color: t.reposted ? G : "rgba(255,255,255,0.35)" }}>🔁 {fmt(t.retweets)}</button>
@@ -99,6 +102,25 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [matchPicker, setMatchPicker] = useState(false);
   const [selMatch, setSelMatch] = useState<PlayerMatch | null>(null);
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pickPhoto = async (file: File | null) => {
+    if (!file) return;
+    setPhotoUploading(true); setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      // Content-Type is intentionally omitted so the browser sets the
+      // multipart boundary; playerRawFetch only injects the auth header.
+      const res = await playerRawFetch(`/api/storage/uploads/file?folder=uploads`, { method: "POST", body: fd });
+      if (!res.ok) { setError(t.photoErr); return; }
+      const d = await res.json() as { url?: string };
+      if (d.url) setPhotoUrl(d.url); else setError(t.photoErr);
+    } catch { setError(t.photoErr); }
+    finally { setPhotoUploading(false); if (fileRef.current) fileRef.current.value = ""; }
+  };
 
   const fetchTweets = useCallback(async () => {
     setLoading(true);
@@ -112,8 +134,8 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
     if (!composer.trim()) return;
     setPosting(true); setError("");
     try {
-      const res = await playerRawFetch(`/api/player/${careerId}/tweets/post`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: composer, lang, seasonYear: career?.currentSeason ?? "" }) });
-      if (res.ok) { const d = await res.json() as { tweet: PlayerTweet }; setTweets((p) => [d.tweet, ...p]); setComposer(""); } else setError(t.error);
+      const res = await playerRawFetch(`/api/player/${careerId}/tweets/post`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: composer, lang, seasonYear: career?.currentSeason ?? "", photoUrl }) });
+      if (res.ok) { const d = await res.json() as { tweet: PlayerTweet }; setTweets((p) => [d.tweet, ...p]); setComposer(""); setPhotoUrl(""); } else setError(t.error);
     } catch { setError(t.error); } finally { setPosting(false); }
   };
 
@@ -151,9 +173,21 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
           <Avatar name={career?.playerName ?? "?"} color={GOLD} />
           <div className="flex-1 min-w-0">
             <textarea value={composer} onChange={(e) => setComposer(e.target.value)} rows={2} maxLength={280} placeholder={t.placeholder} className="w-full bg-transparent text-white text-base focus:outline-none resize-none" />
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-white/25 text-xs">{composer.length}/280</span>
-              <button onClick={() => void post()} disabled={!composer.trim() || posting} className="px-4 py-1.5 rounded-full font-bold text-sm disabled:opacity-40" style={{ background: GOLD, color: "#09090f" }}>{posting ? t.posting : t.post}</button>
+            {photoUrl && (
+              <div className="relative mt-1 mb-1" style={{ maxWidth: 260 }}>
+                <img src={photoUrl} alt="" className="rounded-xl w-full object-cover" style={{ maxHeight: 180, border: "1px solid rgba(255,255,255,0.1)" }} />
+                <button onClick={() => setPhotoUrl("")} className="absolute -top-2 -right-2 w-7 h-7 rounded-full text-white text-sm font-bold" style={{ background: "rgba(0,0,0,0.75)", border: "1px solid rgba(255,255,255,0.2)" }}>×</button>
+              </div>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void pickPhoto(e.target.files?.[0] ?? null)} />
+            <div className="flex items-center justify-between mt-1 gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <button onClick={() => fileRef.current?.click()} disabled={photoUploading || posting} className="text-xs font-bold flex items-center gap-1 disabled:opacity-40" style={{ color: "#60a5fa" }}>
+                  📷 {photoUploading ? t.uploading : t.photo}
+                </button>
+                <span className="text-white/25 text-xs">{composer.length}/280</span>
+              </div>
+              <button onClick={() => void post()} disabled={!composer.trim() || posting || photoUploading} className="px-4 py-1.5 rounded-full font-bold text-sm disabled:opacity-40" style={{ background: GOLD, color: "#09090f" }}>{posting ? t.posting : t.post}</button>
             </div>
           </div>
         </div>

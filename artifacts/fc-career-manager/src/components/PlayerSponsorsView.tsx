@@ -12,7 +12,7 @@ interface Sponsorship {
   id: number; brandKey: string; brandName: string; category: string; tier: number;
   status: string; valuePerSeason: number; bonusText: string; seasons: number;
   offerSeason: string; startSeason: string; endSeason: string; trigger: string;
-  marketability: number; createdAt: number;
+  marketability: number; counterState?: string; createdAt: number;
 }
 interface Marketability { performance: number; visibility: number; overall: number; achievements: number; national: number; momentum: number; score: number }
 interface SponsorState { marketability: Marketability; offers: Sponsorship[]; active: Sponsorship[]; history: Sponsorship[] }
@@ -112,6 +112,19 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
     finally { setLoading(false); }
   }, [careerId]);
   useEffect(() => { void load(); }, [load]);
+
+  const counter = async (id: number) => {
+    setBusyId(id); setError(false);
+    try {
+      const res = await playerRawFetch(`/api/player/${careerId}/sponsors/${id}/counter`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}),
+      });
+      if (!res.ok) { setError(true); return; }
+      const d = await res.json() as { sponsorship: Sponsorship };
+      setState((s) => s ? { ...s, offers: s.offers.map((o) => o.id === id ? d.sponsorship : o) } : s);
+    } catch { setError(true); }
+    finally { setBusyId(null); }
+  };
 
   const decide = async (id: number, action: "accept" | "decline") => {
     setBusyId(id); setError(false);
@@ -214,13 +227,29 @@ export function PlayerSponsorsView({ careerId, career, lang }: { careerId: numbe
                     {offerLetter(o, career, lang)}
                     {bonus && <span style={{ display: "block", marginTop: 5, color: GOLD, fontWeight: 700, fontSize: 12 }}>🎯 {bonus}</span>}
                   </p>
-                  <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  {o.counterState === "accepted" && (
+                    <p style={{ margin: "10px 0 0", fontSize: 12, fontWeight: 700, color: G }}>
+                      {lang === "en" ? "🤝 Your agent pushed — the brand raised the offer!" : lang === "de" ? "🤝 Dein Agent hat verhandelt — die Marke hat erhöht!" : lang === "es" ? "🤝 ¡Tu agente presionó y la marca subió la oferta!" : "🤝 Seu agente pressionou — a marca aumentou a oferta!"}
+                    </p>
+                  )}
+                  {o.counterState === "refused" && (
+                    <p style={{ margin: "10px 0 0", fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,0.45)" }}>
+                      {lang === "en" ? "This is the brand's final offer." : lang === "de" ? "Das ist das letzte Angebot der Marke." : lang === "es" ? "Es la oferta final de la marca." : "Essa é a oferta final da marca."}
+                    </p>
+                  )}
+                  <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
                     <button onClick={() => void decide(o.id, "accept")} disabled={busy}
-                      style={{ flex: 1, padding: "11px 0", borderRadius: 11, background: `rgba(${G_RGB},0.14)`, border: `1px solid rgba(${G_RGB},0.4)`, color: G, fontWeight: 800, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
+                      style={{ flex: 1, minWidth: 110, padding: "11px 0", borderRadius: 11, background: `rgba(${G_RGB},0.14)`, border: `1px solid rgba(${G_RGB},0.4)`, color: G, fontWeight: 800, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
                       {busy ? t.accepting : `✓ ${t.accept}`}
                     </button>
+                    {!o.counterState && (
+                      <button onClick={() => void counter(o.id)} disabled={busy}
+                        style={{ flex: 1, minWidth: 110, padding: "11px 0", borderRadius: 11, background: "rgba(56,189,248,0.1)", border: "1px solid rgba(56,189,248,0.3)", color: "#38bdf8", fontWeight: 800, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
+                        {lang === "en" ? "💬 Ask for more" : lang === "de" ? "💬 Mehr fordern" : lang === "es" ? "💬 Pedir más" : "💬 Pedir mais"}
+                      </button>
+                    )}
                     <button onClick={() => void decide(o.id, "decline")} disabled={busy}
-                      style={{ flex: 1, padding: "11px 0", borderRadius: 11, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)", fontWeight: 700, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
+                      style={{ flex: 1, minWidth: 110, padding: "11px 0", borderRadius: 11, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.55)", fontWeight: 700, fontSize: 13.5, cursor: "pointer", minHeight: 40 }}>
                       {t.decline}
                     </button>
                   </div>

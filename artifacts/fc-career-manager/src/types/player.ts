@@ -276,6 +276,7 @@ export interface PlayerTweet {
   reposted: boolean;
   replies: number;
   repliesJson: string;
+  photoUrl?: string;
   seasonYear: string;
   createdAt: number;
 }

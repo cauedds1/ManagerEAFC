@@ -377,6 +377,7 @@ async function ensurePlayerModeTables() {
       )
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_sponsorships_career" ON "player_sponsorships" ("player_career_id")`);
+    await db.execute(sql`ALTER TABLE "player_sponsorships" ADD COLUMN IF NOT EXISTS "counter_state" text NOT NULL DEFAULT ''`);
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS "national_team_resolutions" (
         "name_key" text PRIMARY KEY,
@@ -389,6 +390,7 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "club_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "opponent_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "team_context" text NOT NULL DEFAULT 'club'`);
+    await db.execute(sql`ALTER TABLE "player_tweets" ADD COLUMN IF NOT EXISTS "photo_url" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "location" text NOT NULL DEFAULT 'casa'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "stage" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "leg_type" text NOT NULL DEFAULT 'single'`);
