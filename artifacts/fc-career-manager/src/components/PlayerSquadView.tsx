@@ -276,14 +276,26 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
     return me ? [me, ...rest] : rest;
   }, [allPlayers, starterIds, overalls]);
 
-  // Initialize the starting XI once a squad loads: the saved lineup for THIS
-  // context (club XI vs national XI are stored separately) wins when every id
-  // is still in the roster; otherwise auto-pick.
+  // True after the user rearranged the XI by hand; blocks auto re-seeding and
+  // gates persistence. Switching team/context is not a user edit — unlock
+  // re-seeding so the other side's saved XI (or auto-pick) can load. Declared
+  // (and reset) BEFORE the seed effect so the flag is already clear when a
+  // team switch re-seeds in the same effect pass.
+  const lineupDirtyRef = useRef(false);
+  useEffect(() => { lineupDirtyRef.current = false; }, [clubId, clubName, national]);
+
+  // Seed/refresh the starting XI as the roster materializes. Manual national
+  // rosters arrive via DELTAS (after — or entirely without — the base squad
+  // fetch: an id-less selection keeps squad === null forever), so seeding only
+  // on `squad` left starterIds stale/empty there and tap-to-swap dead. The
+  // saved lineup for THIS context (club and national XIs are stored
+  // separately) wins when every id is still in the roster; otherwise auto-pick.
+  // A user-touched arrangement is never clobbered (dirty flag, reset on team
+  // switch below).
   useEffect(() => {
-    if (!squad) return;
-    // Re-seeding (including a club↔national toggle) is not a user edit — clear
-    // the dirty flag so the persist effect can't save an auto-pick.
-    lineupDirtyRef.current = false;
+    if (!squad && !national) return;          // club waits for the base squad
+    if (allPlayers.length === 0) return;
+    if (lineupDirtyRef.current) return;       // user's arrangement wins
     const saved = lineupFromCareerJson(national ? career?.nationalLineupJson : career?.lineupJson);
     if (saved && saved.starterIds.length === 11) {
       const ids = new Set(allPlayers.map((p) => p.id));
@@ -296,12 +308,11 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
     }
     setStarterIds(pickBestEleven(allPlayers));
     setSelectedId(null);
-  }, [squad]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [squad, allPlayers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist lineup edits to the career (default XI for new matches). Only after
   // a user touch — the auto-pick seed must not overwrite a saved lineup. Club
   // and national XIs go to separate fields so toggling contexts never clobbers.
-  const lineupDirtyRef = useRef(false);
   useEffect(() => {
     if (!lineupDirtyRef.current || !careerId) return;
     if (starterIds.length !== 11 || !starterIds.some((x) => x != null)) return;
