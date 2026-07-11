@@ -210,6 +210,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
                   playerPlan: "free",
                   aiUsageCount: 0,
                   aiUsageResetDate: "",
+                  emailVerified: true,
                   ...(stripeCustomerId ? { stripeCustomerId } : {}),
                 });
                 logger.info({ userEmail, sessionId: session.id }, "User created via unpaid checkout — plan deferred until payment confirms");
@@ -261,6 +262,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
               playerPlan: set.playerPlan ?? "free",
               aiUsageCount: 0,
               aiUsageResetDate: "",
+              emailVerified: true,
               ...(stripeCustomerId ? { stripeCustomerId } : {}),
             }).returning();
             logger.info({ userId: newUser.id, ...info, stripeCustomerId }, "New user created via checkout.session.completed");
