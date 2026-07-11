@@ -53,6 +53,11 @@ export const careersTable = pgTable("careers", {
   currentSeasonId: text("current_season_id"),
   backstory: text("backstory"),
   initialContextJson: text("initial_context_json"),
+  // National team the manager coaches alongside the club (chosen freely — any
+  // selection). Same shape as the player-mode fields.
+  nationalTeamName: text("national_team_name").notNull().default(""),
+  nationalTeamLogo: text("national_team_logo").notNull().default(""),
+  nationalTeamId:   integer("national_team_id").notNull().default(0),
   userId: integer("user_id"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
