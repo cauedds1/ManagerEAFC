@@ -55,6 +55,29 @@ async function milestoneExists(careerId: number, eventType: string, kind: string
   return false;
 }
 
+// Emit a "record broken" timeline event once per (tier, statType, scope).
+// Called fire-and-forget from the records endpoint when a tier is beaten.
+export async function emitRecordBrokenOnce(careerId: number, opts: { tier: string; statType: string; scope: string; title: string; entity: string; value: number; season?: string; seasonYear?: string }): Promise<void> {
+  const kind = `record:${opts.tier}:${opts.statType}_${opts.scope}`;
+  try {
+    const rows = await db
+      .select({ id: playerCareerEventsTable.id, metaJson: playerCareerEventsTable.metaJson })
+      .from(playerCareerEventsTable)
+      .where(and(eq(playerCareerEventsTable.playerCareerId, careerId), eq(playerCareerEventsTable.eventType, "record")));
+    for (const r of rows) {
+      try { if ((JSON.parse(r.metaJson || "{}") as { kind?: string }).kind === kind) return; } catch { /* ignore */ }
+    }
+    const icon = opts.tier === "world" ? "🌐" : opts.tier === "continent" ? "🌍" : opts.tier === "league" ? "🏆" : "🏟️";
+    await emitCareerEvent(careerId, {
+      eventType: "record", icon, category: "conquista", seasonYear: opts.seasonYear ?? "",
+      title: opts.title,
+      meta: { kind, tier: opts.tier, statType: opts.statType, scope: opts.scope, entity: opts.entity, value: opts.value, season: opts.season },
+    });
+  } catch (err) {
+    console.error("[playerTimeline] emitRecordBrokenOnce failed:", err);
+  }
+}
+
 const SEASON_GOAL_MARKS = [10, 20, 30, 40, 50];
 const SEASON_ASSIST_MARKS = [10, 15, 20, 25];
 const CAREER_GOAL_MARKS = [50, 100, 150, 200, 250, 300, 400, 500];

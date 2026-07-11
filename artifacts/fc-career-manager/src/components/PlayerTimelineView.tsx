@@ -78,6 +78,30 @@ function renderEvent(ev: CareerEvent, lang: Lang, t: Record<string, string>): { 
 
   const kind = ev.eventType === "performance" || ev.eventType === "milestone" ? String(m.kind ?? "") : ev.eventType;
 
+  // Records broken: meta = { tier, statType, scope, entity, value }.
+  if (ev.eventType === "record") {
+    const REC: Record<string, Record<Lang, string>> = {
+      goals_career: { pt: "Recorde de artilheiro histórico", en: "All-time top scorer record", de: "Rekordtorschütze-Rekord", es: "Récord de goleador histórico" },
+      goals_season: { pt: "Recorde de gols numa temporada", en: "Most goals in a season record", de: "Saisontor-Rekord", es: "Récord de goles en una temporada" },
+      assists_career: { pt: "Recorde de assistências", en: "Most assists record", de: "Vorlagen-Rekord", es: "Récord de asistencias" },
+      assists_season: { pt: "Recorde de assistências numa temporada", en: "Most assists in a season record", de: "Saisonvorlagen-Rekord", es: "Récord de asistencias en una temporada" },
+      appearances_career: { pt: "Recorde de jogos", en: "Most appearances record", de: "Einsatzrekord", es: "Récord de partidos" },
+      appearances_season: { pt: "Recorde de jogos numa temporada", en: "Most appearances in a season record", de: "Saison-Einsatzrekord", es: "Récord de partidos en una temporada" },
+      cleanSheets_career: { pt: "Recorde de jogos sem sofrer gols", en: "Most clean sheets record", de: "Zu-null-Rekord", es: "Récord de porterías a cero" },
+      cleanSheets_season: { pt: "Recorde sem sofrer numa temporada", en: "Most clean sheets in a season record", de: "Saison-Zu-null-Rekord", es: "Récord de porterías a cero en una temporada" },
+    };
+    const tier = String(m.tier ?? "");
+    const tierWord = pick({
+      pt: tier === "world" ? "Mundo" : tier === "continent" ? "Continente" : tier === "league" ? "Liga" : "Clube",
+      en: tier === "world" ? "World" : tier === "continent" ? "Continent" : tier === "league" ? "League" : "Club",
+      de: tier === "world" ? "Welt" : tier === "continent" ? "Kontinent" : tier === "league" ? "Liga" : "Verein",
+      es: tier === "world" ? "Mundo" : tier === "continent" ? "Continente" : tier === "league" ? "Liga" : "Club",
+    }, lang);
+    const title = REC[`${s("statType")}_${s("scope")}`] ? pick(REC[`${s("statType")}_${s("scope")}`], lang) : ev.title;
+    const entity = tier === "world" ? tierWord : `${tierWord} · ${s("entity")}`;
+    return { title, subtitle: entity };
+  }
+
   // Milestones: kind is like "career_goals" / "season_goals_2027/28" / "streak_..."
   if (ev.eventType === "milestone") {
     const v = n("value");
