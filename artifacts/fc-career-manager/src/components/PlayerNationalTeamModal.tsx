@@ -1,12 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
+import { searchNationalTeams, flagUrl, emojiFlag, nationalTeamName, type NationalTeamEntry } from "@/lib/nationalTeams";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
-
-interface NT { id: number; name: string; country: string; logo: string }
 
 const L: Record<Lang, Record<string, string>> = {
   pt: { title: "Convocação", sub: "Busque a seleção pela qual você foi convocado.", ph: "Ex: Brazil, Portugal, France…", searching: "Buscando…", none: "Nenhuma seleção encontrada. Digite o nome em inglês (ex: Brazil).", current: "Seleção atual", remove: "Encerrar seleção", removeConfirm: "Encerrar sua passagem pela seleção? As partidas registradas continuam salvas.", close: "Fechar", noKey: "Busca de escudos indisponível no momento — você ainda pode usar o nome.", useName: "Usar só o nome", saving: "Salvando…" },
@@ -15,37 +14,24 @@ const L: Record<Lang, Record<string, string>> = {
   es: { title: "Convocatoria", sub: "Busca la selección a la que fuiste convocado.", ph: "Ej: Brazil, Portugal, France…", searching: "Buscando…", none: "Ninguna selección encontrada. Escribe el nombre en inglés (ej: Brazil).", current: "Selección actual", remove: "Finalizar selección", removeConfirm: "¿Finalizar tu etapa en la selección? Los partidos registrados se mantienen.", close: "Cerrar", noKey: "Búsqueda de escudos no disponible — puedes usar el nombre.", useName: "Usar solo el nombre", saving: "Guardando…" },
 };
 
+// Flag crest with emoji fallback if the image can't load.
+function FlagImg({ code, size = 30 }: { code: string; size?: number }) {
+  const [err, setErr] = useState(false);
+  if (err) return <span style={{ fontSize: size * 0.75, width: size, textAlign: "center", flexShrink: 0 }}>{emojiFlag(code)}</span>;
+  return <img src={flagUrl(code)} alt="" onError={() => setErr(true)} style={{ width: size, height: size * 0.72, objectFit: "cover", borderRadius: 4, flexShrink: 0, boxShadow: "0 0 0 1px rgba(255,255,255,0.1)" }} />;
+}
+
 export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSaved }: {
   careerId: number; career: PlayerCareer | null; lang: Lang; onClose: () => void; onSaved: () => void;
 }) {
   const t = L[lang] ?? L.pt;
   const [q, setQ] = useState("");
-  const [results, setResults] = useState<NT[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [noKey, setNoKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const hasCurrent = !!(career?.nationalTeamName);
 
-  const search = useCallback(async (term: string) => {
-    if (term.trim().length < 2) { setResults([]); return; }
-    setLoading(true);
-    try {
-      const res = await playerRawFetch(`/api/player/national-teams/search?q=${encodeURIComponent(term.trim())}`);
-      if (res.ok) {
-        const d = await res.json() as { teams: NT[]; error?: string };
-        setResults(d.teams ?? []);
-        setNoKey(d.error === "no_api_key");
-      }
-    } catch { /* ignore */ }
-    finally { setLoading(false); }
-  }, []);
-
-  // Debounced search; prefill from nationality on open.
-  useEffect(() => {
-    const term = q || career?.nationality || "";
-    const id = setTimeout(() => void search(term), 350);
-    return () => clearTimeout(id);
-  }, [q, search, career?.nationality]);
+  // Instant, offline catalog search — defaults to the player's nationality so the
+  // right selection is pre-listed at the top the moment the modal opens.
+  const results = useMemo(() => searchNationalTeams(q || career?.nationality || "", 14), [q, career?.nationality]);
 
   const save = async (name: string, logo: string, teamId = 0) => {
     setSaving(true);
@@ -57,6 +43,27 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
       onSaved();
     } catch { /* ignore */ }
     finally { setSaving(false); }
+  };
+
+  // Pick a nation: save immediately with the flag crest, then best-effort resolve
+  // the real api-football id + crest in the background (for the auto-squad).
+  const pick = async (entry: NationalTeamEntry) => {
+    const name = nationalTeamName(entry, lang);
+    await save(name, flagUrl(entry.code), 0);
+    try {
+      const res = await playerRawFetch(`/api/player/national-teams/search?q=${encodeURIComponent(entry.en)}`);
+      if (res.ok) {
+        const d = await res.json() as { teams?: Array<{ id: number; name: string; logo: string }> };
+        const teams = d.teams ?? [];
+        const hit = teams.find((x) => x.name.trim().toLowerCase() === entry.en.toLowerCase()) ?? teams[0];
+        if (hit?.id) {
+          await playerRawFetch(`/api/player/careers/${careerId}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nationalTeamId: hit.id, nationalTeamLogo: hit.logo || flagUrl(entry.code) }),
+          });
+        }
+      }
+    } catch { /* flag crest + manual squad is fine */ }
   };
 
   const remove = async () => {
@@ -90,20 +97,14 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
           )}
 
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.ph} style={inp} autoFocus />
-          {noKey && <p style={{ color: "#fbbf24", fontSize: 11.5, margin: 0 }}>{t.noKey}</p>}
 
-          {loading ? (
-            <div style={{ display: "flex", justifyContent: "center", padding: 24 }}>
-              <div style={{ width: 26, height: 26, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent", animation: "spin 0.8s linear infinite" }} />
-            </div>
-          ) : results.length > 0 ? (
+          {results.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {results.map((nt) => (
-                <button key={nt.id} onClick={() => void save(nt.name, nt.logo, nt.id)} disabled={saving} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left" }}>
-                  {nt.logo ? <img src={nt.logo} alt="" style={{ width: 30, height: 30, objectFit: "contain", flexShrink: 0 }} /> : <span style={{ fontSize: 22 }}>🏳️</span>}
+                <button key={nt.code} onClick={() => void pick(nt)} disabled={saving} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", cursor: "pointer", textAlign: "left" }}>
+                  <FlagImg code={nt.code} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{nt.name}</div>
-                    {nt.country && <div style={{ color: "rgba(255,255,255,0.35)", fontSize: 11 }}>{nt.country}</div>}
+                    <div style={{ color: "white", fontWeight: 700, fontSize: 14 }}>{nationalTeamName(nt, lang)}</div>
                   </div>
                 </button>
               ))}
