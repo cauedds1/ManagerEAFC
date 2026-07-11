@@ -43,6 +43,7 @@ import playerSquadMembersRouter from "./playerSquadMembers";
 import playerRecordsRouter from "./playerRecords";
 import playerTimelineRouter from "./playerTimeline";
 import playerPortalsRouter from "./playerPortals";
+import playerCompetitionsRouter from "./playerCompetitions";
 
 
 const router: IRouter = Router();
@@ -91,6 +92,7 @@ router.use(playerSquadMembersRouter);
 router.use(playerRecordsRouter);
 router.use(playerTimelineRouter);
 router.use(playerPortalsRouter);
+router.use(playerCompetitionsRouter);
 
 
 export default router;

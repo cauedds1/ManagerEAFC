@@ -520,6 +520,32 @@ async function ensurePlayerModeTables() {
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_events_career" ON "player_career_events" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_events_career_season" ON "player_career_events" ("player_career_id", "season_year")`);
+
+    // Player TEAM performance per competition per season (manager-mode parity).
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "player_season_competitions" (
+        "id" serial PRIMARY KEY,
+        "player_career_id" integer NOT NULL REFERENCES "player_careers"("id") ON DELETE CASCADE,
+        "season_year" text NOT NULL DEFAULT '',
+        "name" text NOT NULL,
+        "type" text NOT NULL DEFAULT 'domestic_cup',
+        "position" integer,
+        "total_teams" integer,
+        "wins" integer,
+        "draws" integer,
+        "losses" integer,
+        "points" integer,
+        "phase" text NOT NULL DEFAULT '',
+        "eliminated" boolean NOT NULL DEFAULT false,
+        "group_wins" integer,
+        "group_draws" integer,
+        "group_losses" integer,
+        "group_points" integer,
+        "created_at" bigint NOT NULL
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career" ON "player_season_competitions" ("player_career_id")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career_season" ON "player_season_competitions" ("player_career_id", "season_year")`);
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

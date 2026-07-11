@@ -156,6 +156,29 @@ export interface PlayerAward {
   details: string;
 }
 
+export type PlayerCompetitionType = "domestic_league" | "domestic_cup" | "european";
+
+// The player's TEAM performance in one competition of a season (manager parity).
+export interface PlayerCompetition {
+  id: number;
+  playerCareerId: number;
+  seasonYear: string;
+  name: string;
+  type: PlayerCompetitionType;
+  position: number | null;
+  totalTeams: number | null;
+  wins: number | null;
+  draws: number | null;
+  losses: number | null;
+  points: number | null;
+  phase: string;
+  eliminated: boolean;
+  groupWins: number | null;
+  groupDraws: number | null;
+  groupLosses: number | null;
+  groupPoints: number | null;
+}
+
 export interface PlayerAgentObjective {
   id: number;
   playerCareerId: number;
