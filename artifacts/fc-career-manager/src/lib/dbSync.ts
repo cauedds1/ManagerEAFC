@@ -6,6 +6,7 @@ import { hydrateSeasonObjectivesCache } from "@/lib/seasonObjectivesStorage";
 import { sessionSet, sessionGet } from "@/lib/sessionStore";
 import { hydrateMissionsFromDb, getMissionsLocalState } from "@/lib/missionStorage";
 import { hydrateCustomFormations } from "@/lib/customFormations";
+import { hydrateNationalMatches } from "@/lib/matchStorage";
 
 function matchesKey(sid: string) { return `fc-career-manager-matches-${sid}`; }
 function statsKey(sid: string) { return `fc-career-manager-stats-${sid}`; }
@@ -90,6 +91,8 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
     (v) => sessionSet(matchesKey(seasonId), v),
     "matches",
   );
+
+  if (data.matches_national !== undefined) hydrateNationalMatches(seasonId, data.matches_national);
 
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);

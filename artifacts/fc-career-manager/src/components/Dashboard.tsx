@@ -59,6 +59,9 @@ import { NoticiasView, type BgGenParams, type AiPreview, type NoticiaGeneratedDe
 import { DiretoriaView } from "./DiretoriaView";
 import { MomentosView } from "./MomentosView";
 import { SeasonSelectModal } from "./SeasonSelectModal";
+import { ManagerNationalTeamModal } from "./ManagerNationalTeamModal";
+import { ManagerNationalView } from "./ManagerNationalView";
+import { PlayerContextSwitchOverlay } from "./PlayerContextSwitchOverlay";
 import { NewSeasonWizard } from "./NewSeasonWizard";
 import { DefineObjectivesModal } from "./DefineObjectivesModal";
 import { FinalizeSeasonModal } from "./FinalizeSeasonModal";
@@ -487,6 +490,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const [activeSeasonLabel, setActiveSeasonLabel] = useState<string>(career.season);
   const [showCoachEdit, setShowCoachEdit] = useState(false);
   const [showSeasonModal, setShowSeasonModal] = useState(false);
+  // ── Club ⇄ National-team context (manager can coach any selection) ──
+  const [teamContext, setTeamContext] = useState<"club" | "national">(() => {
+    try { return localStorage.getItem(`fc_mgr_ctx_${career.id}`) === "national" ? "national" : "club"; } catch { return "club"; }
+  });
+  const [showNatModal, setShowNatModal] = useState(false);
+  const [ctxAnim, setCtxAnim] = useState<null | { from?: string; to?: string; label: string }>(null);
   const [showNewSeasonWizard, setShowNewSeasonWizard] = useState(false);
   const [showDefineObjectivesPrompt, setShowDefineObjectivesPrompt] = useState(false);
   const [creatingNewSeason, setCreatingNewSeason] = useState(false);
@@ -2415,6 +2424,35 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const isFinalized = !!activeSeason?.finalized;
   // Reset edit override whenever the user switches to a different season
   useEffect(() => { setEditModeOverride(false); }, [activeSeasonId]);
+  // National-team context derived identity (header swaps club → selection).
+  const natMode = teamContext === "national" && !!career.nationalTeamName;
+  const natLogo = proxyImageUrl(career.nationalTeamLogo || "") || undefined;
+  const displayLogo = natMode ? (natLogo ?? null) : logoUrl;
+  const displayName = natMode ? (career.nationalTeamName ?? "") : career.clubName;
+  const displaySub = natMode
+    ? (lang === "en" ? "National team" : lang === "de" ? "Nationalmannschaft" : lang === "es" ? "Selección nacional" : "Seleção nacional")
+    : effectiveLeague;
+  // Reset the header logo fade/error state whenever the displayed crest changes
+  // (club ⇄ national swap), otherwise a failed club logo leaves the national
+  // crest permanently hidden behind the initials fallback.
+  useEffect(() => { setImgError(false); setImgLoaded(false); }, [displayLogo]);
+  const handleToggleContext = () => {
+    if (teamContext === "club") {
+      if (!career.nationalTeamName) { setShowNatModal(true); return; }
+      setCtxAnim({ from: logoUrl ?? undefined, to: natLogo, label: career.nationalTeamName });
+    } else {
+      setCtxAnim({ from: natLogo, to: logoUrl ?? undefined, label: career.clubName });
+    }
+  };
+  const finishCtxSwitch = useCallback(() => {
+    setCtxAnim(null);
+    setTeamContext((prev) => {
+      const next = prev === "club" ? "national" : "club";
+      try { localStorage.setItem(`fc_mgr_ctx_${career.id}`, next); } catch { /* private mode */ }
+      return next;
+    });
+  }, [career.id]);
+
   // Effective states: edit override temporarily lifts read-only restrictions on past seasons
   const effectiveReadOnly  = isReadOnly  && !editModeOverride;
   const effectiveFinalized = isFinalized && !editModeOverride;
@@ -2446,6 +2484,28 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
   return (
     <div className="relative h-full flex flex-col">
+      {showNatModal && (
+        <ManagerNationalTeamModal
+          career={career}
+          lang={lang}
+          onClose={() => setShowNatModal(false)}
+          onSaved={(updated) => {
+            setShowNatModal(false);
+            onCareerUpdated?.(updated);
+            if (updated.nationalTeamName && teamContext === "club") {
+              // First selection chosen from the club side → switch with the animation.
+              setCtxAnim({ from: logoUrl ?? undefined, to: proxyImageUrl(updated.nationalTeamLogo || "") || undefined, label: updated.nationalTeamName });
+            } else if (!updated.nationalTeamName && teamContext === "national") {
+              // Left the national job while inside it → back to the club.
+              setTeamContext("club");
+              try { localStorage.setItem(`fc_mgr_ctx_${career.id}`, "club"); } catch { /* private mode */ }
+            }
+          }}
+        />
+      )}
+      {ctxAnim && (
+        <PlayerContextSwitchOverlay fromLogo={ctxAnim.from} toLogo={ctxAnim.to} toLabel={ctxAnim.label} accent="#38bdf8" onDone={finishCtxSwitch} />
+      )}
       {showSeasonModal && (
         <SeasonSelectModal
           seasons={seasons}
@@ -2563,25 +2623,25 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl flex items-center justify-center flex-shrink-0"
                   style={{ background: "rgba(var(--club-primary-rgb),0.1)", border: "1px solid rgba(var(--club-primary-rgb),0.15)", boxShadow: "0 0 30px rgba(var(--club-primary-rgb),0.1)" }}
                 >
-                  {logoUrl && !imgError ? (
+                  {displayLogo && !imgError ? (
                     <img
-                      key={logoUrl}
+                      key={displayLogo}
                       ref={logoImgRef}
-                      src={logoUrl}
-                      alt={career.clubName}
+                      src={displayLogo}
+                      alt={displayName}
                       className={`w-9 h-9 sm:w-12 sm:h-12 object-contain transition-opacity duration-300 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
                       onLoad={() => setImgLoaded(true)}
                       onError={() => setImgError(true)}
                     />
                   ) : (
-                    <span className="text-xl sm:text-2xl font-black text-white/40">{career.clubName.substring(0, 2).toUpperCase()}</span>
+                    <span className="text-xl sm:text-2xl font-black text-white/40">{displayName.substring(0, 2).toUpperCase()}</span>
                   )}
                 </div>
 
                 <div className="min-w-0">
-                  <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-tight truncate">{career.clubName}</h1>
-                  <p className="text-white/50 text-xs sm:text-sm">{effectiveLeague}</p>
-                  {(career.clubStadium || career.clubFounded) && (
+                  <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-tight truncate">{displayName}</h1>
+                  <p className="text-white/50 text-xs sm:text-sm" style={natMode ? { color: "rgba(56,189,248,0.8)" } : undefined}>{displaySub}</p>
+                  {!natMode && (career.clubStadium || career.clubFounded) && (
                     <p className="text-white/20 text-xs mt-0.5 truncate hidden sm:block">
                       {career.clubStadium && <span>{career.clubStadium}</span>}
                       {career.clubStadium && career.clubFounded && <span> · </span>}
@@ -2723,6 +2783,19 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                     {t.swapClub}
                   </button>
                 )}
+                <button
+                  onClick={handleToggleContext}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold text-xs transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] glass glass-hover"
+                  style={natMode ? { color: "#38bdf8", border: "1px solid rgba(56,189,248,0.4)" } : { color: "white" }}
+                >
+                  {natMode
+                    ? (natLogo ? <img src={natLogo} alt="" className="w-4 h-4 object-contain" /> : <span>🏳️</span>)
+                    : <span>🌍</span>}
+                  <span className="max-w-[110px] truncate">{natMode ? career.nationalTeamName : (lang === "en" ? "National team" : lang === "de" ? "Nationalteam" : "Seleção")}</span>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
@@ -2731,7 +2804,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         <div
           data-dashboard-nav="1"
           className="flex sticky z-30 flex-col"
-          style={{ top: "env(safe-area-inset-top, 0px)", background: "rgba(var(--club-primary-rgb), 0.06)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderBottom: "1px solid var(--surface-border)" }}
+          style={{ top: "env(safe-area-inset-top, 0px)", background: "rgba(var(--club-primary-rgb), 0.06)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderBottom: "1px solid var(--surface-border)", display: natMode ? "none" : undefined }}
         >
           <div className="w-full px-2 sm:px-4">
             <div className="flex overflow-x-auto scrollbar-none snap-x w-full justify-evenly" style={{ WebkitOverflowScrolling: "touch" }}>
@@ -2895,7 +2968,16 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           </div>
         )}
 
-        {activeTab === "clube" && (
+        {natMode && (
+          <ManagerNationalView
+            career={career}
+            seasonId={activeSeasonId}
+            seasonLabel={displayLabel}
+            lang={lang}
+            onManageTeam={() => setShowNatModal(true)}
+          />
+        )}
+        {!natMode && activeTab === "clube" && (
           <div className="pb-0">
           <ClubeView
             careerId={career.id}
@@ -2927,7 +3009,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           />
           </div>
         )}
-        {activeTab !== "clube" && (
+        {!natMode && activeTab !== "clube" && (
           <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-6">
             {activeTab === "resumo" && isFinalized && (
               <SeasonSummaryView
@@ -3179,6 +3261,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           backdropFilter: "blur(16px)",
           WebkitBackdropFilter: "blur(16px)",
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          ...(natMode ? { display: "none" } : {}),
         }}
       >
         <div className="flex items-stretch">

@@ -156,6 +156,25 @@ export function updateCareerLeague(id: string, clubLeague: string, competitions:
   }
 }
 
+// Set (or clear, with empty strings + 0) the national team the manager coaches
+// alongside the club. Local list first, server mirror best-effort — same
+// pattern as the other career field updaters. Returns the updated career.
+export function updateCareerNationalTeam(id: string, nationalTeamName: string, nationalTeamLogo: string, nationalTeamId: number): Career | null {
+  const careers = listCareers();
+  const idx = careers.findIndex((c) => c.id === id);
+  if (idx < 0) return null;
+  careers[idx] = { ...careers[idx], nationalTeamName, nationalTeamLogo, nationalTeamId, updatedAt: Date.now() };
+  try {
+    localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
+  } catch {}
+  fetch(`/api/careers/${id}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ nationalTeamName, nationalTeamLogo, nationalTeamId }),
+  }).catch(() => {});
+  return careers[idx];
+}
+
 export function getActiveCareer(id?: string): Career | null {
   const careers = listCareers();
   if (!careers.length) return null;

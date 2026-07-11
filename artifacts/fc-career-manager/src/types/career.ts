@@ -149,6 +149,10 @@ export interface Career {
   initialBoardMood?: number;
   initialFanMood?: number;
   initialContext?: InitialContext;
+  // National team coached alongside the club (freely chosen; empty = none).
+  nationalTeamName?: string;
+  nationalTeamLogo?: string;
+  nationalTeamId?: number;
   createdAt: number;
   updatedAt: number;
 }

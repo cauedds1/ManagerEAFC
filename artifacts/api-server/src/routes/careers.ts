@@ -281,6 +281,9 @@ router.get("/careers", requireAuth, async (req: AuthRequest, res) => {
         currentSeasonId: r.currentSeasonId ?? undefined,
         backstory: r.backstory ?? undefined,
         initialContext: r.initialContextJson ? JSON.parse(r.initialContextJson) : undefined,
+        nationalTeamName: r.nationalTeamName || undefined,
+        nationalTeamLogo: r.nationalTeamLogo || undefined,
+        nationalTeamId: r.nationalTeamId || undefined,
         createdAt: Number(r.createdAt),
         updatedAt: Number(r.updatedAt),
       })),
@@ -409,9 +412,15 @@ router.put("/careers/:id", requireAuth, async (req: AuthRequest, res) => {
       currentSeasonId: string;
       backstory: string;
       initialContext: object;
+      nationalTeamName: string;
+      nationalTeamLogo: string;
+      nationalTeamId: number;
     }>;
 
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
+    if (body.nationalTeamName !== undefined) patch.nationalTeamName = body.nationalTeamName;
+    if (body.nationalTeamLogo !== undefined) patch.nationalTeamLogo = body.nationalTeamLogo;
+    if (body.nationalTeamId !== undefined) patch.nationalTeamId = body.nationalTeamId;
     if (body.coach !== undefined) patch.coachJson = JSON.stringify(body.coach);
     if (body.clubId !== undefined) patch.clubId = body.clubId;
     if (body.clubName !== undefined) patch.clubName = body.clubName;

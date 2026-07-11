@@ -62,6 +62,9 @@ interface Props {
   onClose: () => void;
   competitions?: string[];
   editMatch?: MatchRecord;
+  /** Isolates the WIP draft (e.g. ":nat" for national-team matches) so club and
+   *  national drafts never overwrite each other. Scoped drafts stay local-only. */
+  draftScope?: string;
 }
 
 interface FirstLegInfo {
@@ -114,13 +117,13 @@ interface MatchDraft {
   formation?: FormationKey;
 }
 
-function draftKey(careerId: string, seasonId: string) {
-  return `fc-match-draft-${careerId}-${seasonId}`;
+function draftKey(careerId: string, seasonId: string, scope = "") {
+  return `fc-match-draft-${careerId}-${seasonId}${scope}`;
 }
 
-function loadSavedDraft(careerId: string, seasonId: string): MatchDraft | null {
+function loadSavedDraft(careerId: string, seasonId: string, scope = ""): MatchDraft | null {
   try {
-    const raw = localStorage.getItem(draftKey(careerId, seasonId));
+    const raw = localStorage.getItem(draftKey(careerId, seasonId, scope));
     if (!raw) return null;
     return JSON.parse(raw) as MatchDraft;
   } catch {
@@ -128,9 +131,10 @@ function loadSavedDraft(careerId: string, seasonId: string): MatchDraft | null {
   }
 }
 
-function clearSavedDraft(careerId: string, seasonId: string) {
-  try { localStorage.removeItem(draftKey(careerId, seasonId)); } catch { /* noop */ }
-  void deleteDraftFromServer(seasonId);
+function clearSavedDraft(careerId: string, seasonId: string, scope = "") {
+  try { localStorage.removeItem(draftKey(careerId, seasonId, scope)); } catch { /* noop */ }
+  // Scoped (national) drafts are local-only — the server slot belongs to the club draft.
+  if (!scope) void deleteDraftFromServer(seasonId);
 }
 
 export function hasSavedDraft(careerId: string, seasonId: string): boolean {
@@ -1553,7 +1557,7 @@ export function RegistrarPartidaModal({
   onMatchUpdated,
   onClose,
   competitions,
-  editMatch,
+  editMatch, draftScope = "",
 }: Props) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
@@ -1581,7 +1585,7 @@ export function RegistrarPartidaModal({
   const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
     syncCustomFormations(careerId);
     if (editFormation) return editFormation;
-    const saved = loadSavedDraft(careerId, seasonId);
+    const saved = loadSavedDraft(careerId, seasonId, draftScope);
     const savedFormation = saved?.formation;
     if (savedFormation && isFormationKey(savedFormation)) return savedFormation;
     const clubFormation = getFormation(careerId);
@@ -1604,7 +1608,7 @@ export function RegistrarPartidaModal({
       return slots;
     }
     // Restore pitch from saved draft when user resumes editing
-    const saved = loadSavedDraft(careerId, seasonId);
+    const saved = loadSavedDraft(careerId, seasonId, draftScope);
     if (saved && saved.starterIds && saved.starterIds.length > 0) {
       const ids = saved.starterIds;
       // The draft persists starterIds in pitch-slot order. Place them directly
@@ -1702,7 +1706,7 @@ export function RegistrarPartidaModal({
         penaltyShootout: editMatch.penaltyShootout ?? null,
       };
     }
-    const saved = loadSavedDraft(careerId, seasonId);
+    const saved = loadSavedDraft(careerId, seasonId, draftScope);
     if (saved) return {
       ...saved,
       legType: (saved as MatchDraft).legType ?? ('single' as const),
@@ -1790,9 +1794,9 @@ export function RegistrarPartidaModal({
     latestDraftRef.current = draft;
     latestFormationRef.current = pitchFormation;
     const payload = JSON.stringify({ ...draft, formation: pitchFormation });
-    try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
+    try { localStorage.setItem(draftKey(careerId, seasonId, draftScope), payload); } catch { /* noop */ }
     const timer = setTimeout(() => {
-      void saveDraftToServer(seasonId, JSON.parse(payload));
+      if (!draftScope) void saveDraftToServer(seasonId, JSON.parse(payload));
     }, 600);
     return () => clearTimeout(timer);
   }, [draft, pitchFormation, isEditMode, careerId, seasonId]);
@@ -1809,14 +1813,15 @@ export function RegistrarPartidaModal({
       const f = latestFormationRef.current;
       if (!d) return;
       const payload = JSON.stringify({ ...d, formation: f ?? pitchFormation });
-      try { localStorage.setItem(draftKey(careerId, seasonId), payload); } catch { /* noop */ }
+      try { localStorage.setItem(draftKey(careerId, seasonId, draftScope), payload); } catch { /* noop */ }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEditMode, careerId, seasonId]);
 
   useEffect(() => {
     if (isEditMode) return;
-    const hasLocalDraft = !!(loadSavedDraft(careerId, seasonId));
+    if (draftScope) return; // scoped (national) drafts are local-only
+    const hasLocalDraft = !!(loadSavedDraft(careerId, seasonId, draftScope));
     if (hasLocalDraft) return;
     const isEmpty = !draft.opponent.trim() && draft.starterIds.length === 0 && draft.myScore === 0 && draft.opponentScore === 0;
     if (!isEmpty) return;
@@ -2468,7 +2473,7 @@ export function RegistrarPartidaModal({
       addMatch(seasonId, match);
       applyMatchToPlayerStats(seasonId, denseStarterIds, draft.subIds, draft.playerStats, draft.motmPlayerId);
       matchSavedRef.current = true;
-      clearSavedDraft(careerId, seasonId);
+      clearSavedDraft(careerId, seasonId, draftScope);
       onMatchAdded(match);
       onClose();
     }

@@ -69,6 +69,51 @@ export function generateGoalId(): string {
 
 const MATCHES_KEY_PREFIX = "fc-career-manager-matches-";
 
+// ─── National-team matches (manager coaches a selection alongside the club) ──
+// Stored under a DIFFERENT prefix on purpose: every club aggregation
+// (records, favorites, player stats, competitions, fan mood) iterates
+// MATCHES_KEY_PREFIX keys, so keeping national games out of that namespace
+// isolates them with zero filtering required anywhere in the club pipeline.
+function natMatchesKey(seasonId: string): string {
+  return `fc-career-manager-natmatches-${seasonId}`;
+}
+
+export function getNationalMatches(seasonId: string): MatchRecord[] {
+  return (
+    sessionGet<MatchRecord[]>(natMatchesKey(seasonId)) ??
+    lsGet<MatchRecord[]>(natMatchesKey(seasonId)) ??
+    []
+  );
+}
+
+function persistNationalMatches(seasonId: string, list: MatchRecord[]): void {
+  sessionSet(natMatchesKey(seasonId), list);
+  lsSet(natMatchesKey(seasonId), list);
+  lsSetTs(natMatchesKey(seasonId));
+  // Server mirror under its own key — never merges into the club "matches" blob.
+  void putSeasonData(seasonId, "matches_national", list);
+}
+
+// No club-side hooks here (career W/D/L agg, player season stats, fan mood):
+// national games tell their own story and must not move club numbers.
+export function addNationalMatch(seasonId: string, match: MatchRecord): void {
+  persistNationalMatches(seasonId, [...getNationalMatches(seasonId), match]);
+}
+
+export function updateNationalMatch(seasonId: string, updated: MatchRecord): void {
+  persistNationalMatches(seasonId, getNationalMatches(seasonId).map((m) => (m.id === updated.id ? updated : m)));
+}
+
+export function deleteNationalMatch(seasonId: string, matchId: string): void {
+  persistNationalMatches(seasonId, getNationalMatches(seasonId).filter((m) => m.id !== matchId));
+}
+
+export function hydrateNationalMatches(seasonId: string, list: unknown): void {
+  if (!Array.isArray(list)) return;
+  sessionSet(natMatchesKey(seasonId), list);
+  lsSet(natMatchesKey(seasonId), list);
+}
+
 export function toggleMatchFavorite(seasonId: string, matchId: string): MatchRecord | null {
   const list = getMatches(seasonId);
   const match = list.find((m) => m.id === matchId);
