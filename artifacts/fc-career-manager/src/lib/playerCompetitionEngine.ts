@@ -21,22 +21,42 @@ const PHASE_NEXT: Record<string, string> = {
   "Final": "Campeão 🏆",
 };
 
-// Same keyword extraction as the manager engine.
+// Keyword extraction across pt/en/es/de — the specific rounds MUST be checked
+// before the generic "final" test, otherwise "Achtelfinale"/"Octavos de Final"
+// would collapse into "Final" and a round-of-16 win would crown a champion.
 export function extractPhase(raw: string): string | null {
   const t = (raw || "").toLowerCase().trim();
   if (!t) return null;
-  if (t === "semi" || t.includes("semifinal") || t.includes("semi-final") || (t.includes("semi") && t.includes("final"))) return "Semifinal";
-  if (t.includes("oitav") || t.includes("round of 16") || t.includes("r16") || t.includes("last 16") || t.includes("16avos") || t.includes("16 avos") || t.includes("round 16") || t.includes("eighth")) return "Oitavas de Final";
-  if (t.includes("quart") || t.includes("quarter")) return "Quartas de Final";
-  if (t === "final" || t.includes("final")) return "Final";
-  if (t.includes("grupo") || t.includes("group") || t.includes("fase de liga") || t.includes("liga phase") || t.includes("league phase")) return "Fase de Grupos";
+  // Semifinal: pt/en/es "semifinal", de "halbfinale".
+  if (t === "semi" || t.includes("semifinal") || t.includes("semi-final") || t.includes("halbfinal") || (t.includes("semi") && t.includes("final"))) return "Semifinal";
+  // Round of 16: pt "oitavas", es "octavos", de "achtelfinale".
+  // NOTE: es "dieciseisavos/16avos" is the round of 32 — deliberately NOT mapped here.
+  if (t.includes("oitav") || t.includes("octav") || t.includes("achtel") || t.includes("round of 16") || t.includes("r16") || t.includes("last 16") || t.includes("round 16") || t.includes("eighth")) return "Oitavas de Final";
+  // Quarterfinal: pt "quartas", en "quarter", es "cuartos", de "viertelfinale".
+  if (t.includes("quart") || t.includes("quarter") || t.includes("cuart") || t.includes("viertel")) return "Quartas de Final";
+  // Groups / league phase.
+  if (t.includes("grupo") || t.includes("group") || t.includes("gruppe") || t.includes("fase de liga") || t.includes("liga phase") || t.includes("league phase") || t.includes("ligaphase")) return "Fase de Grupos";
+  // Playoff / qualifying.
   if (t.includes("playoff") || t.includes("play-off") || t.includes("play off") || t.includes("qualifying") || t.includes("classif") || t.includes("qualif")) return "Playoff de Acesso";
+  // Round of 32 ("16avos de final", "dieciseisavos") — contains "final" but is
+  // NOT the final; keep it a raw (non-canonical) stage.
+  if (t.includes("16avos") || t.includes("16 avos") || t.includes("dieciseisavos") || t.includes("round of 32") || t.includes("last 32")) return null;
+  // Final — only after every more specific round failed to match.
+  if (t.includes("final") || t.includes("finale")) return "Final";
   return null;
 }
 
 function hasPenalties(m: PlayerMatch): boolean {
   try { return !!(JSON.parse(m.eventsJson || "{}") as { penalties?: boolean }).penalties; }
   catch { return false; }
+}
+
+// Who won the shootout, when the user recorded one ("us" | "them" | null).
+function penaltyWinnerOf(m: PlayerMatch): "us" | "them" | null {
+  try {
+    const v = (JSON.parse(m.eventsJson || "{}") as { penaltyWinner?: string }).penaltyWinner;
+    return v === "us" || v === "them" ? v : null;
+  } catch { return null; }
 }
 
 export type Outcome = "won" | "lost" | "draw" | "undecided";
@@ -64,14 +84,17 @@ export interface CupRun {
   championName: string | null; // competition trophy holder = the player's club, when champion
 }
 
-// Resolve a single tie's outcome using aggregate + the explicit result as the
-// penalty/level tiebreak (player matches store result the user selected).
-function tieOutcome(myAgg: number, oppAgg: number, deciderResult: PlayerMatch["result"]): Outcome {
+// Resolve a single tie's outcome from the aggregate. When level, the recorded
+// penalty-shootout winner decides; the match result (derived from the leg
+// score) is only a last-resort fallback for away-goals style records.
+function tieOutcome(myAgg: number, oppAgg: number, decider: PlayerMatch): Outcome {
   if (myAgg > oppAgg) return "won";
   if (myAgg < oppAgg) return "lost";
-  // Level on aggregate → the decider match's result breaks it (penalties / away goals).
-  if (deciderResult === "vitoria") return "won";
-  if (deciderResult === "derrota") return "lost";
+  const pen = penaltyWinnerOf(decider);
+  if (pen === "us") return "won";
+  if (pen === "them") return "lost";
+  if (decider.result === "vitoria") return "won";
+  if (decider.result === "derrota") return "lost";
   return "undecided";
 }
 
@@ -115,20 +138,23 @@ export function buildCupRun(compMatches: PlayerMatch[], clubName: string): CupRu
       oppScore: oppAgg,
       twoLeg: g.twoLeg && legs.length > 1,
       penalties: legs.some(hasPenalties),
-      outcome: tieOutcome(myAgg, oppAgg, decider.result),
+      outcome: tieOutcome(myAgg, oppAgg, decider),
       date: first.date,
       createdOrder: first.id,
     });
   }
 
   // ── Order the run: canonical order when known, else chronological ──
+  // Raw (non-canonical) stages like "Fase 3" are EARLY cup rounds — they sort
+  // before every canonical phase so a stray label can never demote the Final
+  // from the deepest column (which is what champion detection keys on).
   const canonIdx = (r: CupRound) => {
     const i = r.canonicalPhase ? CANON_ORDER.indexOf(r.canonicalPhase as (typeof CANON_ORDER)[number]) : -1;
-    return i < 0 ? 999 : i;
+    return i;
   };
   rounds.sort((a, b) => {
     const ci = canonIdx(a) - canonIdx(b);
-    if (ci !== 0 && (canonIdx(a) !== 999 || canonIdx(b) !== 999)) return ci;
+    if (ci !== 0) return ci;
     return new Date(a.date).getTime() - new Date(b.date).getTime() || a.createdOrder - b.createdOrder;
   });
 
@@ -175,12 +201,22 @@ export interface BracketSlot {
 export interface BracketTreeRound {
   label: string;
   roundFromFinal: number;
+  /** Stable key base for this round's manual slots (phase-based, not position-based). */
+  keyBase: string;
   slots: BracketSlot[];
 }
 export type ManualSlots = Record<string, { home: string; homeScore: number | null; away: string; awayScore: number | null }>;
 
-export function manualKey(roundFromFinal: number, slot: number): string {
-  return `${roundFromFinal}:${slot}`;
+// Manual slots are keyed by the ROUND'S IDENTITY (canonical phase, or the raw
+// stage label), never by distance-from-final — registering a deeper round later
+// must not shift previously saved slots into the wrong column.
+function roundKeyBase(r: CupRound): string {
+  const id = (r.canonicalPhase ?? r.stage ?? "").trim().toLowerCase();
+  return `p:${id || "?"}`;
+}
+
+export function manualKey(keyBase: string, slot: number): string {
+  return `${keyBase}:${slot}`;
 }
 
 /** Auto-size a symmetric knockout tree from the player's run (deepest round = final). */
@@ -191,17 +227,20 @@ export function buildBracketTree(run: CupRun, clubName: string, manual: ManualSl
   for (let i = 0; i < R; i++) {
     const r = run.rounds[i];
     const roundFromFinal = R - 1 - i;
-    const matchCount = Math.pow(2, roundFromFinal);
+    // Cap the column so a long run of raw stages can't explode into 64 slots.
+    const matchCount = Math.min(Math.pow(2, roundFromFinal), 16);
+    const keyBase = roundKeyBase(r);
     const slots: BracketSlot[] = [];
     // Slot 0 = the player's own tie (live from matches).
     slots.push({ home: clubName || "?", homeScore: r.myScore, away: r.opponent, awayScore: r.oppScore, isMine: true, outcome: r.outcome, twoLeg: r.twoLeg, penalties: r.penalties });
     for (let s = 1; s < matchCount; s++) {
-      const m = manual[manualKey(roundFromFinal, s)];
+      // Legacy fallback: older saves keyed by `${roundFromFinal}:${slot}`.
+      const m = manual[manualKey(keyBase, s)] ?? manual[`${roundFromFinal}:${s}`];
       slots.push(m
         ? { home: m.home, homeScore: m.homeScore, away: m.away, awayScore: m.awayScore, isMine: false }
         : { home: "", homeScore: null, away: "", awayScore: null, isMine: false });
     }
-    out.push({ label: r.stage, roundFromFinal, slots });
+    out.push({ label: r.stage, roundFromFinal, keyBase, slots });
   }
   return out;
 }

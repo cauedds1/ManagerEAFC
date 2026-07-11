@@ -10,7 +10,7 @@ import { getAutoFillForTournament, getMatchAggregateInfo } from "@/lib/matchAuto
  * `createdAt` for recency ordering (it grows monotonically per insert).
  */
 
-export interface FirstLegInfo { myScore: number; opponentScore: number; opponent: string }
+export interface FirstLegInfo { myScore: number; opponentScore: number; opponent: string; id?: number; tieId?: string }
 
 export interface PlayerAutoFill {
   stage: string;
@@ -96,7 +96,7 @@ export function findFirstLegInfo(
     );
     first = cands.sort((a, b) => b.id - a.id)[0];
   }
-  return first ? { myScore: first.myGoals, opponentScore: first.opponentGoals, opponent: first.opponentName } : null;
+  return first ? { myScore: first.myGoals, opponentScore: first.opponentGoals, opponent: first.opponentName, id: first.id, tieId: first.tieId || undefined } : null;
 }
 
 /** Distinct competitions used in history, most-recent first (for quick chips). */

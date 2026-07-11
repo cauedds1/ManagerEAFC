@@ -35,7 +35,7 @@ function sanitize(body: Record<string, unknown>): Partial<typeof playerSeasonCom
   }
   if (typeof body.phase === "string") out.phase = body.phase.slice(0, 60);
   if (typeof body.eliminated === "boolean") out.eliminated = body.eliminated;
-  if (typeof body.bracketJson === "string") out.bracketJson = body.bracketJson.slice(0, 40000);
+  if (typeof body.bracketJson === "string") out.bracketJson = body.bracketJson;
   // Domestic league points are always derived from W/D so they can't drift.
   if (out.type === "domestic_league") {
     const w = (out.wins ?? 0) as number, d = (out.draws ?? 0) as number;
@@ -85,6 +85,19 @@ router.post("/player/:careerId/competitions", requireAuth, async (req: AuthReque
     const season = (typeof body.season === "string" && body.season) || career.currentSeason || "";
     const clean = sanitize(body);
     if (!clean.name) { res.status(400).json({ error: "Nome da competição obrigatório" }); return; }
+    // Truncating mid-JSON would corrupt the bracket — reject oversize instead.
+    if (typeof clean.bracketJson === "string" && clean.bracketJson.length > 40000) {
+      res.status(400).json({ error: "bracketJson muito grande" }); return;
+    }
+
+    // Idempotent by name: concurrent loads/devices auto-creating the same
+    // competition must not produce duplicate carousel slides.
+    const existing = await db
+      .select()
+      .from(playerSeasonCompetitionsTable)
+      .where(and(eq(playerSeasonCompetitionsTable.playerCareerId, careerId), eq(playerSeasonCompetitionsTable.seasonYear, season)));
+    const dup = existing.find((c) => c.name.trim().toLowerCase() === clean.name!.trim().toLowerCase());
+    if (dup) { res.json({ competition: dup }); return; }
 
     // Only one domestic_league per season → demote any existing one to cup.
     if (clean.type === "domestic_league") {
@@ -121,6 +134,9 @@ router.patch("/player/:careerId/competitions/:id", requireAuth, async (req: Auth
     if (!existing) { res.status(404).json({ error: "Competição não encontrada" }); return; }
 
     const clean = sanitize((req.body ?? {}) as Record<string, unknown>);
+    if (typeof clean.bracketJson === "string" && clean.bracketJson.length > 40000) {
+      res.status(400).json({ error: "bracketJson muito grande" }); return;
+    }
     // Switching TO domestic_league → demote the season's other league entry.
     if (clean.type === "domestic_league") {
       await db
