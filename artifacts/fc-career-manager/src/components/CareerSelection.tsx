@@ -262,14 +262,16 @@ function DeleteConfirmModal({ career, t, onConfirm, onCancel }: {
   );
 }
 
-function CareerCard({ career, onSelect, onRequestDelete, index, t, mobileMode }: {
+function CareerCard({ career, onSelect, onRequestDelete, index, t, lang, mobileMode }: {
   career: Career;
   onSelect: () => void;
   onRequestDelete: () => void;
   index: number;
   t: typeof CAREER_SEL["pt"];
+  lang: string;
   mobileMode?: boolean;
 }) {
+  const managerTag = lang === "es" ? "Entrenador" : lang === "de" ? "Trainer" : lang === "en" ? "Manager" : "Treinador";
   const cc = useMemo(() => resolveCareerColors(career.clubName, career.clubPrimary, career.clubSecondary), [career.clubName, career.clubPrimary, career.clubSecondary]);
   const [hov, setHov] = useState(false);
 
@@ -298,6 +300,7 @@ function CareerCard({ career, onSelect, onRequestDelete, index, t, mobileMode }:
               <h3 style={{ color: "white", fontWeight: 900, fontSize: 14, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{career.clubName}</h3>
               <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{career.clubLeague}</p>
               {career.clubCountry && <p style={{ color: "rgba(255,255,255,0.22)", fontSize: 10, marginTop: 2 }}>{career.clubCountry}</p>}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginTop: 4, fontSize: 9, fontWeight: 800, letterSpacing: "0.04em", textTransform: "uppercase", padding: "2px 7px", borderRadius: 6, background: "rgba(0,230,118,0.12)", border: "1px solid rgba(0,230,118,0.25)", color: "#00e676" }}>👔 {managerTag}</span>
             </div>
             <span style={{ fontSize: 10, fontWeight: 700, padding: "3px 7px", borderRadius: 7, flexShrink: 0, marginTop: 2, background: `rgba(${cc.rgb},0.12)`, color: cc.primary }}>
               {career.season}
@@ -780,7 +783,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
             {/* ── Career cards (manager + player) ── */}
             <div style={{ padding: "14px 16px 0", display: "flex", flexDirection: "column" as const, gap: 10 }}>
               {localCareers.map((career, i) => (
-                <CareerCard key={career.id} career={career} onSelect={() => onSelectCareer(career)} onRequestDelete={() => setPendingDeleteCareer(career)} index={i} t={t} mobileMode />
+                <CareerCard key={career.id} career={career} onSelect={() => onSelectCareer(career)} onRequestDelete={() => setPendingDeleteCareer(career)} index={i} t={t} lang={lang} mobileMode />
               ))}
               {renderPlayerCards(true)}
             </div>
@@ -1053,6 +1056,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                   onRequestDelete={() => setPendingDeleteCareer(career)}
                   index={i}
                   t={t}
+                  lang={lang}
                 />
               ))}
               {renderPlayerCards(false)}
