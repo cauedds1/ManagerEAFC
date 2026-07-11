@@ -136,7 +136,7 @@ const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 
 export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, teamContext = "club", onClose, onSaved }: Props) {
   // Restore an in-progress draft when registering a new match.
-  const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId);
+  const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId, teamContext);
   const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -202,7 +202,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     if (editMatch) return;
     const meaningful = form.opponentName.trim().length > 0 || perf.goals.length > 0 || oppGoals.length > 0 || Object.keys(teamGoals).length > 0;
     if (!meaningful) return;
-    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, penWinner });
+    savePlayerDraft(careerId, { form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, penWinner }, teamContext);
   }, [form, perf, oppGoals, teamGoals, teamRatings, teamMinutes, lineup, extra, pens, penWinner, editMatch, careerId]);
 
   const set = (field: keyof MatchForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -323,7 +323,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
       const autoNewsQS = !editMatch && !getPlayerAutoNewsEnabled(careerId) ? "?autoNews=0" : "";
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches${autoNewsQS}`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
-      if (!editMatch) clearPlayerDraft(careerId);
+      if (!editMatch) clearPlayerDraft(careerId, teamContext);
       onSaved(data.match);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -476,7 +476,9 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
           {/* Opponent */}
           <div className="space-y-1.5">
             <label className={lblCls}>{t.opponent} <span style={{ color: "#ef4444" }}>*</span></label>
-            <OpponentAutocomplete value={form.opponentName} placeholder={t.opponentPH}
+            <OpponentAutocomplete value={form.opponentName}
+              placeholder={(editMatch ? (editMatch.teamContext ?? "club") : teamContext) === "national" ? (lang === "en" ? "e.g. Argentina" : lang === "de" ? "z.B. Argentinien" : "Ex: Argentina") : t.opponentPH}
+              nationalMode={(editMatch ? (editMatch.teamContext ?? "club") : teamContext) === "national"}
               onChange={(v) => patch({ opponentName: v })} onSelectClub={(logo) => patch({ opponentLogo: logo ?? "" })} />
           </div>
 

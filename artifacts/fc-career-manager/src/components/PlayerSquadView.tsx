@@ -131,13 +131,16 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
   const clubName = national ? (career?.nationalTeamName ?? "") : (career?.clubName ?? "");
   // A club exists when there's a real id OR a custom-club name (clubId=0).
   const hasClub = clubId > 0 || clubName.trim().length > 0;
+  // Squad deltas for an id-less selection get a scoped name so they can never
+  // collide with a custom CLUB that happens to share the name (key name:peru).
+  const deltaName = national && clubId <= 0 ? `${clubName} (Seleção)` : clubName;
 
   // Manual squad edits: added teammates + removed base players, scoped to this
   // career + club, persisted in the DB so they survive across devices/seasons.
   const [deltas, setDeltas] = useState<SquadDeltas>({ added: [], removedIds: [], members: [] });
   const refetchDeltas = useCallback(async () => {
     if (!careerId || !hasClub) { setDeltas({ added: [], removedIds: [], members: [] }); return; }
-    setDeltas(await fetchSquadDeltas(careerId, clubId, clubName));
+    setDeltas(await fetchSquadDeltas(careerId, clubId, deltaName));
   }, [careerId, clubId, clubName, hasClub]);
   useEffect(() => { void refetchDeltas(); }, [refetchDeltas]);
   const added = deltas.added;
@@ -329,7 +332,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
 
   const handleAdd = useCallback(async (p: SquadPlayer) => {
     if (!careerId || !hasClub) return;
-    await signTeammate(careerId, clubId, clubName, { ...p, photo: proxyImageUrl(p.photo) }, { season: career?.currentSeason });
+    await signTeammate(careerId, clubId, deltaName, { ...p, photo: proxyImageUrl(p.photo) }, { season: career?.currentSeason });
     setSearch("");
     setResults([]);
     void refetchDeltas();
@@ -343,7 +346,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
     // a "removed" delta so it can be restored later.
     const addedMember = deltas.members.find((m) => m.externalId === id && m.kind === "added");
     if (addedMember) await deleteSquadMember(careerId, addedMember.id);
-    else await releaseTeammate(careerId, clubId, clubName, p, { season: career?.currentSeason });
+    else await releaseTeammate(careerId, clubId, deltaName, p, { season: career?.currentSeason });
     void refetchDeltas();
   }, [careerId, clubId, clubName, career?.currentSeason, allPlayers, deltas.members, refetchDeltas]);
 
@@ -395,16 +398,30 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
                 )}
               </button>
             )}
-            <button
-              onClick={() => setShowTransfer(true)}
-              style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G }}
-            >
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
-              {t.transfer}
-            </button>
+            {/* Club transfers don't exist on the national side — you don't transfer to Brazil. */}
+            {!national && (
+              <button
+                onClick={() => setShowTransfer(true)}
+                style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700, background: `rgba(${G_RGB},0.1)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G }}
+              >
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" /></svg>
+                {t.transfer}
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      {/* Some selections have no api-football id yet → no auto roster; say so
+          instead of showing a silently empty squad. */}
+      {national && clubId <= 0 && (
+        <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 12, background: "rgba(56,189,248,0.06)", border: "1px solid rgba(56,189,248,0.2)", color: "rgba(255,255,255,0.55)", fontSize: 12, lineHeight: 1.5 }}>
+          {lang === "en" ? "Automatic roster is unavailable for this national team — use Edit squad to add the call-ups manually."
+            : lang === "de" ? "Automatischer Kader für dieses Nationalteam nicht verfügbar — füge die Spieler manuell hinzu."
+            : lang === "es" ? "La plantilla automática no está disponible para esta selección — añade los convocados manualmente."
+            : "Elenco automático indisponível para esta seleção — use Editar elenco para adicionar os convocados manualmente."}
+        </div>
+      )}
 
       {/* Edit mode: funnel-search to add a teammate (exactly like the manager) */}
       {editMode && hasClub && (

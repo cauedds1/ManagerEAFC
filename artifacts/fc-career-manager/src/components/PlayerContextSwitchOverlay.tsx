@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 const G = "#00e676";
 
@@ -6,14 +6,24 @@ const G = "#00e676";
  * Full-screen cinematic transition when switching Club ⇄ National team.
  * The screen darkens, the source crest flips/fades out and the target crest
  * flips/scales in with a glow, then `onDone` fires to reveal the new context.
+ * Tap anywhere to skip.
  */
 export function PlayerContextSwitchOverlay({ fromLogo, toLogo, toLabel, accent = G, onDone }: {
   fromLogo?: string; toLogo?: string; toLabel: string; accent?: string; onDone: () => void;
 }) {
+  // Hold the latest onDone in a ref so parent re-renders during the animation
+  // can't reset the timer (which would silently extend the input-blocking
+  // overlay past the visible animation).
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+  const firedRef = useRef(false);
+  const fire = () => { if (!firedRef.current) { firedRef.current = true; onDoneRef.current(); } };
   useEffect(() => {
-    const id = setTimeout(onDone, 1150);
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const id = setTimeout(fire, reduced ? 250 : 1150);
     return () => clearTimeout(id);
-  }, [onDone]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const Crest = ({ logo }: { logo?: string }) => (
     logo
@@ -22,7 +32,7 @@ export function PlayerContextSwitchOverlay({ fromLogo, toLogo, toLabel, accent =
   );
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 26, animation: "ctxDim 1.15s ease forwards", pointerEvents: "all" }}>
+    <div onClick={fire} style={{ position: "fixed", inset: 0, zIndex: 300, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 26, animation: "ctxDim 1.15s ease forwards", pointerEvents: "all", cursor: "pointer" }}>
       <style>{`
         @keyframes ctxDim { 0%{background:rgba(9,9,15,0)} 18%{background:rgba(9,9,15,0.94)} 82%{background:rgba(9,9,15,0.94)} 100%{background:rgba(9,9,15,0)} }
         @keyframes ctxOut { 0%{opacity:0;transform:scale(0.6) rotateY(0deg)} 14%{opacity:1;transform:scale(1) rotateY(0deg)} 40%{opacity:1;transform:scale(1.04) rotateY(0deg)} 52%{opacity:0;transform:scale(0.8) rotateY(90deg)} 100%{opacity:0} }

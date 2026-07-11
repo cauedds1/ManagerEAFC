@@ -246,18 +246,34 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const natPreselectRef = useRef(false);
   useEffect(() => {
     if (natPreselectRef.current || !career) return;
-    const src = career.nationality || career.nationalTeamName || "";
-    if (!src) return;
-    const entry = findNationalTeamByNationality(src);
-    if (!entry) { natPreselectRef.current = true; return; }
-    const afId = nationalTeamAfId(entry.code);
-    const needsInit = !career.nationalTeamName;                        // never set → derive from nationality
-    const needsUpgrade = afId > 0 && (career.nationalTeamId ?? 0) === 0; // set but only a flag/no id → real crest + squad
-    if (!needsInit && !needsUpgrade) { natPreselectRef.current = true; return; }
+    // nationalTeamId === -1 is the "user explicitly ended the national team"
+    // sentinel — never re-derive it from nationality after that.
+    if ((career.nationalTeamId ?? 0) === -1) { natPreselectRef.current = true; return; }
+
+    if (!career.nationalTeamName) {
+      // Never set → pre-define from the player's nationality.
+      if (!career.nationality) return;
+      const entry = findNationalTeamByNationality(career.nationality);
+      if (!entry) { natPreselectRef.current = true; return; }
+      natPreselectRef.current = true;
+      const body = { nationalTeamName: nationalTeamName(entry, lang), nationalTeamLogo: crestUrl(entry.code), nationalTeamId: nationalTeamAfId(entry.code) };
+      void playerRawFetch(`/api/player/careers/${careerId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(() => fetchCareer()).catch(() => {});
+      return;
+    }
+
+    // Already set but with no api-football id (legacy flag-only saves): upgrade
+    // to the real crest + id ONLY when the saved name matches the entry — a
+    // deliberately chosen different selection (e.g. called up by Peru while
+    // Brazilian) must never be clobbered by the nationality-derived one.
+    const entry = findNationalTeamByNationality(career.nationalTeamName);
     natPreselectRef.current = true;
-    const body = { nationalTeamName: career.nationalTeamName || nationalTeamName(entry, lang), nationalTeamLogo: crestUrl(entry.code), nationalTeamId: afId };
-    void playerRawFetch(`/api/player/careers/${careerId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      .then(() => fetchCareer()).catch(() => {});
+    if (!entry) return;
+    const afId = nationalTeamAfId(entry.code);
+    if (afId > 0 && (career.nationalTeamId ?? 0) === 0) {
+      void playerRawFetch(`/api/player/careers/${careerId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nationalTeamLogo: crestUrl(entry.code), nationalTeamId: afId }) })
+        .then(() => fetchCareer()).catch(() => {});
+    }
   }, [career, careerId, lang, fetchCareer]);
 
   // Agent intro: on a brand-new career (no objectives yet, not shown before),
@@ -389,13 +405,36 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       setSwitchAnim({ fromLogo: natLogoSrc, toLogo: clubLogoSrc, toLabel: career?.clubName || (lang === "pt" ? "Clube" : "Club") });
     }
   };
-  const finishSwitch = () => {
-    const next = teamContext === "club" ? "national" : "club";
-    setTeamContext(next);
-    if (next === "national" && !NATIONAL_TABS.has(activeTab)) setActiveTab("overview");
+  const finishSwitch = useCallback(() => {
     setSwitchAnim(null);
-  };
+    setTeamContext((prev) => {
+      const next = prev === "club" ? "national" : "club";
+      try { localStorage.setItem(`fc_player_ctx_${careerId}`, next); } catch { /* ignore */ }
+      if (next === "national") setActiveTab((tab) => (NATIONAL_TABS.has(tab) ? tab : "overview"));
+      return next;
+    });
+  }, [careerId]);
+  // Safety net: if the lazy overlay chunk fails to load (offline PWA / stale
+  // cache), the switch must still happen — don't leave the toggle dead.
+  useEffect(() => {
+    if (!switchAnim) return;
+    const id = setTimeout(() => finishSwitch(), 2200);
+    return () => clearTimeout(id);
+  }, [switchAnim, finishSwitch]);
+  // Restore the last-used context for this career (World Cup runs survive reloads).
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`fc_player_ctx_${careerId}`);
+      if (saved === "national") {
+        setTeamContext("national");
+        setActiveTab((tab) => (NATIONAL_TABS.has(tab) ? tab : "overview"));
+      }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [careerId]);
   const visibleTabs = teamContext === "national" ? VISIBLE_TABS.filter((tb) => NATIONAL_TABS.has(tb.id)) : VISIBLE_TABS;
+  // National side runs on the sky-blue accent so the whole nav reads "Seleção".
+  const ctxAccent = teamContext === "national" ? "#38bdf8" : G;
 
   const posLabel = career?.position ? (POSITION_INITIALS[career.position] ?? career.position) : null;
   const tabLabel = lang === "pt" ? "Carreiras" : lang === "es" ? "Carreras" : lang === "de" ? "Karrieren" : "Careers";
@@ -480,7 +519,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
               </div>
 
               {/* Right: context toggle + season + language toggle + "Player Mode" badge */}
-              <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+              <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 flex-wrap justify-end">
                 {/* Club ⇄ National toggle */}
                 <button
                   onClick={handleToggleContext}
@@ -492,14 +531,16 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
                     cursor: career ? "pointer" : "default",
                   }}
                   title={teamContext === "club"
-                    ? (career?.nationalTeamName ? `${lang === "pt" ? "Ir para" : "Go to"} ${career.nationalTeamName}` : (lang === "pt" ? "Definir seleção" : "Set national team"))
-                    : (career?.clubName || (lang === "pt" ? "Voltar ao clube" : "Back to club"))}
+                    ? (career?.nationalTeamName
+                        ? `${lang === "pt" ? "Ir para" : lang === "de" ? "Wechseln zu" : lang === "es" ? "Ir a" : "Go to"} ${career.nationalTeamName}`
+                        : (lang === "pt" ? "Definir seleção" : lang === "de" ? "Nationalteam festlegen" : lang === "es" ? "Definir selección" : "Set national team"))
+                    : (career?.clubName || (lang === "pt" ? "Voltar ao clube" : lang === "de" ? "Zurück zum Verein" : lang === "es" ? "Volver al club" : "Back to club"))}
                 >
                   {teamContext === "national"
                     ? (natLogoSrc ? <img src={natLogoSrc} alt="" className="w-5 h-5 object-contain" /> : <span style={{ fontSize: 13 }}>🏳️</span>)
                     : (clubLogoSrc ? <img src={clubLogoSrc} alt="" className="w-5 h-5 object-contain rounded" /> : <span style={{ fontSize: 13 }}>🛡️</span>)}
-                  <span className="text-xs font-black truncate max-w-[92px]" style={{ color: teamContext === "national" ? "#38bdf8" : G }}>
-                    {teamContext === "national" ? (career?.nationalTeamName || "Seleção") : (lang === "pt" ? "Clube" : lang === "es" ? "Club" : lang === "de" ? "Verein" : "Club")}
+                  <span className="text-xs font-black truncate max-w-[120px]" style={{ color: teamContext === "national" ? "#38bdf8" : G }}>
+                    {teamContext === "national" ? (career?.nationalTeamName || (lang === "pt" ? "Seleção" : lang === "de" ? "Nationalteam" : lang === "es" ? "Selección" : "National team")) : (lang === "pt" ? "Clube" : lang === "es" ? "Club" : lang === "de" ? "Verein" : "Club")}
                   </span>
                   <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke={teamContext === "national" ? "#38bdf8" : G} strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
                 </button>
@@ -525,7 +566,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
                   <LangToggle lang={lang} setLang={setLang} />
                 </div>
                 <div
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold hidden sm:block"
                   style={{
                     background: `rgba(${G_RGB},0.1)`,
                     border: `1px solid rgba(${G_RGB},0.25)`,
@@ -564,16 +605,16 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
                     className="relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-3.5 text-xs sm:text-sm font-semibold transition-all duration-200 whitespace-nowrap flex-shrink-0 snap-start"
-                    style={{ color: active ? G : "rgba(255,255,255,0.35)" }}
+                    style={{ color: active ? ctxAccent : "rgba(255,255,255,0.35)" }}
                   >
-                    <span style={{ color: active ? G : "rgba(255,255,255,0.3)" }}>
+                    <span style={{ color: active ? ctxAccent : "rgba(255,255,255,0.3)" }}>
                       {tab.icon}
                     </span>
                     {tab.label[lang] ?? tab.label.pt}
                     {active && (
                       <span
                         className="absolute bottom-0 left-0 right-0 rounded-full"
-                        style={{ height: 2, background: G }}
+                        style={{ height: 2, background: ctxAccent }}
                       />
                     )}
                   </button>
@@ -660,7 +701,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             lang={lang}
             mode={agentIntroMode}
             onClose={() => setShowAgentIntro(false)}
-            onGenerated={() => setActiveTab("craque")}
+            onGenerated={() => setActiveTab(teamContext === "national" ? "overview" : "craque")}
           />
         )}
         {showNationalModal && (

@@ -8,10 +8,10 @@ const G = "#00e676";
 const G_RGB = "0,230,118";
 
 const L: Record<Lang, Record<string, string>> = {
-  pt: { title: "Convocação", sub: "Busque a seleção pela qual você foi convocado.", ph: "Ex: Brazil, Portugal, France…", searching: "Buscando…", none: "Nenhuma seleção encontrada. Digite o nome em inglês (ex: Brazil).", current: "Seleção atual", remove: "Encerrar seleção", removeConfirm: "Encerrar sua passagem pela seleção? As partidas registradas continuam salvas.", close: "Fechar", noKey: "Busca de escudos indisponível no momento — você ainda pode usar o nome.", useName: "Usar só o nome", saving: "Salvando…" },
-  en: { title: "Call-up", sub: "Search the national team you were called up to.", ph: "e.g. Brazil, Portugal, France…", searching: "Searching…", none: "No national team found. Type the English name (e.g. Brazil).", current: "Current national team", remove: "End national team", removeConfirm: "End your national-team spell? Registered matches stay saved.", close: "Close", noKey: "Crest search is unavailable right now — you can still use the name.", useName: "Use name only", saving: "Saving…" },
-  de: { title: "Nominierung", sub: "Suche die Nationalmannschaft, für die du nominiert wurdest.", ph: "z.B. Brazil, Portugal, France…", searching: "Suche…", none: "Keine Nationalmannschaft gefunden. Englischen Namen eingeben (z.B. Brazil).", current: "Aktuelle Nationalmannschaft", remove: "Nationalmannschaft beenden", removeConfirm: "Deine Zeit im Nationalteam beenden? Erfasste Spiele bleiben gespeichert.", close: "Schließen", noKey: "Wappensuche derzeit nicht verfügbar — Name geht trotzdem.", useName: "Nur Name verwenden", saving: "Speichern…" },
-  es: { title: "Convocatoria", sub: "Busca la selección a la que fuiste convocado.", ph: "Ej: Brazil, Portugal, France…", searching: "Buscando…", none: "Ninguna selección encontrada. Escribe el nombre en inglés (ej: Brazil).", current: "Selección actual", remove: "Finalizar selección", removeConfirm: "¿Finalizar tu etapa en la selección? Los partidos registrados se mantienen.", close: "Cerrar", noKey: "Búsqueda de escudos no disponible — puedes usar el nombre.", useName: "Usar solo el nombre", saving: "Guardando…" },
+  pt: { title: "Convocação", sub: "Busque a seleção pela qual você foi convocado.", ph: "Ex: Brazil, Portugal, France…", searching: "Buscando…", none: "Nenhuma seleção encontrada no catálogo. Você pode usar o nome digitado.", current: "Seleção atual", remove: "Encerrar seleção", removeConfirm: "Encerrar sua passagem pela seleção? As partidas registradas continuam salvas.", close: "Fechar", noKey: "Busca de escudos indisponível no momento — você ainda pode usar o nome.", useName: "Usar só o nome", saving: "Salvando…" },
+  en: { title: "Call-up", sub: "Search the national team you were called up to.", ph: "e.g. Brazil, Portugal, France…", searching: "Searching…", none: "No national team found in the catalog. You can use the typed name.", current: "Current national team", remove: "End national team", removeConfirm: "End your national-team spell? Registered matches stay saved.", close: "Close", noKey: "Crest search is unavailable right now — you can still use the name.", useName: "Use name only", saving: "Saving…" },
+  de: { title: "Nominierung", sub: "Suche die Nationalmannschaft, für die du nominiert wurdest.", ph: "z.B. Brazil, Portugal, France…", searching: "Suche…", none: "Keine Nationalmannschaft im Katalog gefunden. Du kannst den eingegebenen Namen verwenden.", current: "Aktuelle Nationalmannschaft", remove: "Nationalmannschaft beenden", removeConfirm: "Deine Zeit im Nationalteam beenden? Erfasste Spiele bleiben gespeichert.", close: "Schließen", noKey: "Wappensuche derzeit nicht verfügbar — Name geht trotzdem.", useName: "Nur Name verwenden", saving: "Speichern…" },
+  es: { title: "Convocatoria", sub: "Busca la selección a la que fuiste convocado.", ph: "Ej: Brazil, Portugal, France…", searching: "Buscando…", none: "Ninguna selección encontrada en el catálogo. Puedes usar el nombre escrito.", current: "Selección actual", remove: "Finalizar selección", removeConfirm: "¿Finalizar tu etapa en la selección? Los partidos registrados se mantienen.", close: "Cerrar", noKey: "Búsqueda de escudos no disponible — puedes usar el nombre.", useName: "Usar solo el nombre", saving: "Guardando…" },
 };
 
 // National-team crest (real federation badge when known, flag otherwise) with an
@@ -53,14 +53,16 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
 
   const remove = async () => {
     if (!confirm(t.removeConfirm)) return;
-    await save("", "");
+    // -1 = explicit "ended" sentinel so the nationality-based preselect never
+    // re-derives the selection on the next load.
+    await save("", "", -1);
   };
 
   const inp: React.CSSProperties = { width: "100%", padding: "11px 14px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 14, outline: "none", boxSizing: "border-box" };
 
   return (
-    <div onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(16px)", zIndex: 230, display: "flex", alignItems: "center", justifyContent: "center", padding: 18, paddingTop: "max(18px, env(safe-area-inset-top))" }}>
-      <div style={{ width: "100%", maxWidth: 440, borderRadius: 22, background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.18)`, maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 32px 96px rgba(0,0,0,0.7)" }}>
+    <div onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(16px)", zIndex: 230, display: "flex", alignItems: "center", justifyContent: "center", padding: 18, paddingTop: "max(18px, env(safe-area-inset-top))", paddingBottom: "max(18px, env(safe-area-inset-bottom))" }}>
+      <div style={{ width: "100%", maxWidth: 440, borderRadius: 22, background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.18)`, maxHeight: "88dvh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 32px 96px rgba(0,0,0,0.7)" }}>
         <div style={{ padding: "20px 20px 14px", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{ color: "white", fontWeight: 900, fontSize: 18, margin: 0 }}>🏳️ {t.title}</h2>
@@ -81,7 +83,7 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
             </div>
           )}
 
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.ph} style={inp} autoFocus />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.ph} style={inp} />
 
           {results.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
