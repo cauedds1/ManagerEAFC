@@ -44,6 +44,7 @@ import playerRecordsRouter from "./playerRecords";
 import playerTimelineRouter from "./playerTimeline";
 import playerPortalsRouter from "./playerPortals";
 import playerCompetitionsRouter from "./playerCompetitions";
+import playerSponsorsRouter from "./playerSponsors";
 
 
 const router: IRouter = Router();
@@ -93,6 +94,7 @@ router.use(playerRecordsRouter);
 router.use(playerTimelineRouter);
 router.use(playerPortalsRouter);
 router.use(playerCompetitionsRouter);
+router.use(playerSponsorsRouter);
 
 
 export default router;
