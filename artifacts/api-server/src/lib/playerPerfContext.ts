@@ -103,10 +103,12 @@ export async function buildPlayerPerfContext(
   const squadAvg = career.squadAvgOvr > 0 ? career.squadAvgOvr : null;
   const squadMax = career.squadMaxOvr > 0 ? career.squadMaxOvr : null;
 
+  // CLUB context only — national-team games have their own separate story and
+  // must not skew the club narrative (form, season totals, awards suggestions).
   const rows = await db
     .select({ date: playerMatchesTable.date, opponent: playerMatchesTable.opponentName, result: playerMatchesTable.result, myGoals: playerMatchesTable.myGoals, opGoals: playerMatchesTable.opponentGoals, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, rating: playerMatchesTable.rating, minutes: playerMatchesTable.minutesPlayed, motm: playerMatchesTable.motm, competition: playerMatchesTable.competition, seasonYear: playerMatchesTable.seasonYear, yellow: playerMatchesTable.yellowCards, red: playerMatchesTable.redCards })
     .from(playerMatchesTable)
-    .where(eq(playerMatchesTable.playerCareerId, careerId))
+    .where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.teamContext, "club")))
     .orderBy(desc(playerMatchesTable.date))
     .limit(fetchLimit);
 
@@ -120,13 +122,17 @@ export async function buildPlayerPerfContext(
   }));
 
   // Season aggregate.
-  const seasonRows = rows.filter((m) => (m.seasonYear || "") === season || !m.seasonYear);
+  const seasonRows = rows.filter((m) => (m.seasonYear || "") === season || (!m.seasonYear && season === (career.currentSeason ?? "")));
   // For starts share and totals we prefer a full-season read when available.
   const seasonAll = await db
     .select({ result: playerMatchesTable.result, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, rating: playerMatchesTable.rating, minutes: playerMatchesTable.minutesPlayed, motm: playerMatchesTable.motm, opGoals: playerMatchesTable.opponentGoals, yellow: playerMatchesTable.yellowCards, red: playerMatchesTable.redCards, seasonYear: playerMatchesTable.seasonYear })
     .from(playerMatchesTable)
-    .where(eq(playerMatchesTable.playerCareerId, careerId));
-  const sm = seasonAll.filter((m) => (m.seasonYear || "") === season || !m.seasonYear);
+    .where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.teamContext, "club")));
+  // Blank-season legacy rows only count toward the CURRENT season (otherwise
+  // they'd inflate every past/future season's totals and award suggestions).
+  const isCurrent = season === (career.currentSeason ?? "");
+  const inSeason = (sy: string | null | undefined) => (sy || "") === season || (!sy && isCurrent);
+  const sm = seasonAll.filter((m) => inSeason(m.seasonYear));
 
   let goals = 0, assists = 0, minutes = 0, wins = 0, draws = 0, losses = 0, cleanSheets = 0, motm = 0, rSum = 0, rN = 0, yellows = 0, reds = 0, starts = 0;
   for (const m of sm) {
@@ -155,7 +161,11 @@ export async function buildPlayerPerfContext(
   const injured = activeInjuries.length > 0;
   const injuredSince = injured ? (activeInjuries[0].date ?? "") : "";
 
-  const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
+  // Age relative to the IN-GAME season ("2029/30" → 2029), not the real-world
+  // year — long careers would otherwise freeze the player's age.
+  const seasonStartYear = parseInt((season || "").slice(0, 4), 10);
+  const refYear = isFinite(seasonStartYear) && seasonStartYear > 1900 ? seasonStartYear : new Date().getFullYear();
+  const age = career.birthYear ? refYear - career.birthYear : null;
   const standingLabel = standing(ovr, squadAvg, squadMax, startsShare);
   const teamTierLabel = teamTier(squadAvg);
   const experienceLabel = experienceStage(age);

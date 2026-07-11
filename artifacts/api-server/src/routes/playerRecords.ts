@@ -205,10 +205,11 @@ router.get("/player/:careerId/records", requireAuth, async (req: AuthRequest, re
     if (career.clubName) leagueOfClub.set(norm(career.clubName), currentLeague);
 
     // All matches once; derive per-tier subsets.
+    // Club-football records only — national-team matches never advance them.
     const all = (await db
       .select({ goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, rating: playerMatchesTable.rating, opponentGoals: playerMatchesTable.opponentGoals, seasonYear: playerMatchesTable.seasonYear, clubName: playerMatchesTable.clubName })
       .from(playerMatchesTable)
-      .where(eq(playerMatchesTable.playerCareerId, careerId))) as MatchRow[];
+      .where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.teamContext, "club")))) as MatchRow[];
     const leagueOf = (m: MatchRow) => leagueOfClub.get(norm(m.clubName)) ?? "";
     const currentClubNorm = norm(career.clubName);
     const curLeagueNorm = norm(currentLeague);
@@ -344,7 +345,7 @@ router.get("/player/:careerId/club-records", requireAuth, async (req: AuthReques
     // same as before (bare clubKey) to reuse any already-cached rows.
     const records = await resolveClubRecords(clubKeyFor(clubId, clubName), clubName, group, req.user!.plan ?? "free");
     if (records === null) { res.json({ records: [], group, clubName, retryLater: true }); return; }
-    const all = (await db.select({ goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, rating: playerMatchesTable.rating, opponentGoals: playerMatchesTable.opponentGoals, seasonYear: playerMatchesTable.seasonYear, clubName: playerMatchesTable.clubName }).from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId))) as MatchRow[];
+    const all = (await db.select({ goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, rating: playerMatchesTable.rating, opponentGoals: playerMatchesTable.opponentGoals, seasonYear: playerMatchesTable.seasonYear, clubName: playerMatchesTable.clubName }).from(playerMatchesTable).where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.teamContext, "club")))) as MatchRow[];
     const tallies = talliesOf(all.filter((m) => norm(m.clubName) === norm(clubName)), career.currentSeason);
     const enriched = records.map((r) => { const mine = mineFor(tallies, r.statType, r.scope); return { ...r, mine, broken: mine >= r.value, progress: Math.max(0, Math.min(1, r.value > 0 ? mine / r.value : 0)) }; });
     res.json({ records: enriched, group, clubName });

@@ -129,6 +129,9 @@ export async function emitMatchTimelineEvents(
   }
 
   // Season milestones (goals/assists), fired once when newly crossed.
+  // Club-context only: national matches keep their performance events above but
+  // must not advance (or dedup-block) the club's goal/app/streak marks.
+  if ((match.teamContext ?? "club") !== "club") return;
   const seasonChrono = seasonMatches
     .filter((m) => m.date < match.date || (m.date === match.date && m.id <= match.id));
   const seasonGoals = seasonChrono.reduce((s, m) => s + m.goals, 0);
@@ -247,12 +250,17 @@ export async function backfillCareerTimeline(careerId: number): Promise<boolean>
     const nameLc = playerName.trim().toLowerCase();
 
     for (const m of matches) {
-      careerApps += 1;
-      careerGoals += m.goals;
+      // Milestone counters are CLUB-context only — national games still emit
+      // per-match performance events but never advance club goal/app marks.
+      const isClubMatch = (m.teamContext ?? "club") === "club";
       const sy = m.seasonYear ?? "";
-      seasonGoals.set(sy, (seasonGoals.get(sy) ?? 0) + m.goals);
-      seasonAssists.set(sy, (seasonAssists.get(sy) ?? 0) + m.assists);
-      seasonStreak.set(sy, m.goals > 0 ? (seasonStreak.get(sy) ?? 0) + 1 : 0);
+      if (isClubMatch) {
+        careerApps += 1;
+        careerGoals += m.goals;
+        seasonGoals.set(sy, (seasonGoals.get(sy) ?? 0) + m.goals);
+        seasonAssists.set(sy, (seasonAssists.get(sy) ?? 0) + m.assists);
+        seasonStreak.set(sy, m.goals > 0 ? (seasonStreak.get(sy) ?? 0) + 1 : 0);
+      }
 
       const base = { date: m.date, seasonYear: sy, matchId: m.id };
       const rating = parseFloat(m.rating) || 0;
@@ -272,6 +280,7 @@ export async function backfillCareerTimeline(careerId: number): Promise<boolean>
         await emitCareerEvent(careerId, { ...base, eventType: "performance", icon: "🟥", category: "resultado", title: `Sent off vs ${m.opponentName}`, meta: { ...meta, kind: "redcard" } });
       }
 
+      if (!isClubMatch) continue; // milestones below are club-context only
       const sg = seasonGoals.get(sy) ?? 0;
       for (const mark of SEASON_GOAL_MARKS) {
         const key = `sg:${sy}:${mark}`;

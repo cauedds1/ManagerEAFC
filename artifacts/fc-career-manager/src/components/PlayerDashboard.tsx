@@ -288,7 +288,8 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
         playerApiFetch<{ matches: PlayerMatch[] }>(`/player/${careerId}/matches`).catch(() => ({ matches: [] as PlayerMatch[] })),
       ]);
       setSeasons(ss);
-      setSeasonMatches(mres.matches);
+      // Club-context only: finalize/summary W-D-L must not include national games.
+      setSeasonMatches((mres.matches ?? []).filter((m) => (m.teamContext ?? "club") === "club"));
     } catch { /* ignore */ }
   }, [careerId]);
 

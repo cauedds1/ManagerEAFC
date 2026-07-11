@@ -99,9 +99,10 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
       .values({ ...body, playerCareerId: careerId })
       .returning();
     await syncInjuryFromMatch(match).catch(() => {});
-    // Coach + agent moods drift with the player's performance in this match.
+    // Coach + agent moods drift with performances — CLUB matches only; the club
+    // coach doesn't sulk over a national-team game.
     const [pc] = await db.select({ name: playerCareersTable.playerName }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
-    if (pc) await applyMatchMood(careerId, pc.name, { result: match.result, rating: match.rating, goals: match.goals, assists: match.assists, minutesPlayed: match.minutesPlayed, motm: match.motm }).catch(() => {});
+    if (pc && (match.teamContext ?? "club") === "club") await applyMatchMood(careerId, pc.name, { result: match.result, rating: match.rating, goals: match.goals, assists: match.assists, minutesPlayed: match.minutesPlayed, motm: match.motm }).catch(() => {});
     // Auto news: media reaction to this match, generated in the background so
     // the save responds immediately. ?autoNews=0 (user toggle) opts out.
     if (req.query.autoNews !== "0") {
@@ -109,8 +110,12 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
       void runPlayerAutoNews(careerId, userId, match).catch((e) => console.error("[playerAutoNews]", e));
     }
     // Career timeline: standout performances + milestones (fire-and-forget).
+    // Milestone counters (season/career goal marks etc.) only accumulate within
+    // the match's OWN context, so national games never inflate club milestones.
     void (async () => {
-      const all = await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId));
+      const ctx = match.teamContext ?? "club";
+      const all = (await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId)))
+        .filter((m) => (m.teamContext ?? "club") === ctx);
       const season = all.filter((m) => m.seasonYear === match.seasonYear);
       await emitMatchTimelineEvents(careerId, match, season, all, pc?.name ?? "");
     })().catch((e) => console.error("[playerTimeline] match hook:", e));
@@ -144,7 +149,9 @@ router.patch("/player/:careerId/matches/:id", requireAuth, async (req: AuthReque
     // and newly-crossed milestones fire (dedup keeps already-fired ones).
     void (async () => {
       const [pc] = await db.select({ name: playerCareersTable.playerName }).from(playerCareersTable).where(eq(playerCareersTable.id, careerId)).limit(1);
-      const all = await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId));
+      const ctx = updated.teamContext ?? "club";
+      const all = (await db.select().from(playerMatchesTable).where(eq(playerMatchesTable.playerCareerId, careerId)))
+        .filter((m) => (m.teamContext ?? "club") === ctx);
       const season = all.filter((m) => m.seasonYear === updated.seasonYear);
       await emitMatchTimelineEvents(careerId, updated, season, all, pc?.name ?? "");
     })().catch((e) => console.error("[playerTimeline] match edit hook:", e));

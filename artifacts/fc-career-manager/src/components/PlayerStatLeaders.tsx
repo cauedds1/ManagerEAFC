@@ -58,7 +58,7 @@ export function PlayerStatLeaders({ careerId, lang, currentSeason }: Props) {
     setLoading(true);
     playerRawFetch(`/api/player/${careerId}/matches`)
       .then(r => r.ok ? r.json() as Promise<{ matches: PlayerMatch[] }> : { matches: [] })
-      .then(d => setMatches(d.matches))
+      .then(d => setMatches((d.matches ?? []).filter((m) => (m.teamContext ?? "club") === "club")))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [careerId]);

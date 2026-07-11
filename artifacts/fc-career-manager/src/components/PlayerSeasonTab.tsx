@@ -98,7 +98,8 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
         playerApiFetch<{ matches: PlayerMatch[] }>(`/player/${careerId}/matches`).catch(() => ({ matches: [] as PlayerMatch[] })),
         playerApiFetch<{ injuries: PlayerInjury[] }>(`/player/${careerId}/injuries`).catch(() => ({ injuries: [] as PlayerInjury[] })),
       ]);
-      setMatches(m.matches); setInjuries(inj.injuries);
+      // Club-context season stats (national games have their own context).
+      setMatches((m.matches ?? []).filter((x) => (x.teamContext ?? "club") === "club")); setInjuries(inj.injuries);
     } catch { /* ignore */ }
     finally { setLoading(false); }
   }, [careerId]);
