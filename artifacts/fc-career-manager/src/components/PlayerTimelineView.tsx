@@ -24,22 +24,30 @@ const T: Record<Lang, Record<string, string>> = {
   pt: {
     title: "Trajetória", sub: "A história da sua carreira", empty: "Nenhum evento ainda", emptySub: "Registre partidas e sua trajetória começa a se formar aqui.",
     all: "Tudo", filterPerf: "Atuações", filterMilestone: "Marcos", filterCareer: "Carreira",
-    remove: "Remover", vs: "vs",
+    remove: "Remover", vs: "vs", confirmDel: "Remover este evento da trajetória?",
+    loadErr: "Não foi possível carregar a trajetória.", retry: "Tentar novamente",
+    noFilter: "Nenhum evento nesta categoria ainda",
   },
   en: {
     title: "Journey", sub: "The story of your career", empty: "No events yet", emptySub: "Register matches and your journey starts building here.",
     all: "All", filterPerf: "Performances", filterMilestone: "Milestones", filterCareer: "Career",
-    remove: "Remove", vs: "vs",
+    remove: "Remove", vs: "vs", confirmDel: "Remove this event from your journey?",
+    loadErr: "Couldn't load your journey.", retry: "Try again",
+    noFilter: "No events in this category yet",
   },
   de: {
     title: "Werdegang", sub: "Die Geschichte deiner Karriere", empty: "Noch keine Ereignisse", emptySub: "Erfasse Spiele und dein Werdegang entsteht hier.",
     all: "Alle", filterPerf: "Leistungen", filterMilestone: "Meilensteine", filterCareer: "Karriere",
-    remove: "Entfernen", vs: "gg.",
+    remove: "Entfernen", vs: "gg.", confirmDel: "Dieses Ereignis aus dem Werdegang entfernen?",
+    loadErr: "Werdegang konnte nicht geladen werden.", retry: "Erneut versuchen",
+    noFilter: "Noch keine Ereignisse in dieser Kategorie",
   },
   es: {
     title: "Trayectoria", sub: "La historia de tu carrera", empty: "Sin eventos aún", emptySub: "Registra partidos y tu trayectoria empieza a formarse aquí.",
     all: "Todo", filterPerf: "Actuaciones", filterMilestone: "Hitos", filterCareer: "Carrera",
-    remove: "Quitar", vs: "vs",
+    remove: "Quitar", vs: "vs", confirmDel: "¿Quitar este evento de la trayectoria?",
+    loadErr: "No se pudo cargar la trayectoria.", retry: "Reintentar",
+    noFilter: "Sin eventos en esta categoría aún",
   },
 };
 
@@ -63,6 +71,8 @@ function renderEvent(ev: CareerEvent, lang: Lang, t: Record<string, string>): { 
     transfer: { pt: `${s("fromClub") || "—"} → ${s("toClub")}`, en: `${s("fromClub") || "—"} → ${s("toClub")}`, de: `${s("fromClub") || "—"} → ${s("toClub")}`, es: `${s("fromClub") || "—"} → ${s("toClub")}` },
     debut: { pt: `Carreira iniciada${s("club") ? ` no ${s("club")}` : ""}`, en: `Career started${s("club") ? ` at ${s("club")}` : ""}`, de: `Karriere gestartet${s("club") ? ` bei ${s("club")}` : ""}`, es: `Carrera iniciada${s("club") ? ` en ${s("club")}` : ""}` },
     award: { pt: s("awardName"), en: s("awardName"), de: s("awardName"), es: s("awardName") },
+    trophy: { pt: s("awardName") || s("title"), en: s("awardName") || s("title"), de: s("awardName") || s("title"), es: s("awardName") || s("title") },
+    contract: { pt: `Novo contrato${s("club") ? ` — ${s("club")}` : ""}`, en: `New contract${s("club") ? ` — ${s("club")}` : ""}`, de: `Neuer Vertrag${s("club") ? ` — ${s("club")}` : ""}`, es: `Nuevo contrato${s("club") ? ` — ${s("club")}` : ""}` },
     season: { pt: `Temporada ${s("season")} encerrada`, en: `${s("season")} season finished`, de: `Saison ${s("season")} beendet`, es: `Temporada ${s("season")} finalizada` },
   } as const;
 
@@ -88,14 +98,20 @@ function renderEvent(ev: CareerEvent, lang: Lang, t: Record<string, string>): { 
     if (ev.eventType === "performance") subtitle = [s("competition"), n("goals") > 0 ? `${n("goals")}G` : "", n("assists") > 0 ? `${n("assists")}A` : ""].filter(Boolean).join(" · ");
     if (ev.eventType === "transfer" && s("fee")) subtitle = s("fee");
     if (ev.eventType === "award" && s("competition")) subtitle = s("competition");
-    if (ev.eventType === "season" && n("position") > 0) subtitle = pick({ pt: `${n("position")}º na liga`, en: `${n("position")}${ord(lang)} in the league`, de: `${n("position")}. in der Liga`, es: `${n("position")}º en la liga` }, lang);
+    if (ev.eventType === "season" && n("position") > 0) subtitle = pick({ pt: `${n("position")}º na liga`, en: `${n("position")}${ordEn(n("position"))} in the league`, de: `${n("position")}. in der Liga`, es: `${n("position")}º en la liga` }, lang);
     return { title, subtitle };
   }
   return { title: ev.title, subtitle: "" };
 }
 
 function pick(m: Record<Lang, string>, lang: Lang): string { return m[lang] ?? m.en; }
-function ord(lang: Lang): string { return lang === "en" ? "th" : ""; }
+// English ordinal suffix: 1st, 2nd, 3rd, 4th… (11-13 → th).
+function ordEn(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return "th";
+  const mod10 = n % 10;
+  return mod10 === 1 ? "st" : mod10 === 2 ? "nd" : mod10 === 3 ? "rd" : "th";
+}
 
 function fmtDate(d: string, lang: Lang): string {
   if (!d) return "";
@@ -115,28 +131,41 @@ function accentFor(ev: CareerEvent): string {
     if (m.kind === "redcard") return "#f87171";
     return G;
   }
-  return "rgba(255,255,255,0.5)";
+  // Must stay a 6-digit hex — callers append alpha (e.g. `${accent}22`).
+  return "#9ca3af";
 }
 
 export function PlayerTimelineView({ careerId, lang }: Props) {
   const t = T[lang] ?? T.pt;
   const [events, setEvents] = useState<CareerEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState<"all" | "performance" | "milestone" | "career">("all");
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await playerRawFetch(`/api/player/${careerId}/timeline`);
-      if (res.ok) { const d = await res.json() as { events: CareerEvent[] }; setEvents(d.events ?? []); }
-    } catch { /* ignore */ }
+      if (!res.ok) { setLoadError(true); return; }
+      const d = await res.json() as { events: CareerEvent[] };
+      setEvents(d.events ?? []);
+    } catch { setLoadError(true); }
     finally { setLoading(false); }
   }, [careerId]);
   useEffect(() => { void load(); }, [load]);
 
-  const remove = async (id: number) => {
-    setEvents((p) => p.filter((e) => e.id !== id));
-    try { await playerRawFetch(`/api/player/${careerId}/timeline/${id}`, { method: "DELETE" }); } catch { /* ignore */ }
+  // Optimistic remove with confirm + rollback: deleted auto-events can't be
+  // regenerated, so a mis-tap or a failed request must not lose them.
+  const remove = async (ev: CareerEvent) => {
+    if (!confirm(t.confirmDel)) return;
+    setEvents((p) => p.filter((e) => e.id !== ev.id));
+    try {
+      const res = await playerRawFetch(`/api/player/${careerId}/timeline/${ev.id}`, { method: "DELETE" });
+      if (!res.ok) setEvents((p) => [...p, ev]);
+    } catch {
+      setEvents((p) => [...p, ev]);
+    }
   };
 
   const CAREER_TYPES = new Set(["transfer", "debut", "award", "trophy", "season", "contract"]);
@@ -176,11 +205,26 @@ export function PlayerTimelineView({ careerId, lang }: Props) {
         <div style={{ display: "flex", justifyContent: "center", padding: 48 }}>
           <div style={{ width: 24, height: 24, borderRadius: "50%", border: `2px solid ${G}`, borderTopColor: "transparent" }} className="animate-spin" />
         </div>
+      ) : loadError ? (
+        <div style={{ textAlign: "center", padding: "56px 0" }}>
+          <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
+          <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, fontWeight: 600 }}>{t.loadErr}</p>
+          <button onClick={() => void load()} className="mt-4 px-5 py-2.5 rounded-xl text-sm font-bold"
+            style={{ background: `rgba(${G_RGB},0.14)`, color: G, border: `1px solid rgba(${G_RGB},0.4)` }}>
+            {t.retry}
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div style={{ textAlign: "center", padding: "56px 0" }}>
           <div style={{ fontSize: 40, marginBottom: 12 }}>🧭</div>
-          <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600 }}>{t.empty}</p>
-          <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, marginTop: 4 }}>{t.emptySub}</p>
+          {events.length === 0 ? (
+            <>
+              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600 }}>{t.empty}</p>
+              <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 12, marginTop: 4 }}>{t.emptySub}</p>
+            </>
+          ) : (
+            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 14, fontWeight: 600 }}>{t.noFilter}</p>
+          )}
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
@@ -207,9 +251,9 @@ export function PlayerTimelineView({ careerId, lang }: Props) {
                         {ev.seasonYear && <span style={{ color: `${accent}`, fontSize: 9.5, fontWeight: 700, padding: "1px 6px", borderRadius: 5, background: `${accent}18` }}>{ev.seasonYear}</span>}
                       </div>
                     </div>
-                    <button onClick={() => void remove(ev.id)} title={t.remove}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{ flexShrink: 0, width: 22, height: 22, borderRadius: 6, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.3)", cursor: "pointer", fontSize: 12 }}>×</button>
+                    <button onClick={() => void remove(ev)} title={t.remove}
+                      className="transition-colors hover:text-red-400"
+                      style={{ flexShrink: 0, width: 34, height: 34, margin: -6, borderRadius: 8, background: "none", border: "none", color: "rgba(255,255,255,0.25)", cursor: "pointer", fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center" }}>×</button>
                   </div>
                 </div>
               </div>

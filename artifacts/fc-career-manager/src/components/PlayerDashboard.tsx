@@ -453,7 +453,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
         >
           <div className="w-full px-2 sm:px-4">
             <div
-              className="flex overflow-x-auto snap-x w-full justify-evenly"
+              className="flex overflow-x-auto snap-x w-full justify-start lg:justify-evenly"
               style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } as React.CSSProperties}
             >
               {VISIBLE_TABS.map((tab) => {
