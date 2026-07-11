@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
-import { searchNationalTeams, crestUrl, nationalTeamAfId, emojiFlag, nationalTeamName, type NationalTeamEntry } from "@/lib/nationalTeams";
+import { searchNationalTeams, crestUrl, nationalTeamAfId, emojiFlag, nationalTeamName, resolveNationalTeamAfId, type NationalTeamEntry } from "@/lib/nationalTeams";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -47,9 +47,26 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
   };
 
   // Pick a nation → save the real federation crest (CDN, keyless) + api-football
-  // id (enables the auto-squad). Falls back to the flag for nations without an id.
-  const pick = (entry: NationalTeamEntry) =>
-    save(nationalTeamName(entry, lang), crestUrl(entry.code), nationalTeamAfId(entry.code));
+  // id (enables the auto-squad). Nations without a static id go through the
+  // server resolver; only if that also fails do we fall back to the flag.
+  const pick = async (entry: NationalTeamEntry) => {
+    const staticId = nationalTeamAfId(entry.code);
+    if (staticId > 0) return save(nationalTeamName(entry, lang), crestUrl(entry.code), staticId);
+    setSaving(true);
+    const resolved = await resolveNationalTeamAfId(entry.en);
+    if (resolved) return save(nationalTeamName(entry, lang), resolved.logo, resolved.id);
+    return save(nationalTeamName(entry, lang), crestUrl(entry.code), 0);
+  };
+
+  // Typed name outside the catalog — still worth asking the resolver: api-football
+  // covers far more nations than our static list (Iraq, India, …).
+  const saveTyped = async () => {
+    const name = q.trim();
+    setSaving(true);
+    const resolved = await resolveNationalTeamAfId(name);
+    if (resolved) return save(name, resolved.logo, resolved.id);
+    return save(name, "");
+  };
 
   const remove = async () => {
     if (!confirm(t.removeConfirm)) return;
@@ -99,7 +116,7 @@ export function PlayerNationalTeamModal({ careerId, career, lang, onClose, onSav
           ) : q.trim().length >= 2 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 12.5, margin: 0, lineHeight: 1.5 }}>{t.none}</p>
-              <button onClick={() => void save(q.trim(), "")} disabled={saving} style={{ alignSelf: "flex-start", padding: "8px 16px", borderRadius: 10, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{saving ? t.saving : `${t.useName}: "${q.trim()}"`}</button>
+              <button onClick={() => void saveTyped()} disabled={saving} style={{ alignSelf: "flex-start", padding: "8px 16px", borderRadius: 10, background: `rgba(${G_RGB},0.12)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{saving ? t.saving : `${t.useName}: "${q.trim()}"`}</button>
             </div>
           ) : null}
         </div>

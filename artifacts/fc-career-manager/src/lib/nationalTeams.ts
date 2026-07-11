@@ -164,3 +164,19 @@ export function findNationalTeamByNationality(nationality: string): NationalTeam
 export function nationalTeamName(entry: NationalTeamEntry, lang: string): string {
   return lang === "pt" ? entry.pt : entry.en;
 }
+
+// Server-side id resolution for nations missing from AF_IDS. The backend asks
+// api-football /teams?search= (national:true entries only, exact-name-first) and
+// caches the answer permanently, so any selection can get the real federation
+// crest + auto-squad without hardcoding every id here.
+export async function resolveNationalTeamAfId(englishName: string): Promise<{ id: number; logo: string } | null> {
+  const name = (englishName || "").trim();
+  if (name.length < 3) return null;
+  try {
+    const res = await fetch(`/api/national-team/resolve?name=${encodeURIComponent(name)}`);
+    if (res.status === 204 || !res.ok) return null;
+    const data = await res.json() as { id?: number; logo?: string };
+    if (!data.id || data.id <= 0) return null;
+    return { id: data.id, logo: data.logo || `https://media.api-sports.io/football/teams/${data.id}.png` };
+  } catch { return null; }
+}

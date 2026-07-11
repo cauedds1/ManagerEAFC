@@ -4,7 +4,8 @@ import type { ClubEntry } from "@/types/club";
 import type { Lang } from "@/lib/i18n";
 import { getSquad, getAllCachedPlayers, type SquadPlayer, type SquadResult, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { playerApiFetch } from "@/lib/playerApi";
+import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
+import { findNationalTeamByNationality, resolveNationalTeamAfId } from "@/lib/nationalTeams";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 import { fetchSquadDeltas, signTeammate, releaseTeammate, deleteSquadMember, type SquadDeltas } from "@/lib/playerSquadApi";
@@ -164,6 +165,32 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [clubId, clubName]);
+
+  // Retroactive id resolution: careers that saved a national team before the
+  // server resolver existed (or while the API key was down) have a name but
+  // id 0 — try once per mount to resolve and persist so the auto-squad and the
+  // real federation crest start working. -1 (explicitly ended) is left alone.
+  const resolveTriedRef = useRef(false);
+  useEffect(() => {
+    if (!national || resolveTriedRef.current) return;
+    const name = (career?.nationalTeamName ?? "").trim();
+    if (!careerId || !name || (career?.nationalTeamId ?? 0) !== 0) return;
+    resolveTriedRef.current = true;
+    void (async () => {
+      // Saved names are localized ("Escócia") — map back to the English name
+      // the resolver searches with; unknown/custom names go through as-is.
+      const entry = findNationalTeamByNationality(name);
+      const resolved = await resolveNationalTeamAfId(entry?.en ?? name);
+      if (!resolved) return;
+      try {
+        await playerRawFetch(`/api/player/careers/${careerId}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nationalTeamId: resolved.id, nationalTeamLogo: resolved.logo }),
+        });
+        onCareerUpdated?.();
+      } catch { /* retried on next visit */ }
+    })();
+  }, [national, careerId, career?.nationalTeamName, career?.nationalTeamId]);
 
   // Enrich overalls from SoFIFA (same source manager uses), cached + low concurrency.
   useEffect(() => {
