@@ -220,6 +220,8 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
     if (squadMaxOvr !== undefined) updates.squadMaxOvr = squadMaxOvr;
     if (squadSize !== undefined) updates.squadSize = squadSize;
     if (lineupJson !== undefined) updates.lineupJson = lineupJson;
+    const natLineup = (req.body as { nationalLineupJson?: string }).nationalLineupJson;
+    if (natLineup !== undefined) updates.nationalLineupJson = natLineup;
     const [updated] = await db
       .update(playerCareersTable)
       .set(updates)

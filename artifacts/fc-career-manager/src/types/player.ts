@@ -18,6 +18,7 @@ export interface PlayerCareer {
   squadSize?: number;
   /** Career default XI: JSON of { formation, starterIds } picked in the Squad tab. */
   lineupJson?: string;
+  nationalLineupJson?: string;
   /** National-team call-up (coexists with the club; empty = not called up). */
   nationalTeamName?: string;
   nationalTeamLogo?: string;

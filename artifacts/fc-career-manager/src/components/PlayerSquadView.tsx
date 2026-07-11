@@ -276,11 +276,15 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
     return me ? [me, ...rest] : rest;
   }, [allPlayers, starterIds, overalls]);
 
-  // Initialize the starting XI once a squad loads: the career's saved lineup
-  // wins (when every id is still in the roster); otherwise auto-pick.
+  // Initialize the starting XI once a squad loads: the saved lineup for THIS
+  // context (club XI vs national XI are stored separately) wins when every id
+  // is still in the roster; otherwise auto-pick.
   useEffect(() => {
     if (!squad) return;
-    const saved = lineupFromCareerJson(career?.lineupJson);
+    // Re-seeding (including a club↔national toggle) is not a user edit — clear
+    // the dirty flag so the persist effect can't save an auto-pick.
+    lineupDirtyRef.current = false;
+    const saved = lineupFromCareerJson(national ? career?.nationalLineupJson : career?.lineupJson);
     if (saved && saved.starterIds.length === 11) {
       const ids = new Set(allPlayers.map((p) => p.id));
       if (saved.starterIds.every((id) => id != null && ids.has(id))) {
@@ -295,20 +299,21 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
   }, [squad]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist lineup edits to the career (default XI for new matches). Only after
-  // a user touch — the auto-pick seed must not overwrite a saved lineup.
+  // a user touch — the auto-pick seed must not overwrite a saved lineup. Club
+  // and national XIs go to separate fields so toggling contexts never clobbers.
   const lineupDirtyRef = useRef(false);
   useEffect(() => {
-    // The career default XI is the CLUB's; don't overwrite it with a national XI.
-    if (national || !lineupDirtyRef.current || !careerId) return;
+    if (!lineupDirtyRef.current || !careerId) return;
     if (starterIds.length !== 11 || !starterIds.some((x) => x != null)) return;
+    const field = national ? "nationalLineupJson" : "lineupJson";
     const handle = setTimeout(() => {
       void playerApiFetch(`/player/careers/${careerId}`, {
         method: "PATCH",
-        body: JSON.stringify({ lineupJson: JSON.stringify({ formation, starterIds }) }),
+        body: JSON.stringify({ [field]: JSON.stringify({ formation, starterIds }) }),
       }).catch(() => {});
     }, 600);
     return () => clearTimeout(handle);
-  }, [formation, starterIds, careerId]);
+  }, [formation, starterIds, careerId, national]);
 
   // Click a player, then click another → swap them (starter↔starter or sub a
   // bench player in). The selected player pulses until the next action.

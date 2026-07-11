@@ -609,7 +609,7 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
               onOpenMyPerf={() => setShowMyPerf(true)}
               myRating={perf.rating}
               initialLineup={lineup}
-              defaultLineup={editMatch ? null : lineupFromCareerJson(career?.lineupJson)}
+              defaultLineup={editMatch ? null : lineupFromCareerJson(teamContext === "national" ? career?.nationalLineupJson : career?.lineupJson)}
               onLineupChange={setLineup}
               emitInitialLineup={!editMatch}
             />
