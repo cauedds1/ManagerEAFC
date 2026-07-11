@@ -66,19 +66,19 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
   );
 
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }} onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
-      <div className="w-full max-w-md rounded-2xl flex flex-col overflow-hidden shadow-2xl" style={{ background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.2)` }}>
+    <div className="fixed inset-0 z-[130] flex items-center justify-center px-4" style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(8px)" }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onCancel(); }}>
+      <div className="w-full max-w-md rounded-2xl flex flex-col overflow-hidden shadow-2xl" style={{ background: "#0b0b12", border: `1px solid rgba(${G_RGB},0.2)`, maxHeight: "92dvh" }}>
         <div className="flex items-center justify-between px-6 py-5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
           <div>
             <h2 className="text-white font-black text-base">{s.title}</h2>
             <p className="text-white/40 text-xs mt-0.5">{season.label}</p>
           </div>
-          <button onClick={onCancel} className="w-8 h-8 flex items-center justify-center rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-all">
+          <button onClick={() => { if (!saving) onCancel(); }} className="w-8 h-8 flex items-center justify-center rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-all">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
 
-        <div className="px-6 py-5 flex flex-col gap-5 overflow-y-auto max-h-[70vh]">
+        <div className="px-6 py-5 flex flex-col gap-5 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
           <div className="rounded-xl px-4 py-3 flex items-start gap-3" style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.15)" }}>
             <svg className="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
             <span className="text-yellow-400/80 text-xs leading-relaxed">{s.warning}</span>
@@ -138,9 +138,14 @@ export function PlayerFinalizeSeasonModal({ season, matches, lang, saving, onCan
         </div>
 
         <div className="px-6 py-4 flex gap-3" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <button onClick={onCancel} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/06 transition-all">{s.cancel}</button>
+          <button onClick={() => { if (!saving) onCancel(); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 hover:text-white/70 hover:bg-white/06 transition-all">{s.cancel}</button>
           <button
-            onClick={() => onConfirm({ position, totalTeams, wins, draws, losses, points, goalsFor: goalsFor.trim() !== "" ? Number(goalsFor) : undefined, goalsAgainst: goalsAgainst.trim() !== "" ? Number(goalsAgainst) : undefined }, titles)}
+            onClick={() => {
+              // A typed-but-not-added title still counts (users often forget the +).
+              const draft = titleDraft.trim();
+              const finalTitles = draft && !titles.some((t2) => t2.toLowerCase() === draft.toLowerCase()) ? [...titles, draft] : titles;
+              onConfirm({ position, totalTeams, wins, draws, losses, points, goalsFor: goalsFor.trim() !== "" ? Number(goalsFor) : undefined, goalsAgainst: goalsAgainst.trim() !== "" ? Number(goalsAgainst) : undefined }, finalTitles);
+            }}
             disabled={saving}
             className="flex-1 py-2.5 rounded-xl text-sm font-black transition-all hover:opacity-90 active:scale-95 disabled:opacity-50"
             style={{ background: G, color: "#09090f" }}

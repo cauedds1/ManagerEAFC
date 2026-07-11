@@ -595,6 +595,7 @@ export default function App() {
     setAuthUser(null);
     setActiveCareer(null);
     setCareers([]);
+    setPlayerCareers([]);
     setIsImpersonating(false);
     setImpersonatedUserName("");
     resetTheme();
@@ -721,6 +722,7 @@ export default function App() {
     setAuthUser(null);
     setActiveCareer(null);
     setCareers([]);
+    setPlayerCareers([]);
     resetTheme();
     setView("landing");
   }, []);
@@ -732,6 +734,7 @@ export default function App() {
     setAuthUser(null);
     setActiveCareer(null);
     setCareers([]);
+    setPlayerCareers([]);
     resetTheme();
     setView("landing");
   }, []);
@@ -767,6 +770,7 @@ export default function App() {
           setAuthUser(user);
           fetchCareersFromApi().then((fetchedCareers) => {
             setCareers(fetchedCareers);
+            void refreshPlayerCareers();
             // Auto-open the demo career directly (use careerId from auth, fallback to first)
             const demoCareer = fetchedCareers.find(c => c.id === careerId) ?? fetchedCareers[0];
             if (demoCareer) {
@@ -811,6 +815,7 @@ export default function App() {
           .catch(() => {});
         fetchCareersFromApi().then((fetchedCareers) => {
           setCareers(fetchedCareers);
+          void refreshPlayerCareers();
           const localCached = getCachedClubList();
           if (localCached && localCached.length > 0) {
             setAllClubs(supplementWithStaticFallback(localCached));
@@ -935,6 +940,7 @@ export default function App() {
         sessionStorage.removeItem(AUTH_TOKEN_KEY);
         sessionStorage.removeItem(IMPERSONATION_USER_KEY);
         setAuthUser(null);
+        setPlayerCareers([]);
         setIsImpersonating(false);
         setImpersonatedUserName("");
       }
@@ -1042,7 +1048,9 @@ export default function App() {
 
   const handleDeletePlayerCareer = useCallback((id: number) => {
     setPlayerCareers((prev) => prev.filter((c) => c.id !== id));
-    void playerApiFetch(`/player/careers/${id}`, { method: "DELETE" }).catch(() => {}).then(() => refreshPlayerCareers());
+    void playerApiFetch(`/player/careers/${id}`, { method: "DELETE" })
+      .catch(() => { alert("Não foi possível excluir a carreira. Tente novamente."); })
+      .then(() => refreshPlayerCareers());
   }, [refreshPlayerCareers]);
 
   const handleSeasonChange = useCallback(

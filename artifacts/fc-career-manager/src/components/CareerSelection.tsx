@@ -44,12 +44,13 @@ const MODE_CHOICE = {
   es: { title: "¿Qué carrera quieres crear?", manager: "Entrenador", managerDesc: "Dirige un club: plantilla, tácticas, fichajes y directiva.", player: "Jugador", playerDesc: "Vive la carrera de un atleta: partidos, evolución, contratos y medios.", cancel: "Cancelar" },
 } as const;
 
-function ModeChoiceModal({ lang, playerLocked, onManager, onPlayer, onClose }: {
-  lang: "pt" | "en" | "de" | "es"; playerLocked: boolean; onManager: () => void; onPlayer: () => void; onClose: () => void;
+function ModeChoiceModal({ lang, playerLocked, managerLocked, onManager, onPlayer, onClose }: {
+  lang: "pt" | "en" | "de" | "es"; playerLocked: boolean; managerLocked?: boolean; onManager: () => void; onPlayer: () => void; onClose: () => void;
 }) {
   const m = MODE_CHOICE[lang] ?? MODE_CHOICE.pt;
   const soon = PLAYER_MODE_SOON_LABEL[lang] ?? PLAYER_MODE_SOON_LABEL.pt;
-  const card = (emoji: string, title: string, desc: string, onClick: () => void, locked = false) => (
+  const limitLabel = lang === "en" ? "Limit reached" : lang === "de" ? "Limit erreicht" : lang === "es" ? "Límite alcanzado" : "Limite atingido";
+  const card = (emoji: string, title: string, desc: string, onClick: () => void, locked = false, lockLabel = soon) => (
     <button
       onClick={locked ? undefined : onClick}
       disabled={locked}
@@ -63,7 +64,7 @@ function ModeChoiceModal({ lang, playerLocked, onManager, onPlayer, onClose }: {
         <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 11.5, lineHeight: 1.5 }}>{desc}</p>
       </div>
       {locked ? (
-        <span style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, fontSize: 10, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>🔒 {soon}</span>
+        <span style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, fontSize: 10, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.3)", color: "#fbbf24" }}>🔒 {lockLabel}</span>
       ) : (
         <span style={{ color: G, fontSize: 18, flexShrink: 0 }}>→</span>
       )}
@@ -74,7 +75,7 @@ function ModeChoiceModal({ lang, playerLocked, onManager, onPlayer, onClose }: {
       <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 400, borderRadius: 20, background: "rgba(14,16,14,0.99)", border: "1px solid rgba(255,255,255,0.1)", padding: "22px 20px" }}>
         <h3 style={{ color: "white", fontWeight: 900, fontSize: 16, marginBottom: 16, textAlign: "center" }}>{m.title}</h3>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {card("🧑‍💼", m.manager, m.managerDesc, onManager)}
+          {card("🧑‍💼", m.manager, m.managerDesc, onManager, !!managerLocked, limitLabel)}
           {card("🎮", m.player, m.playerDesc, onPlayer, playerLocked)}
         </div>
         <button onClick={onClose} style={{ width: "100%", marginTop: 14, padding: "10px 0", borderRadius: 10, background: "transparent", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>{m.cancel}</button>
@@ -375,7 +376,10 @@ function PlayerCareerCard({ career, onSelect, onRequestDelete, index, t, lang, m
 }) {
   const cc = useMemo(() => resolveCareerColors(career.clubName ?? "", undefined, undefined), [career.clubName]);
   const [hov, setHov] = useState(false);
-  const age = career.birthYear ? new Date().getFullYear() - career.birthYear : null;
+  // Age relative to the IN-GAME season (2029/30 → 2029), not the real year.
+  const seasonYear0 = parseInt((career.currentSeason ?? "").slice(0, 4), 10);
+  const refYear = isFinite(seasonYear0) && seasonYear0 > 1900 ? seasonYear0 : new Date().getFullYear();
+  const age = career.birthYear ? refYear - career.birthYear : null;
   const playerTag = lang === "es" ? "Jugador" : lang === "de" ? "Spieler" : lang === "en" ? "Player" : "Jogador";
 
   return (
@@ -574,19 +578,23 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
     else onCreateNew();
   };
   const playerLocked = playerModeLocked();
+
+  const resolvedPlan = userPlan ?? getUserPlan();
+  const planLimits = getPlanLimits(resolvedPlan);
+  const atCareerLimit = isFinite(planLimits.maxCareers) && careers.length >= planLimits.maxCareers;
+
+  // At the MANAGER plan limit only the manager option locks — the player quota
+  // is separate (enforced server-side), so creating a player career stays open.
   const modeChoiceModal = showModeChoice && (
     <ModeChoiceModal
       lang={lang}
       playerLocked={playerLocked}
+      managerLocked={atCareerLimit}
       onManager={() => { setShowModeChoice(false); onCreateNew(); }}
       onPlayer={() => { setShowModeChoice(false); onCreatePlayerCareer?.(); }}
       onClose={() => setShowModeChoice(false)}
     />
   );
-
-  const resolvedPlan = userPlan ?? getUserPlan();
-  const planLimits = getPlanLimits(resolvedPlan);
-  const atCareerLimit = isFinite(planLimits.maxCareers) && careers.length >= planLimits.maxCareers;
   const [localCareers, setLocalCareers] = useState(careers);
   const [localPlayerCareers, setLocalPlayerCareers] = useState(playerCareers);
   const [seasonCount, setSeasonCount] = useState<number | null>(null);
@@ -756,29 +764,33 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               <h1 style={{ fontSize: 28, fontWeight: 900, color: "white", lineHeight: 1.1, marginBottom: 5 }}>
                 {t.headingExisting}
               </h1>
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", marginBottom: 12 }}>
-                {localCareers.length} {careerLabel} · {leagueCount} {leagueLabel}
-              </p>
+              {localCareers.length > 0 && (
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", marginBottom: 12 }}>
+                  {localCareers.length} {careerLabel} · {leagueCount} {leagueLabel}
+                </p>
+              )}
               <PlanBadge plan={resolvedPlan} label={t.planBadgeLabel} upgradeLabel={t.planUpgradeLink} onUpgrade={onUpgrade} />
             </div>
 
-            {/* ── Trajectory stats strip (before career cards) ── */}
-            <div style={{ padding: "14px 16px 0" }}>
-              <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(255,255,255,0.2)", marginBottom: 8 }}>{t.sectionTrajectory}</p>
-              <div style={{ display: "flex", gap: 7, overflowX: "auto", scrollbarWidth: "none" as const, paddingBottom: 4 }}>
-                {trajStats.map(s => (
-                  <div key={s.label} style={{
-                    display: "flex", flexDirection: "column" as const, alignItems: "center",
-                    padding: "9px 14px", borderRadius: 10,
-                    background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)",
-                    flexShrink: 0,
-                  }}>
-                    <span style={{ fontSize: 18, fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</span>
-                    <span style={{ fontSize: 9, color: "rgba(255,255,255,0.28)", marginTop: 4, whiteSpace: "nowrap" as const }}>{s.label}</span>
-                  </div>
-                ))}
+            {/* ── Trajectory stats strip (manager data — hidden for player-only) ── */}
+            {localCareers.length > 0 && (
+              <div style={{ padding: "14px 16px 0" }}>
+                <p style={{ fontSize: 8, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "rgba(255,255,255,0.2)", marginBottom: 8 }}>{t.sectionTrajectory}</p>
+                <div style={{ display: "flex", gap: 7, overflowX: "auto", scrollbarWidth: "none" as const, paddingBottom: 4 }}>
+                  {trajStats.map(s => (
+                    <div key={s.label} style={{
+                      display: "flex", flexDirection: "column" as const, alignItems: "center",
+                      padding: "9px 14px", borderRadius: 10,
+                      background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)",
+                      flexShrink: 0,
+                    }}>
+                      <span style={{ fontSize: 18, fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</span>
+                      <span style={{ fontSize: 9, color: "rgba(255,255,255,0.28)", marginTop: 4, whiteSpace: "nowrap" as const }}>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* ── Career cards (manager + player) ── */}
             <div style={{ padding: "14px 16px 0", display: "flex", flexDirection: "column" as const, gap: 10 }}>
@@ -799,9 +811,12 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
       </div>
 
       {/* ── Sticky bottom CTA ── */}
-      <div style={{ flexShrink: 0, padding: "10px 16px 20px", background: BG_SIDE, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        {hasCareer && (
-          atCareerLimit ? (
+      {/* Gated on hasAnyCareer (player-only accounts must still be able to
+          create); at the MANAGER plan limit the button stays — the chooser
+          gates only the manager option (player careers have their own quota). */}
+      {hasAnyCareer && (
+        <div style={{ flexShrink: 0, padding: "10px 16px 20px", background: BG_SIDE, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
+          {atCareerLimit && (
             <UpgradePrompt
               currentPlan={resolvedPlan}
               requiredPlan={resolvedPlan === "free" ? "pro" : "ultra"}
@@ -809,22 +824,21 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               description={t.upgradeAtLimit.replace("{plan}", getPlanLabel(resolvedPlan))}
               compact
             />
-          ) : (
-            <button onClick={handleNewCareer}
-              style={{
-                width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-                padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14,
-                color: BG, background: G, border: "none", cursor: "pointer",
-                boxShadow: "0 4px 16px rgba(0,230,118,0.28)",
-              }}>
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              {t.newCareer}
-            </button>
-          )
-        )}
-      </div>
+          )}
+          <button onClick={handleNewCareer}
+            style={{
+              width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+              padding: "13px 0", borderRadius: 12, fontWeight: 700, fontSize: 14,
+              color: BG, background: G, border: "none", cursor: "pointer",
+              boxShadow: "0 4px 16px rgba(0,230,118,0.28)",
+            }}>
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            {t.newCareer}
+          </button>
+        </div>
+      )}
 
     </div>
 
@@ -942,9 +956,10 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
           )}
         </div>
 
-        {/* Bottom: New Career button + Player Mode */}
+        {/* Bottom: New Career button (kept at the manager limit — the chooser
+            gates only the manager option; player careers have their own quota) */}
         <div style={{ padding: "14px 18px", flexShrink: 0, borderTop: `1px solid ${DIV}`, display: "flex", flexDirection: "column", gap: 8 }}>
-          {atCareerLimit ? (
+          {atCareerLimit && (
             <UpgradePrompt
               currentPlan={resolvedPlan}
               requiredPlan={resolvedPlan === "free" ? "pro" : "ultra"}
@@ -952,7 +967,8 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
               description={t.upgradeAtLimit.replace("{plan}", getPlanLabel(resolvedPlan))}
               compact
             />
-          ) : (
+          )}
+          {(
             <button onClick={handleNewCareer}
               style={{
                 width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
@@ -1034,7 +1050,7 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
                 <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase", color: "rgba(255,255,255,0.2)", marginBottom: 3 }}>
-                  {lang === "pt" ? "CARREIRAS ATIVAS" : lang === "de" ? "AKTIVE KARRIEREN" : "ACTIVE CAREERS"}
+                  {lang === "pt" ? "CARREIRAS ATIVAS" : lang === "de" ? "AKTIVE KARRIEREN" : lang === "es" ? "CARRERAS ACTIVAS" : "ACTIVE CAREERS"}
                 </p>
                 <h2 style={{ fontSize: 18, fontWeight: 900, color: "white", lineHeight: 1 }}>{t.headingExisting}</h2>
               </div>
@@ -1060,16 +1076,19 @@ export function CareerSelection({ careers, onSelectCareer, onCreateNew, onCareer
                 />
               ))}
               {renderPlayerCards(false)}
-              {!atCareerLimit && <NewCareerCard onClick={handleNewCareer} index={localCareers.length + localPlayerCareers.length} label={t.newCareer} />}
+              <NewCareerCard onClick={handleNewCareer} index={localCareers.length + localPlayerCareers.length} label={t.newCareer} />
             </div>
           </>
         )}
 
-        {/* Community panel */}
-        <CommunityPreviewPanel
-          lang={lang}
-          onAccess={hasCareer ? () => onSelectCareer(localCareers[0], "comunidade") : onCreateNew}
-        />
+        {/* Community panel — entering it opens a MANAGER dashboard tab, so it
+            hides for player-only accounts (its CTA would open the club wizard) */}
+        {hasCareer && (
+          <CommunityPreviewPanel
+            lang={lang}
+            onAccess={() => onSelectCareer(localCareers[0], "comunidade")}
+          />
+        )}
       </div>
     </div>
 

@@ -84,16 +84,19 @@ interface Props {
   careerId: number;
   season: string;
   lang: Lang;
+  /** Pre-fetched suggestions (from the finalize pre-check) — skips the refetch. */
+  initialSuggestions?: Suggestion[] | null;
   onClose: () => void;
   onConfirmed?: () => void;
 }
 
-export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onConfirmed }: Props) {
+export function PlayerAwardsCeremonyModal({ careerId, season, lang, initialSuggestions, onClose, onConfirmed }: Props) {
   const t = L[lang] ?? L.pt;
-  const [loading, setLoading] = useState(true);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(!initialSuggestions);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>(initialSuggestions ?? []);
+  const [picked, setPicked] = useState<Set<number>>(() => new Set((initialSuggestions ?? []).map((_, i) => i)));
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,7 +112,7 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onC
     finally { setLoading(false); }
   }, [careerId, season]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!initialSuggestions) void load(); }, [load, initialSuggestions]);
 
   const toggle = (i: number) => setPicked((prev) => {
     const next = new Set(prev);
@@ -121,8 +124,9 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onC
     const chosen = suggestions.filter((_, i) => picked.has(i));
     if (chosen.length === 0) { onClose(); return; }
     setSaving(true);
+    setSaveError(false);
     try {
-      await playerRawFetch(`/api/player/${careerId}/awards/confirm`, {
+      const res = await playerRawFetch(`/api/player/${careerId}/awards/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -134,9 +138,12 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onC
           })),
         }),
       });
+      // The ceremony can't be reopened after finalize — closing on a failed
+      // save would silently lose the picked awards. Stay open and say so.
+      if (!res.ok) { setSaveError(true); return; }
       onConfirmed?.();
       onClose();
-    } catch { onClose(); }
+    } catch { setSaveError(true); }
     finally { setSaving(false); }
   };
 
@@ -144,7 +151,7 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onC
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", backdropFilter: "blur(16px)", zIndex: 220, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-      <div style={{ width: "100%", maxWidth: 480, borderRadius: 24, background: "rgba(12,11,20,0.98)", border: `1px solid rgba(${G_RGB},0.18)`, boxShadow: "0 32px 96px rgba(0,0,0,0.7)", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div style={{ width: "100%", maxWidth: 480, borderRadius: 24, background: "rgba(12,11,20,0.98)", border: `1px solid rgba(${G_RGB},0.18)`, boxShadow: "0 32px 96px rgba(0,0,0,0.7)", maxHeight: "88dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
 
         {/* Header */}
         <div style={{ padding: "24px 24px 16px", textAlign: "center", background: `radial-gradient(120% 80% at 50% 0%, rgba(${G_RGB},0.10) 0%, transparent 70%)` }}>
@@ -207,6 +214,11 @@ export function PlayerAwardsCeremonyModal({ careerId, season, lang, onClose, onC
         </div>
 
         {/* Footer */}
+        {saveError && (
+          <p style={{ color: "#f87171", fontSize: 12, textAlign: "center", margin: "0 20px 4px", fontWeight: 600 }}>
+            {lang === "en" ? "Couldn't save the awards. Check your connection and try again." : lang === "de" ? "Auszeichnungen konnten nicht gespeichert werden. Versuche es erneut." : lang === "es" ? "No se pudieron guardar los premios. Inténtalo de nuevo." : "Não foi possível salvar os prêmios. Verifique a conexão e tente de novo."}
+          </p>
+        )}
         <div style={{ padding: "14px 20px 18px", borderTop: "1px solid rgba(255,255,255,0.06)", display: "flex", gap: 10 }}>
           {suggestions.length === 0 && !loading ? (
             <button onClick={onClose} style={{ flex: 1, padding: 13, borderRadius: 12, background: `rgba(${G_RGB},0.14)`, border: `1px solid rgba(${G_RGB},0.3)`, color: G, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>{t.close}</button>
