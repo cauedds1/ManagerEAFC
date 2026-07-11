@@ -81,6 +81,7 @@ router.post("/player/:careerId/sponsors/:id/accept", requireAuth, async (req: Au
       userId: req.user!.id,
       career,
       lang,
+      skipQuota: true,
       category: "geral",
       description: `${career.playerName} assinou um contrato de patrocínio com a marca ${row.brandName} (setor: ${row.category}), no valor de €${row.valuePerSeason} mil por temporada, por ${row.seasons} temporada(s). É um marco comercial na carreira — trate como notícia de negócios/imagem, citando o momento em campo do jogador.`,
     }).catch(() => {});

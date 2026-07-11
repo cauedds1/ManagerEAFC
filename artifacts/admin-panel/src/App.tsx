@@ -1784,7 +1784,7 @@ function NotificationsTab() {
       }
       const form = new FormData();
       form.append("file", payload, filename);
-      const res = await fetch(`/api/storage/uploads/file?folder=uploads`, { method: "POST", body: form });
+      const res = await fetch(`/api/storage/uploads/file?folder=uploads`, { method: "POST", headers: { ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}) }, body: form });
       const d = await res.json().catch(() => ({})) as { url?: string; error?: string };
       if (!res.ok || !d.url) throw new Error(d.error || "upload");
       setImageUrl(d.url);

@@ -1,3 +1,4 @@
+import { getEffectiveToken } from "@/lib/authToken";
 import { useState, useMemo, useEffect, useRef, memo } from "react";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { migratePositionOverride } from "@/lib/squadCache";
@@ -836,7 +837,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
                             try {
                               const form = new FormData();
                               form.append("file", file);
-                              const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", body: form });
+                              const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) }, body: form });
                               if (res.ok) {
                                 const { url } = await res.json() as { url: string };
                                 setEditPhoto(url); setPhotoPreviewErr(false);

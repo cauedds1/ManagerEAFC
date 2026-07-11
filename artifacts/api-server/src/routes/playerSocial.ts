@@ -188,30 +188,34 @@ router.post("/player/:careerId/tweets/post", requireAuth, async (req: AuthReques
     const career = await ownedCareer(careerId, req.user!.id);
     if (!career) { res.status(403).json({ error: "Acesso negado" }); return; }
     const { content, lang = "pt", seasonYear = career.currentSeason ?? "", photoUrl = "" } = req.body as { content: string; lang?: string; seasonYear?: string; photoUrl?: string };
-    if (!content?.trim()) { res.status(400).json({ error: "content é obrigatório" }); return; }
-    const photo = typeof photoUrl === "string" ? photoUrl.trim().slice(0, 500) : "";
-    // Best-effort replies to the user's own tweet — use the player's model but
-    // don't gate/consume the daily quota (it's a side-effect of posting).
+    const rawPhoto = typeof photoUrl === "string" ? photoUrl.trim().slice(0, 500) : "";
+    const photo = /^(https:\/\/|\/api\/)/.test(rawPhoto) ? rawPhoto : "";
+    if (!content?.trim() && !photo) { res.status(400).json({ error: "content é obrigatório" }); return; }
+    // Replies consume the daily AI quota like /generate does — otherwise
+    // posting in a loop is an unlimited free AI call. When the quota is
+    // exhausted the tweet still posts, just without AI replies.
+    const postQuota = await checkPlayerAiQuota(req.user!.id);
     const { limits: postLimits } = await getPlayerPlanState(req.user!.id);
     const modelPlan = modelPlanFor(postLimits.aiModel);
     const eng = await buildEngagement(career, careerId);
     const teammates = await realTeammates(career, careerId);
 
     let replies: Array<{ authorType: string; authorName: string; authorHandle: string; content: string; likes: number; verified?: boolean }> = [];
-    try {
+    if (postQuota.ok) try {
       const ctx = await buildContext(career, careerId, seasonYear);
       const sys = `Você gera RESPOSTAS estilo X (Twitter) ao tweet do jogador ${career.playerName}. Respondem torcedores do clube (apoio/cobrança), torcedores rivais (provocação), jornalistas, neutros e COMPANHEIROS de elenco. Autêntico, com gírias e emojis.
 ${eng.moodLine}
 ${eng.clubLine}${teammates.length ? `\nCOMPANHEIROS DE ELENCO REAIS: ${teammates.join(", ")}. Inclua 1-2 respostas de companheiros (authorType "companheiro", verified=true, use EXATAMENTE esses nomes) — tom de parceiro de time (zoeira leve, apoio, emojis).` : ""}${photo ? `\nO tweet inclui uma FOTO postada pelo jogador (treino, jogo, comemoração ou bastidor). Várias respostas devem reagir à foto naturalmente.` : ""}${langLine(lang)}\n\nCONTEXTO:\n${ctx}`;
       const lo = 3 + Math.floor(eng.score / 25);
       const hi = Math.min(12, 5 + Math.floor(eng.score / 12));
-      const userP = `O jogador ${career.playerName} acabou de tuitar: "${content.trim()}"${photo ? " (com foto)" : ""}\nGere de ${lo} a ${hi} respostas DISTINTAS reagindo a esse tweet. APENAS JSON (array):\n[{ "authorType": "fa|rival|jornalista|companheiro|neutro", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 }]`;
+      const userP = `O jogador ${career.playerName} acabou de tuitar: "${(content ?? "").trim()}"${photo ? " (com foto)" : ""}\nGere de ${lo} a ${hi} respostas DISTINTAS reagindo a esse tweet. APENAS JSON (array):\n[{ "authorType": "fa|rival|jornalista|companheiro|neutro", "authorName": "Nome", "authorHandle": "@h", "verified": false, "content": "resposta", "likes": 30 }]`;
       const raw = await callNewsWithPlan(modelPlan, sys, userP, 3072);
       const mm = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim().match(/\[[\s\S]*\]/);
       if (mm) {
         replies = (JSON.parse(mm[0]) as typeof replies).slice(0, 12)
           .map((r) => ({ ...r, likes: scaleN(typeof r.likes === "number" ? r.likes : 20, eng.fameMult, 50000) }));
       }
+      await incrementPlayerAiUsage(req.user!.id);
     } catch { /* replies are best-effort */ }
 
     // The player's own post starts with organic reach proportional to fame —
@@ -223,7 +227,7 @@ ${eng.clubLine}${teammates.length ? `\nCOMPANHEIROS DE ELENCO REAIS: ${teammates
     const [tweet] = await db.insert(playerTweetsTable).values({
       playerCareerId: careerId, date: new Date().toISOString().slice(0, 10), seasonYear,
       authorType: "self", authorName: career.playerName, authorHandle: handle,
-      content: content.trim().slice(0, 400), likes: baseLikes, retweets: baseRts,
+      content: (content ?? "").trim().slice(0, 400), likes: baseLikes, retweets: baseRts,
       verified: true, isUser: true, liked: false, reposted: false,
       replies: replies.length, repliesJson: JSON.stringify(replies),
       photoUrl: photo,

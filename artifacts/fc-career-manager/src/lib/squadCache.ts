@@ -1,5 +1,6 @@
 import { putCareerData } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { getEffectiveToken } from "@/lib/authToken";
 
 function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[] {
   return players.map((p) => {
@@ -285,7 +286,7 @@ export async function fetchSquadFromBackend(teamId: number): Promise<SquadResult
   try {
     const res = await fetch(`/api/squad/${teamId}/fetch`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) },
       body: JSON.stringify({}),
     });
     if (!res.ok) return null;

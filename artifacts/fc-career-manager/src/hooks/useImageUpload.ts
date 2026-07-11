@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { getEffectiveToken } from "@/lib/authToken";
 
 export interface ImageUploadState {
   previewUrl: string | null;
@@ -55,6 +56,7 @@ export function useImageUpload(): UseImageUploadReturn {
       form.append("file", croppedBlob, fileName);
       const res = await fetch("/api/storage/uploads/file?folder=noticias", {
         method: "POST",
+        headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) },
         body: form,
       });
       if (!res.ok) throw new Error("Falha no upload da imagem");

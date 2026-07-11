@@ -1,3 +1,4 @@
+import { getEffectiveToken } from "@/lib/authToken";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { migratePositionOverride, getAllCachedPlayers, type PositionPtBr, type SquadPlayer } from "@/lib/squadCache";
@@ -891,7 +892,7 @@ async function uploadPhotoFile(file: File): Promise<string> {
   try {
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", body: form });
+    const res = await fetch("/api/storage/uploads/file?folder=uploads", { method: "POST", headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) }, body: form });
     if (res.ok) {
       const { url } = await res.json() as { url: string };
       if (url) return url;

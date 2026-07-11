@@ -27,6 +27,9 @@ export interface GeneratePlayerNewsOptions {
   portalHandle?: string;
   portalTone?: string;
   portalDesc?: string;
+  /** System-generated news (e.g. sponsorship signing): bypass the user's daily
+   *  AI quota check/consumption — these are app events, not user generations. */
+  skipQuota?: boolean;
 }
 
 export type GeneratePlayerNewsResult =
@@ -51,7 +54,7 @@ export async function generatePlayerNewsPost(opts: GeneratePlayerNewsOptions): P
 
   // ── Player-mode AI quota (per plan, separate from manager) ──
   const quota = await checkPlayerAiQuota(userId);
-  if (!quota.ok) {
+  if (!quota.ok && !opts.skipQuota) {
     return { ok: false, status: 403, error: `Limite de ${quota.limit} gerações de IA por dia atingido`, code: "PLAN_LIMIT_REACHED", plan: quota.plan, limit: quota.limit };
   }
   const modelPlan = modelPlanFor(quota.aiModel);
@@ -199,7 +202,6 @@ Gere de 6 a 9 comentários; 2 a 4 deles DEVEM ter replies (com gente respondendo
       createdAt: Date.now(),
     })
     .returning();
-
-  await incrementPlayerAiUsage(userId);
+  if (!opts.skipQuota) await incrementPlayerAiUsage(userId);
   return { ok: true, post };
 }

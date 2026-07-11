@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, squadPlayersTable } from "@workspace/db";
 import { eq, sql, ilike } from "drizzle-orm";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
+import { requireAuth } from "../middleware/auth";
 
 const router = Router();
 
@@ -180,7 +181,7 @@ function rowsToResponse(rows: typeof squadPlayersTable.$inferSelect[]) {
 // api-football ids. For everything else the server resolves the id by name via
 // /teams?search= (entries flagged national:true), caching the answer permanently —
 // one API call per nation, shared by every user.
-router.get("/national-team/resolve", async (req, res) => {
+router.get("/national-team/resolve", requireAuth, async (req, res) => {
   try {
     const name = String(req.query.name ?? "").trim();
     if (name.length < 3 || name.length > 60) return res.status(400).json({ error: "Invalid name" });
@@ -266,7 +267,9 @@ router.get("/squad/:teamId", async (req, res) => {
   }
 });
 
-router.post("/squad/:teamId/fetch", async (req, res) => {
+// requireAuth: this path ALWAYS hits api-football with the server key —
+// anonymous loops would burn the paid quota.
+router.post("/squad/:teamId/fetch", requireAuth, async (req, res) => {
   try {
     const teamId = parseInt(req.params.teamId ?? "", 10);
     if (isNaN(teamId) || teamId <= 0) {
@@ -299,7 +302,7 @@ router.post("/squad/:teamId/fetch", async (req, res) => {
 // in the DB. Responds immediately with 202 so the client doesn't wait.
 // Because the DB is shared across all users, this only needs to run once per 7 days
 // for everyone to benefit.
-router.post("/squad/prefetch-all", async (req, res) => {
+router.post("/squad/prefetch-all", requireAuth, async (req, res) => {
   try {
     const { teamIds } = req.body as { teamIds?: unknown };
     if (!Array.isArray(teamIds) || teamIds.length === 0) {

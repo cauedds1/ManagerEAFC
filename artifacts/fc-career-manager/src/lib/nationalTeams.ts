@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { proxyImageUrl } from "./proxyImage";
+import { getEffectiveToken } from "./authToken";
 
 export interface NationalTeamEntry {
   code: string;          // ISO 3166-1 alpha-2 (lowercase)
@@ -178,7 +179,9 @@ export async function resolveNationalTeamAfId(englishName: string): Promise<{ id
   const name = (englishName || "").trim();
   if (name.length < 3) return null;
   try {
-    const res = await fetch(`/api/national-team/resolve?name=${encodeURIComponent(name)}`);
+    const res = await fetch(`/api/national-team/resolve?name=${encodeURIComponent(name)}`, {
+      headers: { ...(getEffectiveToken() ? { Authorization: `Bearer ${getEffectiveToken()}` } : {}) },
+    });
     if (res.status === 204 || !res.ok) return null;
     const data = await res.json() as { id?: number; logo?: string };
     if (!data.id || data.id <= 0) return null;
