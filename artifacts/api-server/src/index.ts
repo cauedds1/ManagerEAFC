@@ -352,8 +352,11 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "personality" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "attributes_detail" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "current_season" text NOT NULL DEFAULT '2025/26'`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "national_team_name" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_careers" ADD COLUMN IF NOT EXISTS "national_team_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "club_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "opponent_logo" text NOT NULL DEFAULT ''`);
+    await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "team_context" text NOT NULL DEFAULT 'club'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "location" text NOT NULL DEFAULT 'casa'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "stage" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "leg_type" text NOT NULL DEFAULT 'single'`);

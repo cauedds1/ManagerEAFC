@@ -11,6 +11,31 @@ import { emitCareerEvent } from "../lib/playerTimeline";
 
 const router = Router();
 
+// ── National-team search (api-football) ──────────────────────────────────────
+// National teams are just `teams` with national:true; their crest lives on the
+// same CDN as clubs. Used by the call-up modal to pick a selection + logo.
+router.get("/player/national-teams/search", requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const q = (typeof req.query.q === "string" ? req.query.q : "").trim();
+    if (q.length < 2) { res.json({ teams: [] }); return; }
+    const apiKey = process.env.API_FOOTBALL_KEY;
+    if (!apiKey) { res.json({ teams: [], error: "no_api_key" }); return; }
+    const r = await fetch(`https://v3.football.api-sports.io/teams?search=${encodeURIComponent(q)}`, {
+      headers: { "x-apisports-key": apiKey },
+    });
+    if (!r.ok) { res.json({ teams: [] }); return; }
+    const data = await r.json() as { response?: Array<{ team: { id: number; name: string; country: string; national: boolean; logo: string } }> };
+    const teams = (data.response ?? [])
+      .filter((x) => x.team?.national)
+      .map((x) => ({ id: x.team.id, name: x.team.name, country: x.team.country, logo: x.team.logo }))
+      .slice(0, 12);
+    res.json({ teams });
+  } catch (err) {
+    console.error("[playerCareer] national-teams/search:", err);
+    res.json({ teams: [] });
+  }
+});
+
 // A season "2025/26" nominally starts on Aug 1 of the first year — used as the
 // reference date for a contract when the player has no registered matches yet.
 function seasonStartDate(season: string): string {
@@ -171,11 +196,14 @@ router.patch("/player/careers/:id", requireAuth, async (req: AuthRequest, res) =
   try {
     const userId = req.user!.id;
     const id = parseInt(req.params.id, 10);
-    const { playerName, position, nationality, birthYear, photo, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson } = req.body as Partial<{
+    const { playerName, position, nationality, birthYear, photo, currentSeason, attributesDetail, clubName, clubLogo, clubLeague, clubId, squadAvgOvr, squadMaxOvr, squadSize, lineupJson, nationalTeamName, nationalTeamLogo } = req.body as Partial<{
       playerName: string; position: string; nationality: string; birthYear: number; photo: string; currentSeason: string; attributesDetail: string;
       clubName: string; clubLogo: string; clubLeague: string; clubId: number; squadAvgOvr: number; squadMaxOvr: number; squadSize: number; lineupJson: string;
+      nationalTeamName: string; nationalTeamLogo: string;
     }>;
     const updates: Record<string, unknown> = {};
+    if (nationalTeamName !== undefined) updates.nationalTeamName = nationalTeamName;
+    if (nationalTeamLogo !== undefined) updates.nationalTeamLogo = nationalTeamLogo;
     if (playerName !== undefined) updates.playerName = playerName;
     if (position !== undefined) updates.position = position;
     if (nationality !== undefined) updates.nationality = nationality;

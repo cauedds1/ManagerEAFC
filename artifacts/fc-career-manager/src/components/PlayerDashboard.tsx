@@ -15,6 +15,8 @@ const PlayerSeasonSummaryView = lazy(() => import("./PlayerSeasonSummaryView").t
 const PlayerNewSeasonModal = lazy(() => import("./PlayerNewSeasonModal").then(m => ({ default: m.PlayerNewSeasonModal })));
 const PlayerAgentIntroModal = lazy(() => import("./PlayerAgentIntroModal").then(m => ({ default: m.PlayerAgentIntroModal })));
 const PlayerAwardsCeremonyModal = lazy(() => import("./PlayerAwardsCeremonyModal").then(m => ({ default: m.PlayerAwardsCeremonyModal })));
+const PlayerNationalTeamModal = lazy(() => import("./PlayerNationalTeamModal").then(m => ({ default: m.PlayerNationalTeamModal })));
+const PlayerContextSwitchOverlay = lazy(() => import("./PlayerContextSwitchOverlay").then(m => ({ default: m.PlayerContextSwitchOverlay })));
 
 const PlayerCareerProfile = lazy(() => import("./PlayerCareerProfile").then(m => ({ default: m.PlayerCareerProfile })));
 const PlayerMatchLog = lazy(() => import("./PlayerMatchLog").then(m => ({ default: m.PlayerMatchLog })));
@@ -194,6 +196,10 @@ const TABS: Array<{
 // Tabs temporarily hidden from the nav (still routable/rendered if reached).
 // "dressing" (Vestiário) is hidden for all plans for now.
 const HIDDEN_TABS: ReadonlySet<TabId> = new Set(["dressing"]);
+
+// The national-team side has its own (currently reduced) menu; more tabs land
+// here as the national squad/board/competitions ship.
+const NATIONAL_TABS: ReadonlySet<TabId> = new Set(["overview", "matches"]);
 const VISIBLE_TABS = TABS.filter((t) => !HIDDEN_TABS.has(t.id));
 
 const POSITION_INITIALS: Record<string, string> = {
@@ -209,6 +215,10 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
     fetchPendingNotification().then((notif) => { if (notif) setPendingNotification(notif); });
   }, []);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  // Club ⇄ National context (they coexist; the toggle only switches the view).
+  const [teamContext, setTeamContext] = useState<"club" | "national">("club");
+  const [showNationalModal, setShowNationalModal] = useState(false);
+  const [switchAnim, setSwitchAnim] = useState<{ fromLogo?: string; toLogo?: string; toLabel: string } | null>(null);
 
   // Season management
   const [seasons, setSeasons] = useState<PlayerSeason[]>([]);
@@ -328,8 +338,8 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
   const renderTab = () => {
     const commonProps = { careerId, lang };
     switch (activeTab) {
-      case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
-      case "matches":     return <PlayerMatchLog {...commonProps} career={career} currentSeason={career?.currentSeason} />;
+      case "overview":    return <PlayerCareerProfile careerId={careerId} career={career} lang={lang} teamContext={teamContext} onCareerUpdated={fetchCareer} onManageNationalTeam={() => setShowNationalModal(true)} />;
+      case "matches":     return <PlayerMatchLog {...commonProps} career={career} currentSeason={career?.currentSeason} teamContext={teamContext} />;
       case "craque":      return <PlayerStarHub careerId={careerId} career={career} lang={lang} onCareerUpdated={fetchCareer} />;
       case "timeline":    return <PlayerTimelineView careerId={careerId} career={career} lang={lang} />;
       case "records":     return <PlayerRecordsView careerId={careerId} career={career} lang={lang} />;
@@ -345,6 +355,26 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
       default:            return null;
     }
   };
+
+  // ── Club ⇄ National toggle ──
+  const resolveLogo = (raw?: string) => raw ? (/^(https?:|data:|blob:)/.test(raw) ? raw : `/api/storage${raw}`) : undefined;
+  const clubLogoSrc = resolveLogo(career?.clubLogo);
+  const natLogoSrc = career?.nationalTeamLogo || undefined; // api-football full URL
+  const handleToggleContext = () => {
+    if (teamContext === "club") {
+      if (!career?.nationalTeamName) { setShowNationalModal(true); return; } // not called up yet
+      setSwitchAnim({ fromLogo: clubLogoSrc, toLogo: natLogoSrc, toLabel: career.nationalTeamName });
+    } else {
+      setSwitchAnim({ fromLogo: natLogoSrc, toLogo: clubLogoSrc, toLabel: career?.clubName || (lang === "pt" ? "Clube" : "Club") });
+    }
+  };
+  const finishSwitch = () => {
+    const next = teamContext === "club" ? "national" : "club";
+    setTeamContext(next);
+    if (next === "national" && !NATIONAL_TABS.has(activeTab)) setActiveTab("overview");
+    setSwitchAnim(null);
+  };
+  const visibleTabs = teamContext === "national" ? VISIBLE_TABS.filter((tb) => NATIONAL_TABS.has(tb.id)) : VISIBLE_TABS;
 
   const posLabel = career?.position ? (POSITION_INITIALS[career.position] ?? career.position) : null;
   const tabLabel = lang === "pt" ? "Carreiras" : lang === "es" ? "Carreras" : lang === "de" ? "Karrieren" : "Careers";
@@ -428,8 +458,30 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
                 </div>
               </div>
 
-              {/* Right: season + language toggle + "Player Mode" badge */}
+              {/* Right: context toggle + season + language toggle + "Player Mode" badge */}
               <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                {/* Club ⇄ National toggle */}
+                <button
+                  onClick={handleToggleContext}
+                  disabled={!career}
+                  className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1.5 rounded-lg transition-all hover:opacity-90 active:scale-95"
+                  style={{
+                    background: teamContext === "national" ? "rgba(56,189,248,0.1)" : `rgba(${G_RGB},0.08)`,
+                    border: teamContext === "national" ? "1px solid rgba(56,189,248,0.3)" : `1px solid rgba(${G_RGB},0.2)`,
+                    cursor: career ? "pointer" : "default",
+                  }}
+                  title={teamContext === "club"
+                    ? (career?.nationalTeamName ? `${lang === "pt" ? "Ir para" : "Go to"} ${career.nationalTeamName}` : (lang === "pt" ? "Definir seleção" : "Set national team"))
+                    : (career?.clubName || (lang === "pt" ? "Voltar ao clube" : "Back to club"))}
+                >
+                  {teamContext === "national"
+                    ? (natLogoSrc ? <img src={natLogoSrc} alt="" className="w-5 h-5 object-contain" /> : <span style={{ fontSize: 13 }}>🏳️</span>)
+                    : (clubLogoSrc ? <img src={clubLogoSrc} alt="" className="w-5 h-5 object-contain rounded" /> : <span style={{ fontSize: 13 }}>🛡️</span>)}
+                  <span className="text-xs font-black truncate max-w-[92px]" style={{ color: teamContext === "national" ? "#38bdf8" : G }}>
+                    {teamContext === "national" ? (career?.nationalTeamName || "Seleção") : (lang === "pt" ? "Clube" : lang === "es" ? "Club" : lang === "de" ? "Verein" : "Club")}
+                  </span>
+                  <svg className="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke={teamContext === "national" ? "#38bdf8" : G} strokeWidth={2.2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
+                </button>
                 {/* Season control — opens the Seasons panel */}
                 <button
                   onClick={() => void openSeasons()}
@@ -484,7 +536,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
               className="flex overflow-x-auto snap-x w-full justify-start lg:justify-evenly"
               style={{ scrollbarWidth: "none", WebkitOverflowScrolling: "touch" } as React.CSSProperties}
             >
-              {VISIBLE_TABS.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const active = activeTab === tab.id;
                 return (
                   <button
@@ -588,6 +640,24 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs }: P
             mode={agentIntroMode}
             onClose={() => setShowAgentIntro(false)}
             onGenerated={() => setActiveTab("craque")}
+          />
+        )}
+        {showNationalModal && (
+          <PlayerNationalTeamModal
+            careerId={careerId}
+            career={career}
+            lang={lang}
+            onClose={() => setShowNationalModal(false)}
+            onSaved={() => { setShowNationalModal(false); void fetchCareer(); }}
+          />
+        )}
+        {switchAnim && (
+          <PlayerContextSwitchOverlay
+            fromLogo={switchAnim.fromLogo}
+            toLogo={switchAnim.toLogo}
+            toLabel={switchAnim.toLabel}
+            accent={teamContext === "club" ? "#38bdf8" : G}
+            onDone={finishSwitch}
           />
         )}
       </Suspense>

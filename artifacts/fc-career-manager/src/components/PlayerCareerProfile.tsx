@@ -32,7 +32,9 @@ interface Props {
   careerId: number;
   career: PlayerCareer | null;
   lang: Lang;
+  teamContext?: "club" | "national";
   onCareerUpdated?: () => void;
+  onManageNationalTeam?: () => void;
 }
 
 const T = {
@@ -186,7 +188,7 @@ function useIsMobile(breakpoint = 900) {
   return isMobile;
 }
 
-export function PlayerCareerProfile({ careerId, career, lang, onCareerUpdated }: Props) {
+export function PlayerCareerProfile({ careerId, career, lang, teamContext = "club", onCareerUpdated, onManageNationalTeam }: Props) {
   const t = T[lang] ?? T.pt;
   const isMobile = useIsMobile();
   const [allMatches, setAllMatches] = useState<PlayerMatch[]>([]);
@@ -210,9 +212,11 @@ export function PlayerCareerProfile({ careerId, career, lang, onCareerUpdated }:
   }, [careerId]);
 
   const seasonLabel = career?.currentSeason ?? "";
+  // Scope to the active context first (club vs national) so their stats separate.
+  const ctxMatches = useMemo(() => allMatches.filter(m => (m.teamContext ?? "club") === teamContext), [allMatches, teamContext]);
   const matches = useMemo(
-    () => (scope === "season" && seasonLabel ? allMatches.filter(m => !m.seasonYear || m.seasonYear === seasonLabel) : allMatches),
-    [allMatches, scope, seasonLabel],
+    () => (scope === "season" && seasonLabel ? ctxMatches.filter(m => !m.seasonYear || m.seasonYear === seasonLabel) : ctxMatches),
+    [ctxMatches, scope, seasonLabel],
   );
 
   const stats = useMemo(() => {
@@ -247,6 +251,24 @@ export function PlayerCareerProfile({ careerId, career, lang, onCareerUpdated }:
 
   return (
     <div style={{ padding: isMobile ? "14px 14px 32px" : "20px 24px 40px", height: "100%", boxSizing: "border-box" }}>
+
+      {/* National-team context banner */}
+      {teamContext === "national" && (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, padding: "12px 16px", borderRadius: 16, background: "linear-gradient(135deg, rgba(56,189,248,0.12), rgba(56,189,248,0.03))", border: "1px solid rgba(56,189,248,0.28)" }}>
+          {career?.nationalTeamLogo ? <img src={career.nationalTeamLogo} alt="" style={{ width: 40, height: 40, objectFit: "contain" }} /> : <span style={{ fontSize: 28 }}>🏳️</span>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ color: "#38bdf8", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              {lang === "pt" ? "Seleção" : lang === "es" ? "Selección" : lang === "de" ? "Nationalteam" : "National team"}
+            </div>
+            <div style={{ color: "white", fontWeight: 900, fontSize: 17, letterSpacing: "-0.01em" }}>{career?.nationalTeamName || "—"}</div>
+          </div>
+          {onManageNationalTeam && (
+            <button onClick={onManageNationalTeam} style={{ padding: "7px 12px", borderRadius: 10, background: "rgba(56,189,248,0.12)", border: "1px solid rgba(56,189,248,0.3)", color: "#38bdf8", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+              {lang === "pt" ? "Gerenciar" : lang === "es" ? "Gestionar" : lang === "de" ? "Verwalten" : "Manage"}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ══ TOP: HERO (full width) ══ */}
       <div style={{

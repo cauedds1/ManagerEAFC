@@ -350,6 +350,10 @@ export const playerCareersTable = pgTable("player_careers", {
   clubLogo:    text("club_logo").notNull().default(""),
   clubLeague:  text("club_league").notNull().default(""),
   clubId:      integer("club_id").notNull().default(0),
+  // National-team call-up (coexists with the club; the dashboard toggles between
+  // the two contexts). Empty = not called up yet.
+  nationalTeamName: text("national_team_name").notNull().default(""),
+  nationalTeamLogo: text("national_team_logo").notNull().default(""),
   personality: text("personality").notNull().default(""),
   attributesDetail: text("attributes_detail").notNull().default(""),
   currentSeason: text("current_season").notNull().default("2025/26"),
@@ -403,6 +407,9 @@ export const playerMatchesTable = pgTable("player_matches", {
   id:                   serial("id").primaryKey(),
   playerCareerId:       integer("player_career_id").notNull().references(() => playerCareersTable.id, { onDelete: "cascade" }),
   date:                 text("date").notNull(),
+  // Which side of the career this match belongs to, so club vs national-team
+  // stats aggregate separately. "club" | "national".
+  teamContext:          text("team_context").notNull().default("club"),
   clubName:             text("club_name").notNull().default(""),
   opponentName:         text("opponent_name").notNull().default(""),
   clubLogo:             text("club_logo").notNull().default(""),

@@ -21,7 +21,7 @@ const RS: Record<string, { color: string; bg: string }> = {
   derrota: { color: "#f87171", bg: "rgba(248,113,113,0.15)" },
 };
 
-interface Props { careerId: number; lang: Lang; currentSeason?: string; career?: PlayerCareer | null }
+interface Props { careerId: number; lang: Lang; currentSeason?: string; career?: PlayerCareer | null; teamContext?: "club" | "national" }
 
 const T: Record<Lang, Record<string, string>> = {
   pt: { title: "Partidas", add: "Registrar", noMatches: "Nenhuma partida registrada", noFilter: "Nenhuma partida com esse filtro", all: "Todos", wins: "Vitórias", draws: "Empates", losses: "Derrotas", gf: "Gols Pró", ga: "Gols Con.", tournament: "Torneio", favorites: "Favoritas", draftTitle: "Registro em andamento", draftSub: "Você tem um rascunho salvo de registro de partida.", draftDiscard: "Descartar", draftContinue: "Continuar registro", list: "Modo lista", grid: "Modo grade", edit: "Editar", del: "Excluir", vsh: "Casa", vsa: "Fora", round: "Rodada" },
@@ -107,7 +107,7 @@ function MatchCard({ m, lang, allMatches, onClick, onFav, onDelete }: { m: Playe
   );
 }
 
-export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props) {
+export function PlayerMatchLog({ careerId, lang, currentSeason, career, teamContext = "club" }: Props) {
   const t = T[lang] ?? T.pt;
   const [matches, setMatches] = useState<PlayerMatch[]>([]);
   const [loading, setLoading] = useState(true);
@@ -149,8 +149,10 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
     try { await playerRawFetch(`/api/player/${careerId}/matches/${m.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorited: next }) }); } catch { /* ignore */ }
   };
 
+  // Scope to the active context (club vs national) so their stats stay separate.
+  const ctxMatches = useMemo(() => matches.filter(m => (m.teamContext ?? "club") === teamContext), [matches, teamContext]);
   // Scope to the active season (like the manager's per-season Partidas).
-  const seasonMatches = useMemo(() => (currentSeason ? matches.filter(m => !m.seasonYear || m.seasonYear === currentSeason) : matches), [matches, currentSeason]);
+  const seasonMatches = useMemo(() => (currentSeason ? ctxMatches.filter(m => !m.seasonYear || m.seasonYear === currentSeason) : ctxMatches), [ctxMatches, currentSeason]);
   const compMatches = useMemo(() => (compFilter ? seasonMatches.filter(m => m.competition === compFilter) : seasonMatches), [seasonMatches, compFilter]);
   const availableComps = useMemo(() => {
     const counts = new Map<string, number>();
@@ -272,7 +274,7 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
       ) : (
         <div className={viewMode === "grade" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" : "grid grid-cols-1 gap-3 max-w-2xl"}>
           {sorted.map((m) => (
-            <MatchCard key={m.id} m={m} lang={lang} allMatches={matches}
+            <MatchCard key={m.id} m={m} lang={lang} allMatches={ctxMatches}
               onClick={() => setViewing(m)}
               onFav={() => void toggleFav(m)}
               onDelete={() => void handleDelete(m.id)} />
@@ -294,8 +296,9 @@ export function PlayerMatchLog({ careerId, lang, currentSeason, career }: Props)
         <RegistrarPartidaJogadorModal
           careerId={careerId}
           editMatch={editing}
-          allMatches={matches}
+          allMatches={ctxMatches}
           lang={lang}
+          teamContext={teamContext}
           onClose={() => { closeModal(); setViewing(null); }}
           onSaved={(match) => {
             setMatches((prev) => editing ? prev.map(m => m.id === match.id ? match : m) : [match, ...prev]);
