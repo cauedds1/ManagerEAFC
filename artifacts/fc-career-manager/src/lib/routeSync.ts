@@ -63,6 +63,13 @@ export function subscribePath(listener: PathListener): () => void {
   return () => { listeners.delete(listener); };
 }
 
+/** Conversion-funnel events (GA4). Names are stable — dashboards depend on them:
+ *  upgrade_prompt_view → begin_checkout → subscription_purchase (or checkout_cancel),
+ *  plus plan_limit_hit for quota walls. */
+export function trackEvent(name: string, params?: Record<string, unknown>): void {
+  try { window.gtag?.("event", name, params ?? {}); } catch { /* no analytics — fine */ }
+}
+
 /** Path the app was opened on (deep link), split into segments. Read once. */
 export function bootPathSegments(): string[] {
   try {

@@ -5,6 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { getEffectiveToken } from "@/lib/authToken";
 import { getPlanLabel, type Plan } from "@/lib/userPlan";
 import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
+import { trackEvent } from "@/lib/routeSync";
 
 const API_BASE = "/api";
 
@@ -255,6 +256,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
 
   const handleCheckout = async (priceId: string, tier: string) => {
     setError("");
+    trackEvent("begin_checkout", { plan: tier, provider: "stripe", scope: MODAL_SCOPE });
     setActionLoading(`stripe-${tier}`);
     try {
       const token = getEffectiveToken();
@@ -277,6 +279,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
 
   const handleLemonCheckout = async (tier: string) => {
     setError("");
+    trackEvent("begin_checkout", { plan: tier, provider: "lemon", scope: MODAL_SCOPE });
     setActionLoading(`lemon-${tier}`);
     try {
       const token = getEffectiveToken();

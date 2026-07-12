@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
+import { trackEvent } from "@/lib/routeSync";
 import type { PlayerTweet, PlayerTweetReply, PlayerCareer, PlayerMatch } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 
@@ -151,6 +152,7 @@ export function PlayerTwitterFeed({ careerId, career, lang }: Props) {
       else {
         // Surface the daily AI limit instead of a generic retry message.
         const d = await res.json().catch(() => ({})) as { code?: string; error?: string };
+        if (d.code === "PLAN_LIMIT_REACHED") trackEvent("plan_limit_hit", { feature: "social_generate" });
         setError(d.code === "PLAN_LIMIT_REACHED" && d.error ? d.error : t.error);
       }
     } catch { setError(t.error); } finally { setGenerating(false); }
