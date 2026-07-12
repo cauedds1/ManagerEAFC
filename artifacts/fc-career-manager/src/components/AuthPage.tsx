@@ -3,6 +3,7 @@ import { AUTH, getPlanCards, getPlanDetailData, getPlanWelcome, getNewsStories, 
 import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
 import { LangToggle } from "./LangToggle";
 import { playerCards, totalCards, managerCourtesyLine, planModeTabs, type PlanCardData } from "@/lib/planCatalog";
+import { trackEvent } from "@/lib/routeSync";
 
 type Plan = "free" | "pro" | "ultra";
 
@@ -594,6 +595,7 @@ export function AuthPage({ onBack, onAuthSuccess, initialPlan, initialScope = "m
         const data = await res.json() as { url?: string; error?: string };
         if (!res.ok) throw new Error(data.error ?? t.errPayment);
         if (!data.url) throw new Error(t.errPaymentUrl);
+        trackEvent("begin_checkout", { plan: match.planTier ?? "unknown", provider: "stripe", scope: "signup" });
         window.location.href = data.url;
         return;
       }

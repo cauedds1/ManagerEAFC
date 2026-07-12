@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plan, getPlanLabel } from "@/lib/userPlan";
 import { useLang } from "@/hooks/useLang";
 import { getEffectiveToken } from "@/lib/authToken";
+import { trackEvent } from "@/lib/routeSync";
 
 interface UpgradePromptProps {
   currentPlan: Plan;
@@ -156,6 +157,11 @@ function UpgradeButton({ accentColor, accentRgb, requiredPlan, requiredLabel, on
 export function UpgradePrompt({ currentPlan, requiredPlan, featureName, description, compact = false, onUpgrade }: UpgradePromptProps) {
   const [lang] = useLang();
   const ts = UPGRADE_I18N[lang];
+  // Funnel: every paywall impression is a conversion opportunity — measure it.
+  useEffect(() => {
+    trackEvent("upgrade_prompt_view", { feature: featureName, required_plan: requiredPlan, current_plan: currentPlan });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [compactLoading, setCompactLoading] = useState(false);
   const [compactError, setCompactError] = useState("");
   const requiredLabel = getPlanLabel(requiredPlan);

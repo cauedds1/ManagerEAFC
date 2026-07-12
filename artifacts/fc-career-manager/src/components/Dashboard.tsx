@@ -24,7 +24,7 @@ import { getCachedClubList } from "@/lib/clubListCache";
 import { STATIC_CLUBS } from "@/lib/staticClubList";
 import { getAllPlayerOverrides, setPlayerOverride, deletePlayerStats, deletePlayerOverride } from "@/lib/playerStatsStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { setAppPath, subscribePath, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
+import { setAppPath, subscribePath, trackEvent, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
 import { getTransfers, addTransfer, updateTransfer, removeTransfer, saveTransfers, maybeEmitReturningCriaForTransfer } from "@/lib/transferStorage";
 import { getTransferWindow, saveTransferWindow, type TransferWindowState } from "@/lib/transferWindowStorage";
 import { getRivals } from "@/lib/rivalsStorage";
@@ -881,6 +881,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         try {
           const errData = await res.json() as { code?: string; limit?: number };
           if (errData.code === "PLAN_LIMIT_REACHED") {
+            trackEvent("plan_limit_hit", { feature: "manager_ai" });
             if (typeof errData.limit === "number") {
               setAiUsageToday(errData.limit);
               setAiUsageLimit(errData.limit);

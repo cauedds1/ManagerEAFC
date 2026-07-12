@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { playerRawFetch } from "@/lib/playerApi";
+import { trackEvent } from "@/lib/routeSync";
 import {
   fetchPlayerPortals, createPlayerPortal, fetchPlayerPortalPhotos, portalHandle,
   PLAYER_PORTALS_EVENT, type PlayerPortalPhotos,
@@ -289,7 +290,11 @@ export function PlayerNewsView({ careerId, career, lang }: Props) {
         : { description: desc, source: sourceField, ...portalFields, category: cat, imageUrl, videoUrl, matchId: selMatch?.id ?? 0, lang, seasonYear: career?.currentSeason ?? "" };
       const res = await playerRawFetch(`/api/player/${careerId}/news/generate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (res.ok) { const d = await res.json() as { post: PlayerNewsPost }; setPosts((p) => [d.post, ...p]); setModal(false); resetForm(); }
-      else { const d = await res.json().catch(() => ({})) as { error?: string; code?: string }; setError(d.code === "PLAN_LIMIT_REACHED" && d.error ? d.error : t.error); }
+      else {
+        const d = await res.json().catch(() => ({})) as { error?: string; code?: string };
+        if (d.code === "PLAN_LIMIT_REACHED") trackEvent("plan_limit_hit", { feature: "player_news" });
+        setError(d.code === "PLAN_LIMIT_REACHED" && d.error ? d.error : t.error);
+      }
     } catch { setError(t.error); }
     finally { setGenerating(false); }
   };

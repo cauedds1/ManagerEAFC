@@ -8,7 +8,7 @@ import { Career } from "@/types/career";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
-import { setAppPath, bootPathSegments, subscribePath, PLAYER_SLUG_TO_TAB, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
+import { setAppPath, bootPathSegments, subscribePath, trackEvent, PLAYER_SLUG_TO_TAB, MANAGER_TAB_ALIAS } from "@/lib/routeSync";
 
 const LandingPage = lazy(() => import("@/components/LandingPage").then(m => ({ default: m.LandingPage })));
 const AuthPage = lazy(() => import("@/components/AuthPage").then(m => ({ default: m.AuthPage })));
@@ -637,6 +637,7 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
 
     if (params.get("checkout") === "cancel") {
+      trackEvent("checkout_cancel", {});
       window.history.replaceState({}, "", window.location.pathname);
       try {
         const raw = sessionStorage.getItem("fc_checkout_draft");
@@ -655,6 +656,7 @@ export default function App() {
     }
 
     if (params.get("checkout") !== "success") return;
+    trackEvent("subscription_purchase", {});
 
     const sessionId = params.get("session_id");
     window.history.replaceState({}, "", window.location.pathname);
