@@ -320,7 +320,11 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
         eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, extraTime: extra, penalties: pens, ...(pens && penWinner ? { penaltyWinner: penWinner } : {}), ...(lineup ? { lineup } : {}) }),
       };
-      const autoNewsQS = !editMatch && !getPlayerAutoNewsEnabled(careerId) ? "?autoNews=0" : "";
+      // lang rides along so the auto-news post comes out in the CURRENT app
+      // language (users.lang in the DB can be stale → mixed-language feed).
+      const autoNewsQS = !editMatch
+        ? `?lang=${lang}${!getPlayerAutoNewsEnabled(careerId) ? "&autoNews=0" : ""}`
+        : "";
       const path = editMatch ? `/player/${careerId}/matches/${editMatch.id}` : `/player/${careerId}/matches${autoNewsQS}`;
       const data = await playerApiFetch<{ match: PlayerMatch }>(path, { method: editMatch ? "PATCH" : "POST", body: JSON.stringify(body) });
       if (!editMatch) clearPlayerDraft(careerId, teamContext);
