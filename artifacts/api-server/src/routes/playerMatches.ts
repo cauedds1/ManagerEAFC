@@ -107,7 +107,11 @@ router.post("/player/:careerId/matches", requireAuth, async (req: AuthRequest, r
     // the save responds immediately. ?autoNews=0 (user toggle) opts out.
     if (req.query.autoNews !== "0") {
       const userId = req.user!.id;
-      void runPlayerAutoNews(careerId, userId, match).catch((e) => console.error("[playerAutoNews]", e));
+      // Current UI language from the client — users.lang in the DB can be
+      // stale (checkout signups, failed syncs) and would mix feed languages.
+      const q = req.query.lang;
+      const uiLang = q === "pt" || q === "en" || q === "de" || q === "es" ? q : undefined;
+      void runPlayerAutoNews(careerId, userId, match, uiLang).catch((e) => console.error("[playerAutoNews]", e));
     }
     // Career timeline: standout performances + milestones (fire-and-forget).
     // Milestone counters (season/career goal marks etc.) only accumulate within

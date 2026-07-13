@@ -113,7 +113,7 @@ export function detectPlayerMatchEvent(match: PlayerMatchRow, seasonMatches: Pla
 // Fire-and-forget hook called after a player match is registered: generates ONE
 // media-reaction post about the player's performance. Silently skips when the
 // AI quota is exhausted or a post for this match already exists.
-export async function runPlayerAutoNews(careerId: number, userId: number, match: PlayerMatchRow): Promise<void> {
+export async function runPlayerAutoNews(careerId: number, userId: number, match: PlayerMatchRow, uiLang?: string): Promise<void> {
   // One auto post per match (manual generation may still attach it later).
   const [existing] = await db
     .select({ id: playerNewsFeedTable.id })
@@ -137,8 +137,13 @@ export async function runPlayerAutoNews(careerId: number, userId: number, match:
 
   const event = detectPlayerMatchEvent(match, seasonMatches, career.playerName);
 
-  const [user] = await db.select({ lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-  const lang = user?.lang || "pt";
+  // Prefer the CURRENT app language sent by the client; users.lang is only a
+  // fallback (it can be stale → posts in a different language than the UI).
+  let lang = uiLang;
+  if (!lang) {
+    const [user] = await db.select({ lang: usersTable.lang }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+    lang = user?.lang || "pt";
+  }
 
   const result = await generatePlayerNewsPost({
     careerId, userId, career,
