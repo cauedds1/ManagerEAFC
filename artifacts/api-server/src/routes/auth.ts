@@ -63,24 +63,6 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const normEmail = email.toLowerCase().trim();
     const existing = await db.select().from(usersTable).where(eq(usersTable.email, normEmail)).limit(1);
     if (existing.length > 0) {
-      // An UNVERIFIED account was never claimed by the email's owner — let a
-      // re-register retake it (new password/name) and send a fresh code.
-      if (!existing[0].emailVerified) {
-        // Re-send a fresh code but NEVER overwrite the password/name: doing so
-        // would let anyone reset an unverified account's password before its
-        // real owner finishes verifying (griefing). If the original registrant
-        // forgot their password, forgot-password works after verifying.
-        const code = generateCode();
-        await db.update(usersTable)
-          .set({
-            emailVerificationToken: code,
-            emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
-          })
-          .where(eq(usersTable.id, existing[0].id));
-        sendVerificationEmail(normEmail, existing[0].name, code, (existing[0].lang ?? lang) as "pt" | "en" | "de" | "es")
-          .catch((err) => console.error("[email] verification email failed:", err));
-        return res.status(201).json({ requiresEmailVerification: true, emailSent: true, email: normEmail });
-      }
       return res.status(409).json({ error: "Este e-mail já está em uso" });
     }
 
@@ -90,10 +72,8 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
     const codeExists = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.referralCode, referralCode)).limit(1);
     if (codeExists.length > 0) referralCode = generateReferralCode();
 
-    // Account starts UNVERIFIED: a 6-digit code goes out via Resend and the
-    // session token is only issued by /auth/verify-email (which also sends the
-    // welcome email + admin alert on success).
-    const verificationToken = generateCode();
+    // Email verification is DISABLED: the account is born verified and the
+    // session token is issued right here (no code screen).
     const [user] = await db.insert(usersTable).values({
       email: normEmail,
       passwordHash,
@@ -104,15 +84,24 @@ router.post("/auth/register", authRateLimit, async (req, res) => {
       aiUsageResetDate: "",
       referralCode,
       lang,
-      emailVerified: false,
-      emailVerificationToken: verificationToken,
-      emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      emailVerified: true,
     }).returning();
 
-    sendVerificationEmail(user.email, user.name, verificationToken, lang as "pt" | "en" | "de" | "es")
-      .catch((err) => console.error("[email] verification email failed:", err));
+    // Claim orphan careers (pre-auth legacy data with no owner).
+    await db.update(careersTable)
+      .set({ userId: user.id })
+      .where(isNull(careersTable.userId));
 
-    return res.status(201).json({ requiresEmailVerification: true, emailSent: true, email: user.email });
+    sendWelcomeEmail(user.email, user.name, lang as "pt" | "en" | "de" | "es")
+      .catch((err) => console.error("[email] welcome email failed:", err));
+    sendAdminAlertNewUser(user.name, user.email)
+      .catch((err) => console.error("[email] admin new user alert failed:", err));
+
+    const token = signToken({ id: user.id, email: user.email, name: user.name, plan: user.plan });
+    return res.status(201).json({
+      token,
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" },
+    });
   } catch (err) {
     console.error("POST /auth/register error:", err);
     return res.status(500).json({ error: "Erro interno do servidor" });
@@ -137,18 +126,7 @@ router.post("/auth/login", authRateLimit, async (req, res) => {
       return res.status(401).json({ error: "E-mail ou senha incorretos" });
     }
 
-    // Unverified account: send a fresh code and bounce to the verify screen
-    // (the frontend intercepts EMAIL_NOT_VERIFIED).
-    if (!user.emailVerified) {
-      const code = generateCode();
-      await db.update(usersTable)
-        .set({ emailVerificationToken: code, emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000 })
-        .where(eq(usersTable.id, user.id));
-      sendVerificationEmail(user.email, user.name, code, (user.lang ?? "pt") as "pt" | "en" | "de" | "es")
-        .catch((err) => console.error("[email] verification email failed:", err));
-      return res.status(403).json({ error: "Confirme seu e-mail para entrar. Enviamos um novo código.", code: "EMAIL_NOT_VERIFIED", email: user.email });
-    }
-
+    // Email verification is disabled — no verified gate on login.
     db.update(usersTable).set({ lastLoginAt: Date.now() }).where(eq(usersTable.id, user.id)).catch((err) => {
       console.error("Failed to update last_login_at:", err);
     });
