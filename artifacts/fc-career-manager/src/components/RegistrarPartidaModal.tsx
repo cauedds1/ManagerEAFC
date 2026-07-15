@@ -38,7 +38,7 @@ import { getAllPlayerOverrides, applyOverridesToPlayers } from "@/lib/playerStat
 import { getCachedClubList } from "@/lib/clubListCache";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { searchStaticClubs } from "@/lib/staticClubList";
-import { type FormationKey, DEFAULT_FORMATION, FORMATION_GROUPS, isFormationKey, getFormationGroups } from "@/lib/formations";
+import { type FormationKey, DEFAULT_FORMATION, getFormationGroupsByLang, isFormationKey, getFormationGroups } from "@/lib/formations";
 import { syncCustomFormations, customFormationKey, type CustomFormation } from "@/lib/customFormations";
 import { CustomFormationEditor } from "@/components/CustomFormationEditor";
 
@@ -3080,7 +3080,7 @@ export function RegistrarPartidaModal({
                     className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none"
                     style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}
                   >
-                    {FORMATION_GROUPS.map((group) => (
+                    {getFormationGroupsByLang(lang).map((group) => (
                       <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
                         {group.formations.map((f) => (
                           <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>

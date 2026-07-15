@@ -43,7 +43,6 @@ import {
 } from "@/lib/lineupStorage";
 import {
   type FormationKey,
-  FORMATION_GROUPS,
   getFormationGroupsByLang,
   getFormationLabel,
   DEFAULT_FORMATION,

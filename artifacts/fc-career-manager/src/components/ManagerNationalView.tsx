@@ -5,7 +5,7 @@ import type { Lang } from "@/lib/i18n";
 import { getSquad, getAllCachedPlayers, type SquadPlayer, type PositionPtBr } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
-import { DEFAULT_FORMATION, FORMATION_GROUPS, getFormationLabel, type FormationKey } from "@/lib/formations";
+import { DEFAULT_FORMATION, getFormationGroupsByLang, getFormationLabel, type FormationKey } from "@/lib/formations";
 import { getNationalMatches, addNationalMatch, updateNationalMatch, deleteNationalMatch, generateMatchId } from "@/lib/matchStorage";
 import { putCareerData, loadCareerData } from "@/lib/apiStorage";
 import { RegistrarPartidaModal } from "@/components/RegistrarPartidaModal";
@@ -346,7 +346,7 @@ export function ManagerNationalView({ career, seasonId, seasonLabel, lang, isRea
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, fontWeight: 700 }}>{t.formation}</span>
                 <select value={formation} onChange={(e) => handleFormation(e.target.value as FormationKey)} style={{ ...inp, width: "auto", padding: "8px 12px", colorScheme: "dark" }}>
-                  {FORMATION_GROUPS.map((g) => (
+                  {getFormationGroupsByLang(lang).map((g) => (
                     <optgroup key={g.label} label={g.label}>
                       {g.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{getFormationLabel(f.key, lang)}</option>)}
                     </optgroup>

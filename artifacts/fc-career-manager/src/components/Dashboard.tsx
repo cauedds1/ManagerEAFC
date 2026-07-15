@@ -88,7 +88,7 @@ import { getClubPresident, buildFallbackPresident } from "@/lib/clubPresidents";
 import { FC_MOMENTO_SAVED_EVENT } from "@/lib/momentoStorage";
 import { CUSTOM_PORTALS_EVENT } from "@/lib/customPortalStorage";
 import { getFinanceiroSettings, computeFinancialSnapshot } from "@/lib/financeiroStorage";
-import { COUNTRIES } from "@/lib/countryList";
+import { COUNTRIES, countryName } from "@/lib/countryList";
 import { getFormerPlayers, addFormerPlayer, saveFormerPlayers, getCustomPlayers, saveCustomPlayers, getHiddenPlayerIds } from "@/lib/customPlayersStorage";
 import { buildPlayerPerformanceContext, buildSquadOvrContext } from "@/lib/playerContext";
 import { getAiHeaders } from "@/lib/apiStorage";
@@ -266,9 +266,10 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
   const [errors, setErrors] = useState<{ name?: string; age?: string }>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredCountries = COUNTRIES.filter((c) =>
-    c.name.toLowerCase().includes(countrySearch.toLowerCase())
-  );
+  const filteredCountries = COUNTRIES.filter((c) => {
+    const s = countrySearch.toLowerCase();
+    return c.name.toLowerCase().includes(s) || countryName(c, lang).toLowerCase().includes(s);
+  });
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -382,7 +383,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
               className="w-full px-4 py-2.5 rounded-xl text-white text-sm font-medium text-left flex items-center justify-between"
               style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
             >
-              <span>{nationalityFlag} {nationality}</span>
+              <span>{nationalityFlag} {countryName({ name: nationality, flag: nationalityFlag }, lang)}</span>
               <svg className="w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
             </button>
             {showCountryList && (
@@ -406,7 +407,7 @@ function CoachEditModal({ career, onSave, onClose }: { career: Career; onSave: (
                       onClick={() => { setNationality(c.name); setNationalityFlag(c.flag); setShowCountryList(false); setCountrySearch(""); }}
                       className="w-full px-4 py-2 text-left text-xs text-white hover:bg-white/5 transition-colors"
                     >
-                      {c.flag} {c.name}
+                      {c.flag} {countryName(c, lang)}
                     </button>
                   ))}
                 </div>
