@@ -7,7 +7,7 @@ import { proxyImageUrl } from "@/lib/proxyImage";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
 import { findNationalTeamByNationality, resolveNationalTeamAfId } from "@/lib/nationalTeams";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
-import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import { getFormationGroupsByLang, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 import { fetchSquadDeltas, signTeammate, releaseTeammate, deleteSquadMember, type SquadDeltas } from "@/lib/playerSquadApi";
 import { PlayerClubTransferModal } from "@/components/PlayerClubTransferModal";
 import { lineupFromCareerJson } from "@/lib/playerLineup";
@@ -549,7 +549,7 @@ export function PlayerSquadView({ career, lang, allClubs = [], onCareerUpdated, 
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
               <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, flexShrink: 0 }}>{t.formation}</span>
               <select value={formation} onChange={(e) => { lineupDirtyRef.current = true; setFormation(e.target.value as FormationKey); }} style={{ flex: 1, padding: "7px 10px", borderRadius: 10, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "white", fontSize: 12, outline: "none", colorScheme: "dark" }}>
-                {FORMATION_GROUPS.map((group) => (
+                {getFormationGroupsByLang(lang).map((group) => (
                   <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
                     {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
                   </optgroup>

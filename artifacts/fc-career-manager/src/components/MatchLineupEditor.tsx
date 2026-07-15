@@ -3,7 +3,7 @@ import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { getSquad, type SquadPlayer, type PositionPtBr, type PositionGroup } from "@/lib/squadCache";
 import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
-import { FORMATION_GROUPS, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
+import { getFormationGroupsByLang, DEFAULT_FORMATION, type FormationKey } from "@/lib/formations";
 import type { SavedLineup } from "@/lib/playerLineup";
 import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
 import { fetchSquadDeltas } from "@/lib/playerSquadApi";
@@ -297,7 +297,7 @@ export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, t
       <div className="flex items-center gap-2">
         <span className="text-white/35 text-xs flex-shrink-0">{t.formation}</span>
         <select value={formation} onChange={(e) => { lineupDirtyRef.current = true; setFormation(e.target.value as FormationKey); }} className="flex-1 px-2.5 py-1.5 rounded-xl text-white text-sm focus:outline-none" style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" }}>
-          {FORMATION_GROUPS.map((group) => (
+          {getFormationGroupsByLang(lang).map((group) => (
             <optgroup key={group.label} label={group.label} style={{ background: "#0c0c14" }}>
               {group.formations.map((f) => <option key={f.key} value={f.key} style={{ background: "#0c0c14" }}>{f.label}</option>)}
             </optgroup>
