@@ -6,6 +6,7 @@ import { getEffectiveToken } from "@/lib/authToken";
 import { getPlanLabel, type Plan } from "@/lib/userPlan";
 import { useRegionCurrency, currencySymbol } from "@/lib/useRegionCurrency";
 import { trackEvent } from "@/lib/routeSync";
+import { playerCards, totalCards, planModeTabs, type PlanMode } from "@/lib/planCatalog";
 
 const API_BASE = "/api";
 
@@ -17,15 +18,16 @@ interface PlanEntry {
   currency: string;
 }
 
-// This modal sells MANAGER-scope plans. With Player/Total products sharing the
-// same tiers in Stripe, matching must filter by scope or the cheapest product
-// of the tier wins — charging the wrong plan.
-const MODAL_SCOPE = "manager";
+// Plans exist in three scopes (manager / player / total) sharing the same
+// tiers in Stripe — matching MUST filter by scope or the cheapest product of
+// the tier wins, charging the wrong plan. The modal shows one tab per scope.
 const scopeOf = (p: PlanEntry) => p.planScope ?? "manager";
 
 interface Props {
   currentPlan: Plan;
   onClose: () => void;
+  /** Which scope tab opens selected (the mode the user came from). */
+  initialScope?: PlanMode;
 }
 
 const PLAN_FEATURES: Record<Lang, Record<Plan, string[]>> = {
@@ -203,7 +205,7 @@ const MODAL_I18N: Record<"pt" | "en" | "de" | "es", Record<string, string>> = {
   },
 };
 
-export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
+export function ManageSubscriptionModal({ currentPlan, onClose, initialScope = "manager" }: Props) {
   const [lang] = useLang();
   const { currency: regionCurrency } = useRegionCurrency(lang);
   const [plans, setPlans] = useState<PlanEntry[]>([]);
@@ -216,9 +218,19 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelDetails, setCancelDetails] = useState("");
   const [cancelFeedbackLoading, setCancelFeedbackLoading] = useState(false);
+  const [activeScope, setActiveScope] = useState<PlanMode>(initialScope);
+  // Both scopes' current tiers (from /auth/me) so each tab marks the right
+  // "Current" card; the prop only covers the scope the modal was opened from.
+  const [userPlans, setUserPlans] = useState<{ plan: Plan; playerPlan: Plan } | null>(null);
 
-  const features = PLAN_FEATURES[lang];
   const ts = MODAL_I18N[lang];
+
+  const catalogFeatures = (scope: "player" | "total"): Record<Plan, string[]> => {
+    const cards = scope === "player" ? playerCards(lang, "usd") : totalCards(lang, "usd");
+    return Object.fromEntries(cards.map((c) => [c.tier, c.features])) as Record<Plan, string[]>;
+  };
+  const features: Record<Plan, string[]> =
+    activeScope === "manager" ? PLAN_FEATURES[lang] : catalogFeatures(activeScope);
 
   useEffect(() => {
     const token = getEffectiveToken();
@@ -230,6 +242,16 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
       .then((data: PlanEntry[]) => setPlans(Array.isArray(data) ? data : []))
       .catch(() => setPlans([]))
       .finally(() => setLoadingPlans(false));
+
+    fetch(`${API_BASE}/auth/me`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => r.json())
+      .then((data: { user?: { plan?: string; playerPlan?: string } }) => {
+        const norm = (v?: string): Plan => (v === "pro" || v === "ultra" ? v : "free");
+        if (data.user) setUserPlans({ plan: norm(data.user.plan), playerPlan: norm(data.user.playerPlan) });
+      })
+      .catch(() => {});
 
     fetch(`${API_BASE}/lemon/checkout`, {
       method: "POST",
@@ -244,7 +266,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   }, []);
 
   const getPrice = (tier: string) => {
-    const inScope = plans.filter((p) => p.planTier === tier && scopeOf(p) === MODAL_SCOPE);
+    const inScope = plans.filter((p) => p.planTier === tier && scopeOf(p) === activeScope);
     const match =
       inScope.find((p) => p.currency === regionCurrency) ??
       inScope.find((p) => p.currency === "usd") ??
@@ -256,7 +278,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
 
   const handleCheckout = async (priceId: string, tier: string) => {
     setError("");
-    trackEvent("begin_checkout", { plan: tier, provider: "stripe", scope: MODAL_SCOPE });
+    trackEvent("begin_checkout", { plan: tier, provider: "stripe", scope: activeScope });
     setActionLoading(`stripe-${tier}`);
     try {
       const token = getEffectiveToken();
@@ -279,7 +301,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
 
   const handleLemonCheckout = async (tier: string) => {
     setError("");
-    trackEvent("begin_checkout", { plan: tier, provider: "lemon", scope: MODAL_SCOPE });
+    trackEvent("begin_checkout", { plan: tier, provider: "lemon", scope: activeScope });
     setActionLoading(`lemon-${tier}`);
     try {
       const token = getEffectiveToken();
@@ -341,7 +363,16 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
   };
 
   const tierOrder: Plan[] = ["free", "pro", "ultra"];
-  const currentTierIndex = tierOrder.indexOf(currentPlan);
+  // Current tier of the ACTIVE tab's scope. Falls back to the prop for the
+  // opening scope while /auth/me hasn't answered. Total is only "current"
+  // when both scopes carry the same paid tier (what a total sub grants).
+  const scopeCurrent: Plan = activeScope === "manager"
+    ? (userPlans?.plan ?? (initialScope === "manager" ? currentPlan : "free"))
+    : activeScope === "player"
+      ? (userPlans?.playerPlan ?? (initialScope === "player" ? currentPlan : "free"))
+      : (userPlans && userPlans.plan !== "free" && userPlans.plan === userPlans.playerPlan ? userPlans.plan : "free");
+  const currentTierIndex = tierOrder.indexOf(scopeCurrent);
+  const anyPaid = currentPlan !== "free" || (userPlans !== null && (userPlans.plan !== "free" || userPlans.playerPlan !== "free"));
 
   return createPortal(
     <div
@@ -380,6 +411,25 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
         </div>
 
         <div className="px-6 pb-6 space-y-4">
+          {/* Scope tabs: manager / player / total */}
+          <div className="flex gap-1.5">
+            {planModeTabs(lang).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveScope(tab.id)}
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all"
+                style={{
+                  background: activeScope === tab.id ? "rgba(124,92,252,0.14)" : "rgba(255,255,255,0.03)",
+                  border: activeScope === tab.id ? "1px solid rgba(124,92,252,0.45)" : "1px solid rgba(255,255,255,0.07)",
+                  color: activeScope === tab.id ? "#a78bfa" : "rgba(255,255,255,0.4)",
+                }}
+              >
+                <span>{tab.icon}</span>
+                <span className="truncate">{tab.label}</span>
+              </button>
+            ))}
+          </div>
+
           {/* Plan cards */}
           {loadingPlans ? (
             <div className="flex items-center justify-center gap-2 py-14 text-white/30 text-sm">
@@ -392,7 +442,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {PLAN_META.map(({ tier, color, rgb }) => {
-                const isCurrent = tier === currentPlan;
+                const isCurrent = tier === scopeCurrent;
                 const priceData = tier === "free" ? null : getPrice(tier);
                 const planFeats = features[tier];
                 const tierIndex = tierOrder.indexOf(tier);
@@ -495,8 +545,9 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
                           )}
                         </button>
 
-                        {/* PayPal / Lemon Squeezy button */}
-                        {lemonEnabled && (
+                        {/* PayPal / Lemon Squeezy button — manager products
+                            only: the Lemon variant ids are manager-scope. */}
+                        {lemonEnabled && activeScope === "manager" && (
                           <button
                             onClick={() => handleLemonCheckout(tier)}
                             disabled={!!actionLoading || portalLoading}
@@ -525,7 +576,7 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
                     ) : isDowngrade ? (
                       <button
                         onClick={handleOpenPortal}
-                        disabled={portalLoading || currentPlan === "free"}
+                        disabled={portalLoading || scopeCurrent === "free"}
                         className="rounded-xl py-2 text-center text-xs font-semibold transition-all hover:opacity-80 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
                         style={{
                           background: "rgba(255,255,255,0.04)",
@@ -547,8 +598,9 @@ export function ManageSubscriptionModal({ currentPlan, onClose }: Props) {
             <p className="text-red-400 text-xs text-center px-2">{error}</p>
           )}
 
-          {/* Cancel / manage payment (for paid users) */}
-          {currentPlan !== "free" && (
+          {/* Cancel / manage payment (paid in ANY scope — the Stripe portal
+              lists every subscription, so player/total cancel there too) */}
+          {anyPaid && (
             <div className="flex flex-col gap-2 pt-1">
               <div className="h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
               <button

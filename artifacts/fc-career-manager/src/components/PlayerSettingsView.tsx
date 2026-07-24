@@ -798,7 +798,7 @@ export function PlayerSettingsView({ careerId, career, lang: langProp, onDeleted
       {showPortalModal && (
         <PortalModal initial={editingPortal} lang={lang} tp={tp} onSave={handleSavePortal} onClose={() => { setShowPortalModal(false); setEditingPortal(null); }} />
       )}
-      {showManageModal && <ManageSubscriptionModal currentPlan={resolvedPlan} onClose={() => setShowManageModal(false)} />}
+      {showManageModal && <ManageSubscriptionModal currentPlan={resolvedPlan} initialScope="player" onClose={() => setShowManageModal(false)} />}
       {showBugModal && (
         <div style={{ position: "fixed", inset: 0, zIndex: 210, background: "rgba(0,0,0,0.78)", backdropFilter: "blur(12px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18 }} onClick={() => setShowBugModal(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 440, borderRadius: 20, background: "rgba(14,12,24,0.99)", border: "1px solid rgba(255,255,255,0.1)", padding: "22px 20px" }}>
