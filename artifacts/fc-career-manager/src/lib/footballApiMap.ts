@@ -158,12 +158,57 @@ export const DOMESTIC_CUPS: LeagueInfo[] = [
   { id: 13,  name: "CONMEBOL Libertadores", country: "América do Sul", flag: "🌎", type: "international", logo: leaguelogo(13) },
 ];
 
+// Brazilian state championships + regional/national cups — COMPETITION-ONLY
+// entries (registration autocomplete + logos); they never drive club fetching.
+// Every id below was verified against /admin/football-leagues?country=Brazil.
+export const BRAZIL_STATE_AND_REGIONAL: LeagueInfo[] = [
+  // Estaduais (1ª divisão)
+  { id: 475, name: "Campeonato Paulista",        displayName: "Paulistão",  country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(475) },
+  { id: 624, name: "Campeonato Carioca",         country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(624) },
+  { id: 629, name: "Campeonato Mineiro",         country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(629) },
+  { id: 477, name: "Campeonato Gaúcho",          country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(477) },
+  { id: 606, name: "Campeonato Paranaense",      country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(606) },
+  { id: 604, name: "Campeonato Catarinense",     country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(604) },
+  { id: 602, name: "Campeonato Baiano",          country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(602) },
+  { id: 622, name: "Campeonato Pernambucano",    country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(622) },
+  { id: 609, name: "Campeonato Cearense",        country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(609) },
+  { id: 628, name: "Campeonato Goiano",          country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(628) },
+  { id: 627, name: "Campeonato Paraense",        country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(627) },
+  { id: 616, name: "Campeonato Potiguar",        country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(616) },
+  { id: 603, name: "Campeonato Paraibano",       country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(603) },
+  { id: 626, name: "Campeonato Sergipano",       country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(626) },
+  { id: 77,  name: "Campeonato Alagoano",        country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(77) },
+  { id: 608, name: "Campeonato Maranhense",      country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(608) },
+  { id: 621, name: "Campeonato Piauiense",       country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(621) },
+  { id: 610, name: "Campeonato Brasiliense",     displayName: "Candangão",  country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(610) },
+  { id: 611, name: "Campeonato Capixaba",        country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(611) },
+  { id: 630, name: "Campeonato Matogrossense",   country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(630) },
+  { id: 623, name: "Campeonato Sul-Matogrossense", country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(623) },
+  { id: 522, name: "Campeonato Amazonense",      country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(522) },
+  { id: 520, name: "Campeonato Acreano",         country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(520) },
+  { id: 521, name: "Campeonato Amapaense",       country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(521) },
+  { id: 615, name: "Campeonato Rondoniense",     country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(615) },
+  { id: 607, name: "Campeonato Roraimense",      country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(607) },
+  { id: 631, name: "Campeonato Tocantinense",    country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(631) },
+  // Copas regionais e nacionais
+  { id: 612,  name: "Copa do Nordeste",          country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(612) },
+  { id: 843,  name: "Copa Verde",                country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(843) },
+  { id: 632,  name: "Supercopa do Brasil",       country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(632) },
+  { id: 1223, name: "Copa Norte",                country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(1223) },
+  { id: 1224, name: "Copa Sul-Sudeste",          country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(1224) },
+  { id: 1225, name: "Copa Centro-Oeste",         country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(1225) },
+  // Continental — competition-only here: the old id:14 TEAM data problem was
+  // about club fetching, which this list never does.
+  { id: 14,   name: "CONMEBOL Sudamericana",     displayName: "Sudamericana", country: "América do Sul", flag: "🌎", type: "international", logo: leaguelogo(14) },
+];
+
 export const ALL_LEAGUES: LeagueInfo[] = [...DOMESTIC_LEAGUES, ...INTERNATIONAL_LEAGUES];
 
 export const ALL_COMPETITIONS: LeagueInfo[] = [
   ...DOMESTIC_LEAGUES,
   ...INTERNATIONAL_LEAGUES,
   ...DOMESTIC_CUPS,
+  ...BRAZIL_STATE_AND_REGIONAL,
 ];
 
 export const LEAGUE_BY_ID: Map<number, LeagueInfo> = new Map(
