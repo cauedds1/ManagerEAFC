@@ -39,16 +39,21 @@ export class ApiRateLimitError extends Error {
 // DB cache layer (two-level cache: localStorage → DB → API-Football)
 // ---------------------------------------------------------------------------
 
-export async function getDbClubs(): Promise<ClubEntry[] | null> {
+export async function getDbClubsMeta(): Promise<{ clubs: ClubEntry[]; cachedAt: number } | null> {
   try {
     const res = await fetch("/api/clubs");
     if (res.status === 204 || !res.ok) return null;
     const data = await res.json() as { clubs: ClubEntry[]; cachedAt: number };
     if (!Array.isArray(data.clubs) || data.clubs.length === 0) return null;
-    return proxyClubs(data.clubs);
+    return { clubs: proxyClubs(data.clubs), cachedAt: Number(data.cachedAt) || 0 };
   } catch {
     return null;
   }
+}
+
+export async function getDbClubs(): Promise<ClubEntry[] | null> {
+  const meta = await getDbClubsMeta();
+  return meta?.clubs ?? null;
 }
 
 function writeDbClubs(clubs: ClubEntry[], cachedAt: number): void {
@@ -63,15 +68,20 @@ function deleteDbClubs(): void {
   fetch("/api/clubs", { method: "DELETE" }).catch(() => {});
 }
 
-export function getCachedClubList(): ClubEntry[] | null {
+export function getCachedClubMeta(): { clubs: ClubEntry[]; cachedAt: number } | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as CacheData;
-    return proxyClubs(data.clubs);
+    if (!Array.isArray(data.clubs) || data.clubs.length === 0) return null;
+    return { clubs: proxyClubs(data.clubs), cachedAt: Number(data.cachedAt) || 0 };
   } catch {
     return null;
   }
+}
+
+export function getCachedClubList(): ClubEntry[] | null {
+  return getCachedClubMeta()?.clubs ?? null;
 }
 
 export function isClubListCached(): boolean {
