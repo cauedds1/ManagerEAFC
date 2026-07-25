@@ -1074,8 +1074,12 @@ export default function App() {
   const handleGoToCareers = useCallback(() => {
     setActiveCareer(null);
     resetTheme();
+    // localStorage can be empty/stale on this device (cleared storage, careers
+    // created elsewhere) — it must never WIPE healthy state. Show the local
+    // list only when it has data; the API refresh right after is the authority.
     const latest = listCareers();
-    setCareers(latest);
+    if (latest.length > 0) setCareers(latest);
+    fetchCareersFromApi().then((fetched) => setCareers(fetched)).catch(() => {});
     void refreshPlayerCareers();
     setView("career-selection");
   }, [refreshPlayerCareers]);
