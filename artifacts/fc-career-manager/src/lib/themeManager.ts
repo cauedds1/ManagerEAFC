@@ -144,7 +144,9 @@ export { darken, withAlpha, hexToRgb, rgbToHsl };
 function proxyUrl(original: string): string {
   try {
     const u = new URL(original);
-    if (u.hostname === "media.api-sports.io" || u.hostname === "cdn.sofifa.net") {
+    // r2.dev: our logo cache serves no CORS headers, and the extraction
+    // canvas (crossOrigin=anonymous) needs them — go same-origin via proxy.
+    if (u.hostname === "media.api-sports.io" || u.hostname === "cdn.sofifa.net" || u.hostname.endsWith(".r2.dev")) {
       return `/api/proxy/image?url=${encodeURIComponent(original)}`;
     }
   } catch { /* ignore */ }
