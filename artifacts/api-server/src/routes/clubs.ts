@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db, clubsTable } from "@workspace/db";
 import { sql, inArray, eq } from "drizzle-orm";
 import { isR2Configured, cacheExternalImage } from "../lib/r2Storage";
+import { requireAuth } from "../middleware/auth";
 
 const router = Router();
 
@@ -208,7 +209,7 @@ router.get("/clubs", async (_req, res) => {
   }
 });
 
-router.put("/clubs", async (req, res) => {
+router.put("/clubs", requireAuth, async (req, res) => {
   try {
     const body = req.body as {
       clubs?: Array<{
@@ -252,7 +253,7 @@ router.put("/clubs", async (req, res) => {
   }
 });
 
-router.post("/clubs/fetch", async (req, res) => {
+router.post("/clubs/fetch", requireAuth, async (req, res) => {
   try {
     const apiKey = process.env.API_FOOTBALL_KEY;
     if (!apiKey) {
@@ -333,7 +334,7 @@ router.post("/clubs/fetch", async (req, res) => {
  * Does an upsert so existing leagues are untouched.
  * Body: { leagues: Array<{ id, name, country? }> }
  */
-router.post("/clubs/fetch-missing", async (req, res) => {
+router.post("/clubs/fetch-missing", requireAuth, async (req, res) => {
   try {
     const apiKey = process.env.API_FOOTBALL_KEY;
     if (!apiKey) {
@@ -431,12 +432,92 @@ router.post("/clubs/fetch-missing", async (req, res) => {
   }
 });
 
-router.delete("/clubs", async (_req, res) => {
+router.delete("/clubs", requireAuth, async (_req, res) => {
   try {
     await db.delete(clubsTable);
     return res.json({ ok: true });
   } catch (err) {
     console.error("DELETE /clubs error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+/**
+ * POST /clubs/admin-refresh?league=71  (header x-admin-secret)
+ * Refetches the club LIST of one league (or every league present in the DB
+ * when ?league is omitted) without touching other leagues. Bumps cachedAt on
+ * all rows so devices holding a local cache adopt the fresh list on next boot.
+ */
+router.post("/clubs/admin-refresh", async (req, res) => {
+  const adminSecret = process.env.ADMIN_SECRET;
+  if (!adminSecret || req.headers["x-admin-secret"] !== adminSecret) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  const apiKey = process.env.API_FOOTBALL_KEY;
+  if (!apiKey) return res.status(503).json({ error: "API_FOOTBALL_KEY not configured" });
+
+  try {
+    const existing = await db
+      .select({ leagueId: clubsTable.leagueId, league: clubsTable.league })
+      .from(clubsTable);
+    const nameById = new Map<number, string>();
+    for (const r of existing) if (r.leagueId > 0 && !nameById.has(r.leagueId)) nameById.set(r.leagueId, r.league);
+
+    const leagueParam = req.query.league ? parseInt(String(req.query.league), 10) : null;
+    const targets: Array<{ id: number; name: string }> = leagueParam
+      ? [{ id: leagueParam, name: String(req.query.name ?? nameById.get(leagueParam) ?? `League ${leagueParam}`) }]
+      : Array.from(nameById, ([id, name]) => ({ id, name }));
+    if (targets.length === 0) return res.status(400).json({ error: "No leagues to refresh" });
+
+    const results: Array<{ league: number; name: string; teams: number }> = [];
+    for (const league of targets) {
+      const r = await fetch(`${API_FOOTBALL_BASE}/teams?league=${league.id}&season=${seasonForLeague(league.id)}`, {
+        headers: { "x-apisports-key": apiKey },
+        signal: AbortSignal.timeout(15000),
+      }).catch(() => null);
+      if (!r || !r.ok) { results.push({ league: league.id, name: league.name, teams: -1 }); continue; }
+      let json: { response?: unknown };
+      try { json = await r.json(); } catch { results.push({ league: league.id, name: league.name, teams: -1 }); continue; }
+      if (!Array.isArray(json.response) || json.response.length === 0) {
+        results.push({ league: league.id, name: league.name, teams: 0 });
+        continue; // empty answer must not wipe a league that has data
+      }
+      const values = (json.response as ApiTeamItem[]).map((item) => ({
+        id: item.team.id,
+        name: item.team.name,
+        logoUrl: item.team.logo ?? "",
+        league: league.name,
+        leagueId: league.id,
+        country: item.team.country ?? null,
+        cachedAt: Date.now(),
+      }));
+      await db.transaction(async (tx) => {
+        await tx.delete(clubsTable).where(eq(clubsTable.leagueId, league.id));
+        const CHUNK = 200;
+        for (let i = 0; i < values.length; i += CHUNK) {
+          await tx.insert(clubsTable).values(values.slice(i, i + CHUNK)).onConflictDoUpdate({
+            target: clubsTable.id,
+            set: {
+              name: sql`excluded.name`,
+              logoUrl: sql`excluded.logo_url`,
+              league: sql`excluded.league`,
+              leagueId: sql`excluded.league_id`,
+              country: sql`excluded.country`,
+              cachedAt: sql`excluded.cached_at`,
+            },
+          });
+        }
+      });
+      results.push({ league: league.id, name: league.name, teams: values.length });
+      await new Promise((r2) => setTimeout(r2, 300));
+    }
+
+    // One shared timestamp so every device's cachedAt comparison sees "newer".
+    await db.update(clubsTable).set({ cachedAt: Date.now() });
+    cacheClubImagesInBackground().catch(() => {});
+    return res.json({ ok: true, refreshed: results });
+  } catch (err) {
+    console.error("POST /clubs/admin-refresh error:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 });
