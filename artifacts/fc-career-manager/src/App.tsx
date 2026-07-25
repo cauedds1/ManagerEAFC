@@ -27,6 +27,8 @@ import {
   fetchMissingLeagues,
   getCachedClubList,
   getDbClubs,
+  getDbClubsMeta,
+  getCachedClubMeta,
   CACHE_KEY,
   clearClubCache,
   supplementWithStaticFallback,
@@ -942,10 +944,24 @@ export default function App() {
       void refreshPlayerCareers();
       const hasCareers = fetchedCareers.length > 0;
 
-      const localCached = getCachedClubList();
-      if (localCached && localCached.length > 0) {
-        setAllClubs(supplementWithStaticFallback(localCached));
+      const localCached = getCachedClubMeta();
+      if (localCached && localCached.clubs.length > 0) {
+        setAllClubs(supplementWithStaticFallback(localCached.clubs));
         resolveViewAfterClubs(hasCareers);
+        // Background: an admin/Settings refetch rewrites the SHARED DB list —
+        // adopt it whenever it's newer than this device's cache (otherwise a
+        // refetch would never reach devices that already hold a local cache),
+        // then self-heal any leagues added to the catalog after that.
+        getDbClubsMeta().then((dbData) => {
+          if (dbData && dbData.cachedAt > localCached.cachedAt) {
+            const clubs = supplementWithStaticFallback(dbData.clubs);
+            setAllClubs(clubs);
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify({ clubs: dbData.clubs, cachedAt: dbData.cachedAt })); } catch {}
+            scheduleMissingFetch(dbData.clubs);
+          } else {
+            scheduleMissingFetch(localCached.clubs);
+          }
+        }).catch(() => { scheduleMissingFetch(localCached.clubs); });
         return;
       }
 
