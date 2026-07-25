@@ -27,6 +27,7 @@ export const LEAGUE_MAP: Record<number, string> = {
   207: "Super League",
   218: "Bundesliga",
   253: "MLS",
+  71: "Série A Brasil", 72: "Série B Brasil", 75: "Série C Brasil",
   283: "Liga 1",
   292: "K League 1",
   307: "Saudi Pro League",
@@ -41,6 +42,8 @@ export const LEAGUE_MAP: Record<number, string> = {
 };
 
 const ALL_LEAGUE_IDS = Object.keys(LEAGUE_MAP).map(Number);
+
+import { seasonForLeague } from "./clubs";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -106,7 +109,7 @@ router.get("/admin/seed", async (req, res) => {
       emit({ type: "league", leagueId, message: `Buscando times da liga ${leagueId}...` });
 
       try {
-        const res2 = await fetch(`${API_BASE}/teams?league=${leagueId}&season=${currentSeason()}`, {
+        const res2 = await fetch(`${API_BASE}/teams?league=${leagueId}&season=${seasonForLeague(leagueId)}`, {
           headers,
           signal: AbortSignal.timeout(12000),
         });
@@ -1048,6 +1051,40 @@ router.post("/admin/cache-club-logos", async (req, res) => {
 
   emit({ type: "done", cached, skipped, failed, total, message: `Concluído! ${cached} logos salvos, ${skipped} já no R2, ${failed} falhas.` });
   res.end();
+});
+
+
+// GET /admin/football-leagues?country=Brazil — lists every league/cup
+// API-Football has for a country (id, name, type, logo, current season).
+// Used to VERIFY league ids (e.g. state championships) before baking them
+// into the static catalog — never guess ids.
+router.get("/admin/football-leagues", async (req, res) => {
+  const adminSecret = process.env.ADMIN_SECRET;
+  if (!adminSecret || req.headers["x-admin-secret"] !== adminSecret) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  const apiKey = process.env.API_FOOTBALL_KEY;
+  if (!apiKey) return res.status(503).json({ error: "API_FOOTBALL_KEY not configured" });
+  const country = String(req.query.country ?? "Brazil");
+  try {
+    const r = await fetch(`${API_BASE}/leagues?country=${encodeURIComponent(country)}`, {
+      headers: { "x-apisports-key": apiKey },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) return res.status(502).json({ error: `api-football HTTP ${r.status}` });
+    const json = await r.json() as { response?: Array<{ league: { id: number; name: string; type: string; logo: string }; seasons?: Array<{ year: number; current: boolean }> }> };
+    const leagues = (json.response ?? []).map((item) => ({
+      id: item.league.id,
+      name: item.league.name,
+      type: item.league.type,
+      logo: item.league.logo,
+      currentSeason: item.seasons?.find((s) => s.current)?.year ?? item.seasons?.at(-1)?.year ?? null,
+    }));
+    return res.json({ country, count: leagues.length, leagues });
+  } catch (err) {
+    console.error("GET /admin/football-leagues error:", err);
+    return res.status(500).json({ error: "Lookup failed" });
+  }
 });
 
 export default router;

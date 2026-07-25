@@ -131,8 +131,8 @@ const LEAGUE_SEASON_MAP: Record<number, number> = {
   169: 2026,
   // Thailand (2026, Feb-Dec)
   296: 2026,
-  // Brazil Série A (2026, Apr-Dec)
-  71: 2026,
+  // Brazil Série A/B/C + Copa do Brasil (2026, calendar year)
+  71: 2026, 72: 2026, 75: 2026, 73: 2026,
   // Argentina (2026, Clausura)
   128: 2026,
   // Colombia (2026)
