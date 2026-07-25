@@ -2,6 +2,12 @@ import { ClubEntry } from "@/types/club";
 import { DOMESTIC_LEAGUES, INTERNATIONAL_LEAGUES } from "./footballApiMap";
 import { STATIC_CLUBS } from "./staticClubList";
 import { proxyImageUrl } from "./proxyImage";
+import { getEffectiveToken } from "./authToken";
+
+function authHeaders(): Record<string, string> {
+  const t = getEffectiveToken();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
 
 function proxyClubs(clubs: ClubEntry[]): ClubEntry[] {
   return clubs.map((c) => ({ ...c, logo: proxyImageUrl(c.logo) }));
@@ -59,13 +65,13 @@ export async function getDbClubs(): Promise<ClubEntry[] | null> {
 function writeDbClubs(clubs: ClubEntry[], cachedAt: number): void {
   fetch("/api/clubs", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...authHeaders() },
     body: JSON.stringify({ clubs, cachedAt }),
   }).catch(() => {});
 }
 
 function deleteDbClubs(): void {
-  fetch("/api/clubs", { method: "DELETE" }).catch(() => {});
+  fetch("/api/clubs", { method: "DELETE", headers: authHeaders() }).catch(() => {});
 }
 
 export function getCachedClubMeta(): { clubs: ClubEntry[]; cachedAt: number } | null {
@@ -165,7 +171,7 @@ export async function fetchMissingLeagues(currentClubs: ClubEntry[]): Promise<Cl
     const leagues = missing.map((l) => ({ id: l.id, name: l.displayName ?? l.name, country: l.country }));
     const res = await fetch("/api/clubs/fetch-missing", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...authHeaders() },
       body: JSON.stringify({ leagues }),
     });
     if (!res.ok) return null;
@@ -187,7 +193,7 @@ export async function fetchBackendClubList(): Promise<ClubEntry[]> {
 
   const res = await fetch("/api/clubs/fetch", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...authHeaders() },
     body: JSON.stringify({ leagues }),
   });
 
