@@ -95,6 +95,8 @@ export const DOMESTIC_LEAGUES: LeagueInfo[] = [
   { id: 333, name: "Premier League",      displayName: "Premier League Ucrânia", country: "Ucrânia",       flag: "🇺🇦", type: "domestic", logo: leaguelogo(333) },
   // Américas
   { id: 71,  name: "Série A",             displayName: "Série A Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(71) },
+  { id: 72,  name: "Série B",             displayName: "Série B Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(72) },
+  { id: 75,  name: "Série C",             displayName: "Série C Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(75) },
   { id: 265, name: "Primera División",    displayName: "Primera División Chile",  country: "Chile",         flag: "🇨🇱", type: "domestic", logo: leaguelogo(265) },
   { id: 239, name: "Categoría Primera A", country: "Colômbia",       flag: "🇨🇴", type: "domestic", logo: leaguelogo(239) },
   { id: 250, name: "División Profesional",displayName: "División Profesional Paraguai", country: "Paraguai", flag: "🇵🇾", type: "domestic", logo: leaguelogo(250) },
