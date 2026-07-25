@@ -12,6 +12,13 @@ router.get("/proxy/image", async (req: Request, res: Response) => {
   try {
     const parsed = new URL(url);
     const allowed = ["media.api-sports.io", "v3.football.api-sports.io", "cdn.sofifa.net", "ratings-images-prod.pulse.ea.com"];
+    // Our own R2 public bucket: the color-extraction canvas needs same-origin
+    // (or CORS) access, and the bucket serves no CORS headers — so crest
+    // extraction rides through this proxy. Only OUR bucket host is allowed.
+    try {
+      const r2Host = process.env.R2_PUBLIC_URL ? new URL(process.env.R2_PUBLIC_URL).hostname : null;
+      if (r2Host) allowed.push(r2Host);
+    } catch { /* malformed R2_PUBLIC_URL — skip */ }
     if (!allowed.some((h) => parsed.hostname === h || parsed.hostname.endsWith("." + h))) {
       res.status(403).json({ error: "Domain not allowed" });
       return;
