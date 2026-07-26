@@ -5,6 +5,8 @@ export interface LeagueInfo {
   id: number;
   name: string;
   displayName?: string;
+  /** Popular synonyms accepted when resolving by name (logo/autocomplete). */
+  aliases?: string[];
   country: string;
   flag: string;
   type: "domestic" | "international";
@@ -95,10 +97,10 @@ export const DOMESTIC_LEAGUES: LeagueInfo[] = [
   { id: 244, name: "Veikkausliiga",       country: "Finlândia",      flag: "🇫🇮", type: "domestic", logo: leaguelogo(244) },
   { id: 333, name: "Premier League",      displayName: "Premier League Ucrânia", country: "Ucrânia",       flag: "🇺🇦", type: "domestic", logo: leaguelogo(333) },
   // Américas
-  { id: 71,  name: "Série A",             displayName: "Série A Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(71) },
-  { id: 72,  name: "Série B",             displayName: "Série B Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(72) },
-  { id: 75,  name: "Série C",             displayName: "Série C Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(75) },
-  { id: 76,  name: "Série D",             displayName: "Série D Brasil",         country: "Brasil",        flag: "🇧🇷", type: "domestic", logo: leaguelogo(76) },
+  { id: 71,  name: "Série A",             displayName: "Série A Brasil",         aliases: ["Brasileirão", "Campeonato Brasileiro", "Brasileirão Série A"], country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(71) },
+  { id: 72,  name: "Série B",             displayName: "Série B Brasil",         aliases: ["Brasileirão Série B"], country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(72) },
+  { id: 75,  name: "Série C",             displayName: "Série C Brasil",         aliases: ["Brasileirão Série C"], country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(75) },
+  { id: 76,  name: "Série D",             displayName: "Série D Brasil",         aliases: ["Brasileirão Série D"], country: "Brasil", flag: "🇧🇷", type: "domestic", logo: leaguelogo(76) },
   { id: 265, name: "Primera División",    displayName: "Primera División Chile",  country: "Chile",         flag: "🇨🇱", type: "domestic", logo: leaguelogo(265) },
   { id: 239, name: "Categoría Primera A", country: "Colômbia",       flag: "🇨🇴", type: "domestic", logo: leaguelogo(239) },
   { id: 250, name: "División Profesional",displayName: "División Profesional Paraguai", country: "Paraguai", flag: "🇵🇾", type: "domestic", logo: leaguelogo(250) },
@@ -243,6 +245,13 @@ function getByNameMap(): Map<string, LeagueInfo> {
     if (l.displayName) {
       const displayKey = normText(l.displayName);
       if (!_byNameMap.has(displayKey)) _byNameMap.set(displayKey, l);
+    }
+  }
+  // Pass 3 — explicit aliases ("Brasileirão" → Série A Brasil).
+  for (const l of ALL_COMPETITIONS) {
+    for (const alias of l.aliases ?? []) {
+      const aliasKey = normText(alias);
+      if (!_byNameMap.has(aliasKey)) _byNameMap.set(aliasKey, l);
     }
   }
   return _byNameMap;

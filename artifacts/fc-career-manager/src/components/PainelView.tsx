@@ -1,4 +1,4 @@
-import { normText } from "@/lib/textNormalize";
+import { leagueKey } from "@/lib/textNormalize";
 import { useState, useMemo, useCallback } from "react";
 import { CompetitionsCard } from "./CompetitionsCard";
 import type { CompetitionStanding } from "@/lib/competitionStandingsStorage";
@@ -560,7 +560,7 @@ export function PainelView({
   const compFilteredMatches = useMemo<MatchRecord[] | undefined>(() => {
     if (!currentCarouselComp) return undefined;
     if (currentCarouselComp.type === "domestic_league") {
-      return matches.filter((m) => normText(m.tournament) === normText(currentCarouselComp.name));
+      return matches.filter((m) => leagueKey(m.tournament) === leagueKey(currentCarouselComp.name));
     }
     // For cups / european: use the engine's fuzzy matcher
     const standings = getCompetitionStandings(seasonId);

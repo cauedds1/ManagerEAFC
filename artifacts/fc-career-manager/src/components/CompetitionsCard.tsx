@@ -1,4 +1,4 @@
-import { normText } from "@/lib/textNormalize";
+import { leagueKey } from "@/lib/textNormalize";
 import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } from "react";
 import type { Lang } from "@/lib/i18n";
 import type { LeaguePosition } from "@/lib/leagueStorage";
@@ -782,7 +782,7 @@ export function CompetitionsCard({
   const autoGoals = useMemo<AutoGoals | null>(() => {
     const leagueEntry = standings.find((s) => s.type === "domestic_league");
     if (!leagueEntry || matches.length === 0) return null;
-    const lm = matches.filter((m) => normText(m.tournament) === normText(leagueEntry.name));
+    const lm = matches.filter((m) => leagueKey(m.tournament) === leagueKey(leagueEntry.name));
     if (lm.length === 0) return null;
     return {
       goalsFor: lm.reduce((sum, m) => sum + m.myScore, 0),
