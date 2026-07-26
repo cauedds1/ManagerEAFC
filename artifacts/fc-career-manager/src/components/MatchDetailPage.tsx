@@ -839,6 +839,49 @@ function PlayerDetailPanel({
   );
 }
 
+function OpponentCrestButton({
+  src,
+  name,
+  uploading,
+  onPick,
+  title,
+}: {
+  src?: string;
+  name: string;
+  uploading: boolean;
+  onPick: () => void;
+  title: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setFailed(false); }, [src]);
+  const showBadge = !src || failed;
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  return (
+    <button
+      onClick={onPick}
+      disabled={uploading}
+      title={title}
+      style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer" }}
+    >
+      {src && !failed ? (
+        <img src={src} alt={name} onError={() => setFailed(true)} style={{ width: 60, height: 60, objectFit: "contain", flexShrink: 0 }} />
+      ) : (
+        <div style={{ width: 60, height: 60, borderRadius: 12, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900, color: "rgba(255,255,255,0.4)", flexShrink: 0 }}>
+          {initials}
+        </div>
+      )}
+      {showBadge && (
+        <span
+          className="flex items-center justify-center"
+          style={{ position: "absolute", right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 13, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
+        >
+          {uploading ? "…" : "+"}
+        </span>
+      )}
+    </button>
+  );
+}
+
 function ClubLogo({
   logoUrl,
   name,
@@ -1545,26 +1588,13 @@ export function MatchDetailPage({
               {/* Opponent — crest is clickable to upload a custom one when the
                   team has no logo in the catalog */}
               <div className="flex flex-col items-center gap-2 w-20 flex-shrink-0">
-                {(() => {
-                  const resolved = resolveOpponentLogo(match.opponent, match.opponentLogoUrl);
-                  if (resolved) return <ClubLogo logoUrl={resolved} name={match.opponent} size={60} />;
-                  return (
-                    <button
-                      onClick={() => crestInputRef.current?.click()}
-                      disabled={crestUploading}
-                      title={lang === "en" ? "Add a crest for this team" : lang === "es" ? "Añadir escudo a este equipo" : lang === "de" ? "Wappen für dieses Team hinzufügen" : "Adicionar escudo para este time"}
-                      style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer" }}
-                    >
-                      <ClubLogo logoUrl={undefined} name={match.opponent} size={60} />
-                      <span
-                        className="flex items-center justify-center"
-                        style={{ position: "absolute", right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 13, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
-                      >
-                        {crestUploading ? "…" : "+"}
-                      </span>
-                    </button>
-                  );
-                })()}
+                <OpponentCrestButton
+                  src={resolveOpponentLogo(match.opponent, match.opponentLogoUrl)}
+                  name={match.opponent}
+                  uploading={crestUploading}
+                  onPick={() => crestInputRef.current?.click()}
+                  title={lang === "en" ? "Add or change this team's crest" : lang === "es" ? "Añadir o cambiar el escudo de este equipo" : lang === "de" ? "Wappen dieses Teams hinzufügen oder ändern" : "Adicionar ou trocar o escudo deste time"}
+                />
                 <span className="text-white/50 text-[10px] font-semibold text-center leading-tight line-clamp-2 w-full">{match.opponent}</span>
                 <input ref={crestInputRef} type="file" accept="image/*" onChange={(e) => { void handleCrestFile(e); }} style={{ display: "none" }} />
               </div>
