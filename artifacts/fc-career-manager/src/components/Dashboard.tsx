@@ -1,4 +1,4 @@
-import { normText } from "@/lib/textNormalize";
+import { leagueKey } from "@/lib/textNormalize";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useLang } from "@/hooks/useLang";
@@ -450,7 +450,7 @@ function CoachAvatar({ career }: { career: Career }) {
   );
 }
 
-const DASHBOARD_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => normText(l.name)));
+const DASHBOARD_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => leagueKey(l.name)));
 
 export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, onCareerUpdated, initialTab, isDemo }: DashboardProps) {
   const [lang] = useLang();
@@ -1907,8 +1907,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     const domLeagueEntry = compStandings.find((s) => s.type === "domestic_league");
     const leagueOnly = allMatches.filter((m) =>
       domLeagueEntry
-        ? normText(m.tournament) === normText(domLeagueEntry.name)
-        : DASHBOARD_LEAGUE_NAMES.has(normText(m.tournament)),
+        ? leagueKey(m.tournament) === leagueKey(domLeagueEntry.name)
+        : DASHBOARD_LEAGUE_NAMES.has(leagueKey(m.tournament)),
     );
     let wins = 0, draws = 0, losses = 0;
     for (const m of leagueOnly) {
@@ -1944,7 +1944,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         const _compStandings = getCompetitionStandings(activeSeasonId);
         const _domLeague = _compStandings.find((s) => s.type === "domestic_league");
         const leagueOnly = updated.filter((m) =>
-          _domLeague ? normText(m.tournament) === normText(_domLeague.name) : DASHBOARD_LEAGUE_NAMES.has(normText(m.tournament)),
+          _domLeague ? leagueKey(m.tournament) === leagueKey(_domLeague.name) : DASHBOARD_LEAGUE_NAMES.has(leagueKey(m.tournament)),
         );
         let wins = 0, draws = 0, losses = 0;
         for (const m of leagueOnly) {
