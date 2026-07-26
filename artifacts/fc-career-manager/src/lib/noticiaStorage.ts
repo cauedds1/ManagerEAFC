@@ -39,8 +39,29 @@ export function addPost(seasonId: string, post: NewsPost): void {
   savePosts(seasonId, posts);
 }
 
+// Deletion tombstones (30 days): the sync merge unions local+server posts so
+// a lost push can never make news vanish — tombstones stop deleted posts from
+// being resurrected by that union.
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function tombstonesKey(seasonId: string): string {
+  return `fc-career-noticias-del-${seasonId}`;
+}
+export function getNewsTombstones(seasonId: string): Record<string, number> {
+  const map = lsGet<Record<string, number>>(tombstonesKey(seasonId)) ?? {};
+  const now = Date.now();
+  let dirty = false;
+  for (const [id, ts] of Object.entries(map)) {
+    if (now - ts > TOMBSTONE_TTL_MS) { delete map[id]; dirty = true; }
+  }
+  if (dirty) lsSet(tombstonesKey(seasonId), map);
+  return map;
+}
+
 export function removePost(seasonId: string, postId: string): void {
   const posts = getPosts(seasonId).filter((p) => p.id !== postId);
+  const tombs = getNewsTombstones(seasonId);
+  tombs[postId] = Date.now();
+  lsSet(tombstonesKey(seasonId), tombs);
   savePosts(seasonId, posts);
 }
 

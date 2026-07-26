@@ -1,4 +1,5 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
+import { getNewsTombstones } from "@/lib/noticiaStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
@@ -112,13 +113,31 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   if (data.competition_standings !== undefined) sessionSet(compStandingsKey(seasonId), data.competition_standings);
   if (data.finances !== undefined) sessionSet(financeKey(seasonId), data.finances);
 
-  resolveField(
-    seasonId,
-    newsKey(seasonId),
-    data.news as unknown[] | undefined,
-    (v) => sessionSet(newsKey(seasonId), v),
-    "news",
-  );
+  // News: UNION merge by post id instead of wholesale server-wins. A push
+  // that got lost (network/auth blip) used to make local-only posts vanish on
+  // the next refresh and stay missing on other devices until some later save
+  // pushed them back. Deletions are honored via tombstones.
+  {
+    type NewsLike = { id?: string; createdAt?: number };
+    const serverNews = (data.news as NewsLike[] | undefined) ?? [];
+    const localNews = getLocal<NewsLike[]>(newsKey(seasonId)) ?? [];
+    if (data.news !== undefined || localNews.length > 0) {
+      const tombs = getNewsTombstones(seasonId);
+      const byId = new Map<string, NewsLike>();
+      for (const post of serverNews) if (post?.id && !tombs[post.id]) byId.set(post.id, post);
+      let localOnly = 0;
+      for (const post of localNews) {
+        if (post?.id && !tombs[post.id] && !byId.has(post.id)) { byId.set(post.id, post); localOnly++; }
+      }
+      const merged = [...byId.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+      sessionSet(newsKey(seasonId), merged);
+      try { localStorage.setItem(newsKey(seasonId), JSON.stringify(merged)); } catch { /* quota */ }
+      // Server copy was missing posts (or held tombstoned ones) — repair it.
+      if (localOnly > 0 || merged.length !== serverNews.length) {
+        void putSeasonData(seasonId, "news", merged);
+      }
+    }
+  }
 
   if (data.news_en !== undefined) sessionSet(newsKey(seasonId) + "_en", data.news_en);
   if (data.injuries !== undefined) sessionSet(injuryKey(seasonId), data.injuries);
