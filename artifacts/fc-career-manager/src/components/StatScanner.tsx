@@ -16,9 +16,41 @@ interface Props {
   onNextPlayer?: () => void;
   nextPlayerName?: string;
   initialTabId?: ScanTab;
+  /** Position in the squad scan queue ("Jogador 4/16") — display only. */
+  scanQueuePos?: { current: number; total: number };
 }
 
 type ScanPhase = "capture" | "processing" | "review";
+
+// ── Camera handoff between queued players ────────────────────────────────────
+// Scanning a full squad remounts the scanner once per player; cold-starting
+// getUserMedia 16× per match is slow and is where iOS streams die. The stream
+// is kept alive in module scope during a queue handoff and re-adopted by the
+// next player's scanner instance.
+let handoffStream: MediaStream | null = null;
+let handoffUntil = 0;
+let mountedScanners = 0;
+
+function streamAlive(st: MediaStream | null): st is MediaStream {
+  return !!st && st.getVideoTracks().some((tr) => tr.readyState === "live");
+}
+
+function killHandoffStream(): void {
+  if (handoffStream) {
+    handoffStream.getTracks().forEach((tr) => tr.stop());
+    handoffStream = null;
+  }
+  handoffUntil = 0;
+}
+
+function grantHandoff(ms: number): void {
+  handoffUntil = Date.now() + ms;
+  // Orphan safety: if no scanner re-mounts to adopt the stream, release the
+  // camera (the OS indicator must not stay on).
+  window.setTimeout(() => {
+    if (mountedScanners === 0 && Date.now() >= handoffUntil) killHandoffStream();
+  }, ms + 1000);
+}
 
 interface ScannedField {
   field: FieldDef;
@@ -37,6 +69,8 @@ interface TabResult {
 const UI = {
   pt: {
     beta: "Scanner Beta",
+    tabsOf: (c: number, n: number) => `${c}/${n} abas`,
+    playerOf: (c: number, n: number) => `Jogador ${c}/${n}`,
     instruction: (label: string) => `Abra "${label}" no jogo e enquadre as stats`,
     captureBtn: "📷 Capturar",
     scanAllBtn: (n: number) => `✨ Escanear ${n} aba${n !== 1 ? "s" : ""}`,
@@ -70,6 +104,8 @@ const UI = {
   },
   en: {
     beta: "Scanner Beta",
+    tabsOf: (c: number, n: number) => `${c}/${n} tabs`,
+    playerOf: (c: number, n: number) => `Player ${c}/${n}`,
     instruction: (label: string) => `Open "${label}" in the game and frame the stats`,
     captureBtn: "📷 Capture",
     scanAllBtn: (n: number) => `✨ Scan ${n} tab${n !== 1 ? "s" : ""}`,
@@ -103,6 +139,8 @@ const UI = {
   },
   de: {
     beta: "Scanner Beta",
+    tabsOf: (c: number, n: number) => `${c}/${n} Tabs`,
+    playerOf: (c: number, n: number) => `Spieler ${c}/${n}`,
     instruction: (label: string) => `Öffne "${label}" im Spiel und rahme die Stats ein`,
     captureBtn: "📷 Aufnehmen",
     scanAllBtn: (n: number) => `✨ ${n} Registerkarte${n !== 1 ? "n" : ""} scannen`,
@@ -136,6 +174,8 @@ const UI = {
   },
   es: {
     beta: "Scanner Beta",
+    tabsOf: (c: number, n: number) => `${c}/${n} pestañas`,
+    playerOf: (c: number, n: number) => `Jugador ${c}/${n}`,
     instruction: (label: string) => `Abre "${label}" en el juego y enfoca las stats`,
     captureBtn: "📷 Capturar",
     scanAllBtn: (n: number) => `✨ Escanear ${n} pestaña${n !== 1 ? "s" : ""}`,
@@ -284,6 +324,7 @@ export function StatScanner({
   onNextPlayer,
   nextPlayerName,
   initialTabId,
+  scanQueuePos,
 }: Props) {
   const [lang] = useLang();
   const t = (UI as Record<string, typeof UI.pt>)[lang] ?? UI.pt;
@@ -303,7 +344,6 @@ export function StatScanner({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [videoReady, setVideoReady] = useState(false);
   const [tabToast, setTabToast] = useState<string | null>(null);
-  const [showNextConfirm, setShowNextConfirm] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -322,8 +362,14 @@ export function StatScanner({
   const restartingRef = useRef(false);
 
   const stopCamera = useCallback(() => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((tr) => tr.stop());
+    const st = streamRef.current;
+    if (st) {
+      if (Date.now() < handoffUntil && streamAlive(st)) {
+        // Queue handoff in progress — the next player's scanner re-adopts it.
+      } else {
+        st.getTracks().forEach((tr) => tr.stop());
+        if (handoffStream === st) handoffStream = null;
+      }
       streamRef.current = null;
     }
     setVideoReady(false);
@@ -334,15 +380,25 @@ export function StatScanner({
     restartingRef.current = true;
     setVideoReady(false);
     try {
-      // Stop any existing tracks before requesting a new stream
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((tr) => tr.stop());
-        streamRef.current = null;
+      let stream: MediaStream;
+      if (streamAlive(handoffStream)) {
+        // Re-adopt the previous player's live stream — instant camera.
+        stream = handoffStream;
+        if (streamRef.current && streamRef.current !== stream) {
+          streamRef.current.getTracks().forEach((tr) => tr.stop());
+        }
+      } else {
+        // Stop any existing tracks before requesting a new stream
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((tr) => tr.stop());
+          streamRef.current = null;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
+      handoffStream = stream;
       streamRef.current = stream;
       // Poll for the video element in case React hasn't painted yet
       let waited = 0;
@@ -363,8 +419,9 @@ export function StatScanner({
 
   // Start camera on mount; camera stays on for the full capture session.
   useEffect(() => {
+    mountedScanners++;
     startCamera();
-    return () => stopCamera();
+    return () => { mountedScanners--; stopCamera(); };
   }, [startCamera, stopCamera]);
 
   // ── Camera watchdog: restart if stream dies silently (common on iOS) ──────
@@ -531,6 +588,7 @@ export function StatScanner({
 
       // Feedback on EVERY capture (the last tab used to give none — looked
       // like the button did nothing); auto-advance only when a next tab exists
+      try { navigator.vibrate?.(30); } catch { /* no haptics */ }
       setTabToast(t.tabRead(currentTab.label));
       if (tabIdx < tabs.length - 1) {
         window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
@@ -548,7 +606,13 @@ export function StatScanner({
     if (processing || capturedCount === 0) return;
 
     setProcessing(true);
-    stopCamera();
+    if (onNextPlayer) {
+      // Keep the stream warm through processing/review so the next player's
+      // scanner opens instantly (review time is covered by a generous window).
+      grantHandoff(180000);
+    } else {
+      stopCamera();
+    }
     setPhase("processing");
 
     try {
@@ -588,7 +652,18 @@ export function StatScanner({
     } finally {
       setProcessing(false);
     }
-  }, [capturedImages, capturedCount, tabs, processing, stopCamera, startCamera, onPartialSave, t.scanErr]);
+  }, [capturedImages, capturedCount, tabs, processing, stopCamera, startCamera, onPartialSave, onNextPlayer, t.scanErr]);
+
+  // ── Auto-scan: every tab captured → fire the scan without an extra tap ────
+  const autoScanFiredRef = useRef(false);
+  useEffect(() => {
+    if (phase !== "capture" || processing) return;
+    if (capturedCount === totalTabs && totalTabs > 0 && !autoScanFiredRef.current) {
+      autoScanFiredRef.current = true;
+      const id = window.setTimeout(() => { void handleScanAll(); }, 900);
+      return () => window.clearTimeout(id);
+    }
+  }, [capturedCount, totalTabs, phase, processing, handleScanAll]);
 
   // ── Upload / screenshot ───────────────────────────────────────────────────
 
@@ -616,10 +691,14 @@ export function StatScanner({
           [currentTab.id]: { base64, mimeType: file.type || "image/jpeg" },
         }));
 
-        // Show brief toast then auto-advance
+        // Same feedback contract as camera capture: toast on EVERY upload,
+        // auto-advance only when a next tab exists
+        try { navigator.vibrate?.(30); } catch { /* no haptics */ }
+        setTabToast(t.tabRead(currentTab.label));
         if (tabIdx < tabs.length - 1) {
-          setTabToast(t.tabRead(currentTab.label));
           window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
+        } else {
+          window.setTimeout(() => setTabToast(null), 1600);
         }
       } catch (err) {
         setCameraError(err instanceof Error ? err.message : t.fileReadErr);
@@ -627,7 +706,7 @@ export function StatScanner({
         setProcessing(false);
       }
     },
-    [currentTab.id, tabIdx, tabs.length],
+    [currentTab.id, currentTab.label, tabIdx, tabs.length, t],
   );
 
   // ── Skip tab ──────────────────────────────────────────────────────────────
@@ -639,46 +718,47 @@ export function StatScanner({
   // ── Retake ────────────────────────────────────────────────────────────────
 
   const handleRetake = useCallback(async () => {
+    // Keep the captured images: the user usually wants to redo ONE tab, not
+    // all five. Auto-scan stays off until they press Escanear again.
+    autoScanFiredRef.current = true;
     setPhase("capture");
     setTabIdx(0);
     setEditableResults([]);
-    setCapturedImages({});
     setCameraError(null);
     await startCamera();
   }, [startCamera]);
 
   // ── Review actions ────────────────────────────────────────────────────────
 
-  const handleClose = useCallback(() => onClose(), [onClose]);
-
-  // Called by the primary "✓ Fechar / Close" button in review phase.
-  // When there's a next player, shows the go-to-next confirmation first.
-  const handleCloseReview = useCallback(() => {
-    if (nextPlayerName && onNextPlayer) {
-      setShowNextConfirm(true);
-      return;
-    }
-    onClose();
-  }, [onClose, nextPlayerName, onNextPlayer]);
-
-  const handleReplaceAll = useCallback(() => {
+  const buildPatch = useCallback((): Partial<PlayerMatchStats> => {
     const patch: Partial<PlayerMatchStats> = {};
     for (const result of editableResults)
       for (const sf of result.fields)
         (patch as Record<string, unknown>)[sf.field.key] = sf.value;
-    onConfirm(patch);
-    onClose();
-  }, [editableResults, onConfirm, onClose]);
+    return patch;
+  }, [editableResults]);
 
+  // Exit the scan session entirely: apply values and RELEASE the camera.
+  const handleApplyAndExit = useCallback(() => {
+    onConfirm(buildPatch());
+    killHandoffStream();
+    onClose();
+  }, [buildPatch, onConfirm, onClose]);
+
+  // Header × — abort without applying, camera released.
+  const handleAbort = useCallback(() => {
+    killHandoffStream();
+    onClose();
+  }, [onClose]);
+
+  // Straight to the next player: apply, hand the live camera over, advance.
+  // No confirmation step — the review screen WAS the confirmation.
   const handleConfirmNext = useCallback(() => {
-    const patch: Partial<PlayerMatchStats> = {};
-    for (const result of editableResults)
-      for (const sf of result.fields)
-        (patch as Record<string, unknown>)[sf.field.key] = sf.value;
-    onConfirm(patch);
+    onConfirm(buildPatch());
+    grantHandoff(15000);
     onClose();
     onNextPlayer?.();
-  }, [editableResults, onConfirm, onClose, onNextPlayer]);
+  }, [buildPatch, onConfirm, onClose, onNextPlayer]);
 
   const updateFieldValue = useCallback((tabId: string, fieldKey: string, value: number) => {
     setEditableResults((prev) =>
@@ -726,11 +806,14 @@ export function StatScanner({
           <span className="text-lg">📷</span>
           <div>
             <p className="text-white font-bold text-sm">{playerName}</p>
-            <p className="text-white/40 text-xs">{t.beta}</p>
+            <p className="text-white/40 text-xs">
+              {scanQueuePos ? `${t.playerOf(scanQueuePos.current, scanQueuePos.total)} · ` : ""}
+              {t.tabsOf(capturedCount, totalTabs)}
+            </p>
           </div>
         </div>
         <button
-          onClick={onClose}
+          onClick={handleAbort}
           className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white transition-colors text-xl leading-none"
         >
           ×
@@ -782,7 +865,6 @@ export function StatScanner({
             >
               <span>{isScanned ? "✓" : isCaptured ? "📷" : tab.icon}</span>
               <span>{tab.label}</span>
-              <span className="text-[10px] opacity-50">{i + 1}/{totalTabs}</span>
             </button>
           );
         })}
@@ -1052,50 +1134,23 @@ export function StatScanner({
                 {t.retake}
               </button>
               <button
-                onClick={handleCloseReview}
-                className="flex-[2] py-2.5 rounded-xl font-bold text-sm"
+                onClick={nextPlayerName && onNextPlayer ? handleConfirmNext : handleApplyAndExit}
+                className="flex-[2] py-3 rounded-xl font-bold text-sm"
                 style={{ background: "var(--club-primary)", color: "#fff" }}
               >
                 {nextPlayerName ? t.nextPlayerBtn(nextPlayerName) : t.close}
               </button>
             </div>
-            <button
-              onClick={handleReplaceAll}
-              className="w-full py-2 rounded-xl text-xs font-semibold"
-              style={{
-                background: "rgba(239,68,68,0.08)",
-                color: "rgba(239,68,68,0.6)",
-                border: "1px solid rgba(239,68,68,0.12)",
-              }}
-            >
-              {t.replaceAll}
-            </button>
+            {nextPlayerName && onNextPlayer && (
+              <button
+                onClick={handleApplyAndExit}
+                className="w-full py-2 rounded-xl text-xs font-semibold"
+                style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.4)", border: "1px solid rgba(255,255,255,0.07)" }}
+              >
+                {t.exitHere}
+              </button>
+            )}
           </div>
-
-          {/* Next-player confirmation overlay */}
-          {showNextConfirm && nextPlayerName && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center p-6" style={{ background: "rgba(0,0,0,0.82)", backdropFilter: "blur(8px)" }}>
-              <div className="w-full max-w-xs rounded-3xl p-6 flex flex-col gap-4" style={{ background: "rgba(14,12,24,0.98)", border: "1px solid rgba(255,255,255,0.12)" }}>
-                <p className="text-white font-bold text-base text-center">{t.goToPlayer(nextPlayerName)}</p>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setShowNextConfirm(false)}
-                    className="flex-1 py-3 rounded-xl text-sm font-semibold"
-                    style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.5)" }}
-                  >
-                    {t.exitHere}
-                  </button>
-                  <button
-                    onClick={handleConfirmNext}
-                    className="flex-[2] py-3 rounded-xl text-sm font-bold text-white"
-                    style={{ background: "var(--club-gradient, linear-gradient(135deg,#8b5cf6,#6366f1))" }}
-                  >
-                    {t.goNext} →
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>,

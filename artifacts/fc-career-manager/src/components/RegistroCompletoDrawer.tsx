@@ -15,6 +15,7 @@ interface Props {
   onClose: () => void;
   onNextPlayer?: () => void;
   nextPlayerName?: string;
+  scanQueuePos?: { current: number; total: number };
   autoOpenScanner?: boolean;
 }
 
@@ -714,7 +715,7 @@ function getTabDefs(lang: Lang, isGK: boolean) {
 
 // ─── Main component ────────────────────────────────────────────────────────────
 
-export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onClose, onNextPlayer, nextPlayerName, autoOpenScanner }: Props) {
+export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onClose, onNextPlayer, nextPlayerName, autoOpenScanner, scanQueuePos }: Props) {
   const [lang] = useLang();
   const t = DRAWER_UI[lang];
   const tabDefs = getTabDefs(lang, isGK);
@@ -864,6 +865,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
           onClose={() => setShowScanner(false)}
           onNextPlayer={onNextPlayer ? () => { onClose(); onNextPlayer(); } : undefined}
           nextPlayerName={nextPlayerName}
+          scanQueuePos={scanQueuePos}
         />
       )}
     </>,
