@@ -1168,6 +1168,7 @@ function PlayerLineupRow({
   onSubPlayerAdded,
   nextPlayerName,
   onNextPlayer,
+  scanQueuePos,
   externalScannerOpen,
   onExternalScannerHandled,
 }: {
@@ -1183,6 +1184,7 @@ function PlayerLineupRow({
   onSubPlayerAdded?: (playerId: number) => void;
   nextPlayerName?: string;
   onNextPlayer?: () => void;
+  scanQueuePos?: { current: number; total: number };
   externalScannerOpen?: boolean;
   onExternalScannerHandled?: () => void;
 }) {
@@ -1554,6 +1556,7 @@ function PlayerLineupRow({
           onNextPlayer={onNextPlayer}
           nextPlayerName={nextPlayerName}
           autoOpenScanner={autoScanOnOpen}
+          scanQueuePos={scanQueuePos}
         />
       )}
     </div>
@@ -3057,6 +3060,7 @@ export function RegistrarPartidaModal({
                                 onExternalScannerHandled={() => setScannerTriggerPlayerId(null)}
                                 nextPlayerName={(() => { const idx = orderedForScan.indexOf(id); const nid = orderedForScan[idx + 1]; return nid != null ? (allPlayers.find(p => p.id === nid)?.name ?? undefined) : undefined; })()}
                                 onNextPlayer={(() => { const idx = orderedForScan.indexOf(id); const nid = orderedForScan[idx + 1]; return nid != null ? () => setScannerTriggerPlayerId(nid) : undefined; })()}
+                                scanQueuePos={(() => { const idx = orderedForScan.indexOf(id); return idx >= 0 ? { current: idx + 1, total: orderedForScan.length } : undefined; })()}
                               />
                             );
                           })}
@@ -3396,6 +3400,7 @@ export function RegistrarPartidaModal({
                         onExternalScannerHandled={() => setScannerTriggerPlayerId(null)}
                         nextPlayerName={(() => { const idx = orderedForScan.indexOf(pitchSelectedId); const nid = orderedForScan[idx + 1]; return nid != null ? (allPlayers.find(p => p.id === nid)?.name ?? undefined) : undefined; })()}
                         onNextPlayer={(() => { const idx = orderedForScan.indexOf(pitchSelectedId); const nid = orderedForScan[idx + 1]; return nid != null ? () => setScannerTriggerPlayerId(nid) : undefined; })()}
+                        scanQueuePos={(() => { const idx = orderedForScan.indexOf(pitchSelectedId); return idx >= 0 ? { current: idx + 1, total: orderedForScan.length } : undefined; })()}
                       />
                     </div>
                   );
