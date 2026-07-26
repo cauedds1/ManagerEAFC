@@ -416,7 +416,7 @@ function LastMatches({
               {/* Middle: crests + score — perfectly symmetric 3 columns */}
               <div className="flex items-center justify-between px-3 py-4 gap-1">
                 {/* Left club */}
-                <div className="flex flex-col items-center gap-1.5" style={{ width: 52 }}>
+                <div className="flex flex-col items-center gap-1.5" style={{ width: 46 }}>
                   <MiniCrest logoUrl={leftLogo} name={leftName} size={36} themed={leftThemed} />
                   <span
                     className="text-white/40 text-center leading-tight w-full"
@@ -426,11 +426,20 @@ function LastMatches({
                   </span>
                 </div>
 
-                {/* Score + badge — center column */}
-                <div className="flex flex-col items-center gap-1.5 flex-1">
-                  <span className="text-white font-black tabular-nums leading-none" style={{ fontSize: 24 }}>
+                {/* Score + badge — center column. whiteSpace nowrap: inline
+                    text wraps BETWEEN elements when the column is tight,
+                    stacking the two numbers vertically. Font shrinks for
+                    double-digit scores instead. */}
+                <div className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
+                  <span
+                    className="text-white font-black tabular-nums leading-none"
+                    style={{
+                      fontSize: String(leftScore).length + String(rightScore).length > 2 ? 18 : 24,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {leftScore}
-                    <span className="text-white/20 font-light" style={{ fontSize: 16, margin: "0 3px" }}>–</span>
+                    <span className="text-white/20 font-light" style={{ fontSize: 14, margin: "0 2px" }}>–</span>
                     {rightScore}
                   </span>
                   <span
@@ -442,7 +451,7 @@ function LastMatches({
                 </div>
 
                 {/* Right club */}
-                <div className="flex flex-col items-center gap-1.5" style={{ width: 52 }}>
+                <div className="flex flex-col items-center gap-1.5" style={{ width: 46 }}>
                   <MiniCrest logoUrl={rightLogo} name={rightName} size={36} themed={rightThemed} />
                   <span
                     className="text-white/40 text-center leading-tight w-full"
