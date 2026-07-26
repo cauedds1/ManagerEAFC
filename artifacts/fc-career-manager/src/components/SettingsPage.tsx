@@ -305,13 +305,13 @@ function CustomPortalModal({
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              maxLength={200}
+              maxLength={1000}
               rows={3}
               placeholder={t.descPlaceholder}
               className="w-full px-4 py-3 rounded-xl text-white text-sm focus:outline-none placeholder:text-white/20 resize-none"
               style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(var(--club-primary-rgb),0.2)" }}
             />
-            <p className="text-right text-white/25 text-xs">{description.length}/200</p>
+            <p className="text-right text-white/25 text-xs">{description.length}/1000</p>
           </div>
 
           {/* Tone */}
