@@ -534,33 +534,41 @@ function EditForm({
       )}
 
       {/* Actions */}
-      <div className="flex gap-2 pt-1">
-        <button
-          onClick={onSave}
-          className="flex-1 py-2 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90 active:scale-95"
-          style={{ background: "var(--club-gradient)" }}
-        >
-          {t.save}
-        </button>
+      <div className="flex flex-col gap-2 pt-1">
+        <div className="flex gap-2">
+          <button
+            onClick={onSave}
+            className="flex-1 py-2 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90 active:scale-95"
+            style={{ background: "var(--club-gradient)" }}
+          >
+            {t.save}
+          </button>
+          <button
+            onClick={onCancel}
+            className="px-3 py-2 rounded-xl text-xs transition-all glass"
+            style={{ color: "rgba(255,255,255,0.35)" }}
+          >
+            {t.cancel}
+          </button>
+        </div>
         {canDelete && (
           <button
-            onClick={onDelete}
-            className="px-3 py-2 rounded-xl text-xs font-bold transition-all hover:opacity-80 active:scale-95"
-            style={{ background: "rgba(248,113,113,0.12)", color: "#f87171" }}
-            title={t.remove}
+            onClick={() => {
+              const msg = lang === "en" ? `Remove "${draft.name}" from this season? Registered matches are kept.`
+                : lang === "de" ? `"${draft.name}" aus dieser Saison entfernen? Erfasste Spiele bleiben erhalten.`
+                : lang === "es" ? `¿Eliminar "${draft.name}" de esta temporada? Los partidos registrados se mantienen.`
+                : `Remover "${draft.name}" desta temporada? As partidas registradas são mantidas.`;
+              if (confirm(msg)) onDelete();
+            }}
+            className="w-full py-2 rounded-xl text-xs font-bold transition-all hover:opacity-80 active:scale-95 flex items-center justify-center gap-1.5"
+            style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.25)", color: "#f87171" }}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
+            {t.remove}
           </button>
         )}
-        <button
-          onClick={onCancel}
-          className="px-3 py-2 rounded-xl text-xs transition-all glass"
-          style={{ color: "rgba(255,255,255,0.35)" }}
-        >
-          {t.cancel}
-        </button>
       </div>
     </div>
   );
@@ -898,7 +906,7 @@ export function CompetitionsCard({
           onSave={saveEdit}
           onDelete={deleteComp}
           onCancel={() => { setMode("view"); setEditDraft(null); }}
-          canDelete={standings.length > 1}
+          canDelete={true}
           lang={lang}
         />
       </div>
