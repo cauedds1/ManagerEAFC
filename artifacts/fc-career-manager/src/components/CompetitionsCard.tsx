@@ -189,30 +189,33 @@ function CompLogo({ name, size = 36 }: { name: string; size?: number }) {
 // ── Stacked logos for the Total slide ───────────────────────────────────────
 
 function StackedLogos({ standings }: { standings: CompetitionStanding[] }) {
-  const visible = standings.slice(0, 5);
+  // Spaced row (no overlap): overlapping square tiles read as a smudge with
+  // 2-3 crests. Up to 4 tiles + a "+N" chip for the rest.
+  const visible = standings.slice(0, 4);
+  const extra = standings.length - visible.length;
+  const tile: React.CSSProperties = {
+    borderRadius: 8,
+    background: "rgba(255,255,255,0.05)",
+    border: "1px solid rgba(255,255,255,0.09)",
+    width: 30,
+    height: 30,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  };
   return (
-    <div className="flex items-center" style={{ flexShrink: 0 }}>
-      {visible.map((s, i) => (
-        <div
-          key={s.id}
-          style={{
-            marginLeft: i === 0 ? 0 : -10,
-            zIndex: visible.length - i,
-            position: "relative",
-            borderRadius: 8,
-            background: "rgba(255,255,255,0.04)",
-            border: "1.5px solid rgba(255,255,255,0.08)",
-            width: 36,
-            height: 36,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <CompLogo name={s.name} size={26} />
+    <div className="flex items-center" style={{ flexShrink: 0, gap: 5 }}>
+      {visible.map((s) => (
+        <div key={s.id} style={tile}>
+          <CompLogo name={s.name} size={20} />
         </div>
       ))}
+      {extra > 0 && (
+        <div style={{ ...tile, background: "rgba(255,255,255,0.04)" }}>
+          <span className="text-[10px] font-bold" style={{ color: "rgba(255,255,255,0.45)" }}>+{extra}</span>
+        </div>
+      )}
     </div>
   );
 }
