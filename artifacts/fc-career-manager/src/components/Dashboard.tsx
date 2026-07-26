@@ -3085,6 +3085,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 globalPlayers={allTimeCareerPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
+                onMatchDeleted={(id) => setMatches((prev) => prev.filter((m) => m.id !== id))}
                 competitions={activeSeason?.competitions ?? career.competitions}
                 isReadOnly={effectiveReadOnly}
                 onNavigateToPost={(postId) => {

@@ -3,7 +3,7 @@ import { getPlayerStats, setPlayerStats, syncAllPlayerStats } from "@/lib/player
 import type { PlayerSeasonStats } from "@/types/playerStats";
 import { putSeasonData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet, sessionKeys } from "@/lib/sessionStore";
-import { recordMatchInAgg, adjustCareerAgg } from "@/lib/careerAggregateStats";
+import { recordMatchInAgg, adjustCareerAgg, removeMatchFromAgg } from "@/lib/careerAggregateStats";
 
 function lsGet<T>(key: string): T | null {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : null; }
@@ -166,6 +166,128 @@ export function preloadMatchesIntoSession(seasonIds: string[]): void {
     const fromLs = lsGet<MatchRecord[]>(key);
     if (fromLs !== null) sessionSet(key, fromLs);
   }
+}
+
+/** Exact inverse of applyMatchToPlayerStats — used when a match is deleted.
+ *  Reconstructs the same per-player deltas from the stored match and
+ *  subtracts them (clamped at 0). recentRatings drops ONE occurrence of the
+ *  match rating (last one, most likely from this match). */
+export function revertMatchFromPlayerStats(
+  seasonId: string,
+  starterIds: number[],
+  subIds: number[],
+  playerStats: Record<number, PlayerMatchStats>,
+  motmPlayerId?: number | null,
+): void {
+  const allPlayerIds = [...starterIds, ...subIds];
+
+  for (const playerId of allPlayerIds) {
+    const current = getPlayerStats(seasonId, playerId);
+    const pStats = playerStats[playerId];
+    if (!pStats) continue;
+
+    const isStarter = starterIds.includes(playerId);
+
+    let minutes: number;
+    if (isStarter) {
+      minutes = 90;
+      if (pStats.substituted && pStats.substitutedAtMinute != null) {
+        minutes = Math.min(90, Math.max(0, pStats.substitutedAtMinute));
+      } else if (pStats.injured && pStats.injuryMinute != null) {
+        minutes = Math.min(90, Math.max(0, pStats.injuryMinute));
+      }
+    } else {
+      minutes = 0;
+      for (const starterId of starterIds) {
+        const sStats = playerStats[starterId];
+        if (sStats?.substitutedInPlayerId === playerId && sStats.substitutedAtMinute != null) {
+          minutes = Math.min(90, Math.max(0, 90 - sStats.substitutedAtMinute));
+          break;
+        }
+      }
+    }
+
+    const goalsScored = pStats.goals.length > 0 ? pStats.goals.length : (pStats.goalsTotal ?? 0);
+
+    let assistsGiven = 0;
+    for (const pId of allPlayerIds) {
+      const ps = playerStats[pId];
+      if (ps) {
+        for (const g of ps.goals) {
+          if (g.assistPlayerId === playerId) assistsGiven++;
+        }
+      }
+    }
+
+    const newRatings = [...(current.recentRatings ?? [])];
+    if (pStats.rating > 0) {
+      const idx = newRatings.lastIndexOf(pStats.rating);
+      if (idx >= 0) newRatings.splice(idx, 1);
+    }
+
+    const isMotm = motmPlayerId != null && motmPlayerId === playerId;
+    const sub = (a: number | undefined, b: number) => Math.max(0, (a ?? 0) - b);
+    const shotsDelta = pStats.shots != null ? pStats.shots :
+      Math.max(
+        (pStats.shotsOnTarget ?? 0) + (pStats.shotsErradas ?? 0) + (pStats.shotsBlocked ?? 0),
+        (pStats.shotTypeNormal ?? 0) + (pStats.shotTypeColocada ?? 0) + (pStats.shotTypeHeader ?? 0),
+      );
+    const passesDelta = pStats.passes != null ? pStats.passes :
+      (pStats.shortPasses ?? 0) + (pStats.interceptedPasses ?? 0) + (pStats.forwardPasses ?? 0);
+    const crossesDelta = pStats.crossAttempts != null ? pStats.crossAttempts :
+      (pStats.successfulCrosses ?? 0) + (pStats.blockedCrosses ?? 0);
+
+    const updated: PlayerSeasonStats = {
+      ...current,
+      matchesAsStarter: sub(current.matchesAsStarter, isStarter ? 1 : 0),
+      matchesAsSubstitute: sub(current.matchesAsSubstitute, isStarter ? 0 : 1),
+      totalMinutes: sub(current.totalMinutes, Math.max(0, minutes)),
+      goals: sub(current.goals, goalsScored),
+      assists: sub(current.assists, assistsGiven),
+      yellowCards: sub(current.yellowCards, (pStats.yellowCard ? 1 : 0) + (pStats.yellowCard2 ? 1 : 0)),
+      redCards: sub(current.redCards, pStats.redCard ? 1 : 0),
+      totalOwnGoals: sub(current.totalOwnGoals, pStats.ownGoal ? 1 : 0),
+      totalMissedPenalties: sub(current.totalMissedPenalties, pStats.missedPenalty ? 1 : 0),
+      recentRatings: newRatings,
+      motmCount: sub(current.motmCount, isMotm ? 1 : 0),
+      totalShots: sub(current.totalShots, shotsDelta),
+      totalShotsOnTarget: sub(current.totalShotsOnTarget, pStats.accurateSaves ?? 0),
+      totalPasses: sub(current.totalPasses, passesDelta),
+      totalKeyPasses: sub(current.totalKeyPasses, pStats.keyPasses ?? 0),
+      totalDribbles: sub(current.totalDribbles, pStats.dribbles ?? 0),
+      totalDribblesSuccess: sub(current.totalDribblesSuccess, pStats.dribblesShort ?? pStats.dribblesCompleted ?? 0),
+      totalRecoveries: sub(current.totalRecoveries, pStats.ballRecoveries ?? 0),
+      totalLosses: sub(current.totalLosses, pStats.ballLosses ?? 0),
+      totalSaves: sub(current.totalSaves, pStats.accurateSaves ?? pStats.saves ?? 0),
+      totalGoalsConceded: sub(current.totalGoalsConceded, pStats.goalsConceded ?? 0),
+      totalInterceptions: sub(current.totalInterceptions, pStats.interceptions ?? 0),
+      totalSlidingTackles: sub(current.totalSlidingTackles, pStats.slidingTackles ?? 0),
+      totalCrosses: sub(current.totalCrosses, crossesDelta),
+    };
+
+    setPlayerStats(seasonId, playerId, updated, false);
+  }
+
+  void syncAllPlayerStats(seasonId);
+}
+
+/** Deletes a registered match: removes it from the season list, reverts the
+ *  career W/D/L aggregate and undoes every player's stats from that match. */
+export function deleteMatch(seasonId: string, matchId: string): void {
+  const existing = getMatches(seasonId);
+  const match = existing.find((m) => m.id === matchId);
+  if (!match) return;
+
+  const list = existing.filter((m) => m.id !== matchId);
+  sessionSet(matchesKey(seasonId), list);
+  lsSet(matchesKey(seasonId), list);
+  lsSetTs(matchesKey(seasonId));
+  void putSeasonData(seasonId, "matches", list);
+
+  if (match.careerId) removeMatchFromAgg(match.careerId, match.myScore, match.opponentScore);
+
+  const denseStarters = (match.starterIds ?? []).filter((id) => id !== 0);
+  revertMatchFromPlayerStats(seasonId, denseStarters, match.subIds ?? [], match.playerStats ?? {}, match.motmPlayerId);
 }
 
 export function applyMatchToPlayerStats(

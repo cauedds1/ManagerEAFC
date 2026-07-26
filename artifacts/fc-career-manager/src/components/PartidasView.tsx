@@ -44,6 +44,7 @@ interface PartidasViewProps {
   globalPlayers?: SquadPlayer[];
   onMatchAdded: (match: MatchRecord) => void;
   onMatchUpdated?: (match: MatchRecord) => void;
+  onMatchDeleted?: (matchId: string) => void;
   competitions?: string[];
   isReadOnly?: boolean;
   onNavigateToPost?: (postId: string) => void;
@@ -809,7 +810,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 const VIEW_MODE_KEY = "fc-partidas-view-mode";
 
-export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, globalPlayers, onMatchAdded, onMatchUpdated, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
+export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, globalPlayers, onMatchAdded, onMatchUpdated, onMatchDeleted, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
@@ -913,6 +914,7 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
         competitions={competitions}
         isReadOnly={isReadOnly}
         onMatchUpdated={(updated) => { setSelectedMatch(updated); onMatchUpdated?.(updated); }}
+        onMatchDeleted={(id) => { setSelectedMatch(null); onMatchDeleted?.(id); }}
         onNavigateToPost={onNavigateToPost}
       />
     );
