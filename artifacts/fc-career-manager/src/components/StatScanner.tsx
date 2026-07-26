@@ -340,7 +340,7 @@ export function StatScanner({
         streamRef.current = null;
       }
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
       streamRef.current = stream;
@@ -403,7 +403,10 @@ export function StatScanner({
   useEffect(() => {
     if (phase !== "capture") return;
     const poll = setInterval(() => {
-      if (videoRef.current && videoRef.current.videoWidth > 0) setVideoReady(true);
+      const v = videoRef.current;
+      const track = streamRef.current?.getVideoTracks()[0];
+      const alive = !!v && v.videoWidth > 0 && !!track && track.readyState === "live";
+      setVideoReady(alive);
     }, 200);
     return () => clearInterval(poll);
   }, [phase]);
@@ -421,7 +424,13 @@ export function StatScanner({
       return;
     }
 
-    const drawFrame = () => {
+    let lastDraw = 0;
+    const drawFrame = (ts: number) => {
+      if (document.hidden || ts - lastDraw < 80) { // ~12fps is plenty for capture
+        rafRef.current = requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDraw = ts;
       const video = videoRef.current;
       const canvas = captureCanvasRef.current;
       if (video && canvas) {
@@ -499,18 +508,39 @@ export function StatScanner({
         throw new Error("Frame capturado está vazio. Aguarde a câmera estabilizar e tente novamente.");
       }
 
+      // Dead-camera guard: a frozen/black frame encodes fine and would be
+      // silently saved — sample the crop and reject near-black captures.
+      try {
+        const probe = document.createElement("canvas");
+        probe.width = 32; probe.height = 18;
+        probe.getContext("2d")!.drawImage(cropped, 0, 0, 32, 18);
+        const px = probe.getContext("2d")!.getImageData(0, 0, 32, 18).data;
+        let sum = 0;
+        for (let i = 0; i < px.length; i += 4) sum += (px[i] + px[i + 1] + px[i + 2]) / 3;
+        if (sum / (px.length / 4) < 6) {
+          void startCamera();
+          throw new Error(t.frameErr);
+        }
+      } catch (probeErr) {
+        if (probeErr instanceof Error && probeErr.message === t.frameErr) throw probeErr;
+        // getImageData can throw on odd browsers — never block a real capture
+      }
+
       // Save image for this tab — no API call yet
       setCapturedImages((prev) => ({ ...prev, [currentTab.id]: { base64, mimeType: "image/jpeg" } }));
 
-      // Show brief toast then auto-advance
+      // Feedback on EVERY capture (the last tab used to give none — looked
+      // like the button did nothing); auto-advance only when a next tab exists
+      setTabToast(t.tabRead(currentTab.label));
       if (tabIdx < tabs.length - 1) {
-        setTabToast(t.tabRead(currentTab.label));
         window.setTimeout(() => { setTabToast(null); setTabIdx((i) => i + 1); }, 1200);
+      } else {
+        window.setTimeout(() => setTabToast(null), 1600);
       }
     } catch (err) {
       setCameraError(err instanceof Error ? err.message : t.captureErr);
     }
-  }, [currentTab.id, tabIdx, tabs.length, processing, t.cameraErr, t.frameErr, t.captureErr]);
+  }, [currentTab.id, currentTab.label, tabIdx, tabs.length, processing, startCamera, t]);
 
   // ── Scan all captured images in parallel ──────────────────────────────────
 
@@ -903,7 +933,7 @@ export function StatScanner({
                 boxShadow: "0 4px 24px rgba(var(--club-primary-rgb),0.5)",
               }}
             >
-              {t.captureBtn}
+              {videoReady ? t.captureBtn : t.waiting}
             </button>
 
             {/* Secondary: skip + upload */}
