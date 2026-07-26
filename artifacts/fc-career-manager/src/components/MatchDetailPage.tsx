@@ -854,8 +854,13 @@ function OpponentCrestButton({
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); }, [src]);
-  const showBadge = !src || failed;
+  const missing = !src || failed;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+  // A team WITH a working crest renders as a plain image — upload is offered
+  // only when the placeholder is showing (missing or broken crest).
+  if (!missing) {
+    return <img src={src} alt={name} onError={() => setFailed(true)} style={{ width: 60, height: 60, objectFit: "contain", flexShrink: 0 }} />;
+  }
   return (
     <button
       onClick={onPick}
@@ -863,21 +868,15 @@ function OpponentCrestButton({
       title={title}
       style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer" }}
     >
-      {src && !failed ? (
-        <img src={src} alt={name} onError={() => setFailed(true)} style={{ width: 60, height: 60, objectFit: "contain", flexShrink: 0 }} />
-      ) : (
-        <div style={{ width: 60, height: 60, borderRadius: 12, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900, color: "rgba(255,255,255,0.4)", flexShrink: 0 }}>
-          {initials}
-        </div>
-      )}
-      {showBadge && (
-        <span
-          className="flex items-center justify-center"
-          style={{ position: "absolute", right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 13, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
-        >
-          {uploading ? "…" : "+"}
-        </span>
-      )}
+      <div style={{ width: 60, height: 60, borderRadius: 12, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900, color: "rgba(255,255,255,0.4)", flexShrink: 0 }}>
+        {initials}
+      </div>
+      <span
+        className="flex items-center justify-center"
+        style={{ position: "absolute", right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 13, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
+      >
+        {uploading ? "…" : "+"}
+      </span>
     </button>
   );
 }
