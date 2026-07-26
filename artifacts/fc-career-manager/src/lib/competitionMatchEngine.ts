@@ -1,3 +1,4 @@
+import { normText } from "@/lib/textNormalize";
 /**
  * competitionMatchEngine.ts
  *
@@ -111,7 +112,7 @@ export type Leg = "ida" | "volta" | "single";
  * or a single-leg fixture.
  */
 export function detectLeg(tournament: string): Leg {
-  const t = tournament.toLowerCase();
+  const t = normText(tournament);
 
   const idaPatterns  = [" ida", "first leg", "1st leg", "jogo 1", "leg 1", " andata", "primeira mao", "primeira mão"];
   const voltaPatterns = [" volta", "second leg", "2nd leg", "jogo 2", "leg 2", " ritorno", "return leg", "segunda mao", "segunda mão"];
@@ -132,7 +133,7 @@ export function matchTournamentToCompetition(
   tournament: string,
   standings: CompetitionStanding[],
 ): CompetitionStanding | null {
-  const t = tournament.toLowerCase();
+  const t = normText(tournament);
 
   let bestMatch: CompetitionStanding | null = null;
   let bestScore = 0;
@@ -141,7 +142,7 @@ export function matchTournamentToCompetition(
     if (s.type === "domestic_league") continue;
 
     let score = 0;
-    const name = s.name.toLowerCase();
+    const name = normText(s.name);
 
     // Direct name inclusion (longer match = better score)
     if (t.includes(name)) score = name.length * 3;
@@ -149,7 +150,7 @@ export function matchTournamentToCompetition(
     // Alias matching
     const aliases = COMP_ALIASES[s.name] ?? [];
     for (const alias of aliases) {
-      if (t.includes(alias.toLowerCase())) {
+      if (t.includes(normText(alias))) {
         score = Math.max(score, alias.length * 2);
       }
     }

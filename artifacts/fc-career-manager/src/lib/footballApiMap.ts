@@ -1,3 +1,4 @@
+import { normText } from "@/lib/textNormalize";
 import { proxyImageUrl } from "./proxyImage";
 
 export interface LeagueInfo {
@@ -226,10 +227,10 @@ function getByNameMap(): Map<string, LeagueInfo> {
   for (const l of ALL_COMPETITIONS) {
     // First-wins: earlier entries (e.g. English Premier League id:39) are not
     // overwritten by later duplicate names (e.g. Ukrainian Premier League id:333)
-    const nameKey = l.name.toLowerCase();
+    const nameKey = normText(l.name);
     if (!_byNameMap.has(nameKey)) _byNameMap.set(nameKey, l);
     if (l.displayName) {
-      const displayKey = l.displayName.toLowerCase();
+      const displayKey = normText(l.displayName);
       if (!_byNameMap.has(displayKey)) _byNameMap.set(displayKey, l);
     }
   }
@@ -238,12 +239,12 @@ function getByNameMap(): Map<string, LeagueInfo> {
 
 /** Returns the LeagueInfo for a competition matched by name (case-insensitive), or null. */
 export function getCompetitionByName(name: string): LeagueInfo | null {
-  return getByNameMap().get(name.toLowerCase()) ?? null;
+  return getByNameMap().get(normText(name)) ?? null;
 }
 
 /** Returns the logo URL for a competition matched by name, or null. */
 export function getCompetitionLogoByName(name: string): string | null {
-  return getByNameMap().get(name.toLowerCase())?.logo ?? null;
+  return getByNameMap().get(normText(name))?.logo ?? null;
 }
 
 export function isEuropeanCompetition(name: string): boolean {
