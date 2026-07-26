@@ -42,6 +42,16 @@ export function recordMatchInAgg(careerId: string, myScore: number, oppScore: nu
   saveAgg(careerId, agg);
 }
 
+export function removeMatchFromAgg(careerId: string, myScore: number, oppScore: number): void {
+  const agg = loadAgg(careerId);
+  agg.matches = Math.max(0, agg.matches - 1);
+  agg.goals = Math.max(0, agg.goals - myScore);
+  if (myScore > oppScore) agg.wins = Math.max(0, agg.wins - 1);
+  else if (myScore < oppScore) agg.losses = Math.max(0, agg.losses - 1);
+  else agg.draws = Math.max(0, agg.draws - 1);
+  saveAgg(careerId, agg);
+}
+
 export function recomputeCareerAgg(
   careerId: string,
   allMatches: { myScore: number; opponentScore: number }[],

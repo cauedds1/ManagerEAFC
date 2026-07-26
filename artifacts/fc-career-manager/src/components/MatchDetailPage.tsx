@@ -4,7 +4,7 @@ import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS, GOAL_TYPE_ICONS } from "@/types/match";
 import { PARTIDAS, getLocationLabel, getGoalTypeLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { useLang } from "@/hooks/useLang";
-import { getAllMatchesForCareer, updateMatch } from "@/lib/matchStorage";
+import { getAllMatchesForCareer, updateMatch, deleteMatch } from "@/lib/matchStorage";
 import { getEffectiveToken } from "@/lib/authToken";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
@@ -1051,6 +1051,7 @@ export function MatchDetailPage({
   season,
   competitions,
   onMatchUpdated,
+  onMatchDeleted,
   onSelectMatch,
   isReadOnly,
   onNavigateToPost,
@@ -1066,6 +1067,7 @@ export function MatchDetailPage({
   season?: string;
   competitions?: string[];
   onMatchUpdated?: (match: MatchRecord) => void;
+  onMatchDeleted?: (matchId: string) => void;
   onSelectMatch?: (match: MatchRecord) => void;
   isReadOnly?: boolean;
   onNavigateToPost?: (postId: string) => void;
@@ -1419,6 +1421,30 @@ export function MatchDetailPage({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4" />
               </svg>
               {t.directMatches} ({h2hMatches.length})
+            </button>
+          )}
+          {!isReadOnly && seasonId && (
+            <button
+              onClick={() => {
+                const msg = lang === "en"
+                  ? "Delete this match? Every player's stats recorded in it will be reverted. This cannot be undone."
+                  : lang === "de"
+                  ? "Dieses Spiel löschen? Alle darin erfassten Spielerstatistiken werden zurückgesetzt. Nicht rückgängig zu machen."
+                  : lang === "es"
+                  ? "¿Eliminar este partido? Las estadísticas de todos los jugadores registradas en él serán revertidas. No se puede deshacer."
+                  : "Excluir esta partida? As estatísticas de todos os jogadores registradas nela serão anuladas. Não dá para desfazer.";
+                if (!confirm(msg)) return;
+                deleteMatch(seasonId, match.id);
+                onMatchDeleted?.(match.id);
+                onBack();
+              }}
+              title={lang === "en" ? "Delete match" : lang === "es" ? "Eliminar partido" : lang === "de" ? "Spiel löschen" : "Excluir partida"}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors text-sm font-semibold"
+              style={{ border: "1px solid rgba(248,113,113,0.25)", color: "#f87171", background: "rgba(248,113,113,0.08)" }}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
             </button>
           )}
           {!isReadOnly && careerId && seasonId && season && (
