@@ -27,7 +27,7 @@ export const LEAGUE_MAP: Record<number, string> = {
   207: "Super League",
   218: "Bundesliga",
   253: "MLS",
-  71: "Série A Brasil", 72: "Série B Brasil", 75: "Série C Brasil",
+  71: "Série A Brasil", 72: "Série B Brasil", 75: "Série C Brasil", 76: "Série D Brasil",
   283: "Liga 1",
   292: "K League 1",
   307: "Saudi Pro League",
