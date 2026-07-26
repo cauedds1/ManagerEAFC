@@ -363,7 +363,7 @@ function AddPostModal({
   const [attachedMatchId, setAttachedMatchId] = useState<string | null>(null);
   const [showMatchPicker, setShowMatchPicker] = useState(false);
 
-  const [manSource, setManSource] = useState<NewsSource>("fanpage");
+  const [manSource, setManSource] = useState<NewsSource | string>("fanpage");
   const [manCategory, setManCategory] = useState<NewsCategory>("geral");
   const [manTitle, setManTitle] = useState("");
   const [manContent, setManContent] = useState("");
@@ -461,10 +461,15 @@ function AddPostModal({
   const slug = career.clubName.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9]/g, "");
   const shortClub = career.clubName.split(" ").slice(0, 2).join(" ");
 
-  const manSourceHandle =
-    manSource === "tnt" ? "@tntsports" : manSource === "espn" ? (lang === "pt" ? "@espnbrasil" : lang === "es" ? "@espndeportes" : "@espn") : `@${slug}oficial`;
-  const manSourceName =
-    manSource === "tnt" ? "TNT Sports" : manSource === "espn" ? (lang === "pt" ? "ESPN Brasil" : lang === "es" ? "ESPN Deportes" : "ESPN") : `${shortClub} Oficial`;
+  const manCustomPortal = manSource !== "tnt" && manSource !== "espn" && manSource !== "fanpage"
+    ? customPortals?.find((p) => p.id === manSource)
+    : undefined;
+  const manSourceHandle = manCustomPortal
+    ? `@${manCustomPortal.name.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9]/g, "") || "portal"}`
+    : manSource === "tnt" ? "@tntsports" : manSource === "espn" ? (lang === "pt" ? "@espnbrasil" : lang === "es" ? "@espndeportes" : "@espn") : `@${slug}oficial`;
+  const manSourceName = manCustomPortal
+    ? manCustomPortal.name
+    : manSource === "tnt" ? "TNT Sports" : manSource === "espn" ? (lang === "pt" ? "ESPN Brasil" : lang === "es" ? "ESPN Deportes" : "ESPN") : `${shortClub} Oficial`;
 
   const selectedCustomPortal = aiSource !== "auto" && aiSource !== "tnt" && aiSource !== "espn" && aiSource !== "fanpage"
     ? customPortals?.find((p) => p.id === aiSource)
@@ -520,7 +525,8 @@ function AddPostModal({
     const post: NewsPost = {
       id: generatePostId(),
       careerId: career.id,
-      source: manSource,
+      source: manCustomPortal ? "custom" : (manSource as NewsSource),
+      ...(manCustomPortal ? { customPortalId: manCustomPortal.id } : {}),
       sourceHandle: manSourceHandle,
       sourceName: manSourceName,
       ...(manTitle.trim() ? { title: manTitle.trim() } : {}),
@@ -1015,6 +1021,14 @@ function AddPostModal({
                       label={SOURCE_LABELS[s]}
                       active={manSource === s}
                       onClick={() => setManSource(s)}
+                    />
+                  ))}
+                  {(customPortals ?? []).map((cp) => (
+                    <SourceButton
+                      key={cp.id}
+                      label={cp.name}
+                      active={manSource === cp.id}
+                      onClick={() => setManSource(cp.id)}
                     />
                   ))}
                 </div>
