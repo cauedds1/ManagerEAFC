@@ -224,9 +224,20 @@ let _byNameMap: Map<string, LeagueInfo> | null = null;
 function getByNameMap(): Map<string, LeagueInfo> {
   if (_byNameMap) return _byNameMap;
   _byNameMap = new Map<string, LeagueInfo>();
+  // Pass 1 — EXACT lowercase keys (accents kept). These always win: "Série A"
+  // (Brasil) and "Serie A" (Itália) are different competitions and normalizing
+  // both to "serie a" made Italy (earlier in the catalog) shadow Brazil.
   for (const l of ALL_COMPETITIONS) {
-    // First-wins: earlier entries (e.g. English Premier League id:39) are not
-    // overwritten by later duplicate names (e.g. Ukrainian Premier League id:333)
+    const nameKey = l.name.toLowerCase();
+    if (!_byNameMap.has(nameKey)) _byNameMap.set(nameKey, l);
+    if (l.displayName) {
+      const displayKey = l.displayName.toLowerCase();
+      if (!_byNameMap.has(displayKey)) _byNameMap.set(displayKey, l);
+    }
+  }
+  // Pass 2 — accent-stripped keys as FALLBACK only (typed without accents,
+  // e.g. "campeonato gaucho"), never overriding an exact key.
+  for (const l of ALL_COMPETITIONS) {
     const nameKey = normText(l.name);
     if (!_byNameMap.has(nameKey)) _byNameMap.set(nameKey, l);
     if (l.displayName) {
@@ -239,12 +250,12 @@ function getByNameMap(): Map<string, LeagueInfo> {
 
 /** Returns the LeagueInfo for a competition matched by name (case-insensitive), or null. */
 export function getCompetitionByName(name: string): LeagueInfo | null {
-  return getByNameMap().get(normText(name)) ?? null;
+  return getByNameMap().get(name.toLowerCase()) ?? getByNameMap().get(normText(name)) ?? null;
 }
 
 /** Returns the logo URL for a competition matched by name, or null. */
 export function getCompetitionLogoByName(name: string): string | null {
-  return getByNameMap().get(normText(name))?.logo ?? null;
+  return (getByNameMap().get(name.toLowerCase()) ?? getByNameMap().get(normText(name)))?.logo ?? null;
 }
 
 export function isEuropeanCompetition(name: string): boolean {
