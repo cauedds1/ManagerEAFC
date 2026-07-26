@@ -4,10 +4,12 @@ import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS, GOAL_TYPE_ICONS } from "@/types/match";
 import { PARTIDAS, getLocationLabel, getGoalTypeLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { useLang } from "@/hooks/useLang";
-import { getAllMatchesForCareer } from "@/lib/matchStorage";
+import { getAllMatchesForCareer, updateMatch } from "@/lib/matchStorage";
+import { getEffectiveToken } from "@/lib/authToken";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { getCustomTeamLogo, setCustomTeamLogo } from "@/lib/customTeamLogos";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { getClubColors } from "@/lib/clubColors";
 import { searchStaticClubs } from "@/lib/staticClubList";
@@ -33,6 +35,8 @@ function derivePhotoFromId(id: number): string {
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   // Old matches stored raw CDN URLs; always proxy to bypass hotlink protection.
   if (stored) return proxyImageUrl(stored);
+  const custom = getCustomTeamLogo(name);
+  if (custom) return custom;
   const q = name.toLowerCase().trim();
   const cached = getCachedClubList();
   if (cached && cached.length > 0) {
@@ -1235,6 +1239,37 @@ export function MatchDetailPage({
     setIsEditModalOpen(false);
   };
 
+  // Custom crest upload for opponents missing from the club catalog: the
+  // uploaded image becomes this team's logo everywhere (saved on the match
+  // AND in the global custom-logo map for other matches vs the same team).
+  const crestInputRef = useRef<HTMLInputElement>(null);
+  const [crestUploading, setCrestUploading] = useState(false);
+  const handleCrestFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file || crestUploading) return;
+    setCrestUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const token = getEffectiveToken();
+      const res = await fetch("/api/storage/uploads/file?folder=clublogos", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      const data = await res.json() as { url?: string; error?: string };
+      if (!res.ok || !data.url) throw new Error(data.error ?? "upload failed");
+      setCustomTeamLogo(match.opponent, data.url);
+      const updated = { ...match, opponentLogoUrl: data.url };
+      if (seasonId) updateMatch(seasonId, updated);
+      setMatch(updated);
+      onMatchUpdated?.(updated);
+    } catch {
+      alert(lang === "en" ? "Could not upload the crest. Try again." : lang === "es" ? "No se pudo subir el escudo. Inténtalo de nuevo." : lang === "de" ? "Wappen-Upload fehlgeschlagen. Erneut versuchen." : "Não foi possível enviar o escudo. Tente novamente.");
+    } finally { setCrestUploading(false); }
+  };
+
   const result = getMatchResultFull(match.myScore, match.opponentScore, match.penaltyShootout);
   const rs = RESULT_STYLE[result];
   const isHome = match.location !== "fora";
@@ -1481,10 +1516,31 @@ export function MatchDetailPage({
                 <span className="text-white/22 text-[9px] tabular-nums">{h2hStats.total} {h2hStats.total !== 1 ? t.confrontoPlural : t.confrontoSingular}</span>
               </div>
 
-              {/* Opponent */}
+              {/* Opponent — crest is clickable to upload a custom one when the
+                  team has no logo in the catalog */}
               <div className="flex flex-col items-center gap-2 w-20 flex-shrink-0">
-                <ClubLogo logoUrl={resolveOpponentLogo(match.opponent, match.opponentLogoUrl)} name={match.opponent} size={60} />
+                {(() => {
+                  const resolved = resolveOpponentLogo(match.opponent, match.opponentLogoUrl);
+                  if (resolved) return <ClubLogo logoUrl={resolved} name={match.opponent} size={60} />;
+                  return (
+                    <button
+                      onClick={() => crestInputRef.current?.click()}
+                      disabled={crestUploading}
+                      title={lang === "en" ? "Add a crest for this team" : lang === "es" ? "Añadir escudo a este equipo" : lang === "de" ? "Wappen für dieses Team hinzufügen" : "Adicionar escudo para este time"}
+                      style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer" }}
+                    >
+                      <ClubLogo logoUrl={undefined} name={match.opponent} size={60} />
+                      <span
+                        className="flex items-center justify-center"
+                        style={{ position: "absolute", right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 13, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
+                      >
+                        {crestUploading ? "…" : "+"}
+                      </span>
+                    </button>
+                  );
+                })()}
                 <span className="text-white/50 text-[10px] font-semibold text-center leading-tight line-clamp-2 w-full">{match.opponent}</span>
+                <input ref={crestInputRef} type="file" accept="image/*" onChange={(e) => { void handleCrestFile(e); }} style={{ display: "none" }} />
               </div>
             </div>
 

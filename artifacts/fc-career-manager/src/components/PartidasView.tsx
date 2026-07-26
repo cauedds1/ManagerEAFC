@@ -14,9 +14,12 @@ import { useLang } from "@/hooks/useLang";
 import { PARTIDAS, getLocationLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { SectionHelp } from "./SectionHelp";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { getCustomTeamLogo } from "@/lib/customTeamLogos";
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
+  const custom = getCustomTeamLogo(name);
+  if (custom) return custom;
   const q = name.toLowerCase().trim();
   const cached = getCachedClubList();
   if (cached && cached.length > 0) {

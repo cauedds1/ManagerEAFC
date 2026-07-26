@@ -9,6 +9,7 @@ import { type LeaguePosition } from "@/lib/leagueStorage";
 import type { MatchRecord } from "@/types/match";
 import { getMatchResultFull, RESULT_STYLE } from "@/types/match";
 import { getCachedClubList } from "@/lib/clubListCache";
+import { getCustomTeamLogo } from "@/lib/customTeamLogos";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { isRival } from "@/lib/rivalsStorage";
 import { MatchDetailPage } from "./MatchDetailPage";
@@ -20,6 +21,8 @@ import { SeasonObjectivesCard } from "./SeasonObjectivesCard";
 
 function resolveOpponentLogo(name: string, stored?: string): string | undefined {
   if (stored) return stored;
+  const custom = getCustomTeamLogo(name);
+  if (custom) return custom;
   const q = name.toLowerCase().trim();
   const cached = getCachedClubList();
   if (cached && cached.length > 0) {

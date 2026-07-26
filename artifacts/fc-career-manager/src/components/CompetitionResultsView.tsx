@@ -4,6 +4,7 @@ import { getMatches } from "@/lib/matchStorage";
 import { getCachedClubList } from "@/lib/clubListCache";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { proxyImageUrl } from "@/lib/proxyImage";
+import { getCustomTeamLogo } from "@/lib/customTeamLogos";
 import {
   getCompetitionResults,
   addCompetitionResult,
@@ -640,6 +641,8 @@ function ResultModal({
 
 function resolveOpponentLogo(name: string, stored?: string | null): string | undefined {
   if (stored) return stored;
+  const custom = getCustomTeamLogo(name);
+  if (custom) return custom;
   const q = name.toLowerCase().trim();
   if (!q) return undefined;
   const cached = getCachedClubList();
