@@ -1,4 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { getCustomTeamLogo, setCustomTeamLogo } from "@/lib/customTeamLogos";
+import { getEffectiveToken as getCrestAuthToken } from "@/lib/authToken";
 import { createPortal } from "react-dom";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import type { SquadPlayer } from "@/lib/squadCache";
@@ -541,6 +543,57 @@ function OpponentGoalEditor({
         />
       </div>
     </div>
+  );
+}
+
+/** Opponent badge that turns into an upload button when the team has no crest
+ *  (small clubs outside the catalog). Uploaded image becomes the team's crest
+ *  everywhere via the global custom-logo map + the draft's opponentLogoUrl. */
+function OpponentCrestUpload({ src, name, onUploaded }: { src: string | null; name: string; onUploaded: (url: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const effective = src || getCustomTeamLogo(name) || null;
+  const canUpload = !effective && !!name.trim() && name.trim() !== "?";
+
+  const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file || busy) return;
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const token = getCrestAuthToken();
+      const res = await fetch("/api/storage/uploads/file?folder=clublogos", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      const data = await res.json() as { url?: string };
+      if (res.ok && data.url) {
+        setCustomTeamLogo(name, data.url);
+        onUploaded(data.url);
+      }
+    } catch { /* keep placeholder — user can retry */ }
+    finally { setBusy(false); }
+  };
+
+  if (!canUpload) return <ClubBadge src={effective} name={name} size={36} />;
+  return (
+    <button
+      onClick={() => inputRef.current?.click()}
+      disabled={busy}
+      style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0 }}
+    >
+      <ClubBadge src={null} name={name} size={36} />
+      <span
+        className="flex items-center justify-center"
+        style={{ position: "absolute", right: -4, bottom: -4, width: 17, height: 17, borderRadius: 9, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 12, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
+      >
+        {busy ? "…" : "+"}
+      </span>
+      <input ref={inputRef} type="file" accept="image/*" onChange={(e) => { void pickFile(e); }} style={{ display: "none" }} />
+    </button>
   );
 }
 
@@ -2581,12 +2634,19 @@ export function RegistrarPartidaModal({
           >
             {(() => {
               const isHome = draft.location !== "fora";
+              const oppBadge = (
+                <OpponentCrestUpload
+                  src={draft.opponentLogoUrl ?? null}
+                  name={draft.opponent || "?"}
+                  onUploaded={(url) => onChange({ opponentLogoUrl: url })}
+                />
+              );
               const leftBadge = isHome
                 ? <ClubBadge src={clubLogoUrl ?? null} name={clubName} size={36} />
-                : <ClubBadge src={draft.opponentLogoUrl ?? null} name={draft.opponent || "?"} size={36} />;
+                : oppBadge;
               const leftName  = isHome ? clubName : (draft.opponent || t.opponent);
               const rightBadge = isHome
-                ? <ClubBadge src={draft.opponentLogoUrl ?? null} name={draft.opponent || "?"} size={36} />
+                ? oppBadge
                 : <ClubBadge src={clubLogoUrl ?? null} name={clubName} size={36} />;
               const rightName  = isHome ? (draft.opponent || t.opponent) : clubName;
               const leftInput  = isHome
