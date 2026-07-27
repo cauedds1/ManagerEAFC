@@ -31,6 +31,8 @@ interface BatchItem {
   aiPlayerName?: string;
   /** Matched (or manually assigned) roster player id. */
   playerId?: number;
+  /** Match rating ("Nota") read off the screen header, 0–10. */
+  rating?: number;
   detectedTab?: string;
   fields: { key: string; value: number }[];
   error?: string;
@@ -316,6 +318,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
           }
           const data = await response.json() as {
             playerName: string;
+            rating: number | null;
             detectedTab: string;
             fields: { key: string; value: number }[];
           };
@@ -328,6 +331,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
               status: matched ? "done" : "unmatched",
               aiPlayerName: data.playerName,
               playerId: matched?.id,
+              rating: data.rating ?? undefined,
               detectedTab: data.detectedTab,
               fields: data.fields,
             });
@@ -398,7 +402,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
   // ── Aggregation: per-player merged patches, in item order ──────────────────
   const { patches, perPlayer, duplicates } = useMemo(() => {
     const patches: Record<number, Partial<PlayerMatchStats>> = {};
-    const perPlayer = new Map<number, { tabs: Set<string>; fieldCount: number }>();
+    const perPlayer = new Map<number, { tabs: Set<string>; fieldCount: number; rating?: number }>();
     const seenTab = new Set<string>();
     const duplicates = new Set<number>();
     for (const it of items) {
@@ -408,9 +412,11 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
       seenTab.add(key);
       const patch = patches[it.playerId] ?? (patches[it.playerId] = {});
       for (const f of it.fields) (patch as Record<string, unknown>)[f.key] = f.value;
-      const agg = perPlayer.get(it.playerId) ?? { tabs: new Set<string>(), fieldCount: 0 };
+      if (it.rating != null) patch.rating = it.rating;
+      const agg = perPlayer.get(it.playerId) ?? { tabs: new Set<string>(), fieldCount: 0, rating: undefined as number | undefined };
       agg.tabs.add(it.detectedTab);
       agg.fieldCount += it.fields.length;
+      if (it.rating != null) agg.rating = it.rating;
       perPlayer.set(it.playerId, agg);
     }
     return { patches, perPlayer, duplicates };
@@ -549,7 +555,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
                       color: "#34d399",
                     }}
                   >
-                    {p.name} · {t.tabsRead(agg.tabs.size)} · {t.fieldsRead(agg.fieldCount)}
+                    {p.name} · {t.tabsRead(agg.tabs.size)} · {t.fieldsRead(agg.fieldCount)}{agg.rating != null ? ` · ⭐ ${agg.rating.toFixed(1)}` : ""}
                   </span>
                 );
               })}
