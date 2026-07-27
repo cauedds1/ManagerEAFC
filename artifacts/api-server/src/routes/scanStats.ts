@@ -465,15 +465,18 @@ router.post("/scan-stats/identify", async (req, res) => {
 
     const prompt = `You are analyzing a screenshot of the EA Sports FC / FIFA "Player Performance" screen (PT: "Desempenho individual"). Each screenshot shows ONE player's match stats on ONE tab.
 
-Do THREE things:
+Do FOUR things:
 
 ═ 1. PLAYER NAME ═
 Read the player's name visible on the screen (usually near the top, next to the position and match rating). Return it in "playerName".
 ${namesBlock}
-═ 2. TAB ═
+═ 2. MATCH RATING ═
+Read the player's MATCH RATING ("Nota") — a decimal from 0.0 to 10.0 shown prominently near the player name at the top of the screen (e.g. "7,0" → 7.0, "8,3" → 8.3). It often sits in a small colored box/badge. Return it in "rating". If it is not visible or unreadable, omit the "rating" key entirely — never guess it and never confuse it with a stat row value.
+
+═ 3. TAB ═
 Identify which stats tab is displayed by matching the visible section header against the tab headers listed below. Return its ID in "detectedTab". If none matches, return "outro".
 
-═ 3. STATS ═
+═ 4. STATS ═
 Extract the values using the positional row map of the DETECTED tab only.
 
 ══ READING RULES ══
@@ -491,7 +494,7 @@ ${guides}
 
 ══ OUTPUT FORMAT ══
 Respond with ONLY valid JSON. No markdown, no explanation:
-{"playerName": "Name As Read", "detectedTab": "tabId", "fields": [{"key": "fieldKey", "value": 123}, ...]}
+{"playerName": "Name As Read", "rating": 7.5, "detectedTab": "tabId", "fields": [{"key": "fieldKey", "value": 123}, ...]}
 If the image is not a player performance screen: {"playerName": "", "detectedTab": "outro", "fields": []}`;
 
     const { text, provider } = await callVisionWithFallback(
@@ -506,9 +509,15 @@ If the image is not a player performance screen: {"playerName": "", "detectedTab
 
     const parsed = JSON.parse(jsonMatch[0]) as {
       playerName?: string;
+      rating?: number;
       detectedTab?: string;
       fields?: ScannedField[];
     };
+
+    const rating =
+      typeof parsed.rating === "number" && !isNaN(parsed.rating) && parsed.rating >= 0 && parsed.rating <= 10
+        ? Math.round(parsed.rating * 10) / 10
+        : null;
 
     const detectedTab = parsed.detectedTab ?? "outro";
     const tabDef = tabs.find((t) => t.id === detectedTab);
@@ -525,6 +534,7 @@ If the image is not a player performance screen: {"playerName": "", "detectedTab
 
     return res.json({
       playerName: typeof parsed.playerName === "string" ? parsed.playerName.trim() : "",
+      rating,
       detectedTab,
       fields: validFields,
       provider,
