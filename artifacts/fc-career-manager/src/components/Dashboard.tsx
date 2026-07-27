@@ -2135,6 +2135,18 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       }
     }
 
+    if (shouldEvaluateCup && effectiveCupLoss) {
+      // Getting knocked out hurts fans well beyond a regular loss — scaled by
+      // how deep the run was (semi/final cuts deepest) and worse in clássicos.
+      const elimIdx = normalizeRound(match.stage);
+      const elimPenalty = elimIdx >= 3 ? 12 : elimIdx === 2 ? 8 : 5;
+      const adjustedMood = Math.max(0, Math.min(100, newMoodScore - (isClassico ? Math.round(elimPenalty * 1.5) : elimPenalty)));
+      if (adjustedMood !== newMoodScore) {
+        void setFanMood(activeSeasonId, adjustedMood);
+        setFanMoodScore(adjustedMood);
+      }
+    }
+
     if (shouldEvaluateCup) {
       const currentObjectives = getSeasonObjectives(activeSeasonId);
       const pendingCupObjectives = currentObjectives.filter(
@@ -2146,17 +2158,36 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         for (const obj of pendingCupObjectives) {
           const stageIdx = normalizeRound(match.stage);
           const targetIdx = normalizeRound(obj.target);
+          const opponentOvrEstimate = (squadAvgOvr == null || squadAvgOvr <= leagueAvgOvr + 4)
+            ? leagueAvgOvr
+            : null;
+
+          // "Campeão/Título" targets are NOT a round: they mean WINNING the
+          // final. Any elimination fails them (this used to fall through the
+          // round parser as -1 and be marked achieved on elimination).
+          const isChampionTarget = /campe|t[ií]tulo|champion|title/.test(obj.target.toLowerCase());
+          if (isChampionTarget) {
+            if (effectiveCupLoss) {
+              const severity = computeCupFailureSeverity("final", match.stage, squadAvgOvr, opponentOvrEstimate);
+              latestObjs = markObjectiveFailed(activeSeasonId, obj.id, severity, updatedMatches.length);
+              cupObjectivePenalty += severityBoardPenalty(severity);
+            } else if (effectiveCupAdvance && stageIdx === 4) {
+              // Won the final → champion
+              latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
+            }
+            continue;
+          }
+
           const atTargetStage = stageIdx >= 0 && targetIdx >= 0 && stageIdx === targetIdx;
 
           if (atTargetStage) {
             // User registered a match at the exact target phase → achieved regardless of result
             latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
           } else if (effectiveCupLoss) {
-            if (isEliminatedBeforeTarget(match.stage, obj.target)) {
+            if (targetIdx < 0 || stageIdx < 0) {
+              // Unparseable target/stage — never assume achieved on an elimination
+            } else if (isEliminatedBeforeTarget(match.stage, obj.target)) {
               // Eliminated before target round — failed
-              const opponentOvrEstimate = (squadAvgOvr == null || squadAvgOvr <= leagueAvgOvr + 4)
-                ? leagueAvgOvr
-                : null;
               const severity = computeCupFailureSeverity(obj.target, match.stage, squadAvgOvr, opponentOvrEstimate);
               latestObjs = markObjectiveFailed(activeSeasonId, obj.id, severity, updatedMatches.length);
               cupObjectivePenalty += severityBoardPenalty(severity);
