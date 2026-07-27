@@ -1897,12 +1897,10 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     }
   }, [career.id, career.clubName, career.clubLeague, career.season, career.coach.name, career.projeto, career.competitions, activeSeasonId, seasons, transfers, addToast, handleNewPost]);
 
-  const computeAndSaveLeaguePosition = useCallback((
-    tablePosition: number,
-    allMatches: MatchRecord[],
-  ): LeaguePosition => {
-    // Prefer matching by the user-configured domestic_league competition name;
-    // fall back to the hardcoded set for seasons that haven't migrated yet
+  // League W/D/L is always derived from the match log (synonym-aware via
+  // leagueKey), matching by the user-configured domestic_league name with a
+  // fallback to the hardcoded set for seasons that haven't migrated yet.
+  const computeLeagueWDL = useCallback((allMatches: MatchRecord[]) => {
     const compStandings = getCompetitionStandings(activeSeasonId);
     const domLeagueEntry = compStandings.find((s) => s.type === "domestic_league");
     const leagueOnly = allMatches.filter((m) =>
@@ -1923,6 +1921,14 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         losses++;
       }
     }
+    return { wins, draws, losses, matchCount: leagueOnly.length };
+  }, [activeSeasonId]);
+
+  const computeAndSaveLeaguePosition = useCallback((
+    tablePosition: number,
+    allMatches: MatchRecord[],
+  ): LeaguePosition => {
+    const { wins, draws, losses } = computeLeagueWDL(allMatches);
     const existing = getLeaguePosition(activeSeasonId);
     const updated: LeaguePosition = {
       position: tablePosition,
@@ -1935,30 +1941,42 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     setLeaguePosition(activeSeasonId, updated);
     setLeaguePositionState(updated);
     return updated;
-  }, [activeSeasonId]);
+  }, [activeSeasonId, computeLeagueWDL]);
+
+  // Self-heal: the stored league record is an aggregate written at
+  // registration time, so name-matching fixes ("Brasileirão" ≡ "Série A") and
+  // match deletions never reached it. Recompute from the log when it drifts.
+  useEffect(() => {
+    const { wins, draws, losses, matchCount } = computeLeagueWDL(matches);
+    const existing = getLeaguePosition(activeSeasonId);
+    if (!existing) {
+      if (matchCount === 0) return;
+      const compStandings = getCompetitionStandings(activeSeasonId);
+      const dom = compStandings.find((s) => s.type === "domestic_league");
+      const created: LeaguePosition = {
+        position: dom?.position ?? 1,
+        totalTeams: dom?.totalTeams ?? 20,
+        wins,
+        draws,
+        losses,
+        points: wins * 3 + draws,
+      };
+      setLeaguePosition(activeSeasonId, created);
+      setLeaguePositionState(created);
+      return;
+    }
+    if (existing.wins !== wins || existing.draws !== draws || existing.losses !== losses) {
+      const updated: LeaguePosition = { ...existing, wins, draws, losses, points: wins * 3 + draws };
+      setLeaguePosition(activeSeasonId, updated);
+      setLeaguePositionState(updated);
+    }
+  }, [matches, activeSeasonId, computeLeagueWDL]);
 
   const handleMatchUpdated = useCallback((match: MatchRecord) => {
     setMatches((prev) => {
       const updated = prev.map((m) => m.id === match.id ? match : m);
       if (match.tablePositionBefore != null) {
-        const _compStandings = getCompetitionStandings(activeSeasonId);
-        const _domLeague = _compStandings.find((s) => s.type === "domestic_league");
-        const leagueOnly = updated.filter((m) =>
-          _domLeague ? leagueKey(m.tournament) === leagueKey(_domLeague.name) : DASHBOARD_LEAGUE_NAMES.has(leagueKey(m.tournament)),
-        );
-        let wins = 0, draws = 0, losses = 0;
-        for (const m of leagueOnly) {
-          if (m.penaltyShootout != null) {
-            if (m.penaltyShootout.myScore > m.penaltyShootout.opponentScore) wins++;
-            else losses++;
-          } else if (m.myScore > m.opponentScore) {
-            wins++;
-          } else if (m.myScore === m.opponentScore) {
-            draws++;
-          } else {
-            losses++;
-          }
-        }
+        const { wins, draws, losses } = computeLeagueWDL(updated);
         const existing = getLeaguePosition(activeSeasonId);
         const newPos: LeaguePosition = {
           position: match.tablePositionBefore,
@@ -1981,7 +1999,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
       return updated;
     });
-  }, [activeSeasonId]);
+  }, [activeSeasonId, computeLeagueWDL]);
 
   const handleMatchAdded = useCallback((match: MatchRecord) => {
     // Mission: free_log_match
