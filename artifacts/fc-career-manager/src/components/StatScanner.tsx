@@ -351,6 +351,8 @@ export function StatScanner({
   const captureCanvasRef = useRef<HTMLCanvasElement>(null);
   const scanFrameRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
+  // Encodes running in the background after an instant capture click.
+  const pendingEncodesRef = useRef(0);
 
   const currentTab = tabs[tabIdx];
   const totalTabs = tabs.length;
@@ -553,20 +555,9 @@ export function StatScanner({
         ? cropToScanFrame(out, video, scanFrameRef.current)
         : out;
 
-      let base64: string;
-      try {
-        const dataUrl = cropped.toDataURL("image/jpeg", 0.92);
-        base64 = dataUrl.split(",")[1] ?? "";
-      } catch {
-        throw new Error(t.frameErr);
-      }
-
-      if (!base64 || base64.length < 500) {
-        throw new Error("Frame capturado está vazio. Aguarde a câmera estabilizar e tente novamente.");
-      }
-
       // Dead-camera guard: a frozen/black frame encodes fine and would be
       // silently saved — sample the crop and reject near-black captures.
+      // (Tiny 32×18 read — cheap, unlike encoding the full frame.)
       try {
         const probe = document.createElement("canvas");
         probe.width = 32; probe.height = 18;
@@ -583,11 +574,11 @@ export function StatScanner({
         // getImageData can throw on odd browsers — never block a real capture
       }
 
-      // Save image for this tab — no API call yet
-      setCapturedImages((prev) => ({ ...prev, [currentTab.id]: { base64, mimeType: "image/jpeg" } }));
-
-      // Feedback on EVERY capture (the last tab used to give none — looked
-      // like the button did nothing); auto-advance only when a next tab exists
+      // INSTANT feedback: the frame is already copied off the live canvas, so
+      // the user can move on immediately. The JPEG encode happens async via
+      // toBlob — the old synchronous toDataURL ran on the UI thread and could
+      // freeze the capture button for many seconds on iOS under GPU/memory
+      // pressure (the intermittent 7-11s "gravando…" hangs).
       try { navigator.vibrate?.(30); } catch { /* no haptics */ }
       setTabToast(t.tabRead(currentTab.label));
       if (tabIdx < tabs.length - 1) {
@@ -595,6 +586,28 @@ export function StatScanner({
       } else {
         window.setTimeout(() => setTabToast(null), 1600);
       }
+
+      const tabIdSnapshot = currentTab.id;
+      pendingEncodesRef.current++;
+      cropped.toBlob((blob) => {
+        if (!blob) {
+          pendingEncodesRef.current--;
+          setCameraError(t.captureErr);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingEncodesRef.current--;
+          const base64 = (reader.result as string).split(",")[1] ?? "";
+          if (!base64 || base64.length < 500) { setCameraError(t.captureErr); return; }
+          setCapturedImages((prev) => ({ ...prev, [tabIdSnapshot]: { base64, mimeType: "image/jpeg" } }));
+        };
+        reader.onerror = () => {
+          pendingEncodesRef.current--;
+          setCameraError(t.captureErr);
+        };
+        reader.readAsDataURL(blob);
+      }, "image/jpeg", 0.92);
     } catch (err) {
       setCameraError(err instanceof Error ? err.message : t.captureErr);
     }
@@ -616,6 +629,12 @@ export function StatScanner({
     setPhase("processing");
 
     try {
+      // Wait for background encodes still in flight (captures are instant,
+      // encodes lag by a moment) — bounded so a stuck encode can't hang us.
+      const waitStart = Date.now();
+      while (pendingEncodesRef.current > 0 && Date.now() - waitStart < 6000) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
       const tabsToScan = tabs.filter((tb) => capturedImages[tb.id]);
 
       // Fire all OCR requests simultaneously
