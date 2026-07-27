@@ -353,6 +353,10 @@ export function StatScanner({
   const rafRef = useRef<number | null>(null);
   // Encodes running in the background after an instant capture click.
   const pendingEncodesRef = useRef(0);
+  // Live mirror of capturedImages: handleScanAll must read the images that
+  // finished encoding DURING its wait loop, not its render-time closure.
+  const capturedImagesRef = useRef(capturedImages);
+  useEffect(() => { capturedImagesRef.current = capturedImages; }, [capturedImages]);
 
   const currentTab = tabs[tabIdx];
   const totalTabs = tabs.length;
@@ -635,12 +639,13 @@ export function StatScanner({
       while (pendingEncodesRef.current > 0 && Date.now() - waitStart < 6000) {
         await new Promise((r) => setTimeout(r, 100));
       }
-      const tabsToScan = tabs.filter((tb) => capturedImages[tb.id]);
+      const images = capturedImagesRef.current;
+      const tabsToScan = tabs.filter((tb) => images[tb.id]);
 
       // Fire all OCR requests simultaneously
       const settled = await Promise.allSettled(
         tabsToScan.map((tb) =>
-          runAiOcr(capturedImages[tb.id].base64, capturedImages[tb.id].mimeType, tb),
+          runAiOcr(images[tb.id].base64, images[tb.id].mimeType, tb),
         ),
       );
 
