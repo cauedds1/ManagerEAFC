@@ -9,6 +9,7 @@ import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
 import { TeamStatsScanner } from "./TeamStatsScanner";
+import { BatchStatScanner } from "./BatchStatScanner";
 import type {
   MatchRecord,
   MatchStats,
@@ -1715,6 +1716,7 @@ export function RegistrarPartidaModal({
   const [showTeamScanner, setShowTeamScanner] = useState(false);
   const [teamStatsMode, setTeamStatsMode] = useState<"simples" | "completo">("simples");
   const [scannerTriggerPlayerId, setScannerTriggerPlayerId] = useState<number | null>(null);
+  const [showBatchScanner, setShowBatchScanner] = useState(false);
   // Refs so the unmount cleanup always sees the latest draft/formation values
   // even if a state update is still in-flight when the modal closes.
   const latestDraftRef = useRef<MatchDraft | null>(null);
@@ -3064,6 +3066,36 @@ export function RegistrarPartidaModal({
                 )}
               </div>
             </div>
+
+            {/* Bulk upload: whole-squad performance screenshots read by AI */}
+            {orderedForScan.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowBatchScanner(true)}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold transition-all"
+                style={{ background: "rgba(var(--club-primary-rgb),0.08)", border: "1.5px dashed rgba(var(--club-primary-rgb),0.35)", color: "var(--club-primary)" }}
+              >
+                🖼️ {lang === "en" ? "Player performance — bulk screenshot upload" : lang === "es" ? "Rendimiento de los jugadores — envío masivo de capturas" : lang === "de" ? "Spielerleistung — Screenshots im Stapel hochladen" : "Desempenho dos jogadores — enviar capturas em massa"}
+              </button>
+            )}
+
+            {showBatchScanner && (
+              <BatchStatScanner
+                players={orderedForScan
+                  .map((pid) => {
+                    const p = allPlayers.find((pl) => pl.id === pid);
+                    return p ? { id: p.id, name: p.name, isGK: getPlayerSector(p.id) === "GOL" } : null;
+                  })
+                  .filter((p): p is { id: number; name: string; isGK: boolean } => p !== null)}
+                onApply={(patches) => {
+                  for (const [pid, patch] of Object.entries(patches)) {
+                    updatePlayerStats(Number(pid), patch);
+                  }
+                  setShowBatchScanner(false);
+                }}
+                onClose={() => setShowBatchScanner(false)}
+              />
+            )}
 
             {/* ============ LISTA MODE ============ */}
             {lineupMode === "lista" && (
