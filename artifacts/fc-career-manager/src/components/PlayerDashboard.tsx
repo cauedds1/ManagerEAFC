@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { countryNameFromStored } from "@/lib/countryList";
 import type { PlayerCareer, PlayerSeason, PlayerMatch, PlayerSeasonLeague, PlayerSeasonSummary } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import { playerApiFetch, playerRawFetch } from "@/lib/playerApi";
@@ -217,8 +218,11 @@ const HIDDEN_TABS: ReadonlySet<TabId> = new Set(["dressing"]);
 const NATIONAL_TABS: ReadonlySet<TabId> = new Set(["overview", "matches", "elenco"]);
 const VISIBLE_TABS = TABS.filter((t) => !HIDDEN_TABS.has(t.id));
 
-const POSITION_INITIALS: Record<string, string> = {
-  GK: "GK", CB: "ZAG", LB: "LE", RB: "LD", CDM: "VOL", CM: "MC",
+// Portuguese abbreviations only. Everywhere else the incoming EA code (CB, LB,
+// CDM, ST…) is already the international standard, so it is shown as-is —
+// "ZAG"/"VOL"/"MEI" were leaking to EN/DE/ES users.
+const POSITION_INITIALS_PT: Record<string, string> = {
+  GK: "GOL", CB: "ZAG", LB: "LE", RB: "LD", CDM: "VOL", CM: "MC",
   CAM: "MEI", LW: "PE", RW: "PD", CF: "SA", ST: "CA",
 };
 
@@ -485,7 +489,9 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs , in
   // National side runs on the sky-blue accent so the whole nav reads "Seleção".
   const ctxAccent = teamContext === "national" ? "#38bdf8" : G;
 
-  const posLabel = career?.position ? (POSITION_INITIALS[career.position] ?? career.position) : null;
+  const posLabel = career?.position
+    ? (lang === "pt" ? (POSITION_INITIALS_PT[career.position] ?? career.position) : career.position)
+    : null;
   const tabLabel = lang === "pt" ? "Carreiras" : lang === "es" ? "Carreras" : lang === "de" ? "Karrieren" : "Careers";
 
   // Header avatar: use the player's photo when set (falls back to initials on
@@ -557,7 +563,7 @@ export function PlayerDashboard({ careerId, onBack, lang, setLang, allClubs , in
                     {career?.playerName ?? "…"}
                   </h1>
                   <p className="text-white/50 text-xs sm:text-sm">
-                    {[career?.position, career?.nationality].filter(Boolean).join(" · ")}
+                    {[posLabel, countryNameFromStored(career?.nationality, lang)].filter(Boolean).join(" · ")}
                   </p>
                   {career?.birthYear && (
                     <p className="text-white/20 text-xs mt-0.5 hidden sm:block">

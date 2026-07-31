@@ -1,4 +1,5 @@
 import { leagueKey } from "@/lib/textNormalize";
+import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import { useState, useMemo, useCallback } from "react";
 import { CompetitionsCard } from "./CompetitionsCard";
 import type { CompetitionStanding } from "@/lib/competitionStandingsStorage";
@@ -9,9 +10,6 @@ import { getAllPlayerStats } from "@/lib/playerStatsStorage";
 import { type LeaguePosition } from "@/lib/leagueStorage";
 import type { MatchRecord } from "@/types/match";
 import { getMatchResultFull, RESULT_STYLE } from "@/types/match";
-import { getCachedClubList } from "@/lib/clubListCache";
-import { getCustomTeamLogo } from "@/lib/customTeamLogos";
-import { searchStaticClubs } from "@/lib/staticClubList";
 import { isRival } from "@/lib/rivalsStorage";
 import { MatchDetailPage } from "./MatchDetailPage";
 import { useLang } from "@/hooks/useLang";
@@ -20,21 +18,6 @@ import { SectionHelp } from "./SectionHelp";
 import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
 import { SeasonObjectivesCard } from "./SeasonObjectivesCard";
 
-function resolveOpponentLogo(name: string, stored?: string): string | undefined {
-  if (stored) return stored;
-  const custom = getCustomTeamLogo(name);
-  if (custom) return custom;
-  const q = name.toLowerCase().trim();
-  const cached = getCachedClubList();
-  if (cached && cached.length > 0) {
-    const exact = cached.find((c) => c.name.toLowerCase() === q);
-    if (exact?.logo) return exact.logo;
-    const partial = cached.find((c) => c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()));
-    if (partial?.logo) return partial.logo;
-  }
-  const statics = searchStaticClubs(name);
-  return statics[0]?.logo ?? undefined;
-}
 
 function MiniCrest({ logoUrl, name, size = 26, themed = false }: { logoUrl?: string | null; name: string; size?: number; themed?: boolean }) {
   const [failed, setFailed] = useState(false);

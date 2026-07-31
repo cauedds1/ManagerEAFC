@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { countryNameFromStored } from "@/lib/countryList";
 import type { PlayerCareer } from "@/types/player";
 import type { ClubEntry } from "@/types/club";
 import { playerApiFetch as apiFetch } from "@/lib/playerApi";
@@ -155,7 +156,7 @@ export function PlayerCareerSelection({ onSelectCareer, onBack, authUser, allClu
               const sy0 = parseInt((c.currentSeason ?? "").slice(0, 4), 10);
               const refY = isFinite(sy0) && sy0 > 1900 ? sy0 : new Date().getFullYear();
               const age = c.birthYear ? refY - c.birthYear : null;
-              const meta = [c.position, c.nationality, age ? `${age}y` : null].filter(Boolean).join(" · ");
+              const meta = [c.position, countryNameFromStored(c.nationality, lang), age ? `${age}y` : null].filter(Boolean).join(" · ");
               return (
                 <div
                   key={c.id}

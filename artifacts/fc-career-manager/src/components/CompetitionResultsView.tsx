@@ -1,10 +1,8 @@
 import { useState, useMemo } from "react";
+import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import type { Season } from "@/types/career";
 import { getMatches } from "@/lib/matchStorage";
-import { getCachedClubList } from "@/lib/clubListCache";
-import { searchStaticClubs } from "@/lib/staticClubList";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { getCustomTeamLogo } from "@/lib/customTeamLogos";
 import {
   getCompetitionResults,
   addCompetitionResult,
@@ -639,22 +637,6 @@ function ResultModal({
   );
 }
 
-function resolveOpponentLogo(name: string, stored?: string | null): string | undefined {
-  if (stored) return stored;
-  const custom = getCustomTeamLogo(name);
-  if (custom) return custom;
-  const q = name.toLowerCase().trim();
-  if (!q) return undefined;
-  const cached = getCachedClubList();
-  if (cached && cached.length > 0) {
-    const exact = cached.find((c) => c.name.toLowerCase() === q);
-    if (exact?.logo) return exact.logo;
-    const partial = cached.find((c) => c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()));
-    if (partial?.logo) return partial.logo;
-  }
-  const statics = searchStaticClubs(name);
-  return statics[0]?.logo ?? undefined;
-}
 
 function resolveChampionInfo(
   result: CompetitionResult,

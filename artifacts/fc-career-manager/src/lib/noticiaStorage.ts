@@ -3,6 +3,7 @@ import type { Career } from "@/types/career";
 import { putSeasonData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet, sessionDel } from "@/lib/sessionStore";
 import { getEffectiveToken } from "@/lib/authToken";
+import { safeSetJson, safeSetJsonWithTs } from "@/lib/safeLocalStorage";
 
 function postsKey(seasonId: string): string {
   return `fc-career-noticias-${seasonId}`;
@@ -11,11 +12,12 @@ function postsKey(seasonId: string): string {
 function lsGet<T>(key: string): T | null {
   try { const r = localStorage.getItem(key); return r ? (JSON.parse(r) as T) : null; } catch { return null; }
 }
-function lsSet(key: string, value: unknown): void {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+function lsSet(key: string, value: unknown): boolean {
+  return safeSetJson(key, value);
 }
-function lsSetTs(key: string): void {
-  try { localStorage.setItem(key + "__ts", String(Date.now())); } catch {}
+/** See matchStorage: the freshness marker must never outlive a failed write. */
+function lsSetFresh(key: string, value: unknown): boolean {
+  return safeSetJsonWithTs(key, value);
 }
 
 export function getPosts(seasonId: string): NewsPost[] {
@@ -28,8 +30,7 @@ export function getPostsEn(seasonId: string): NewsPost[] {
 
 export function savePosts(seasonId: string, posts: NewsPost[]): void {
   sessionSet(postsKey(seasonId), posts);
-  lsSet(postsKey(seasonId), posts);
-  lsSetTs(postsKey(seasonId));
+  lsSetFresh(postsKey(seasonId), posts);
   void putSeasonData(seasonId, "news", posts);
 }
 

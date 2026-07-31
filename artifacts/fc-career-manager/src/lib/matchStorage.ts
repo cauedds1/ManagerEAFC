@@ -3,17 +3,21 @@ import { getPlayerStats, setPlayerStats, syncAllPlayerStats } from "@/lib/player
 import type { PlayerSeasonStats } from "@/types/playerStats";
 import { putSeasonData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet, sessionKeys } from "@/lib/sessionStore";
+import { safeSetJson, safeSetJsonWithTs } from "@/lib/safeLocalStorage";
 import { recordMatchInAgg, adjustCareerAgg, removeMatchFromAgg } from "@/lib/careerAggregateStats";
 
 function lsGet<T>(key: string): T | null {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : null; }
   catch { return null; }
 }
-function lsSet(key: string, value: unknown): void {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* quota */ }
+function lsSet(key: string, value: unknown): boolean {
+  return safeSetJson(key, value);
 }
-function lsSetTs(key: string): void {
-  try { localStorage.setItem(key + "__ts", String(Date.now())); } catch {}
+/** Persists the list AND its freshness marker together: the marker is only
+ *  written when the data write actually landed, so a copy frozen by a full
+ *  quota can never claim to be newer than the server's. */
+function lsSetFresh(key: string, value: unknown): boolean {
+  return safeSetJsonWithTs(key, value);
 }
 
 function matchesKey(seasonId: string): string {
@@ -31,8 +35,7 @@ export function getMatches(seasonId: string): MatchRecord[] {
 export function addMatch(seasonId: string, match: MatchRecord): void {
   const list = [...getMatches(seasonId), match];
   sessionSet(matchesKey(seasonId), list);
-  lsSet(matchesKey(seasonId), list);
-  lsSetTs(matchesKey(seasonId));
+  lsSetFresh(matchesKey(seasonId), list);
   void putSeasonData(seasonId, "matches", list);
   if (match.careerId) {
     recordMatchInAgg(match.careerId, match.myScore, match.opponentScore);
@@ -41,8 +44,7 @@ export function addMatch(seasonId: string, match: MatchRecord): void {
 
 export async function saveMatches(seasonId: string, list: MatchRecord[]): Promise<void> {
   sessionSet(matchesKey(seasonId), list);
-  lsSet(matchesKey(seasonId), list);
-  lsSetTs(matchesKey(seasonId));
+  lsSetFresh(matchesKey(seasonId), list);
   await putSeasonData(seasonId, "matches", list);
 }
 
@@ -51,8 +53,7 @@ export function updateMatch(seasonId: string, updated: MatchRecord): void {
   const old = existing.find((m) => m.id === updated.id);
   const list = existing.map((m) => m.id === updated.id ? updated : m);
   sessionSet(matchesKey(seasonId), list);
-  lsSet(matchesKey(seasonId), list);
-  lsSetTs(matchesKey(seasonId));
+  lsSetFresh(matchesKey(seasonId), list);
   void putSeasonData(seasonId, "matches", list);
   if (updated.careerId && old) {
     adjustCareerAgg(updated.careerId, old.myScore, old.opponentScore, updated.myScore, updated.opponentScore);
@@ -88,8 +89,7 @@ export function getNationalMatches(seasonId: string): MatchRecord[] {
 
 function persistNationalMatches(seasonId: string, list: MatchRecord[]): void {
   sessionSet(natMatchesKey(seasonId), list);
-  lsSet(natMatchesKey(seasonId), list);
-  lsSetTs(natMatchesKey(seasonId));
+  lsSetFresh(natMatchesKey(seasonId), list);
   // Server mirror under its own key — never merges into the club "matches" blob.
   void putSeasonData(seasonId, "matches_national", list);
 }
@@ -280,8 +280,7 @@ export function deleteMatch(seasonId: string, matchId: string): void {
 
   const list = existing.filter((m) => m.id !== matchId);
   sessionSet(matchesKey(seasonId), list);
-  lsSet(matchesKey(seasonId), list);
-  lsSetTs(matchesKey(seasonId));
+  lsSetFresh(matchesKey(seasonId), list);
   void putSeasonData(seasonId, "matches", list);
 
   if (match.careerId) removeMatchFromAgg(match.careerId, match.myScore, match.opponentScore);

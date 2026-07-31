@@ -1,10 +1,9 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import type { MatchRecord, MatchResult } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS } from "@/types/match";
 import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
 import type { SquadPlayer } from "@/lib/squadCache";
-import { getCachedClubList } from "@/lib/clubListCache";
-import { searchStaticClubs } from "@/lib/staticClubList";
 import { toggleMatchFavorite, getAllFavoriteMatchesForCareer } from "@/lib/matchStorage";
 import { RegistrarPartidaModal, hasSavedDraft, discardSavedDraft } from "./RegistrarPartidaModal";
 import { hasServerDraft, deleteDraftFromServer } from "@/lib/matchDraftSync";
@@ -14,23 +13,7 @@ import { useLang } from "@/hooks/useLang";
 import { PARTIDAS, getLocationLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { SectionHelp } from "./SectionHelp";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { getCustomTeamLogo } from "@/lib/customTeamLogos";
 
-function resolveOpponentLogo(name: string, stored?: string): string | undefined {
-  if (stored) return stored;
-  const custom = getCustomTeamLogo(name);
-  if (custom) return custom;
-  const q = name.toLowerCase().trim();
-  const cached = getCachedClubList();
-  if (cached && cached.length > 0) {
-    const exact = cached.find((c) => c.name.toLowerCase() === q);
-    if (exact?.logo) return exact.logo;
-    const partial = cached.find((c) => c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()));
-    if (partial?.logo) return partial.logo;
-  }
-  const statics = searchStaticClubs(name);
-  return statics[0]?.logo ?? undefined;
-}
 
 interface PartidasViewProps {
   careerId: string;

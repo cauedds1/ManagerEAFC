@@ -1,3 +1,5 @@
+import { normText } from "@/lib/textNormalize";
+
 export interface StaticClub {
   id: number;
   name: string;
@@ -24,8 +26,6 @@ export const STATIC_CLUBS: StaticClub[] = [
   { id: 538, name: "Espanyol",            logo: `${CDN}/538.png`,  league: "La Liga" },
   { id: 547, name: "Girona",              logo: `${CDN}/547.png`,  league: "La Liga" },
   { id: 715, name: "Alavés",              logo: `${CDN}/715.png`,  league: "La Liga" },
-  { id: 529, name: "Rayo Vallecano",      logo: `${CDN}/723.png`,  league: "La Liga" },
-  { id: 727, name: "Mallorca",            logo: `${CDN}/799.png`,  league: "La Liga" },
   { id: 798, name: "Las Palmas",          logo: `${CDN}/798.png`,  league: "La Liga" },
 
   // --- England / Premier League ---
@@ -91,8 +91,6 @@ export const STATIC_CLUBS: StaticClub[] = [
   { id: 508, name: "Lecce",               logo: `${CDN}/508.png`,  league: "Serie A" },
 
   // --- Italy / Serie B (2025/26) ---
-  { id: 498,  name: "Sampdoria",          logo: `${CDN}/498.png`,  league: "Serie B" },
-  { id: 508,  name: "Bari",               logo: `${CDN}/508.png`,  league: "Serie B" },
   { id: 509,  name: "Cesena",             logo: `${CDN}/509.png`,  league: "Serie B" },
   { id: 511,  name: "Empoli",             logo: `${CDN}/511.png`,  league: "Serie B" },
   { id: 512,  name: "Frosinone",          logo: `${CDN}/512.png`,  league: "Serie B" },
@@ -256,7 +254,6 @@ export const STATIC_CLUBS: StaticClub[] = [
   { id: 550, name: "Club Brugge",         logo: `${CDN}/550.png`,  league: "Jupiler Pro League" },
   { id: 555, name: "Anderlecht",          logo: `${CDN}/555.png`,  league: "Jupiler Pro League" },
   { id: 556, name: "Standard Liège",      logo: `${CDN}/556.png`,  league: "Jupiler Pro League" },
-  { id: 549, name: "Gent",                logo: `${CDN}/549.png`,  league: "Jupiler Pro League" },
   { id: 553, name: "Genk",                logo: `${CDN}/553.png`,  league: "Jupiler Pro League" },
 
   // --- Austria ---
@@ -309,20 +306,47 @@ export const STATIC_CLUBS: StaticClub[] = [
   { id: 362, name: "AIK",                 logo: `${CDN}/362.png`,  league: "Allsvenskan" },
 
   // --- Poland ---
-  { id: 500, name: "Legia Warsaw",        logo: `${CDN}/500.png`,  league: "Ekstraklasa" },
-  { id: 503, name: "Lech Poznań",         logo: `${CDN}/503.png`,  league: "Ekstraklasa" },
 
   // --- Ukraine ---
   { id: 385, name: "Shakhtar Donetsk",    logo: `${CDN}/385.png`,  league: "Ukrainian Premier League" },
   { id: 386, name: "Dynamo Kyiv",         logo: `${CDN}/386.png`,  league: "Ukrainian Premier League" },
 ];
 
+/** Name-only, accent-insensitive lookup. Unlike searchStaticClubs this never
+ *  matches on league name and is not truncated — callers that need to know
+ *  whether a name is ambiguous must see every candidate. */
+export function findStaticClubsByName(query: string): StaticClub[] {
+  const q = normText(query);
+  if (!q) return [];
+  return STATIC_CLUBS.filter((c) => {
+    const n = normText(c.name);
+    return n === q || ((n.length >= 4 && q.length >= 4) && (n.includes(q) || q.includes(n)));
+  });
+}
+
 export function searchStaticClubs(query: string): StaticClub[] {
-  if (!query.trim()) return [];
-  const q = query.toLowerCase().trim();
+  const q = normText(query);
+  if (!q) return [];
   return STATIC_CLUBS.filter(
-    (c) =>
-      c.name.toLowerCase().includes(q) ||
-      c.league.toLowerCase().includes(q)
+    (c) => normText(c.name).includes(q) || normText(c.league).includes(q)
   ).slice(0, 8);
+}
+
+// ── Dev-only integrity guard ─────────────────────────────────────────────────
+// The crest is served as `${CDN}/${id}.png`, so a duplicated id or a logo that
+// points at a different id renders another club's badge. Both had shipped
+// (Rayo Vallecano carried Barcelona's id and Athletic Bilbao's crest), so the
+// invariants are asserted at load time in development.
+if (import.meta.env?.DEV) {
+  const byId = new Map<number, string>();
+  for (const c of STATIC_CLUBS) {
+    const previous = byId.get(c.id);
+    if (previous) {
+      console.error(`[staticClubList] id ${c.id} usado por "${previous}" e "${c.name}" — um dos dois mostra o escudo errado`);
+    }
+    byId.set(c.id, c.name);
+    if (!c.logo.endsWith(`/${c.id}.png`)) {
+      console.error(`[staticClubList] "${c.name}" (id ${c.id}) aponta para um logo de outro id: ${c.logo}`);
+    }
+  }
 }

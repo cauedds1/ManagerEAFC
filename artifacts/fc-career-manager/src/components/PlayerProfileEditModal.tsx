@@ -1,8 +1,8 @@
 import { useState, useRef } from "react";
+import { countryNameFromStored, findCountryByName } from "@/lib/countryList";
 import type { PlayerCareer } from "@/types/player";
 import type { Lang } from "@/lib/i18n";
 import { playerApiFetch } from "@/lib/playerApi";
-import { countryName } from "@/lib/countryList";
 import { uploadPhoto, FlagIcon, CountryPicker } from "@/components/PlayerCareerCreateModal";
 
 const BG = "#09090f";
@@ -149,8 +149,8 @@ export function PlayerProfileEditModal({ career, lang, onClose, onSaved }: Props
             <button onClick={() => setShowCountry(true)} style={{ ...inputStyle, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" }}>
               {nationality ? (
                 <>
-                  <FlagIcon country={{ name: nationality, flag: "" }} size={22} />
-                  <span style={{ flex: 1 }}>{countryName({ name: nationality, flag: "" }, lang)}</span>
+                  <FlagIcon country={findCountryByName(nationality) ?? { name: nationality, flag: "" }} size={22} />
+                  <span style={{ flex: 1 }}>{countryNameFromStored(nationality, lang)}</span>
                 </>
               ) : (
                 <span style={{ flex: 1, color: "rgba(255,255,255,0.35)" }}>{t.pickCountry}</span>

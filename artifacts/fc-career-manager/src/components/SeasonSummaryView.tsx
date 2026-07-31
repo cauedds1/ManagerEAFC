@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import type { Career } from "@/types/career";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { getAllPlayerStats } from "@/lib/playerStatsStorage";
@@ -6,8 +7,6 @@ import { getMatches } from "@/lib/matchStorage";
 import { getCompetitionResults } from "@/lib/competitionResultStorage";
 import { getSeasonSummary } from "@/lib/seasonSummaryStorage";
 import { getMatchResultFull } from "@/types/match";
-import { getCachedClubList } from "@/lib/clubListCache";
-import { searchStaticClubs } from "@/lib/staticClubList";
 import { useLang } from "@/hooks/useLang";
 import { SEASON_SUMMARY } from "@/lib/i18n";
 
@@ -18,19 +17,6 @@ const POS_STYLE: Record<PositionPtBr, { bg: string; color: string }> = {
   ATA: { bg: "rgba(239,68,68,0.18)", color: "#f87171" },
 };
 
-function resolveOpponentLogo(name: string, stored?: string): string | undefined {
-  if (stored) return stored;
-  const q = name.toLowerCase().trim();
-  const cached = getCachedClubList();
-  if (cached && cached.length > 0) {
-    const exact = cached.find((c) => c.name.toLowerCase() === q);
-    if (exact?.logo) return exact.logo;
-    const partial = cached.find((c) => c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()));
-    if (partial?.logo) return partial.logo;
-  }
-  const statics = searchStaticClubs(name);
-  return statics[0]?.logo ?? undefined;
-}
 
 function MiniCrest({ logoUrl, name, size = 28 }: { logoUrl?: string | null; name: string; size?: number }) {
   const [failed, setFailed] = useState(false);
