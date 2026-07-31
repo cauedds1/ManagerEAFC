@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { countryNameFromStored } from "@/lib/countryList";
 import { playerRawFetch } from "@/lib/playerApi";
 import type { PlayerCareer, PlayerMatch, PlayerAttributeSnapshot, PlayerAgentObjective } from "@/types/player";
 import { proxyImageUrl } from "@/lib/proxyImage";
@@ -328,7 +329,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
               )}
               {career?.nationality && (
                 <span style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: 600, padding: "4px 12px", borderRadius: 20, border: "1px solid rgba(255,255,255,0.1)" }}>
-                  {career.nationality}
+                  {countryNameFromStored(career.nationality, lang)}
                 </span>
               )}
               {age && (
@@ -402,7 +403,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
       </div>
 
       {/* ══ STATS ROW (4 cols desktop, 2×2 mobile) ══ */}
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: isMobile ? 10 : 12, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))", gap: isMobile ? 10 : 12, marginBottom: 18 }}>
         <StatBox value={stats.total}      label={t.matches}    isMobile={isMobile} />
         <StatBox value={stats.goals}      label={t.goals}      accent isMobile={isMobile} />
         <StatBox value={stats.assists}    label={t.assists}    isMobile={isMobile} />
@@ -410,10 +411,10 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
       </div>
 
       {/* ══ MAIN GRID: left=matches, right=attrs+objectives (stacks on mobile) ══ */}
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 360px", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) 360px", gap: 14, alignItems: "start" }}>
 
         {/* ── LEFT: Recent Matches ── */}
-        <div style={{ borderRadius: 18, padding: "20px 22px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
+        <div style={{ borderRadius: 18, padding: "20px 22px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)", minWidth: 0, overflow: "hidden" }}>
           <Label>{t.recent}{recentMatches.length > 0 ? ` (${recentMatches.length})` : ""}</Label>
           {recentMatches.length === 0 ? (
             <div style={{ textAlign: "center", padding: "48px 0" }}>
@@ -428,8 +429,9 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
                 const rc = resultColor(m.result);
                 return (
                   <div key={m.id} onClick={() => setViewing(m)} style={{
-                    display: "flex", alignItems: "center", gap: 12,
-                    padding: "13px 16px", borderRadius: 12, cursor: "pointer",
+                    display: "flex", alignItems: "center", gap: isMobile ? 8 : 12,
+                    padding: isMobile ? "13px 12px" : "13px 16px", borderRadius: 12, cursor: "pointer",
+                    minWidth: 0,
                     background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.06)",
                   }}>
                     {/* Result */}
@@ -451,11 +453,11 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
                         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10 }}>
                           {/* Scoreboard: crest – score – crest */}
                           <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                            <Crest src={left.crest} name={left.name} />
+                            <Crest src={left.crest} name={left.name} size={isMobile ? 20 : 26} />
                             <span style={{ color: "white", fontWeight: 800, fontSize: 16, lineHeight: 1, whiteSpace: "nowrap" }}>
                               {left.score}<span style={{ color: "rgba(255,255,255,0.3)", margin: "0 2px" }}>–</span>{right.score}
                             </span>
-                            <Crest src={right.crest} name={right.name} />
+                            <Crest src={right.crest} name={right.name} size={isMobile ? 20 : 26} />
                           </div>
                           {/* Fixture text */}
                           <div style={{ flex: 1, minWidth: 0 }}>
@@ -486,7 +488,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
                           <span style={{ color: "#86efac", fontSize: 13, fontWeight: 800 }}>{m.assists}</span>
                         </div>
                       )}
-                      {m.minutesPlayed > 0 && (
+                      {!isMobile && m.minutesPlayed > 0 && (
                         <span style={{ color: "rgba(255,255,255,0.2)", fontSize: 10 }}>{m.minutesPlayed}{t.min}</span>
                       )}
                     </div>
@@ -505,7 +507,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
         </div>
 
         {/* ── RIGHT COLUMN ── */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
 
           {/* Attributes */}
           <div style={{ borderRadius: 18, padding: "20px 22px", background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.07)" }}>
@@ -544,7 +546,7 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
                   }}>
                     <div style={{ width: 15, height: 15, borderRadius: 4, marginTop: 2, flexShrink: 0, border: `1.5px solid rgba(${G_RGB},0.4)`, background: `rgba(${G_RGB},0.1)` }} />
                     <div style={{ minWidth: 0 }}>
-                      <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, fontWeight: 600, lineHeight: 1.4 }}>{obj.title}</p>
+                      <p style={{ color: "rgba(255,255,255,0.85)", fontSize: 12, fontWeight: 600, lineHeight: 1.4, overflowWrap: "anywhere" }}>{obj.title}</p>
                       {(obj.targetClub || obj.deadline) && (
                         <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 10, marginTop: 3 }}>
                           {[obj.targetClub, obj.deadline].filter(Boolean).join(" · ")}

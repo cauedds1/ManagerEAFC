@@ -132,6 +132,28 @@ function getDisplayNames(lang: Lang): Intl.DisplayNames | null {
   return displayNamesCache[lang] ?? null;
 }
 
+/** Finds a catalog entry from a stored country name. Player Mode persists only
+ *  the canonical PT name (no flag), so the flag — and with it the ISO code
+ *  countryName() needs — has to be recovered from the catalog. */
+export function findCountryByName(name: string | null | undefined): Country | null {
+  if (!name) return null;
+  const target = name.trim().toLowerCase();
+  if (!target) return null;
+  return (
+    COUNTRIES.find((c) => c.name.toLowerCase() === target) ??
+    COUNTRIES.find((c) => c.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === target) ??
+    null
+  );
+}
+
+/** Localizes a country stored as a bare name. Falls back to the stored string
+ *  when it isn't in the catalog (custom/manually typed nationalities). */
+export function countryNameFromStored(name: string | null | undefined, lang: Lang): string {
+  if (!name) return "";
+  const country = findCountryByName(name);
+  return country ? countryName(country, lang) : name;
+}
+
 /** Localized display name for a country, falling back to the canonical PT name. */
 export function countryName(country: Country, lang: Lang): string {
   const manual = NAME_I18N[country.name];

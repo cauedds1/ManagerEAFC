@@ -5,7 +5,7 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import type { PlayerSeasonStats } from "@/types/playerStats";
 import type { GoalEntry } from "@/types/match";
 import { useLang } from "@/hooks/useLang";
-import { CLUBE, BASE as BASE_I18N } from "@/lib/i18n";
+import { CLUBE, BASE as BASE_I18N, POSITION_DISPLAY } from "@/lib/i18n";
 import { getCriaIds, buildCriaTooltipMap } from "@/lib/criaStorage";
 import { GoalBreakdownModal } from "./GoalBreakdownModal";
 
@@ -244,14 +244,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: t.siglaShots,      desc: t.legendShots },
       { sigla: t.siglaShotAcc,    desc: t.legendShotAcc },
       ...(full ? [
-        { sigla: "xG",   desc: "Gols esperados (sem pênalti)" },
-        { sigla: "G-P",  desc: "Gols sem pênalti" },
-        { sigla: "Cab",  desc: "Gols/fin. de cabeça" },
-        { sigla: "Err",  desc: "Finalizações erradas" },
-        { sigla: "Bloq", desc: "Finalizações bloqueadas" },
-        { sigla: "Cert", desc: "Finalizações certas (no alvo)" },
-        { sigla: "FltS", desc: "Faltas sofridas" },
-        { sigla: "Imp",  desc: "Impedimentos" },
+        { sigla: t.abXG,   desc: t.fsXG },
+        { sigla: t.abGoalsNoPen,  desc: t.fsGoalsNoPen },
+        { sigla: t.abHeaders,  desc: t.fsHeaders },
+        { sigla: t.abOffTarget,  desc: t.fsOffTarget },
+        { sigla: t.abBlocked, desc: t.fsBlocked },
+        { sigla: t.abOnTarget, desc: t.fsOnTarget },
+        { sigla: t.abFoulsWon, desc: t.fsFoulsWon },
+        { sigla: t.abOffsides,  desc: t.fsOffsides },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -262,13 +262,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: "PC",     desc: t.legendKeyPasses },
       { sigla: "Drib",   desc: t.legendDribbles },
       ...(full ? [
-        { sigla: "xA",    desc: "Assistências esperadas (xA)" },
-        { sigla: "Pré",   desc: "Pré-assistências" },
-        { sigla: "Crz",   desc: "Cruzamentos tentados" },
-        { sigla: "CrzC",  desc: "Cruzamentos certos" },
-        { sigla: "Crz%",  desc: "Precisão de cruzamentos (%)" },
-        { sigla: "Poss%", desc: "Posse de bola média (%)" },
-        { sigla: "FltS",  desc: "Faltas sofridas" },
+        { sigla: t.abXA,    desc: t.fsXA },
+        { sigla: t.abPreAssists,   desc: t.fsPreAssists },
+        { sigla: t.abCrosses,   desc: t.fsCrosses },
+        { sigla: t.abCrossesOk,  desc: t.fsCrossesOk },
+        { sigla: t.abCrossAcc,  desc: t.fsCrossAcc },
+        { sigla: t.abPossession, desc: t.fsPossession },
+        { sigla: t.abFoulsWon,  desc: t.fsFoulsWon },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -278,20 +278,20 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: "CA",  desc: t.legendYellow },
       { sigla: "CV",  desc: t.legendRed },
       ...(full ? [
-        { sigla: "Div",  desc: "Disputas totais (divididas)" },
-        { sigla: "Div%", desc: "Taxa de disputas ganhas (%)" },
-        { sigla: "Int",  desc: "Interceptações" },
-        { sigla: "Tcr",  desc: "Carrinhos tentados" },
-        { sigla: "Tcr%", desc: "Taxa de carrinhos certos (%)" },
-        { sigla: "Dpé",  desc: "Disputas em pé tentadas" },
-        { sigla: "Dpé%", desc: "Taxa de disputas em pé (%)" },
-        { sigla: "Bloq", desc: "Bloqueios defensivos" },
-        { sigla: "Afst", desc: "Afastamentos / cortes" },
-        { sigla: "ImpP", desc: "Impedimentos provocados" },
-        { sigla: "FltC", desc: "Faltas cometidas" },
-        { sigla: "FltS", desc: "Faltas sofridas" },
-        { sigla: "DA%",  desc: "Taxa de disputas no ataque (%)" },
-        { sigla: "DD%",  desc: "Taxa de disputas na defesa (%)" },
+        { sigla: t.abDuels,  desc: t.fsDuels },
+        { sigla: t.abDuelsPct, desc: t.fsDuelsPct },
+        { sigla: t.abInterceptions,  desc: t.fsInterceptions },
+        { sigla: t.abSliding,  desc: t.fsSliding },
+        { sigla: t.abSlidingPct, desc: t.fsSlidingPct },
+        { sigla: t.abStanding,  desc: t.fsStanding },
+        { sigla: t.abStandingPct, desc: t.fsStandingPct },
+        { sigla: t.abBlocks, desc: t.fsBlocks },
+        { sigla: t.abClearances, desc: t.fsClearances },
+        { sigla: t.abForcedOffsides, desc: t.fsForcedOffsides },
+        { sigla: t.abFoulsCommitted, desc: t.fsFoulsCommitted },
+        { sigla: t.abFoulsWon, desc: t.fsFoulsWon },
+        { sigla: t.abAttDuelPct,  desc: t.fsAttDuelPct },
+        { sigla: t.abDefDuelPct,  desc: t.fsDefDuelPct },
       ] : []),
       { sigla: "OVR", desc: t.legendOVR },
     ],
@@ -300,13 +300,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       { sigla: "GS",             desc: t.legendGA2 },
       { sigla: t.siglaPenSaved,  desc: t.legendPenSaved },
       ...(full ? [
-        { sigla: "Fin",   desc: "Finalizações sofridas" },
-        { sigla: "FinC",  desc: "Finalizações certas contra" },
-        { sigla: "Def%",  desc: "Taxa de defesas (%)" },
-        { sigla: "Soco",  desc: "Defesas com soco" },
-        { sigla: "Avan",  desc: "Defesas avançadas (rush)" },
-        { sigla: "CrzP",  desc: "Cruzamentos pegados" },
-        { sigla: "PênGS", desc: "Gols sofridos de pênalti" },
+        { sigla: t.abShotsFaced,   desc: t.fsShotsFaced },
+        { sigla: t.abShotsOnTargetFaced,  desc: t.fsShotsOnTargetFaced },
+        { sigla: t.abSavePct,  desc: t.fsSavePct },
+        { sigla: t.abPunchSaves,  desc: t.fsPunchSaves },
+        { sigla: t.abRushSaves,  desc: t.fsRushSaves },
+        { sigla: t.abCatches,  desc: t.fsCatches },
+        { sigla: t.abPenConceded, desc: t.fsPenConceded },
       ] : []),
       { sigla: "OVR",  desc: t.legendOVR },
     ],
@@ -797,7 +797,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
       <Th label="#"       col="number"  {...th} title={t.legendShirtNo} />
       <Th label={t.playerHeader} col="name" {...th} left />
       <Th label="Pos"     col="pos"     {...th} />
-      <Th label="J"       col="total"   {...th} title={t.legendGames} />
+      <Th label={t.siglaMatches}       col="total"   {...th} title={t.legendGames} />
       <Th label="S11"     col="starter" {...th} title={t.legendStarter} />
       <Th label={t.siglaRating} col="rating" {...th} title={t.legendRating} />
       <Th label="MOTM"    col="motm"    {...th} title={t.legendMOTM} accent="#fbbf24" />
@@ -844,7 +844,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
               colorScheme: "dark",
             }}
           >
-            <option value="">🏆 Todas</option>
+            <option value="">🏆 {t.allCompetitions}</option>
             {competitions.map(c => (
               <option key={c} value={c}>{c}</option>
             ))}
@@ -854,7 +854,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
         <button
           onClick={() => setStatMode((m) => m === "basicas" ? "completas" : "basicas")}
           className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all duration-200"
-          title={full ? "Mostrar apenas estatísticas básicas" : "Mostrar estatísticas completas (Registro Completo)"}
+          title={full ? t.fullToggleTitleOn : t.fullToggleTitleOff}
           style={{
             background: full ? "rgba(var(--club-primary-rgb),0.15)" : "rgba(255,255,255,0.05)",
             color: full ? "var(--club-primary)" : "rgba(255,255,255,0.35)",
@@ -862,7 +862,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
           }}
         >
           <span>{full ? "📊" : "📋"}</span>
-          <span>{full ? "Completas" : "Básicas"}</span>
+          <span>{full ? t.fullToggleOn : t.fullToggleOff}</span>
         </button>
 
         <div className="relative">
@@ -970,14 +970,14 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label={t.siglaPenMissed} col="penMissed" {...th} title={t.legendPenMissed} accent="#f87171" />
                 <Th label={t.siglaShots}  col="shots"   {...th} title={t.legendShots} />
                 <Th label={t.siglaShotAcc} col="shotAcc" {...th} title={t.legendShotAcc} accent="#fb923c" />
-                {full && <Th label="xG"   col="xg"          {...th} title="Gols esperados (sem pên.)"  accent="#a3e635" />}
-                {full && <Th label="G-P"  col="goalsNoPen"  {...th} title="Gols sem pênalti"           accent="#34d399" />}
-                {full && <Th label="Cab"  col="headers"      {...th} title="Cabeçadas"                  accent="#818cf8" />}
-                {full && <Th label="Err"  col="shotsErradas" {...th} title="Finalizações erradas"       accent="#f87171" />}
-                {full && <Th label="Bloq" col="shotsBlocked"  {...th} title="Finalizações bloqueadas"    accent="#fb923c" />}
-                {full && <Th label="Cert" col="shotsOnTarget" {...th} title="Finalizações certas (no alvo)" accent="#34d399" />}
-                {full && <Th label="FltS" col="foulsSuffered" {...th} title="Faltas sofridas"               accent="#60a5fa" />}
-                {full && <Th label="Imp"  col="offsides"      {...th} title="Impedimentos"                  accent="#f87171" />}
+                {full && <Th label={t.abXG}   col="xg"          {...th} title={t.fsXG}  accent="#a3e635" />}
+                {full && <Th label={t.abGoalsNoPen}  col="goalsNoPen"  {...th} title={t.fsGoalsNoPen}           accent="#34d399" />}
+                {full && <Th label={t.abHeaders}  col="headers"      {...th} title={t.fsHeaders}                  accent="#818cf8" />}
+                {full && <Th label={t.abOffTarget}  col="shotsErradas" {...th} title={t.fsOffTarget}       accent="#f87171" />}
+                {full && <Th label={t.abBlocked} col="shotsBlocked"  {...th} title={t.fsBlocked}    accent="#fb923c" />}
+                {full && <Th label={t.abOnTarget} col="shotsOnTarget" {...th} title={t.fsOnTarget} accent="#34d399" />}
+                {full && <Th label={t.abFoulsWon} col="foulsSuffered" {...th} title={t.fsFoulsWon}               accent="#60a5fa" />}
+                {full && <Th label={t.abOffsides}  col="offsides"      {...th} title={t.fsOffsides}                  accent="#f87171" />}
                 <Th label="OVR"  col="overall"  {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -989,13 +989,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label="Prec%"  col="passAcc"   {...th} title={t.legendPassAcc} />
                 <Th label="PC"     col="keyPasses" {...th} title={t.legendKeyPasses} accent="#a3e635" />
                 <Th label="Drib"   col="dribbles"  {...th} title={t.legendDribbles} accent="#fbbf24" />
-                {full && <Th label="xA"    col="xa"         {...th} title="Assistências esperadas (xA)"  accent="#818cf8" />}
-                {full && <Th label="Pré"   col="preAssists" {...th} title="Pré-assistências"             accent="#a78bfa" />}
-                {full && <Th label="Crz"   col="crosses"    {...th} title="Cruzamentos tentados"         />}
-                {full && <Th label="Crz%"  col="crossAcc"   {...th} title="Precisão de cruzamentos"      accent="#a3e635" />}
-                {full && <Th label="Poss%" col="possession"        {...th} title="Posse de bola média (%)"      accent="#60a5fa" />}
-                {full && <Th label="CrzC"  col="successfulCrosses" {...th} title="Cruzamentos certos"           accent="#34d399" />}
-                {full && <Th label="FltS"  col="foulsSuffered"     {...th} title="Faltas sofridas"               accent="#60a5fa" />}
+                {full && <Th label={t.abXA}    col="xa"         {...th} title={t.fsXA}  accent="#818cf8" />}
+                {full && <Th label={t.abPreAssists}   col="preAssists" {...th} title={t.fsPreAssists}             accent="#a78bfa" />}
+                {full && <Th label={t.abCrosses}   col="crosses"    {...th} title={t.fsCrosses}         />}
+                {full && <Th label={t.abCrossAcc}  col="crossAcc"   {...th} title={t.fsCrossAcc}      accent="#a3e635" />}
+                {full && <Th label={t.abPossession} col="possession"        {...th} title={t.fsPossession}      accent="#60a5fa" />}
+                {full && <Th label={t.abCrossesOk}  col="successfulCrosses" {...th} title={t.fsCrossesOk}           accent="#34d399" />}
+                {full && <Th label={t.abFoulsWon}  col="foulsSuffered"     {...th} title={t.fsFoulsWon}               accent="#60a5fa" />}
                 <Th label="OVR"    col="overall"   {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -1006,20 +1006,20 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label="Per"  col="losses"            {...th} title={t.legendLosses}                   accent="#f87171" />
                 <Th label="CA"   col="yellow"            {...th} title={t.legendYellow}                   accent="#fbbf24" />
                 <Th label="CV"   col="red"               {...th} title={t.legendRed}                      accent="#f87171" />
-                {full && <Th label="Div"  col="dividasTotal"         {...th} title="Disputas totais (divididas)"       accent="#60a5fa" />}
-                {full && <Th label="Div%" col="dividasTotalWonPct"   {...th} title="Taxa de disputas ganhas (%)"       accent="#a3e635" />}
-                {full && <Th label="Int"  col="interceptions"        {...th} title="Interceptações"                    accent="#60a5fa" />}
-                {full && <Th label="Tcr"  col="slidingTackles"       {...th} title="Disputas no chão tentadas"         accent="#a78bfa" />}
-                {full && <Th label="Tcr%" col="slidingTackleWonPct"  {...th} title="Taxa de carrinhos certos (%)"      accent="#34d399" />}
-                {full && <Th label="Dpé"  col="standingTackles"      {...th} title="Disputas em pé tentadas"           />}
-                {full && <Th label="Dpé%" col="standingTackleWonPct" {...th} title="Taxa de disputas em pé (%)"        accent="#a3e635" />}
-                {full && <Th label="Bloq" col="blocks"               {...th} title="Bloqueios defensivos"              accent="#818cf8" />}
-                {full && <Th label="Afst" col="clearances"           {...th} title="Afastamentos / cortes"             accent="#fb923c" />}
-                {full && <Th label="ImpP" col="forcedOffsides"       {...th} title="Impedimentos provocados"           accent="#f87171" />}
-                {full && <Th label="FltC" col="foulsCommitted"       {...th} title="Faltas cometidas"                  accent="#fbbf24" />}
-                {full && <Th label="FltS" col="foulsSuffered"        {...th} title="Faltas sofridas"                   accent="#60a5fa" />}
-                {full && <Th label="DA%"  col="attackDuelWonPct"     {...th} title="Taxa de disputas no ataque (%)"    accent="#fb923c" />}
-                {full && <Th label="DD%"  col="defenseDuelWonPct"    {...th} title="Taxa de disputas na defesa (%)"    accent="#60a5fa" />}
+                {full && <Th label={t.abDuels}  col="dividasTotal"         {...th} title={t.fsDuels}       accent="#60a5fa" />}
+                {full && <Th label={t.abDuelsPct} col="dividasTotalWonPct"   {...th} title={t.fsDuelsPct}       accent="#a3e635" />}
+                {full && <Th label={t.abInterceptions}  col="interceptions"        {...th} title={t.fsInterceptions}                    accent="#60a5fa" />}
+                {full && <Th label={t.abSliding}  col="slidingTackles"       {...th} title={t.fsSliding}         accent="#a78bfa" />}
+                {full && <Th label={t.abSlidingPct} col="slidingTackleWonPct"  {...th} title={t.fsSlidingPct}      accent="#34d399" />}
+                {full && <Th label={t.abStanding}  col="standingTackles"      {...th} title={t.fsStanding}           />}
+                {full && <Th label={t.abStandingPct} col="standingTackleWonPct" {...th} title={t.fsStandingPct}        accent="#a3e635" />}
+                {full && <Th label={t.abBlocks} col="blocks"               {...th} title={t.fsBlocks}              accent="#818cf8" />}
+                {full && <Th label={t.abClearances} col="clearances"           {...th} title={t.fsClearances}             accent="#fb923c" />}
+                {full && <Th label={t.abForcedOffsides} col="forcedOffsides"       {...th} title={t.fsForcedOffsides}           accent="#f87171" />}
+                {full && <Th label={t.abFoulsCommitted} col="foulsCommitted"       {...th} title={t.fsFoulsCommitted}                  accent="#fbbf24" />}
+                {full && <Th label={t.abFoulsWon} col="foulsSuffered"        {...th} title={t.fsFoulsWon}                   accent="#60a5fa" />}
+                {full && <Th label={t.abAttDuelPct}  col="attackDuelWonPct"     {...th} title={t.fsAttDuelPct}    accent="#fb923c" />}
+                {full && <Th label={t.abDefDuelPct}  col="defenseDuelWonPct"    {...th} title={t.fsDefDuelPct}    accent="#60a5fa" />}
                 <Th label="OVR"  col="overall"           {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -1029,13 +1029,13 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                 <Th label="Def"           col="saves"       {...th} title={t.legendSaves}   accent="#34d399" />
                 <Th label="GS"            col="goalsAgainst" {...th} title={t.legendGA2}    accent="#f87171" />
                 <Th label={t.siglaPenSaved} col="penSaved"  {...th} title={t.legendPenSaved} accent="#60a5fa" />
-                {full && <Th label="Fin"   col="shotsFaced"          {...th} title="Finalizações sofridas"          />}
-                {full && <Th label="FinC"  col="shotsOnTargetFaced"  {...th} title="Finalizações certas contra"      accent="#f87171" />}
-                {full && <Th label="Def%"  col="saveRate"            {...th} title="Taxa de defesas (%)"            accent="#a3e635" />}
-                {full && <Th label="Soco"  col="punchSaves"          {...th} title="Defesas com soco"               accent="#818cf8" />}
-                {full && <Th label="Avan"  col="rushSaves"           {...th} title="Defesas avançadas (rush)"       accent="#a78bfa" />}
-                {full && <Th label="CrzP"  col="crossesCaught"       {...th} title="Cruzamentos pegados"            accent="#60a5fa" />}
-                {full && <Th label="PênGS" col="penaltyGoalsConceded" {...th} title="Gols sofridos de pênalti"      accent="#f87171" />}
+                {full && <Th label={t.abShotsFaced}   col="shotsFaced"          {...th} title={t.fsShotsFaced}          />}
+                {full && <Th label={t.abShotsOnTargetFaced}  col="shotsOnTargetFaced"  {...th} title={t.fsShotsOnTargetFaced}      accent="#f87171" />}
+                {full && <Th label={t.abSavePct}  col="saveRate"            {...th} title={t.fsSavePct}            accent="#a3e635" />}
+                {full && <Th label={t.abPunchSaves}  col="punchSaves"          {...th} title={t.fsPunchSaves}               accent="#818cf8" />}
+                {full && <Th label={t.abRushSaves}  col="rushSaves"           {...th} title={t.fsRushSaves}       accent="#a78bfa" />}
+                {full && <Th label={t.abCatches}  col="crossesCaught"       {...th} title={t.fsCatches}            accent="#60a5fa" />}
+                {full && <Th label={t.abPenConceded} col="penaltyGoalsConceded" {...th} title={t.fsPenConceded}      accent="#f87171" />}
                 <Th label="OVR"           col="overall"             {...th} title={t.legendOVR} />
               </tr>
             )}
@@ -1097,7 +1097,7 @@ export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride
                   </td>
                   <td className="px-2 py-2.5 text-center">
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: posStyle.bg, color: posStyle.color }}>
-                      {displayPos}
+                      {POSITION_DISPLAY[lang][displayPos] ?? displayPos}
                     </span>
                   </td>
                   <td className="px-2 py-2.5 text-center text-white/70 text-xs tabular-nums">{totalGames}</td>

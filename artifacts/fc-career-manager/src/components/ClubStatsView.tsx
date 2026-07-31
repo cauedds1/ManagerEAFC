@@ -834,10 +834,10 @@ export function ClubStatsView({
               colorBorder="rgba(239,68,68,0.18)"
               n={posGroups.ATA.n}
               cards={[
-                { label: lang === "de" ? "Tore" : lang === "en" ? "Goals" : "Gols", value: posGroups.ATA.goals, accent: "#34d399" },
-                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : "Assistências", value: posGroups.ATA.assists, accent: "#60a5fa" },
-                { label: lang === "de" ? "Torschüsse" : lang === "en" ? "Shots" : "Finalizações", value: posGroups.ATA.shots },
-                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : "Dribles", value: posGroups.ATA.dribbles },
+                { label: lang === "de" ? "Tore" : lang === "en" ? "Goals" : lang === "es" ? "Goles" : "Gols", value: posGroups.ATA.goals, accent: "#34d399" },
+                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : lang === "es" ? "Asistencias" : "Assistências", value: posGroups.ATA.assists, accent: "#60a5fa" },
+                { label: lang === "de" ? "Torschüsse" : lang === "en" ? "Shots" : lang === "es" ? "Remates" : "Finalizações", value: posGroups.ATA.shots },
+                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : lang === "es" ? "Regates" : "Dribles", value: posGroups.ATA.dribbles },
               ]}
             />
           )}
@@ -850,10 +850,10 @@ export function ClubStatsView({
               colorBorder="rgba(16,185,129,0.18)"
               n={posGroups.MID.n}
               cards={[
-                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : "Assistências", value: posGroups.MID.assists, accent: "#60a5fa" },
-                { label: lang === "de" ? "Pässe" : lang === "en" ? "Passes" : "Passes", value: posGroups.MID.passes },
-                { label: lang === "de" ? "Schlüsselpässe" : lang === "en" ? "Key Passes" : "Passes Chave", value: posGroups.MID.keyPasses },
-                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : "Dribles", value: posGroups.MID.dribbles },
+                { label: lang === "de" ? "Vorlagen" : lang === "en" ? "Assists" : lang === "es" ? "Asistencias" : "Assistências", value: posGroups.MID.assists, accent: "#60a5fa" },
+                { label: lang === "de" ? "Pässe" : lang === "en" ? "Passes" : lang === "es" ? "Pases" : "Passes", value: posGroups.MID.passes },
+                { label: lang === "de" ? "Schlüsselpässe" : lang === "en" ? "Key Passes" : lang === "es" ? "Pases clave" : "Passes Chave", value: posGroups.MID.keyPasses },
+                { label: lang === "de" ? "Dribblings" : lang === "en" ? "Dribbles" : lang === "es" ? "Regates" : "Dribles", value: posGroups.MID.dribbles },
               ]}
             />
           )}
@@ -866,10 +866,10 @@ export function ClubStatsView({
               colorBorder="rgba(59,130,246,0.18)"
               n={posGroups.DEF.n}
               cards={[
-                { label: lang === "de" ? "Ballgewinne" : lang === "en" ? "Recoveries" : "Recuperações", value: posGroups.DEF.recoveries, accent: "#34d399" },
-                { label: lang === "de" ? "Abfangaktionen" : lang === "en" ? "Interceptions" : "Interceptações", value: posGroups.DEF.interceptions },
-                { label: lang === "de" ? "Grätsche" : lang === "en" ? "Sliding Tackles" : "Carrinhos", value: posGroups.DEF.slidingTackles },
-                { label: lang === "de" ? "Ballverluste" : lang === "en" ? "Ball Losses" : "Perdas de Bola", value: posGroups.DEF.losses, accent: "#fb923c" },
+                { label: lang === "de" ? "Ballgewinne" : lang === "en" ? "Recoveries" : lang === "es" ? "Recuperaciones" : "Recuperações", value: posGroups.DEF.recoveries, accent: "#34d399" },
+                { label: lang === "de" ? "Abfangaktionen" : lang === "en" ? "Interceptions" : lang === "es" ? "Intercepciones" : "Interceptações", value: posGroups.DEF.interceptions },
+                { label: lang === "de" ? "Grätsche" : lang === "en" ? "Sliding Tackles" : lang === "es" ? "Entradas" : "Carrinhos", value: posGroups.DEF.slidingTackles },
+                { label: lang === "de" ? "Ballverluste" : lang === "en" ? "Ball Losses" : lang === "es" ? "Pérdidas de balón" : "Perdas de Bola", value: posGroups.DEF.losses, accent: "#fb923c" },
               ]}
             />
           )}
@@ -882,8 +882,8 @@ export function ClubStatsView({
               colorBorder="rgba(245,158,11,0.18)"
               n={posGroups.GOL.n}
               cards={[
-                { label: lang === "de" ? "Paraden" : lang === "en" ? "Saves" : "Defesas", value: posGroups.GOL.saves, accent: "#34d399" },
-                { label: lang === "de" ? "Kassierte Tore" : lang === "en" ? "Goals Conceded" : "Gols Sofridos", value: posGroups.GOL.goalsConceded, accent: "#f87171" },
+                { label: lang === "de" ? "Paraden" : lang === "en" ? "Saves" : lang === "es" ? "Paradas" : "Defesas", value: posGroups.GOL.saves, accent: "#34d399" },
+                { label: lang === "de" ? "Kassierte Tore" : lang === "en" ? "Goals Conceded" : lang === "es" ? "Goles encajados" : "Gols Sofridos", value: posGroups.GOL.goalsConceded, accent: "#f87171" },
               ]}
             />
           )}

@@ -1,6 +1,7 @@
 import { putCareerData } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { getEffectiveToken } from "@/lib/authToken";
+import { safeSetItem, STORAGE_RECLAIMED_EVENT } from "@/lib/safeLocalStorage";
 
 function proxyPlayers<T extends { id: number; photo: string }>(players: T[]): T[] {
   return players.map((p) => {
@@ -80,7 +81,7 @@ async function refreshConsolidatedPhotos(
     });
 
     if (updated) {
-      localStorage.setItem(sessionKey, JSON.stringify({ ...rawData, players: updatedPlayers }));
+      safeSetItem(sessionKey, JSON.stringify({ ...rawData, players: updatedPlayers }));
       invalidateAllCachedPlayers();
     }
   } catch {
@@ -91,7 +92,23 @@ async function refreshConsolidatedPhotos(
 const CACHE_VERSION = "v3";
 const BASE_CACHE_PREFIX = "fc-career-manager-squad-";
 const CACHE_PREFIX = `${BASE_CACHE_PREFIX}${CACHE_VERSION}-`;
-// No TTL — localStorage squad cache is permanent (consolidated squads always were; now raw too)
+// No TTL, but bounded: squads are re-fetchable from the server, and an
+// unbounded permanent cache was filling the localStorage quota (which then
+// silently broke unrelated writes, e.g. the match log).
+const MAX_CACHED_SQUADS = 120;
+const LRU_KEY = `${BASE_CACHE_PREFIX}lru`;
+
+function touchLru(key: string): void {
+  let order: string[] = [];
+  try { order = JSON.parse(localStorage.getItem(LRU_KEY) ?? "[]") as string[]; } catch { order = []; }
+  order = order.filter((k) => k !== key);
+  order.push(key);
+  while (order.length > MAX_CACHED_SQUADS) {
+    const evicted = order.shift();
+    if (evicted) { try { localStorage.removeItem(evicted); } catch { /* no-op */ } }
+  }
+  try { localStorage.setItem(LRU_KEY, JSON.stringify(order)); } catch { /* no-op */ }
+}
 
 function consolidatedSquadCareerKey(careerId: string): string {
   return `fc-career-manager-consolidated-squad-${careerId}`;
@@ -101,6 +118,11 @@ let _allCachedPlayersMemCache: SquadPlayer[] | null = null;
 
 function invalidateAllCachedPlayers(): void {
   _allCachedPlayersMemCache = null;
+}
+
+// A quota reclaim can drop squad entries from under us — drop the memo too.
+if (typeof window !== "undefined") {
+  window.addEventListener(STORAGE_RECLAIMED_EVENT, () => { _allCachedPlayersMemCache = null; });
 }
 
 /** Force the next getAllCachedPlayers() call to re-read localStorage. */
@@ -229,10 +251,10 @@ function readLocalCache(teamId: number, clubName: string, _ignoreTtl = false): S
 }
 
 function writeLocalCache(teamId: number, clubName: string, result: SquadResult): void {
-  try {
-    localStorage.setItem(getCacheKey(teamId, clubName), JSON.stringify(result));
-    invalidateAllCachedPlayers();
-  } catch {}
+  const key = getCacheKey(teamId, clubName);
+  if (!safeSetItem(key, JSON.stringify(result))) return;
+  touchLru(key);
+  invalidateAllCachedPlayers();
 }
 
 type DbSquadOutcome =

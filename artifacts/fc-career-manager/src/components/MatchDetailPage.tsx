@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import { createPortal } from "react-dom";
 import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS, GOAL_TYPE_ICONS } from "@/types/match";
@@ -9,10 +10,8 @@ import { getEffectiveToken } from "@/lib/authToken";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
 import { proxyImageUrl } from "@/lib/proxyImage";
-import { getCustomTeamLogo, setCustomTeamLogo } from "@/lib/customTeamLogos";
-import { getCachedClubList } from "@/lib/clubListCache";
+import { setCustomTeamLogo } from "@/lib/customTeamLogos";
 import { getClubColors } from "@/lib/clubColors";
-import { searchStaticClubs } from "@/lib/staticClubList";
 import { FootballPitch, pickBestEleven } from "./FootballPitch";
 import { DEFAULT_FORMATION, isFormationKey } from "@/lib/formations";
 import { RegistrarPartidaModal } from "./RegistrarPartidaModal";
@@ -32,23 +31,6 @@ function derivePhotoFromId(id: number): string {
   return id > 0 ? proxyImageUrl(`https://media.api-sports.io/football/players/${id}.png`) : "";
 }
 
-function resolveOpponentLogo(name: string, stored?: string): string | undefined {
-  // Old matches stored raw CDN URLs; always proxy to bypass hotlink protection.
-  if (stored) return proxyImageUrl(stored);
-  const custom = getCustomTeamLogo(name);
-  if (custom) return custom;
-  const q = name.toLowerCase().trim();
-  const cached = getCachedClubList();
-  if (cached && cached.length > 0) {
-    const exact = cached.find((c) => c.name.toLowerCase() === q);
-    if (exact?.logo) return exact.logo;
-    const partial = cached.find(
-      (c) => c.name.toLowerCase().includes(q) || q.includes(c.name.toLowerCase()),
-    );
-    if (partial?.logo) return partial.logo;
-  }
-  return searchStaticClubs(name)[0]?.logo ?? undefined;
-}
 
 function ratingColor(r: number): string {
   if (r > 8.5) return "#60a5fa";

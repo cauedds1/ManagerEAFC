@@ -5,6 +5,7 @@ import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
 import { hydrateSeasonObjectivesCache } from "@/lib/seasonObjectivesStorage";
 import { sessionSet, sessionGet } from "@/lib/sessionStore";
+import { safeSetJson } from "@/lib/safeLocalStorage";
 import { hydrateMissionsFromDb, getMissionsLocalState } from "@/lib/missionStorage";
 import { hydrateCustomFormations } from "@/lib/customFormations";
 import { hydrateNationalMatches } from "@/lib/matchStorage";
@@ -71,7 +72,7 @@ function resolveField<T>(
     }
   } else if (dbValue !== undefined) {
     onResolved(dbValue);
-    try { localStorage.setItem(lsKey, JSON.stringify(dbValue)); } catch {}
+    safeSetJson(lsKey, dbValue);
   } else if (localData !== null) {
     onResolved(localData);
   }
@@ -106,7 +107,7 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
 
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);
-    try { localStorage.setItem(statsKey(seasonId), JSON.stringify(data.player_stats)); } catch {}
+    safeSetJson(statsKey(seasonId), data.player_stats);
   }
   if (data.transfers !== undefined) sessionSet(transfersKey(seasonId), data.transfers);
   if (data.league_position !== undefined) sessionSet(leagueKey(seasonId), data.league_position);
@@ -131,7 +132,7 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
       }
       const merged = [...byId.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
       sessionSet(newsKey(seasonId), merged);
-      try { localStorage.setItem(newsKey(seasonId), JSON.stringify(merged)); } catch { /* quota */ }
+      safeSetJson(newsKey(seasonId), merged);
       // Server copy was missing posts (or held tombstoned ones) — repair it.
       if (localOnly > 0 || merged.length !== serverNews.length) {
         void putSeasonData(seasonId, "news", merged);
@@ -225,15 +226,15 @@ export async function syncCareerFromDb(careerId: string): Promise<void> {
   if (data.comp_results !== undefined) sessionSet(compResultsKey(careerId), data.comp_results);
   if (data.customPlayers !== undefined) {
     sessionSet(customPlayersKey(careerId), data.customPlayers);
-    try { localStorage.setItem(customPlayersKey(careerId), JSON.stringify(data.customPlayers)); } catch {}
+    safeSetJson(customPlayersKey(careerId), data.customPlayers);
   }
   if (data.formerPlayers !== undefined) {
     sessionSet(formerPlayersKey(careerId), data.formerPlayers);
-    try { localStorage.setItem(formerPlayersKey(careerId), JSON.stringify(data.formerPlayers)); } catch {}
+    safeSetJson(formerPlayersKey(careerId), data.formerPlayers);
   }
   if (data.hiddenPlayerIds !== undefined) {
     sessionSet(hiddenKey(careerId), data.hiddenPlayerIds);
-    try { localStorage.setItem(hiddenKey(careerId), JSON.stringify(data.hiddenPlayerIds)); } catch {}
+    safeSetJson(hiddenKey(careerId), data.hiddenPlayerIds);
   }
   if (data.consolidatedSquad !== undefined && data.consolidatedSquad !== null) {
     const careerKey = consolidatedSquadCareerKey(careerId);
@@ -244,19 +245,19 @@ export async function syncCareerFromDb(careerId: string): Promise<void> {
   }
   if (data.exitSeasonMap !== undefined) {
     sessionSet(exitSeasonKey(careerId), data.exitSeasonMap);
-    try { localStorage.setItem(exitSeasonKey(careerId), JSON.stringify(data.exitSeasonMap)); } catch {}
+    safeSetJson(exitSeasonKey(careerId), data.exitSeasonMap);
   }
   if (data.basePlayers !== undefined) {
     sessionSet(basePlayersKey(careerId), data.basePlayers);
-    try { localStorage.setItem(basePlayersKey(careerId), JSON.stringify(data.basePlayers)); } catch {}
+    safeSetJson(basePlayersKey(careerId), data.basePlayers);
   }
   if (data.criaRecords !== undefined) {
     sessionSet(criaRecordsKey(careerId), data.criaRecords);
-    try { localStorage.setItem(criaRecordsKey(careerId), JSON.stringify(data.criaRecords)); } catch {}
+    safeSetJson(criaRecordsKey(careerId), data.criaRecords);
   }
   if (data.baseLastAdvanceSeasonId !== undefined && data.baseLastAdvanceSeasonId !== null) {
     sessionSet(baseLastAdvanceKey(careerId), data.baseLastAdvanceSeasonId);
-    try { localStorage.setItem(baseLastAdvanceKey(careerId), JSON.stringify(data.baseLastAdvanceSeasonId)); } catch {}
+    safeSetJson(baseLastAdvanceKey(careerId), data.baseLastAdvanceSeasonId);
   }
 
   hydrateMissionsFromDb(careerId, {
