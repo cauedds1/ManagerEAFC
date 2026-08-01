@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
-import type { PlayerMatchStats } from "@/types/match";
+import type { PlayerMatchStats, MatchStats } from "@/types/match";
+import { buildMatchStatsPatch, countMatchStats, type ScannedMatchStats } from "@/lib/matchStatsPatch";
 import { getTabsForLang, type TabConfig } from "@/lib/statScannerConfig";
 import { useLang } from "@/hooks/useLang";
 
@@ -14,11 +15,16 @@ export interface BatchPlayer {
 
 interface Props {
   players: BatchPlayer[];
-  onApply: (patches: Record<number, Partial<PlayerMatchStats>>) => void;
+  /** Home/away decides which column of the team stats screen is ours. */
+  isHome: boolean;
+  onApply: (
+    patches: Record<number, Partial<PlayerMatchStats>>,
+    teamStats: Partial<MatchStats> | null,
+  ) => void;
   onClose: () => void;
 }
 
-type ItemStatus = "queued" | "reading" | "done" | "unmatched" | "skipped" | "error";
+type ItemStatus = "queued" | "reading" | "done" | "team" | "unmatched" | "skipped" | "error";
 
 interface BatchItem {
   id: number;
@@ -35,6 +41,8 @@ interface BatchItem {
   rating?: number;
   detectedTab?: string;
   fields: { key: string; value: number }[];
+  /** Set when the image was the post-match TEAM statistics screen. */
+  teamStats?: Partial<MatchStats>;
   error?: string;
 }
 
@@ -43,10 +51,10 @@ interface BatchItem {
 const I18N = {
   pt: {
     title: "Desempenho dos jogadores",
-    subtitle: "Envie as capturas de todas as abas de todos os jogadores de uma vez — a IA identifica cada jogador e cada aba sozinha.",
+    subtitle: "Envie as capturas de todas as abas de todos os jogadores de uma vez — a IA identifica cada jogador e cada aba sozinha. Pode incluir junto a tela de estatísticas da partida, que ela preenche também.",
     attach: "🖼️ Anexar capturas",
     attachMore: "🖼️ Anexar mais",
-    hint: (n: number) => `Ex.: 5 abas × ${n} jogadores. Pode selecionar todas de uma vez.`,
+    hint: (n: number) => `Ex.: 5 abas × ${n} jogadores, mais a tela de estatísticas da partida.`,
     reading: (done: number, total: number) => `Lendo ${done}/${total} capturas…`,
     doneReading: (total: number) => `${total} capturas lidas`,
     statusQueued: "Na fila",
@@ -65,13 +73,17 @@ const I18N = {
     cancel: "Cancelar",
     confirmClose: "Descartar as capturas lidas?",
     duplicateNote: "aba repetida — a última leitura vale",
+    teamStatsLabel: "Estatísticas da partida",
+    teamStatsNote: "preenche o placar de estatísticas",
+    teamStatsValues: (n: number) => `${n} valores`,
+    duplicateTeamNote: "estatísticas da partida já enviada — a última leitura vale",
   },
   en: {
     title: "Player performance",
-    subtitle: "Upload the screenshots of every tab for every player at once — the AI identifies each player and each tab by itself.",
+    subtitle: "Upload the screenshots of every tab for every player at once — the AI identifies each player and each tab by itself. You can include the match statistics screen too and it fills that in as well.",
     attach: "🖼️ Attach screenshots",
     attachMore: "🖼️ Attach more",
-    hint: (n: number) => `E.g. 5 tabs × ${n} players. You can select them all at once.`,
+    hint: (n: number) => `E.g. 5 tabs × ${n} players, plus the match statistics screen.`,
     reading: (done: number, total: number) => `Reading ${done}/${total} screenshots…`,
     doneReading: (total: number) => `${total} screenshots read`,
     statusQueued: "Queued",
@@ -90,13 +102,17 @@ const I18N = {
     cancel: "Cancel",
     confirmClose: "Discard the screenshots already read?",
     duplicateNote: "duplicate tab — the last read wins",
+    teamStatsLabel: "Match statistics",
+    teamStatsNote: "fills in the team stat sheet",
+    teamStatsValues: (n: number) => `${n} values`,
+    duplicateTeamNote: "match statistics already uploaded — the last read wins",
   },
   es: {
     title: "Rendimiento de los jugadores",
-    subtitle: "Sube las capturas de todas las pestañas de todos los jugadores de una vez — la IA identifica cada jugador y cada pestaña sola.",
+    subtitle: "Sube las capturas de todas las pestañas de todos los jugadores de una vez — la IA identifica cada jugador y cada pestaña sola. Puedes incluir también la pantalla de estadísticas del partido y la rellena.",
     attach: "🖼️ Adjuntar capturas",
     attachMore: "🖼️ Adjuntar más",
-    hint: (n: number) => `Ej.: 5 pestañas × ${n} jugadores. Puedes seleccionarlas todas de una vez.`,
+    hint: (n: number) => `Ej.: 5 pestañas × ${n} jugadores, más la pantalla de estadísticas del partido.`,
     reading: (done: number, total: number) => `Leyendo ${done}/${total} capturas…`,
     doneReading: (total: number) => `${total} capturas leídas`,
     statusQueued: "En cola",
@@ -115,13 +131,17 @@ const I18N = {
     cancel: "Cancelar",
     confirmClose: "¿Descartar las capturas leídas?",
     duplicateNote: "pestaña repetida — vale la última lectura",
+    teamStatsLabel: "Estadísticas del partido",
+    teamStatsNote: "rellena las estadísticas del equipo",
+    teamStatsValues: (n: number) => `${n} valores`,
+    duplicateTeamNote: "estadísticas del partido ya enviadas — vale la última lectura",
   },
   de: {
     title: "Spielerleistung",
-    subtitle: "Lade die Screenshots aller Tabs aller Spieler auf einmal hoch — die KI erkennt jeden Spieler und jeden Tab selbst.",
+    subtitle: "Lade die Screenshots aller Tabs aller Spieler auf einmal hoch — die KI erkennt jeden Spieler und jeden Tab selbst. Du kannst auch den Spielstatistik-Bildschirm mitschicken, er wird ebenfalls ausgefüllt.",
     attach: "🖼️ Screenshots anhängen",
     attachMore: "🖼️ Mehr anhängen",
-    hint: (n: number) => `Z. B. 5 Tabs × ${n} Spieler. Du kannst alle auf einmal auswählen.`,
+    hint: (n: number) => `Z. B. 5 Tabs × ${n} Spieler, plus der Spielstatistik-Bildschirm.`,
     reading: (done: number, total: number) => `Lese ${done}/${total} Screenshots…`,
     doneReading: (total: number) => `${total} Screenshots gelesen`,
     statusQueued: "In der Warteschlange",
@@ -140,6 +160,10 @@ const I18N = {
     cancel: "Abbrechen",
     confirmClose: "Bereits gelesene Screenshots verwerfen?",
     duplicateNote: "doppelter Tab — die letzte Lesung zählt",
+    teamStatsLabel: "Spielstatistik",
+    teamStatsNote: "füllt die Teamstatistik aus",
+    teamStatsValues: (n: number) => `${n} Werte`,
+    duplicateTeamNote: "Spielstatistik bereits hochgeladen — die letzte Lesung zählt",
   },
 } as const;
 
@@ -253,7 +277,7 @@ async function fileToScanImage(file: File): Promise<{ base64: string; mimeType: 
 
 const CONCURRENCY = 4;
 
-export function BatchStatScanner({ players, onApply, onClose }: Props) {
+export function BatchStatScanner({ players, isHome, onApply, onClose }: Props) {
   const [lang] = useLang();
   const t = I18N[lang as keyof typeof I18N] ?? I18N.pt;
 
@@ -323,7 +347,23 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
             fields: { key: string; value: number }[];
           };
 
-          if (data.detectedTab === "outro" && data.fields.length === 0) {
+          if (data.detectedTab === "team") {
+            // The classifier only recognises this screen; /scan-match-stats is
+            // the endpoint already tuned to read its two columns.
+            const teamRes = await fetch("/api/scan-match-stats", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ image: next.base64, mimeType: next.mimeType }),
+            });
+            if (!teamRes.ok) throw new Error(`Error ${teamRes.status}`);
+            const teamData = await teamRes.json() as { stats: ScannedMatchStats };
+            const patch = buildMatchStatsPatch(teamData.stats ?? {}, isHome);
+            patchItem(next.id, {
+              status: countMatchStats(patch) > 0 ? "team" : "skipped",
+              detectedTab: "team",
+              teamStats: patch,
+            });
+          } else if (data.detectedTab === "outro" && data.fields.length === 0) {
             patchItem(next.id, { status: "skipped", aiPlayerName: data.playerName });
           } else {
             const matched = matchPlayerByName(data.playerName, players);
@@ -349,7 +389,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
       })();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patchItem, tabCatalog, playerNames, players]);
+  }, [patchItem, tabCatalog, playerNames, players, isHome]);
 
   // Re-pump whenever new queued items appear
   useEffect(() => {
@@ -400,12 +440,19 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
   }, []);
 
   // ── Aggregation: per-player merged patches, in item order ──────────────────
-  const { patches, perPlayer, duplicates } = useMemo(() => {
+  const { patches, perPlayer, duplicates, teamStats, teamDuplicates } = useMemo(() => {
     const patches: Record<number, Partial<PlayerMatchStats>> = {};
     const perPlayer = new Map<number, { tabs: Set<string>; fieldCount: number; rating?: number }>();
     const seenTab = new Set<string>();
     const duplicates = new Set<number>();
+    const teamDuplicates = new Set<number>();
+    let teamStats: Partial<MatchStats> | null = null;
     for (const it of items) {
+      if (it.status === "team" && it.teamStats) {
+        if (teamStats) teamDuplicates.add(it.id);
+        teamStats = it.teamStats; // last one wins, same rule as duplicate tabs
+        continue;
+      }
       if (it.status !== "done" || it.playerId == null || !it.detectedTab) continue;
       const key = `${it.playerId}:${it.detectedTab}`;
       if (seenTab.has(key)) duplicates.add(it.id);
@@ -419,20 +466,21 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
       if (it.rating != null) agg.rating = it.rating;
       perPlayer.set(it.playerId, agg);
     }
-    return { patches, perPlayer, duplicates };
+    return { patches, perPlayer, duplicates, teamStats, teamDuplicates };
   }, [items]);
 
   const readingCount = items.filter((it) => it.status === "queued" || it.status === "reading").length;
   const doneCount = items.length - readingCount;
-  const applyCount = Object.keys(patches).length;
+  const playerCount = Object.keys(patches).length;
+  const applyCount = playerCount + (teamStats ? 1 : 0);
 
   const handleApply = useCallback(() => {
     if (applyCount === 0) return;
-    onApply(patches);
-  }, [applyCount, patches, onApply]);
+    onApply(patches, teamStats);
+  }, [applyCount, patches, teamStats, onApply]);
 
   const handleClose = useCallback(() => {
-    if (items.some((it) => it.status === "done") && !window.confirm(t.confirmClose)) return;
+    if (items.some((it) => it.status === "done" || it.status === "team") && !window.confirm(t.confirmClose)) return;
     onClose();
   }, [items, onClose, t]);
 
@@ -461,6 +509,13 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
           </span>
         );
       }
+      case "team":
+        return (
+          <span className="text-[11px] font-semibold" style={{ color: "var(--club-primary)" }}>
+            ✓ {t.teamStatsLabel} · {t.teamStatsValues(countMatchStats(it.teamStats ?? {}))}
+            {teamDuplicates.has(it.id) && <span className="text-amber-400 font-normal"> · {t.duplicateTeamNote}</span>}
+          </span>
+        );
       case "skipped":
         return <span className="text-white/30 text-[11px]">⤫ {t.statusSkipped}</span>;
       case "unmatched":
@@ -537,6 +592,23 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
           </div>
         )}
 
+        {/* Match statistics chip */}
+        {teamStats && (
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-[11px] font-semibold"
+            style={{
+              background: "rgba(var(--club-primary-rgb),0.1)",
+              border: "1px solid rgba(var(--club-primary-rgb),0.28)",
+              color: "var(--club-primary)",
+            }}
+          >
+            <span>📋 {t.teamStatsLabel}</span>
+            <span className="font-normal text-white/40">
+              {t.teamStatsValues(countMatchStats(teamStats))} · {t.teamStatsNote}
+            </span>
+          </div>
+        )}
+
         {/* Per-player summary */}
         {perPlayer.size > 0 && (
           <div className="space-y-2">
@@ -606,7 +678,7 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
                     {t.retry}
                   </button>
                 )}
-                {(it.status === "skipped" || it.status === "unmatched" || it.status === "error" || it.status === "done") && (
+                {(it.status === "skipped" || it.status === "unmatched" || it.status === "error" || it.status === "done" || it.status === "team") && (
                   <button
                     type="button"
                     onClick={() => removeItem(it.id)}
@@ -641,7 +713,11 @@ export function BatchStatScanner({ players, onApply, onClose }: Props) {
           className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-35"
           style={{ background: applyCount > 0 && readingCount === 0 ? "var(--club-primary)" : "rgba(255,255,255,0.1)" }}
         >
-          {applyCount > 0 ? t.apply(applyCount) : t.applyNone}
+          {applyCount === 0
+            ? t.applyNone
+            : playerCount > 0
+              ? `${t.apply(playerCount)}${teamStats ? ` + ${t.teamStatsLabel.toLowerCase()}` : ""}`
+              : `✓ ${t.teamStatsLabel}`}
         </button>
       </div>
     </div>,

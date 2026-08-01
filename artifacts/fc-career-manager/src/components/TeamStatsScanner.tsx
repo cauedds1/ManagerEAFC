@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import type { MatchStats } from "@/types/match";
+import { buildMatchStatsPatch } from "@/lib/matchStatsPatch";
 import { useLang } from "@/hooks/useLang";
 
 const SCANNER_I18N: Record<"pt" | "en" | "de" | "es", Record<string, string>> = {
@@ -164,8 +165,6 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
   const [preview, setPreview] = useState<string | null>(null);
   const [stats, setStats] = useState<ScannedStats>({});
 
-  const myPrefix = isHome ? "home" : "away";
-  const oppPrefix = isHome ? "away" : "home";
   const myName = clubName || "Meu time";
   const oppName = opponentName || "Adversário";
 
@@ -209,57 +208,7 @@ export function TeamStatsScanner({ isHome, clubName, opponentName, onConfirm, on
   }
 
   function handleConfirm() {
-    const get = (prefix: string, key: string) => {
-      const full = `${prefix}${key.charAt(0).toUpperCase()}${key.slice(1)}` as keyof ScannedStats;
-      return stats[full];
-    };
-
-    const patch: Partial<MatchStats> = {};
-
-    const myPoss = get(myPrefix, "possession");
-    if (myPoss != null) patch.possessionPct = myPoss;
-
-    const myShots = get(myPrefix, "shots");
-    if (myShots != null) patch.myShots = myShots;
-    const oppShots = get(oppPrefix, "shots");
-    if (oppShots != null) patch.opponentShots = oppShots;
-
-    const mySoT = get(myPrefix, "shotsOnTarget");
-    if (mySoT != null) patch.myShotsOnTarget = mySoT;
-    const oppSoT = get(oppPrefix, "shotsOnTarget");
-    if (oppSoT != null) patch.opponentShotsOnTarget = oppSoT;
-
-    const myPA = get(myPrefix, "passAttempts");
-    if (myPA != null) patch.myPassAttempts = myPA;
-    const oppPA = get(oppPrefix, "passAttempts");
-    if (oppPA != null) patch.opponentPassAttempts = oppPA;
-
-    const myPAcc = get(myPrefix, "passAccuracy");
-    if (myPAcc != null) patch.myPassAccuracy = myPAcc;
-    const oppPAcc = get(oppPrefix, "passAccuracy");
-    if (oppPAcc != null) patch.opponentPassAccuracy = oppPAcc;
-
-    const myD = get(myPrefix, "duels");
-    if (myD != null) patch.myDuels = myD;
-    const oppD = get(oppPrefix, "duels");
-    if (oppD != null) patch.opponentDuels = oppD;
-
-    const myC = get(myPrefix, "corners");
-    if (myC != null) patch.myCorners = myC;
-    const oppC = get(oppPrefix, "corners");
-    if (oppC != null) patch.opponentCorners = oppC;
-
-    const myF = get(myPrefix, "fouls");
-    if (myF != null) patch.myFouls = myF;
-    const oppF = get(oppPrefix, "fouls");
-    if (oppF != null) patch.opponentFouls = oppF;
-
-    const myO = get(myPrefix, "offsides");
-    if (myO != null) patch.myOffsides = myO;
-    const oppO = get(oppPrefix, "offsides");
-    if (oppO != null) patch.opponentOffsides = oppO;
-
-    onConfirm(patch);
+    onConfirm(buildMatchStatsPatch(stats, isHome));
   }
 
   function updateStat(key: keyof ScannedStats, val: number | undefined) {
