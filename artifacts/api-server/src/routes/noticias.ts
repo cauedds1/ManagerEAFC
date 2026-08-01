@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { buildCompetitionsLine, type CompetitionStatusPayload } from "../lib/competitionContext";
 import OpenAI from "openai";
 import { openai as defaultOpenai } from "@workspace/integrations-openai-ai-server";
 import { callNewsCompletion, callNewsWithPlan } from "../lib/aiProvider";
@@ -55,6 +56,7 @@ interface GenerateNoticiaBody {
   attachedMatchContext?: string;
   currentCompetitions?: string[];
   competitionsStatus?: CompetitionStatusPayload[];
+  squadRoster?: string[];
   backstory?: string;
   lang?: string;
   fanMoodTrend?: string;
@@ -96,61 +98,26 @@ function leagueTierLabel(league: string): string {
   return "primeira divisão";
 }
 
-/** Per-competition standing, so the AI knows which ones are still alive.
- *  Without this it only saw a list of names and happily wrote that the club
- *  "segue na briga" for a cup it had already been knocked out of. */
-export interface CompetitionStatusPayload {
-  name: string;
-  type?: "domestic_league" | "domestic_cup" | "european";
-  /** Cup: knocked out. */
-  eliminated?: boolean;
-  /** Cup: current or final phase reached ("Semifinal", "Campeão 🏆"…). */
-  phase?: string;
-  /** League: current table position. */
-  position?: number;
-  totalTeams?: number;
-}
-
-function isChampionPhase(phase?: string): boolean {
-  return !!phase && /campe[ãa]o|champion/i.test(phase);
-}
 
 /**
- * Renders the competition block for the prompt. Falls back to the bare name
- * list when the caller sent no standings (older clients).
+ * Hard whitelist of squad players.
+ *
+ * The performance context only lists players who already have appearances, so
+ * the model saw a partial squad and filled the gaps from real-world knowledge
+ * — an injury report named "Bruno Méndez", a real Internacional player who was
+ * never in this save. The full roster is now sent as a closed list.
  */
-function buildCompetitionsLine(
-  currentCompetitions?: string[],
-  competitionsStatus?: CompetitionStatusPayload[],
-): string {
-  if (competitionsStatus && competitionsStatus.length > 0) {
-    const lines = competitionsStatus.map((c) => {
-      const kind = c.type === "domestic_league" ? "liga" : c.type === "european" ? "competição continental" : "copa";
-      if (isChampionPhase(c.phase)) {
-        return `- ${c.name} (${kind}) — ENCERRADA: o clube foi CAMPEÃO. Trate sempre no passado, como conquista.`;
-      }
-      if (c.eliminated) {
-        const where = c.phase ? ` na fase "${c.phase}"` : "";
-        return `- ${c.name} (${kind}) — ENCERRADA para o clube: ELIMINADO${where}. NÃO trate como disputa em andamento.`;
-      }
-      if (c.type === "domestic_league" && c.position) {
-        const of = c.totalTeams ? ` de ${c.totalTeams}` : "";
-        return `- ${c.name} (${kind}) — EM DISPUTA, atualmente em ${c.position}º${of}.`;
-      }
-      const phase = c.phase ? `, fase atual: ${c.phase}` : "";
-      return `- ${c.name} (${kind}) — EM DISPUTA${phase}.`;
-    });
-    const alive = competitionsStatus.filter((c) => !c.eliminated && !isChampionPhase(c.phase));
-    const aliveNote = alive.length > 0
-      ? `Ao falar de objetivos em aberto, cite APENAS: ${alive.map((c) => c.name).join(", ")}.`
-      : "O clube NÃO tem mais nenhuma competição em aberto nesta temporada — não escreva sobre brigas por título em andamento.";
-    return `\nCompetições desta temporada e SITUAÇÃO ATUAL de cada uma:\n${lines.join("\n")}` +
-      `\nREGRA OBRIGATÓRIA: nunca escreva que o clube "segue na briga", "disputa", "sonha com o título" ou equivalente a respeito de uma competição marcada como ENCERRADA. ${aliveNote}`;
-  }
-  if (currentCompetitions && currentCompetitions.length > 0) {
-    return `\nCompetições desta temporada: ${currentCompetitions.join(", ")} — ao gerar notícias e comentários, leve em conta que o clube está disputando essas competições e mencione-as quando relevante.`;
-  }
-  return "";
+function buildSquadRosterSection(clubName: string, squadRoster?: string[]): string {
+  if (!squadRoster || squadRoster.length === 0) return "";
+  const names = squadRoster.filter((n) => n?.trim()).map((n) => n.trim());
+  if (names.length === 0) return "";
+  return `\n\nELENCO DO ${clubName.toUpperCase()} — LISTA FECHADA (${names.length} jogadores):\n${names.join(", ")}
+
+REGRA ABSOLUTA — NUNCA INVENTE JOGADORES:
+- Ao citar um jogador do ${clubName}, use EXCLUSIVAMENTE um nome da lista acima, escrito exatamente como aparece nela.
+- É PROIBIDO apresentar qualquer outro nome como jogador do clube, mesmo que você conheça esse jogador do futebol real. Jogadores reais que você associa a este clube NÃO existem nesta carreira a menos que estejam na lista.
+- Se nenhum jogador da lista servir para o que você quer dizer, escreva sem citar nomes.
+- Esta regra vale para o título, o texto, os comentários e as respostas.`;
 }
 
 function buildClubPrestigeSection(
@@ -433,7 +400,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
     clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, fanMoodScore, fanMoodLabel,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, playerHistoryContext,
-    matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, backstory, lang,
+    matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, squadRoster, backstory, lang,
   } = req.body as GenerateNoticiaBody;
 
   if (!description || !description.trim()) {
@@ -463,6 +430,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
   const chosenCategory = category && categories.includes(category) ? category : null;
   const uniqueSeed     = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+  const squadRosterSection = buildSquadRosterSection(clubName, squadRoster);
   const playersSection = playersContext?.trim()
     ? `\n\nELENCO — CONTEXTO DE DESEMPENHO (use com moderação para enriquecer comentários — nem todo comentário precisa mencionar jogadores; prefira os mais marcantes como ídolos, artilheiros ou jogadores com incidentes recentes):\n${playersContext.trim()}`
     : "";
@@ -580,7 +548,7 @@ Use linguagem informal, autêntica, com gírias do futebol. Seja criativo e espe
 O time é ${clubName}${season ? ` (temporada ${season})` : ""}.
 O portal que publica é ${portalName} (${portalHandle}).
 Semente de unicidade: ${uniqueSeed} — use ela para garantir que este post seja diferente de qualquer outro.
-REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${playersSection}${playerHistorySection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
+REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${squadRosterSection}${playersSection}${playerHistorySection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
 
   const commentPersonalitiesRule = isGlobalPortal
     ? `AUDIÊNCIA DOS COMENTÁRIOS — portal global com seguidores de TODO o mundo e de VÁRIOS clubes:
@@ -861,6 +829,7 @@ interface GenerateRumorBody {
   fanMoodLabel?: string;
   currentCompetitions?: string[];
   competitionsStatus?: CompetitionStatusPayload[];
+  squadRoster?: string[];
   backstory?: string;
   lang?: string;
   fanMoodTrend?: string;
@@ -885,7 +854,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
 
   const {
     clubName, season, clubLeague, clubDescription, projeto, backstory,
-    playersContext, squadPositionNeeds, customPortal, fanMoodScore, fanMoodLabel, currentCompetitions, competitionsStatus,
+    playersContext, squadPositionNeeds, customPortal, fanMoodScore, fanMoodLabel, currentCompetitions, competitionsStatus, squadRoster,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, lang,
   } = req.body as GenerateRumorBody;
 
@@ -917,6 +886,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
   const descSection = clubDescription?.trim() ? `\nSobre o clube: ${clubDescription.trim().slice(0, 200)}` : "";
   const projectSection = projeto?.trim() ? `\nProjeto da temporada: "${projeto.trim()}"` : "";
   const backstorySection = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 400)}"` : "";
+  const squadRosterSection = buildSquadRosterSection(clubName, squadRoster);
   const playersSection = playersContext?.trim()
     ? `\n\nELENCO ATUAL (contexto de desempenho dos jogadores — use para escolher quem vazar no rumor):\n${playersContext.trim()}`
     : "";
@@ -940,7 +910,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
 Você escreve posts de RUMORES de transferência no estilo das redes sociais — boato, especulação, bastidores.
 Clube: ${clubName}${season ? ` (temporada ${season})` : ""}${leagueSection}${competitionsSection}${descSection}${projectSection}${backstorySection}
 Portal: ${portalName} (${portalHandle})
-Semente de unicidade: ${uniqueSeed}${rumorLoanSection}${playersSection}${needsSection}${rumorRecentCommentsSection}${rumorPersonasSection}${rumorClubRecordsSection}${rumorFanMoodTrendSection}${rumorFanMoodSection}${customPortalSection}${langInstruction(lang)}`;
+Semente de unicidade: ${uniqueSeed}${rumorLoanSection}${squadRosterSection}${playersSection}${needsSection}${rumorRecentCommentsSection}${rumorPersonasSection}${rumorClubRecordsSection}${rumorFanMoodTrendSection}${rumorFanMoodSection}${customPortalSection}${langInstruction(lang)}`;
 
   const rumorTypes = [
     `Um clube estrangeiro está monitorando um dos jogadores em destaque do ${shortClub}`,
@@ -1050,6 +1020,7 @@ interface GenerateLeakBody {
   clubLeague?: string;
   currentCompetitions?: string[];
   competitionsStatus?: CompetitionStatusPayload[];
+  squadRoster?: string[];
   notificationPreview: string;
   memberName?: string;
   meetingReason?: string;
@@ -1061,7 +1032,7 @@ router.post("/noticias/generate-leak", requireAuth, async (req: AuthRequest, res
   const userPlan = req.user!.plan;
 
   const {
-    clubName, season, clubLeague, currentCompetitions, competitionsStatus,
+    clubName, season, clubLeague, currentCompetitions, competitionsStatus, squadRoster,
     notificationPreview, memberName, meetingReason,
     customPortal, lang,
   } = req.body as GenerateLeakBody;
@@ -1075,6 +1046,7 @@ router.post("/noticias/generate-leak", requireAuth, async (req: AuthRequest, res
   const portalHandle = `@${customPortal.name.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9]/g, "")}`;
   const leagueSection = clubLeague ? ` (${clubLeague})` : "";
   const competitionsLeakSection = buildCompetitionsLine(currentCompetitions, competitionsStatus);
+  const leakRosterSection = buildSquadRosterSection(clubName, squadRoster);
   const tonePrompt = TONE_PROMPTS[customPortal.tone] ?? TONE_PROMPTS.jornalistico;
 
   const memberSection = memberName ? `\nMembro da diretoria envolvido: ${memberName}` : "";
@@ -1083,7 +1055,7 @@ router.post("/noticias/generate-leak", requireAuth, async (req: AuthRequest, res
   const systemPrompt = `Você é um jornalista especialista em bastidores de futebol. Você escreve posts no estilo de vazamentos internos — como se fosse uma fonte anônima dentro do clube revelando informações sigilosas.
 Portal: ${customPortal.name} (${portalHandle})
 ${tonePrompt}
-Clube: ${clubName}${leagueSection}${competitionsLeakSection}${season ? ` — temporada ${season}` : ""}
+Clube: ${clubName}${leagueSection}${competitionsLeakSection}${season ? ` — temporada ${season}` : ""}${leakRosterSection}
 Semente de unicidade: ${uniqueSeed}${langInstruction(lang)}`;
 
   const leakCommentLangRule = isEnglish(lang)
