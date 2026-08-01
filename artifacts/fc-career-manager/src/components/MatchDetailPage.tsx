@@ -1343,6 +1343,15 @@ export function MatchDetailPage({
           : "rgba(148,163,184,0.06)";
 
   // Gradiente vem do lado do meu escudo (esquerda=casa, direita=fora)
+  // The scoreline is rendered home-left / away-right. The stats block below it
+  // must use the SAME order, otherwise each column sits under the other club's
+  // name — an away match showed our numbers beneath the opponent's crest.
+  const statPair = (mine: number, opp: number, suffix = "") => ({
+    leftVal: `${isHome ? mine : opp}${suffix}`,
+    rightVal: `${isHome ? opp : mine}${suffix}`,
+    leftHigher: mine === opp ? undefined : isHome ? mine > opp : opp > mine,
+  });
+
   const gradientAngle = isHome ? 135 : 225;
 
   const dateStr = match.date
@@ -2218,29 +2227,27 @@ export function MatchDetailPage({
 
               {/* Team labels */}
               <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-white/60 w-10 text-right truncate">{clubName.split(" ")[0]}</span>
+                <span className="text-xs font-bold text-white/60 w-10 text-right truncate">{leftName.split(" ")[0]}</span>
                 <span className="flex-1" />
-                <span className="text-xs font-bold text-white/60 w-10 truncate">{match.opponent.split(" ")[0]}</span>
+                <span className="text-xs font-bold text-white/60 w-10 truncate">{rightName.split(" ")[0]}</span>
               </div>
 
               {myPoss > 0 && (
                 <div className="space-y-1.5">
                   <StatRow
                     label={t.possessionStat}
-                    leftVal={`${myPoss}%`}
-                    rightVal={`${oppPoss}%`}
-                    leftHigher={myPoss > oppPoss ? true : myPoss < oppPoss ? false : undefined}
+                    {...statPair(myPoss, oppPoss, "%")}
                   />
                   <div className="flex rounded-full overflow-hidden" style={{ height: 5 }}>
                     <div
                       style={{
-                        width: `${myPoss}%`,
-                        background: "var(--club-primary)",
+                        width: `${isHome ? myPoss : oppPoss}%`,
+                        background: isHome ? "var(--club-primary)" : "rgba(255,255,255,0.15)",
                         transition: "width 0.4s",
                       }}
                     />
                     <div style={{ width: 2, background: "rgba(0,0,0,0.5)", flexShrink: 0 }} />
-                    <div style={{ flex: 1, background: "rgba(255,255,255,0.15)" }} />
+                    <div style={{ flex: 1, background: isHome ? "rgba(255,255,255,0.15)" : "var(--club-primary)" }} />
                   </div>
                 </div>
               )}
@@ -2248,120 +2255,56 @@ export function MatchDetailPage({
               {((match.matchStats?.myShots ?? 0) > 0 || (match.matchStats?.opponentShots ?? 0) > 0) && (
                 <StatRow
                   label={t.shotsStat}
-                  leftVal={match.matchStats?.myShots ?? 0}
-                  rightVal={match.matchStats?.opponentShots ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myShots ?? 0) > (match.matchStats?.opponentShots ?? 0)
-                      ? true
-                      : (match.matchStats?.myShots ?? 0) < (match.matchStats?.opponentShots ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myShots ?? 0, match.matchStats?.opponentShots ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myShotsOnTarget ?? 0) > 0 || (match.matchStats?.opponentShotsOnTarget ?? 0) > 0) && (
                 <StatRow
                   label={t.shotsOnTargetStat}
-                  leftVal={match.matchStats?.myShotsOnTarget ?? 0}
-                  rightVal={match.matchStats?.opponentShotsOnTarget ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myShotsOnTarget ?? 0) > (match.matchStats?.opponentShotsOnTarget ?? 0)
-                      ? true
-                      : (match.matchStats?.myShotsOnTarget ?? 0) < (match.matchStats?.opponentShotsOnTarget ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myShotsOnTarget ?? 0, match.matchStats?.opponentShotsOnTarget ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myPassAttempts ?? 0) > 0 || (match.matchStats?.opponentPassAttempts ?? 0) > 0) && (
                 <StatRow
                   label={t.passAttemptsStat}
-                  leftVal={match.matchStats?.myPassAttempts ?? 0}
-                  rightVal={match.matchStats?.opponentPassAttempts ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myPassAttempts ?? 0) > (match.matchStats?.opponentPassAttempts ?? 0)
-                      ? true
-                      : (match.matchStats?.myPassAttempts ?? 0) < (match.matchStats?.opponentPassAttempts ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myPassAttempts ?? 0, match.matchStats?.opponentPassAttempts ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myPassAccuracy ?? 0) > 0 || (match.matchStats?.opponentPassAccuracy ?? 0) > 0) && (
                 <StatRow
                   label={t.passAccuracyStat}
-                  leftVal={`${match.matchStats?.myPassAccuracy ?? 0}%`}
-                  rightVal={`${match.matchStats?.opponentPassAccuracy ?? 0}%`}
-                  leftHigher={
-                    (match.matchStats?.myPassAccuracy ?? 0) > (match.matchStats?.opponentPassAccuracy ?? 0)
-                      ? true
-                      : (match.matchStats?.myPassAccuracy ?? 0) < (match.matchStats?.opponentPassAccuracy ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myPassAccuracy ?? 0, match.matchStats?.opponentPassAccuracy ?? 0, "%")}
                 />
               )}
 
               {((match.matchStats?.myDuels ?? 0) > 0 || (match.matchStats?.opponentDuels ?? 0) > 0) && (
                 <StatRow
                   label={t.duelsStat}
-                  leftVal={match.matchStats?.myDuels ?? 0}
-                  rightVal={match.matchStats?.opponentDuels ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myDuels ?? 0) > (match.matchStats?.opponentDuels ?? 0)
-                      ? true
-                      : (match.matchStats?.myDuels ?? 0) < (match.matchStats?.opponentDuels ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myDuels ?? 0, match.matchStats?.opponentDuels ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myCorners ?? 0) > 0 || (match.matchStats?.opponentCorners ?? 0) > 0) && (
                 <StatRow
                   label={t.cornersStat}
-                  leftVal={match.matchStats?.myCorners ?? 0}
-                  rightVal={match.matchStats?.opponentCorners ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myCorners ?? 0) > (match.matchStats?.opponentCorners ?? 0)
-                      ? true
-                      : (match.matchStats?.myCorners ?? 0) < (match.matchStats?.opponentCorners ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myCorners ?? 0, match.matchStats?.opponentCorners ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myFouls ?? 0) > 0 || (match.matchStats?.opponentFouls ?? 0) > 0) && (
                 <StatRow
                   label={t.foulsStat}
-                  leftVal={match.matchStats?.myFouls ?? 0}
-                  rightVal={match.matchStats?.opponentFouls ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myFouls ?? 0) < (match.matchStats?.opponentFouls ?? 0)
-                      ? true
-                      : (match.matchStats?.myFouls ?? 0) > (match.matchStats?.opponentFouls ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myFouls ?? 0, match.matchStats?.opponentFouls ?? 0)}
                 />
               )}
 
               {((match.matchStats?.myOffsides ?? 0) > 0 || (match.matchStats?.opponentOffsides ?? 0) > 0) && (
                 <StatRow
                   label={t.offsidesStat}
-                  leftVal={match.matchStats?.myOffsides ?? 0}
-                  rightVal={match.matchStats?.opponentOffsides ?? 0}
-                  leftHigher={
-                    (match.matchStats?.myOffsides ?? 0) < (match.matchStats?.opponentOffsides ?? 0)
-                      ? true
-                      : (match.matchStats?.myOffsides ?? 0) > (match.matchStats?.opponentOffsides ?? 0)
-                      ? false
-                      : undefined
-                  }
+                  {...statPair(match.matchStats?.myOffsides ?? 0, match.matchStats?.opponentOffsides ?? 0)}
                 />
               )}
             </div>
