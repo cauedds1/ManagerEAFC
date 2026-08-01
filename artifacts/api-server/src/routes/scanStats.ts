@@ -474,7 +474,13 @@ ${namesBlock}
 Read the player's MATCH RATING ("Nota") — a decimal from 0.0 to 10.0 shown prominently near the player name at the top of the screen (e.g. "7,0" → 7.0, "8,3" → 8.3). It often sits in a small colored box/badge. Return it in "rating". If it is not visible or unreadable, omit the "rating" key entirely — never guess it and never confuse it with a stat row value.
 
 ═ 3. TAB ═
-Identify which stats tab is displayed by matching the visible section header against the tab headers listed below. Return its ID in "detectedTab". If none matches, return "outro".
+Identify which stats tab is displayed by matching the visible section header against the tab headers listed below. Return its ID in "detectedTab".
+
+⚠ SPECIAL CASE — TEAM MATCH STATISTICS SCREEN: if the image is NOT a single player's performance screen but the post-match TEAM comparison (two club crests/abbreviations side by side, with rows like "% Posse de bola / Possession", "Finaliz. / Shots", "Tentativas de passe / Pass attempts", "Precisão no passe % / Pass accuracy", "Divididas / Duels", and one number per team on each side), then return exactly:
+{"playerName": "", "detectedTab": "team", "fields": []}
+Do not attempt to extract those team numbers here — another step handles them.
+
+If neither a player tab nor the team screen matches, return "outro".
 
 ═ 4. STATS ═
 Extract the values using the positional row map of the DETECTED tab only.
@@ -495,7 +501,8 @@ ${guides}
 ══ OUTPUT FORMAT ══
 Respond with ONLY valid JSON. No markdown, no explanation:
 {"playerName": "Name As Read", "rating": 7.5, "detectedTab": "tabId", "fields": [{"key": "fieldKey", "value": 123}, ...]}
-If the image is not a player performance screen: {"playerName": "", "detectedTab": "outro", "fields": []}`;
+If it is the team match-statistics screen: {"playerName": "", "detectedTab": "team", "fields": []}
+If the image is neither: {"playerName": "", "detectedTab": "outro", "fields": []}`;
 
     const { text, provider } = await callVisionWithFallback(
       image,

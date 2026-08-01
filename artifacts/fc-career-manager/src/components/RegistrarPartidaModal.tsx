@@ -3087,10 +3087,12 @@ export function RegistrarPartidaModal({
                     return p ? { id: p.id, name: p.name, isGK: getPlayerSector(p.id) === "GOL" } : null;
                   })
                   .filter((p): p is { id: number; name: string; isGK: boolean } => p !== null)}
-                onApply={(patches) => {
+                isHome={draft.location === "casa"}
+                onApply={(patches, teamStats) => {
                   for (const [pid, patch] of Object.entries(patches)) {
                     updatePlayerStats(Number(pid), patch);
                   }
+                  if (teamStats) onChange(teamStats as Partial<MatchDraft>);
                   setShowBatchScanner(false);
                 }}
                 onClose={() => setShowBatchScanner(false)}
