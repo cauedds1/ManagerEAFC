@@ -214,6 +214,45 @@ function buildInitialDraft(seasonId: string, scope = ""): Pick<MatchDraft, "date
 
 const TOURNAMENT_CHIPS = ["Campeonato Nacional", "Copa Nacional", "Champions League", "Europa League", "Liga Europa", "Liga dos Campeões", "Copa do Mundo de Clubes"];
 
+/** One row of the match-stats card. The score row above is rendered
+ *  home-left / away-right, so these columns follow the same order — otherwise
+ *  an away match asks the user to type their own numbers under the opponent's
+ *  name. `mine`/`opp` stay semantic; only the placement flips. */
+function TeamStatInputRow({
+  label, isHome, mine, opp, onMine, onOpp, suffix, emptyAsZero = false, max,
+}: {
+  label: string;
+  isHome: boolean;
+  mine: number | undefined;
+  opp: number | undefined;
+  onMine: (v: number | undefined) => void;
+  onOpp: (v: number | undefined) => void;
+  suffix?: string;
+  emptyAsZero?: boolean;
+  max?: number;
+}) {
+  const cell = (value: number | undefined, onChange: (v: number | undefined) => void) => (
+    <div className={suffix ? "flex items-center justify-center gap-0.5" : "flex justify-center"}>
+      <NumericInput
+        value={value}
+        onChange={onChange}
+        placeholder={emptyAsZero ? "0" : "—"}
+        max={max}
+        className={`${suffix ? "w-14" : "w-16"} text-center`}
+        emptyAsZero={emptyAsZero}
+      />
+      {suffix && <span className="text-white/25 text-xs">{suffix}</span>}
+    </div>
+  );
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      {isHome ? cell(mine, onMine) : cell(opp, onOpp)}
+      <span className="text-white/25 text-xs text-center w-20 leading-tight">{label}</span>
+      {isHome ? cell(opp, onOpp) : cell(mine, onMine)}
+    </div>
+  );
+}
+
 function NumericInput({
   value,
   onChange,
@@ -1815,6 +1854,9 @@ export function RegistrarPartidaModal({
     };
   });
 
+  // Score row and stats card must agree on which club sits on the left.
+  const statsHome = draft.location !== "fora";
+
   // Pre-fetch the opponent squad as soon as their name is set, so players
   // are available in goal-scorer / MOTM autocomplete without the user having
   // to open the team page first.
@@ -2635,7 +2677,7 @@ export function RegistrarPartidaModal({
             style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
           >
             {(() => {
-              const isHome = draft.location !== "fora";
+              const isHome = statsHome; // same rule as the stats card below
               const oppBadge = (
                 <OpponentCrestUpload
                   src={draft.opponentLogoUrl ?? null}
@@ -3087,7 +3129,7 @@ export function RegistrarPartidaModal({
                     return p ? { id: p.id, name: p.name, isGK: getPlayerSector(p.id) === "GOL" } : null;
                   })
                   .filter((p): p is { id: number; name: string; isGK: boolean } => p !== null)}
-                isHome={draft.location === "casa"}
+                isHome={statsHome}
                 onApply={(patches, teamStats) => {
                   for (const [pid, patch] of Object.entries(patches)) {
                     updatePlayerStats(Number(pid), patch);
@@ -3637,56 +3679,53 @@ export function RegistrarPartidaModal({
               className="rounded-2xl p-4 space-y-4"
               style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}
             >
-              {/* Column headers */}
+              {/* Column headers — same order as the score row above */}
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <p className="text-center text-xs font-semibold truncate" style={{ color: "var(--club-primary)" }}>{clubName}</p>
+                <p className="text-center text-xs font-semibold truncate" style={statsHome ? { color: "var(--club-primary)" } : { color: "rgba(255,255,255,0.35)" }}>
+                  {statsHome ? clubName : (draft.opponent || t.opponent)}
+                </p>
                 <span className="w-20" />
-                <p className="text-center text-xs font-semibold text-white/35 truncate">{draft.opponent || t.opponent}</p>
+                <p className="text-center text-xs font-semibold truncate" style={statsHome ? { color: "rgba(255,255,255,0.35)" } : { color: "var(--club-primary)" }}>
+                  {statsHome ? (draft.opponent || t.opponent) : clubName}
+                </p>
               </div>
               {/* Finalizações — always visible */}
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <div className="flex justify-center">
-                  <NumericInput value={draft.myShots} onChange={(v) => onChange({ myShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
-                </div>
-                <span className="text-white/25 text-xs text-center w-20">Finalizações</span>
-                <div className="flex justify-center">
-                  <NumericInput value={draft.opponentShots} onChange={(v) => onChange({ opponentShots: v ?? 0 })} placeholder="0" className="w-16 text-center" />
-                </div>
-              </div>
+              <TeamStatInputRow
+                label="Finalizações"
+                isHome={statsHome}
+                mine={draft.myShots}
+                opp={draft.opponentShots}
+                onMine={(v) => onChange({ myShots: v ?? 0 })}
+                onOpp={(v) => onChange({ opponentShots: v ?? 0 })}
+              />
               {/* Completo-only fields */}
               {teamStatsMode === "completo" && (<>
-                {/* Tentativas de passe */}
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <div className="flex justify-center">
-                    <NumericInput value={draft.myPassAttempts} onChange={(v) => onChange({ myPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                  </div>
-                  <span className="text-white/25 text-xs text-center w-20 leading-tight">Tent. passe</span>
-                  <div className="flex justify-center">
-                    <NumericInput value={draft.opponentPassAttempts} onChange={(v) => onChange({ opponentPassAttempts: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                  </div>
-                </div>
-                {/* Precisão passe % */}
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <div className="flex items-center justify-center gap-0.5">
-                    <NumericInput value={draft.myPassAccuracy} onChange={(v) => onChange({ myPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
-                    <span className="text-white/25 text-xs">%</span>
-                  </div>
-                  <span className="text-white/25 text-xs text-center w-20 leading-tight">Precisão passe</span>
-                  <div className="flex items-center justify-center gap-0.5">
-                    <NumericInput value={draft.opponentPassAccuracy} onChange={(v) => onChange({ opponentPassAccuracy: v != null ? Math.min(100, v) : undefined })} placeholder="—" max={100} className="w-14 text-center" emptyAsZero={false} />
-                    <span className="text-white/25 text-xs">%</span>
-                  </div>
-                </div>
-                {/* Divididas */}
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <div className="flex justify-center">
-                    <NumericInput value={draft.myDuels} onChange={(v) => onChange({ myDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                  </div>
-                  <span className="text-white/25 text-xs text-center w-20">Divididas</span>
-                  <div className="flex justify-center">
-                    <NumericInput value={draft.opponentDuels} onChange={(v) => onChange({ opponentDuels: v })} placeholder="—" className="w-16 text-center" emptyAsZero={false} />
-                  </div>
-                </div>
+                <TeamStatInputRow
+                  label="Tent. passe"
+                  isHome={statsHome}
+                  mine={draft.myPassAttempts}
+                  opp={draft.opponentPassAttempts}
+                  onMine={(v) => onChange({ myPassAttempts: v })}
+                  onOpp={(v) => onChange({ opponentPassAttempts: v })}
+                />
+                <TeamStatInputRow
+                  label="Precisão passe"
+                  isHome={statsHome}
+                  suffix="%"
+                  max={100}
+                  mine={draft.myPassAccuracy}
+                  opp={draft.opponentPassAccuracy}
+                  onMine={(v) => onChange({ myPassAccuracy: v != null ? Math.min(100, v) : undefined })}
+                  onOpp={(v) => onChange({ opponentPassAccuracy: v != null ? Math.min(100, v) : undefined })}
+                />
+                <TeamStatInputRow
+                  label="Divididas"
+                  isHome={statsHome}
+                  mine={draft.myDuels}
+                  opp={draft.opponentDuels}
+                  onMine={(v) => onChange({ myDuels: v })}
+                  onOpp={(v) => onChange({ opponentDuels: v })}
+                />
               </>)}
               {/* Posse de bola — always visible */}
               <div className="border-t pt-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
@@ -3694,25 +3733,36 @@ export function RegistrarPartidaModal({
                   <div className="flex items-center justify-between">
                     <span className="text-white/40 text-xs">{t.possessionSection}</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-white/60 text-xs font-bold tabular-nums" style={{ color: "var(--club-primary)" }}>{draft.possessionPct}%</span>
-                      <span className="text-white/25 text-xs">— {100 - draft.possessionPct}%</span>
+                      <span className="text-xs font-bold tabular-nums" style={statsHome ? { color: "var(--club-primary)" } : { color: "rgba(255,255,255,0.4)" }}>
+                        {statsHome ? draft.possessionPct : 100 - draft.possessionPct}%
+                      </span>
+                      <span className="text-xs" style={statsHome ? { color: "rgba(255,255,255,0.25)" } : { color: "var(--club-primary)" }}>
+                        — {statsHome ? 100 - draft.possessionPct : draft.possessionPct}%
+                      </span>
                     </div>
                   </div>
                   <div className="relative h-4 rounded-full" style={{ background: "rgba(255,255,255,0.07)" }}>
                     <div
                       className="absolute inset-y-0 left-0 rounded-full"
-                      style={{ width: `${draft.possessionPct}%`, background: "var(--club-primary)", opacity: 0.8 }}
+                      style={{
+                        width: `${statsHome ? draft.possessionPct : 100 - draft.possessionPct}%`,
+                        background: statsHome ? "var(--club-primary)" : "rgba(255,255,255,0.25)",
+                        opacity: 0.8,
+                      }}
                     />
                     <input
                       type="range" min={0} max={100} step={1}
-                      value={draft.possessionPct}
-                      onChange={(e) => onChange({ possessionPct: Number(e.target.value) })}
+                      value={statsHome ? draft.possessionPct : 100 - draft.possessionPct}
+                      onChange={(e) => {
+                        const left = Number(e.target.value);
+                        onChange({ possessionPct: statsHome ? left : 100 - left });
+                      }}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
                   </div>
                   <div className="flex justify-between text-xs text-white/20">
-                    <span>{clubName}</span>
-                    <span>{draft.opponent || t.opponent}</span>
+                    <span>{statsHome ? clubName : (draft.opponent || t.opponent)}</span>
+                    <span>{statsHome ? (draft.opponent || t.opponent) : clubName}</span>
                   </div>
                 </div>
               </div>
@@ -3720,7 +3770,7 @@ export function RegistrarPartidaModal({
           </div>
           {showTeamScanner && (
             <TeamStatsScanner
-              isHome={draft.location === "casa"}
+              isHome={statsHome}
               clubName={clubName}
               opponentName={draft.opponent}
               onConfirm={(patch) => {
