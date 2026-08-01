@@ -17,6 +17,18 @@ import { getFanMoodTrend } from "@/lib/fanMoodStorage";
 import { getPlayerHistory, buildClubRecordsContext, recordSeasonEnd } from "@/lib/playerHistoryStorage";
 import type { PlayerEndOfSeasonStats } from "@/lib/playerHistoryStorage";
 
+/** Mirrors CompetitionStatusPayload on the server: tells the AI which
+ *  competitions are still alive, so it stops writing that the club is
+ *  "still fighting" for a cup it was already knocked out of. */
+export interface CompetitionStatusPayload {
+  name: string;
+  type?: "domestic_league" | "domestic_cup" | "european";
+  eliminated?: boolean;
+  phase?: string;
+  position?: number;
+  totalTeams?: number;
+}
+
 function rumorStateKey(seasonId: string): string {
   return `fc-rumor-state-${seasonId}`;
 }
@@ -64,6 +76,7 @@ export interface RumorContext {
   clubName: string;
   clubLeague?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   clubDescription?: string;
   projeto?: string;
   backstory?: string;
@@ -83,6 +96,7 @@ export interface AutoNewsContext {
   clubName: string;
   clubLeague?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   clubTitles?: { name: string; count: number }[];
   clubDescription?: string;
   projeto?: string;
@@ -158,7 +172,7 @@ export async function runAutoNews(
   ctx: AutoNewsContext,
 ): Promise<void> {
   try {
-    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost, onError } = ctx;
+    const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, competitionsStatus, clubTitles, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, leaguePosition, rivals, fanMoodScore, fanMoodLabel, onNewPost, onError } = ctx;
 
     const seasonPlayerStats = getAllPlayerStats(seasonId);
     const customPortals = await fetchPortals(careerId);
@@ -232,6 +246,7 @@ export async function runAutoNews(
           category: event.category,
           clubLeague: clubLeague || undefined,
           currentCompetitions: currentCompetitions?.length ? currentCompetitions : undefined,
+          competitionsStatus: competitionsStatus?.length ? competitionsStatus : undefined,
           clubTitles: clubTitles?.length ? clubTitles : undefined,
           clubDescription: clubDescription || undefined,
           projeto: projeto || undefined,
@@ -450,7 +465,7 @@ export async function runPromotionRelegationNews(ctx: PromotionRelegationContext
 }
 
 export async function runRumorNews(ctx: RumorContext): Promise<void> {
-  const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, customPortals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
+  const { careerId, seasonId, season, clubName, clubLeague, currentCompetitions, competitionsStatus, clubDescription, projeto, backstory, allMatches, allPlayers, transfers, customPortals, fanMoodScore, fanMoodLabel, onNewPost } = ctx;
 
   const matchCount = allMatches.length;
   if (matchCount < 2) return;
@@ -500,6 +515,7 @@ export async function runRumorNews(ctx: RumorContext): Promise<void> {
       season,
       clubLeague: clubLeague || undefined,
       currentCompetitions: currentCompetitions?.length ? currentCompetitions : undefined,
+      competitionsStatus: competitionsStatus?.length ? competitionsStatus : undefined,
       clubDescription: clubDescription || undefined,
       projeto: projeto || undefined,
       backstory: backstory || undefined,

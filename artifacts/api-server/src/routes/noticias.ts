@@ -54,6 +54,7 @@ interface GenerateNoticiaBody {
   matchPlayerContext?: string;
   attachedMatchContext?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   backstory?: string;
   lang?: string;
   fanMoodTrend?: string;
@@ -95,6 +96,63 @@ function leagueTierLabel(league: string): string {
   return "primeira divisão";
 }
 
+/** Per-competition standing, so the AI knows which ones are still alive.
+ *  Without this it only saw a list of names and happily wrote that the club
+ *  "segue na briga" for a cup it had already been knocked out of. */
+export interface CompetitionStatusPayload {
+  name: string;
+  type?: "domestic_league" | "domestic_cup" | "european";
+  /** Cup: knocked out. */
+  eliminated?: boolean;
+  /** Cup: current or final phase reached ("Semifinal", "Campeão 🏆"…). */
+  phase?: string;
+  /** League: current table position. */
+  position?: number;
+  totalTeams?: number;
+}
+
+function isChampionPhase(phase?: string): boolean {
+  return !!phase && /campe[ãa]o|champion/i.test(phase);
+}
+
+/**
+ * Renders the competition block for the prompt. Falls back to the bare name
+ * list when the caller sent no standings (older clients).
+ */
+function buildCompetitionsLine(
+  currentCompetitions?: string[],
+  competitionsStatus?: CompetitionStatusPayload[],
+): string {
+  if (competitionsStatus && competitionsStatus.length > 0) {
+    const lines = competitionsStatus.map((c) => {
+      const kind = c.type === "domestic_league" ? "liga" : c.type === "european" ? "competição continental" : "copa";
+      if (isChampionPhase(c.phase)) {
+        return `- ${c.name} (${kind}) — ENCERRADA: o clube foi CAMPEÃO. Trate sempre no passado, como conquista.`;
+      }
+      if (c.eliminated) {
+        const where = c.phase ? ` na fase "${c.phase}"` : "";
+        return `- ${c.name} (${kind}) — ENCERRADA para o clube: ELIMINADO${where}. NÃO trate como disputa em andamento.`;
+      }
+      if (c.type === "domestic_league" && c.position) {
+        const of = c.totalTeams ? ` de ${c.totalTeams}` : "";
+        return `- ${c.name} (${kind}) — EM DISPUTA, atualmente em ${c.position}º${of}.`;
+      }
+      const phase = c.phase ? `, fase atual: ${c.phase}` : "";
+      return `- ${c.name} (${kind}) — EM DISPUTA${phase}.`;
+    });
+    const alive = competitionsStatus.filter((c) => !c.eliminated && !isChampionPhase(c.phase));
+    const aliveNote = alive.length > 0
+      ? `Ao falar de objetivos em aberto, cite APENAS: ${alive.map((c) => c.name).join(", ")}.`
+      : "O clube NÃO tem mais nenhuma competição em aberto nesta temporada — não escreva sobre brigas por título em andamento.";
+    return `\nCompetições desta temporada e SITUAÇÃO ATUAL de cada uma:\n${lines.join("\n")}` +
+      `\nREGRA OBRIGATÓRIA: nunca escreva que o clube "segue na briga", "disputa", "sonha com o título" ou equivalente a respeito de uma competição marcada como ENCERRADA. ${aliveNote}`;
+  }
+  if (currentCompetitions && currentCompetitions.length > 0) {
+    return `\nCompetições desta temporada: ${currentCompetitions.join(", ")} — ao gerar notícias e comentários, leve em conta que o clube está disputando essas competições e mencione-as quando relevante.`;
+  }
+  return "";
+}
+
 function buildClubPrestigeSection(
   clubName: string,
   clubLeague?: string,
@@ -103,6 +161,7 @@ function buildClubPrestigeSection(
   projeto?: string,
   currentCompetitions?: string[],
   backstory?: string,
+  competitionsStatus?: CompetitionStatusPayload[],
 ): string {
   if (!clubLeague && !clubTitles?.length && !projeto && !clubDescription && !currentCompetitions?.length && !backstory) return "";
 
@@ -135,9 +194,7 @@ function buildClubPrestigeSection(
   section += `\nClube: ${clubName}`;
   if (league) section += ` | Liga: ${league}${tier ? ` (${tier})` : ""}`;
   section += `\nTítulos históricos: ${titlesStr}`;
-  if (currentCompetitions && currentCompetitions.length > 0) {
-    section += `\nCompetições desta temporada: ${currentCompetitions.join(", ")} — ao gerar notícias e comentários, leve em conta que o clube está disputando essas competições e mencione-as quando relevante.`;
-  }
+  section += buildCompetitionsLine(currentCompetitions, competitionsStatus);
   if (clubDescription?.trim()) {
     section += `\nIdentidade: ${clubDescription.trim().slice(0, 200)}`;
   }
@@ -376,7 +433,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
     clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, fanMoodScore, fanMoodLabel,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, playerHistoryContext,
-    matchPlayerContext, attachedMatchContext, currentCompetitions, backstory, lang,
+    matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, backstory, lang,
   } = req.body as GenerateNoticiaBody;
 
   if (!description || !description.trim()) {
@@ -486,7 +543,7 @@ LEGENDA — TOM JORNALÍSTICO OBRIGATÓRIO:
 - O texto deve soar como ESPN ou TNT Sports reais: informativo, envolvente, mas sem parcialidade`
     : "";
 
-  const prestigeSection = buildClubPrestigeSection(clubName, clubLeague, clubTitles, clubDescription, projeto, currentCompetitions, backstory);
+  const prestigeSection = buildClubPrestigeSection(clubName, clubLeague, clubTitles, clubDescription, projeto, currentCompetitions, backstory, competitionsStatus);
 
   const isDescLoss = /derrota|perdeu|perde|goleada sofrida|eliminado/i.test(description);
   const isDescWin = /vitória|vitoria|venceu|vence|goleada aplicada|goleada!|classificou|classifica/i.test(description);
@@ -803,6 +860,7 @@ interface GenerateRumorBody {
   fanMoodScore?: number;
   fanMoodLabel?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   backstory?: string;
   lang?: string;
   fanMoodTrend?: string;
@@ -827,7 +885,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
 
   const {
     clubName, season, clubLeague, clubDescription, projeto, backstory,
-    playersContext, squadPositionNeeds, customPortal, fanMoodScore, fanMoodLabel, currentCompetitions,
+    playersContext, squadPositionNeeds, customPortal, fanMoodScore, fanMoodLabel, currentCompetitions, competitionsStatus,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, lang,
   } = req.body as GenerateRumorBody;
 
@@ -855,7 +913,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
     : "";
 
   const leagueSection = clubLeague ? `\nLiga: ${clubLeague}` : "";
-  const competitionsSection = currentCompetitions && currentCompetitions.length > 0 ? `\nCompetições da temporada: ${currentCompetitions.join(", ")}` : "";
+  const competitionsSection = buildCompetitionsLine(currentCompetitions, competitionsStatus);
   const descSection = clubDescription?.trim() ? `\nSobre o clube: ${clubDescription.trim().slice(0, 200)}` : "";
   const projectSection = projeto?.trim() ? `\nProjeto da temporada: "${projeto.trim()}"` : "";
   const backstorySection = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 400)}"` : "";
@@ -991,6 +1049,7 @@ interface GenerateLeakBody {
   season?: string;
   clubLeague?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   notificationPreview: string;
   memberName?: string;
   meetingReason?: string;
@@ -1002,7 +1061,7 @@ router.post("/noticias/generate-leak", requireAuth, async (req: AuthRequest, res
   const userPlan = req.user!.plan;
 
   const {
-    clubName, season, clubLeague, currentCompetitions,
+    clubName, season, clubLeague, currentCompetitions, competitionsStatus,
     notificationPreview, memberName, meetingReason,
     customPortal, lang,
   } = req.body as GenerateLeakBody;
@@ -1015,7 +1074,7 @@ router.post("/noticias/generate-leak", requireAuth, async (req: AuthRequest, res
   const uniqueSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const portalHandle = `@${customPortal.name.toLowerCase().replace(/\s+/g, "").replace(/[^a-z0-9]/g, "")}`;
   const leagueSection = clubLeague ? ` (${clubLeague})` : "";
-  const competitionsLeakSection = currentCompetitions && currentCompetitions.length > 0 ? ` — competições da temporada: ${currentCompetitions.join(", ")}` : "";
+  const competitionsLeakSection = buildCompetitionsLine(currentCompetitions, competitionsStatus);
   const tonePrompt = TONE_PROMPTS[customPortal.tone] ?? TONE_PROMPTS.jornalistico;
 
   const memberSection = memberName ? `\nMembro da diretoria envolvido: ${memberName}` : "";

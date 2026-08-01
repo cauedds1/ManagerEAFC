@@ -731,6 +731,20 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   // so CompetitionsCard knows to re-sync from storage.
   const [standingsVersion, setStandingsVersion] = useState(0);
 
+  // The AI used to receive only competition NAMES and assumed all of them were
+  // live, so it wrote things like "segue na briga pelo Gauchão" for a cup the
+  // club had already been eliminated from. Send the real standing instead.
+  const buildCompetitionsStatus = useCallback(() => {
+    return getCompetitionStandings(activeSeasonId).map((c) => ({
+      name: c.name,
+      type: c.type,
+      eliminated: c.eliminated,
+      phase: c.phase,
+      position: c.position,
+      totalTeams: c.totalTeams,
+    }));
+  }, [activeSeasonId]);
+
   // ─── Admin notification popup ────────────────────────────────────────────────
   const [pendingNotification, setPendingNotification] = useState<{
     id: number; title: string; body: string; imageUrl: string | null; requiresResponse: boolean;
@@ -860,6 +874,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           category: params.category,
           clubLeague: effectiveLeague || undefined,
           currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+          competitionsStatus: buildCompetitionsStatus(),
           clubTitles: career.clubTitles?.length ? career.clubTitles : undefined,
           clubDescription: career.clubDescription || undefined,
           projeto: career.projeto || undefined,
@@ -1682,6 +1697,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         category: "transferencia",
         clubLeague: effectiveLeague || undefined,
         currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+        competitionsStatus: buildCompetitionsStatus(),
         clubDescription: career.clubDescription || undefined,
         projeto: career.projeto || undefined,
         backstory: career.backstory || undefined,
@@ -1765,6 +1781,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       clubName: career.clubName,
       clubLeague: effectiveLeague,
       currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+      competitionsStatus: buildCompetitionsStatus(),
       season: career.season,
       coachName: career.coach.name,
       squadSize: currentAllPlayers.length,
@@ -1838,6 +1855,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 season: career.season,
                 clubLeague: effectiveLeague || undefined,
                 currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+                competitionsStatus: buildCompetitionsStatus(),
                 notificationPreview: firstNotif.preview,
                 memberName: triggerMember?.name || undefined,
                 meetingReason: meetingTriggerReason,
@@ -2254,6 +2272,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         clubName: career.clubName,
         clubLeague: effectiveLeague,
         currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+        competitionsStatus: buildCompetitionsStatus(),
         clubTitles: career.clubTitles,
         clubDescription: career.clubDescription,
         projeto: career.projeto,
@@ -2284,6 +2303,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
             clubName: career.clubName,
             clubLeague: effectiveLeague,
             currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
+            competitionsStatus: buildCompetitionsStatus(),
             clubDescription: career.clubDescription,
             projeto: career.projeto,
             backstory: career.backstory,
