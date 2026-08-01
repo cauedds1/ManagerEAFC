@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { buildCompetitionsLine, type CompetitionStatusPayload } from "../lib/competitionContext";
 import OpenAI from "openai";
 import { eq } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
@@ -46,6 +47,7 @@ interface ClubContext {
   netSpend?: number;
   projeto?: string;
   currentCompetitions?: string[];
+  competitionsStatus?: CompetitionStatusPayload[];
   backstory?: string;
   ongoingNarrative?: string;
   ongoingMissions?: string[];
@@ -208,9 +210,9 @@ function buildClubContext(ctx: ClubContext): string {
     ? `\nHISTÓRICO DA CARREIRA (contexto narrativo — use para enriquecer o tom e a personalidade das respostas, referências a conquistas passadas, momentos difíceis ou promessas feitas): "${ctx.backstory.trim().slice(0, 400)}"`
     : "";
 
-  const competitionsLine = ctx.currentCompetitions && ctx.currentCompetitions.length > 0
-    ? `\nCOMPETIÇÕES DA TEMPORADA: ${ctx.currentCompetitions.join(", ")}`
-    : "";
+  // Board members were told every competition was live, so they could demand a
+  // title run in a cup the club had already been knocked out of.
+  const competitionsLine = buildCompetitionsLine(ctx.currentCompetitions, ctx.competitionsStatus);
 
   return `CLUBE: ${ctx.clubName} | LIGA: ${mainLeague} (${tier}) | TEMP: ${ctx.season}${competitionsLine}
 TÉCNICO: ${ctx.coachName} | ELENCO: ${ctx.squadSize} jogadores | CONTRATAÇÕES: ${ctx.transfersCount}
