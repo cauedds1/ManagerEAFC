@@ -1,5 +1,5 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
-import { getNewsTombstones } from "@/lib/noticiaStorage";
+import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones } from "@/lib/noticiaStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
@@ -123,7 +123,16 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
     const serverNews = (data.news as NewsLike[] | undefined) ?? [];
     const localNews = getLocal<NewsLike[]>(newsKey(seasonId)) ?? [];
     if (data.news !== undefined || localNews.length > 0) {
+      // Adopt deletions made on other devices before merging, otherwise each
+      // device keeps re-pushing what the other one deleted and the two feeds
+      // never converge.
+      const gainedRemote = mergeNewsTombstones(seasonId, data.news_deleted);
       const tombs = getNewsTombstones(seasonId);
+      const remoteTombCount = Object.keys((data.news_deleted as Record<string, number> | undefined) ?? {}).length;
+      if (!gainedRemote && Object.keys(tombs).length > remoteTombCount) {
+        // This device knows about deletions the server never received.
+        saveNewsTombstones(seasonId, tombs);
+      }
       const byId = new Map<string, NewsLike>();
       for (const post of serverNews) if (post?.id && !tombs[post.id]) byId.set(post.id, post);
       let localOnly = 0;
