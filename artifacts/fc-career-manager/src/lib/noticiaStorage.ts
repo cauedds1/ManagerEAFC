@@ -66,6 +66,40 @@ export function removePost(seasonId: string, postId: string): void {
   savePosts(seasonId, posts);
 }
 
+/**
+ * One-time repair for feeds flooded with the "welcome" article.
+ *
+ * A regression re-ran the Free-plan unlock on every app open, and the welcome
+ * post was created with a fresh random id each time, so it stacked instead of
+ * replacing itself. Collapses those duplicates to the earliest one, leaving
+ * every other post untouched.
+ *
+ * @returns how many duplicates were removed.
+ */
+export function dedupeWelcomePosts(seasonId: string, careerId: string): number {
+  const posts = getPosts(seasonId);
+  if (posts.length === 0) return 0;
+
+  const isWelcome = (p: NewsPost) =>
+    p.id === `welcome-${careerId}` ||
+    (p.sourceHandle === "@fccareerapp" && p.category === "conquista");
+
+  const welcomes = posts.filter(isWelcome);
+  if (welcomes.length <= 1) return 0;
+
+  const keep = welcomes.reduce((a, b) => (a.createdAt <= b.createdAt ? a : b));
+  const cleaned = posts.filter((p) => !isWelcome(p) || p.id === keep.id);
+  const removed = posts.length - cleaned.length;
+
+  // Tombstone the discarded copies so the sync union cannot resurrect them.
+  const tombs = getNewsTombstones(seasonId);
+  for (const w of welcomes) if (w.id !== keep.id) tombs[w.id] = Date.now();
+  lsSet(tombstonesKey(seasonId), tombs);
+
+  savePosts(seasonId, cleaned);
+  return removed;
+}
+
 export function generatePostId(): string {
   return `post-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }

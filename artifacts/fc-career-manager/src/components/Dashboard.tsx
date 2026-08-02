@@ -31,7 +31,7 @@ import { getTransferWindow, saveTransferWindow, type TransferWindowState } from 
 import { getRivals } from "@/lib/rivalsStorage";
 import { fetchPortals } from "@/lib/customPortalStorage";
 import { fetchPortalPhotos, type PortalPhotos } from "@/lib/portalPhotosStorage";
-import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
+import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId, dedupeWelcomePosts } from "@/lib/noticiaStorage";
 import { getFanMood, setFanMood, computeFanMoodDelta, getFanMoodLabel, isEliteClub } from "@/lib/fanMoodStorage";
 import { getBoardMood, setBoardMood, computeBoardMoodDelta, getBoardMoodLabel, getBoardCrisisStreak, setBoardCrisisStreak, getLeagueExpectedOvr, isInGracePeriod } from "@/lib/boardMoodStorage";
 import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, isEliminatedBeforeTarget, normalizeRound, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
@@ -1086,14 +1086,21 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     return () => window.removeEventListener(CUSTOM_PORTALS_EVENT, handler);
   }, [career.id, userPlan]);
 
+  // Repair feeds that were flooded by the duplicated welcome post before the
+  // unlock effect was made idempotent. Runs once per season; a no-op after.
+  useEffect(() => {
+    if (!activeSeasonId) return;
+    const removed = dedupeWelcomePosts(activeSeasonId, career.id);
+    if (removed > 0) setNoticiasPosts(getNoticiaPosts(activeSeasonId));
+  }, [activeSeasonId, career.id]);
+
   useEffect(() => {
     const handler = (_e: Event) => {
       void _e;
 
       if (allMissionsForPlanDone(career.id, "free")) {
         const freeGuardKey = `fc_free_unlock_fired_${career.id}`;
-        const hasPresident = getMembers(career.id).some((m) => m.role === "presidente");
-        if (!localStorage.getItem(freeGuardKey) || !hasPresident) {
+        if (!localStorage.getItem(freeGuardKey)) {
           localStorage.setItem(freeGuardKey, "1");
 
           const runFreeUnlock = async () => {
@@ -1180,7 +1187,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
               ? "Welcome to FC Career Manager!\n\nYou've completed the welcome missions and unlocked the full app. Your journey as a manager starts here — every decision matters, every season writes your story.\n\nWhat you can do now:\n• Board — chat with the president and club staff\n• News — generate and share career news with AI\n• Squad — track transfers, loans and contract renewals\n• Album — document special moments with photos and videos\n• Matches — follow games, results and season stats\n\nYour club president is already in the Board tab waiting to hear from you. Good luck, manager — football is waiting."
               : "Bem-vindo ao FC Career Manager!\n\nVocê completou as missões de boas-vindas e desbloqueou o aplicativo completo. Aqui começa a sua jornada como treinador — cada decisão importa, cada temporada escreve a sua história.\n\nO que você pode fazer agora:\n• Diretoria — converse com o presidente e os membros da comissão do clube\n• Notícias — gere e compartilhe notícias sobre a sua carreira com IA\n• Elenco — registre transferências, empréstimos e renovações de contrato\n• Álbum — documente momentos especiais com fotos e vídeos\n• Jogos — acompanhe partidas, resultados e estatísticas da temporada\n\nO presidente do seu clube já está na aba Diretoria aguardando o primeiro contato. Boa sorte, treinador — o futebol está esperando por você.";
             const welcomePost: NewsPost = {
-              id: generatePostId(),
+              id: `welcome-${career.id}`,
               careerId: career.id,
               source: "custom",
               sourceHandle: "@fccareerapp",
@@ -1194,7 +1201,9 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
               createdAt: Date.now(),
               category: "conquista",
             };
-            addNewsPost(activeSeasonId, welcomePost);
+            if (!getNoticiaPosts(activeSeasonId).some((p) => p.id === welcomePost.id)) {
+              addNewsPost(activeSeasonId, welcomePost);
+            }
             addToast({
               type: "noticias",
               title: activeLang === "en" ? "FC Career Manager" : "FC Career Manager",
@@ -1256,7 +1265,6 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     };
 
     window.addEventListener(FC_MISSION_COMPLETE_EVENT, handler);
-    handler(new Event(FC_MISSION_COMPLETE_EVENT));
     return () => window.removeEventListener(FC_MISSION_COMPLETE_EVENT, handler);
   }, [career.id, career.clubId, career.clubName, career.clubCountry, userPlan, activeSeasonId]);
 
