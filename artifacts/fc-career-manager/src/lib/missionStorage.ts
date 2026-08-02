@@ -157,17 +157,21 @@ export function isMissionComplete(careerId: string, missionId: MissionId): boole
   return localStorage.getItem(missionKey(careerId, missionId)) === "1";
 }
 
-export function canCompleteMission(careerId: string, missionId: MissionId): boolean {
-  const mission = MISSIONS.find((m) => m.id === missionId);
-  if (!mission) return false;
-  const planMissions = MISSIONS.filter((m) => m.plan === mission.plan);
-  const idx = planMissions.findIndex((m) => m.id === missionId);
-  if (idx <= 0) return true;
-  return isMissionComplete(careerId, planMissions[idx - 1].id);
-}
-
+/**
+ * Records a mission the user actually completed.
+ *
+ * This used to refuse any mission whose predecessor was still open and return
+ * silently. Real progress was therefore thrown away: a Free user who set their
+ * season rivals before generating a news post never got that mission credited,
+ * and since the only call site fires on the FIRST rival ever added, there was
+ * no second chance — the Board stayed locked forever behind a checklist the
+ * user had genuinely finished.
+ *
+ * Missions still *display* in order; they just no longer invalidate work that
+ * was done out of order.
+ */
 export function completeMission(careerId: string, missionId: MissionId): void {
-  if (!canCompleteMission(careerId, missionId)) return;
+  if (!MISSIONS.some((m) => m.id === missionId)) return;
   if (localStorage.getItem(missionKey(careerId, missionId)) === "1") return;
   localStorage.setItem(missionKey(careerId, missionId), "1");
   persistMissionsToDb(careerId);

@@ -7,7 +7,11 @@ export type { Lang };
 
 const LANG_KEY = "fc_lang";
 
-function readLang(): Lang {
+/** Resolves the UI language the same way the hook does: stored choice first,
+ *  then the browser locale. Exported because non-component code (seeded board
+ *  content, AI prompts) used to read localStorage directly and default to
+ *  "pt", so users who never switched by hand got Portuguese content. */
+export function detectLang(): Lang {
   try {
     const s = localStorage.getItem(LANG_KEY);
     if (isLang(s)) return s;
@@ -47,7 +51,7 @@ export function applyLangFromServer(lang: string | null | undefined): void {
 }
 
 export function useLang(): [Lang, (l: Lang) => void] {
-  const [lang, setLangState] = useState<Lang>(readLang);
+  const [lang, setLangState] = useState<Lang>(detectLang);
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l);

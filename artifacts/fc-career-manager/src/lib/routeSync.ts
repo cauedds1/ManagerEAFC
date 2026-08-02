@@ -26,12 +26,22 @@ function firePageview(path: string): void {
   });
 }
 
+/** Path the user was on before the current one. Bug reports are filed from
+ *  Settings, so `window.location.href` always said "configuracoes" and the
+ *  page field was useless for triage. */
+let previousPath: string | null = null;
+
+export function getPreviousAppPath(): string | null {
+  return previousPath;
+}
+
 export function setAppPath(path: string): void {
   if (!path.startsWith("/")) path = `/${path}`;
   if (path === currentPath) return;
   currentPath = path;
   try {
     if (window.location.pathname !== path) {
+      previousPath = window.location.pathname;
       // First navigation REPLACES (no dead entry under the app); every later
       // one PUSHES so the browser/PWA back button walks tabs instead of
       // exiting the site.

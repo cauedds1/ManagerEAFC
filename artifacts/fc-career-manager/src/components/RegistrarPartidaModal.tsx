@@ -1359,6 +1359,16 @@ function PlayerLineupRow({
         </button>
         <button
           type="button"
+          onClick={() => { addGoal(); setExpanded(true); }}
+          title={t.addGoal}
+          aria-label={t.addGoal}
+          className="h-7 px-2 rounded-lg flex items-center gap-0.5 justify-center transition-colors flex-shrink-0 text-xs font-bold"
+          style={{ background: "rgba(var(--club-primary-rgb),0.12)", color: "var(--club-primary)", border: "1px solid rgba(var(--club-primary-rgb),0.25)" }}
+        >
+          ⚽<span className="leading-none">+</span>
+        </button>
+        <button
+          type="button"
           onClick={onRemove}
           className="w-7 h-7 rounded-lg flex items-center justify-center text-white/25 hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0 text-lg leading-none"
         >
@@ -3108,6 +3118,16 @@ export function RegistrarPartidaModal({
                 )}
               </div>
             </div>
+
+            {allPlayers.length === 0 && (
+              <div
+                className="rounded-2xl p-4 space-y-1"
+                style={{ background: "rgba(251,146,60,0.08)", border: "1px solid rgba(251,146,60,0.3)" }}
+              >
+                <p className="text-sm font-bold" style={{ color: "#fb923c" }}>⚠️ {t.emptySquadTitle}</p>
+                <p className="text-white/50 text-xs leading-relaxed">{t.emptySquadHint}</p>
+              </div>
+            )}
 
             {/* Bulk upload: whole-squad performance screenshots read by AI */}
             {orderedForScan.length > 0 && (
