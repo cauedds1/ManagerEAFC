@@ -7,7 +7,9 @@ export interface InjuryRecord {
   id: string;
   playerId: number;
   injuryName: string;
+  /** Date the injury started. For match injuries, the match date. */
   matchDate: string;
+  /** Empty for injuries added by hand (training, international duty…). */
   matchId: string;
   opponent: string;
   minute?: number;
@@ -61,6 +63,13 @@ export function updateInjuryName(seasonId: string, injuryId: string, name: strin
 
 export function injuryIdForOccurrence(matchId: string, playerId: number): string {
   return `inj-${matchId}-${playerId}`;
+}
+
+/** Injuries could only be born from a match, so anything that happened in
+ *  training or on international duty had nowhere to be recorded. Manual
+ *  entries get their own id namespace so the match sync never overwrites them. */
+export function manualInjuryId(): string {
+  return `inj-manual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export function daysBetween(from: string, to: string): number {

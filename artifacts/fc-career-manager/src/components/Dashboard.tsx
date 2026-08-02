@@ -1,7 +1,7 @@
 import { leagueKey } from "@/lib/textNormalize";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { useLang } from "@/hooks/useLang";
+import { useLang, detectLang } from "@/hooks/useLang";
 import { useIsNarrow } from "@/hooks/use-mobile";
 import { PAINEL, DASHBOARD } from "@/lib/i18n";
 import type { Career, Season } from "@/types/career";
@@ -891,7 +891,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           attachedMatchContext: params.attachedMatchContext || undefined,
           fanMoodScore,
           fanMoodLabel: `${getFanMoodLabel(fanMoodScore, lang).emoji} ${getFanMoodLabel(fanMoodScore, lang).label}`,
-          lang: params.lang ?? localStorage.getItem("fc_lang") ?? "pt",
+          lang: params.lang ?? detectLang(),
         }),
       });
 
@@ -1092,11 +1092,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
       if (allMissionsForPlanDone(career.id, "free")) {
         const freeGuardKey = `fc_free_unlock_fired_${career.id}`;
-        if (!localStorage.getItem(freeGuardKey)) {
+        const hasPresident = getMembers(career.id).some((m) => m.role === "presidente");
+        if (!localStorage.getItem(freeGuardKey) || !hasPresident) {
           localStorage.setItem(freeGuardKey, "1");
 
           const runFreeUnlock = async () => {
-            const activeLang = localStorage.getItem("fc_lang") ?? "pt";
+            const activeLang = detectLang();
             const existingMembers = getMembers(career.id);
             const alreadyHasPresidente = existingMembers.some((m) => m.role === "presidente");
             if (!alreadyHasPresidente) {
@@ -1113,7 +1114,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                       clubCountry: career.clubCountry,
                       clubLeague: career.clubLeague,
                       existingMembers: [],
-                      lang: localStorage.getItem("fc_lang") ?? "pt",
+                      lang: detectLang(),
                     }),
                   });
                   if (aiRes.ok) {
@@ -1213,7 +1214,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           const president = getMembers(career.id).find((m) => m.role === "presidente");
           if (president) {
             localStorage.setItem(proGuardKey, "1");
-            const proLang = localStorage.getItem("fc_lang") ?? "pt";
+            const proLang = detectLang();
             const content = proLang === "en"
               ? `Congratulations, manager! You've completed all the plan missions and shown a high level of commitment to ${career.clubName}. The club is growing and I'm very pleased with your work. Keep it up — great achievements are ahead!`
               : `Parabéns, treinador! Você concluiu todas as missões do plano e demonstrou alto nível de comprometimento com o ${career.clubName}. O clube está evoluindo e estou muito satisfeito com o seu trabalho. Continue nesse ritmo — grandes conquistas estão por vir!`;
@@ -1236,7 +1237,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           const president = getMembers(career.id).find((m) => m.role === "presidente");
           if (president) {
             localStorage.setItem(ultraGuardKey, "1");
-            const ultraLang = localStorage.getItem("fc_lang") ?? "pt";
+            const ultraLang = detectLang();
             const content = ultraLang === "en"
               ? `Impressive, manager! You've completed every mission at the highest level. ${career.clubName} has an elite manager at the helm. The fans and the entire board are proud of what you've built here. Keep up this dedication — the future of this club is bright!`
               : `Impressionante, treinador! Você completou todas as missões no mais alto nível. O ${career.clubName} tem um técnico de elite no comando. A torcida e toda a diretoria estão orgulhosas do que você construiu aqui. Continue com essa dedicação — o futuro deste clube é brilhante!`;
@@ -1255,6 +1256,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     };
 
     window.addEventListener(FC_MISSION_COMPLETE_EVENT, handler);
+    handler(new Event(FC_MISSION_COMPLETE_EVENT));
     return () => window.removeEventListener(FC_MISSION_COMPLETE_EVENT, handler);
   }, [career.id, career.clubId, career.clubName, career.clubCountry, userPlan, activeSeasonId]);
 
@@ -1703,7 +1705,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         clubDescription: career.clubDescription || undefined,
         projeto: career.projeto || undefined,
         backstory: career.backstory || undefined,
-        lang: localStorage.getItem("fc_lang") ?? "pt",
+        lang: detectLang(),
       }),
     }).then(async (res) => {
       if (!res.ok) return;
@@ -1822,7 +1824,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
           boardMoodScore: boardMood ?? undefined,
           boardMoodLabel: boardMoodLabelStr ?? undefined,
           boardCrisisStreak: boardCrisisStreakVal ?? undefined,
-          lang: localStorage.getItem("fc_lang") ?? "pt",
+          lang: detectLang(),
         }),
       });
       if (!res.ok) return;
@@ -1868,7 +1870,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                   description: jornalistico.description,
                   tone: jornalistico.tone,
                 },
-                lang: localStorage.getItem("fc_lang") ?? "pt",
+                lang: detectLang(),
               }),
             }).then(async (leakRes) => {
               if (!leakRes.ok) return;

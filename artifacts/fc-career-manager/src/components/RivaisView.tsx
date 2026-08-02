@@ -61,9 +61,16 @@ export function RivaisView({ seasonId, careerId, isReadOnly }: RivaisViewProps) 
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setRivals(getSeasonRivals(seasonId));
+    const existing = getSeasonRivals(seasonId);
+    setRivals(existing);
     setLocked(areRivalsLocked(seasonId));
-  }, [seasonId]);
+    // Reconcile on open: rivals can already exist because the career wizard
+    // pre-filled them, or because the save happened before the earlier
+    // missions were done. Either way the objective IS met.
+    if (careerId && existing.length > 0 && !isMissionComplete(careerId, "free_set_rivals")) {
+      completeMission(careerId, "free_set_rivals");
+    }
+  }, [seasonId, careerId]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -110,7 +117,9 @@ export function RivaisView({ seasonId, careerId, isReadOnly }: RivaisViewProps) 
       setSuggestions([]);
       setIsOpen(false);
       setActiveIdx(-1);
-      if (careerId && rivals.length === 0 && !isMissionComplete(careerId, "free_set_rivals")) {
+      // Credit on ANY successful save, not just the first rival of the season:
+      // the old `rivals.length === 0` check gave the user exactly one shot.
+      if (careerId && !isMissionComplete(careerId, "free_set_rivals")) {
         completeMission(careerId, "free_set_rivals");
       }
     } else {

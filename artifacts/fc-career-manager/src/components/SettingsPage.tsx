@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { getPreviousAppPath } from "@/lib/routeSync";
 import { useLang } from "@/hooks/useLang";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { getEffectiveToken } from "@/lib/authToken";
@@ -568,7 +569,13 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ description: bugDesc.trim(), page: window.location.href }),
+        body: JSON.stringify({
+          description: bugDesc.trim(),
+          // The screen the user came FROM is what they are reporting about —
+          // the current URL is always the settings page, which made every
+          // ticket arrive stamped "/manager/configuracoes".
+          page: getPreviousAppPath() ?? window.location.pathname,
+        }),
       });
       if (res.ok) {
         setBugState("idle");

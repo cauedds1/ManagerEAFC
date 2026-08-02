@@ -7,6 +7,7 @@ import {
   releaseInjury,
   updateInjuryName,
   injuryIdForOccurrence,
+  manualInjuryId,
   daysBetween,
   type InjuryRecord,
 } from "@/lib/injuryStorage";
@@ -228,8 +229,7 @@ function ActiveInjuryCard({
         <div className="px-4 py-3 flex flex-col gap-3">
           <div className="flex items-center gap-2 text-xs text-white/40">
             <span>{fmtDate(injury.matchDate)}</span>
-            <span>•</span>
-            <span>vs {injury.opponent}</span>
+            {injury.opponent && <><span>•</span><span>vs {injury.opponent}</span></>}
             {injury.minute != null && (
               <>
                 <span>•</span>
@@ -319,7 +319,7 @@ function HistoryCard({
           <p className="text-white/60 text-xs font-semibold pt-2">🩹 {injury.injuryName}</p>
         )}
         <div className="flex items-center gap-3 text-xs text-white/30 pt-1">
-          <span>{t.injuryRecord} {fmtDate(injury.matchDate)} vs {injury.opponent}</span>
+          <span>{t.injuryRecord} {fmtDate(injury.matchDate)}{injury.opponent ? ` vs ${injury.opponent}` : ""}</span>
           {injury.minute != null && <span>• {injury.minute}'</span>}
         </div>
         {injury.releasedAt && (
@@ -332,11 +332,112 @@ function HistoryCard({
   );
 }
 
+/** Injuries could only appear as a side effect of registering a match, which
+ *  left no way to record one that happened in training or on international
+ *  duty — users reported the feature as simply missing. */
+function AddInjuryForm({
+  allPlayers, injuredIds, onAdd, onCancel, t,
+}: {
+  allPlayers: SquadPlayer[];
+  injuredIds: Set<number>;
+  onAdd: (playerId: number, injuryName: string, date: string) => void;
+  onCancel: () => void;
+  t: Record<string, string>;
+}) {
+  const [playerId, setPlayerId] = useState<number | "">("");
+  const [name, setName] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const available = useMemo(
+    () => allPlayers.filter((p) => !injuredIds.has(p.id)).sort((a, b) => a.name.localeCompare(b.name)),
+    [allPlayers, injuredIds],
+  );
+
+  const field = "w-full px-3 py-2 rounded-xl text-white text-sm focus:outline-none";
+  const fieldStyle = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", colorScheme: "dark" as const };
+
+  return (
+    <div
+      className="mx-4 mt-2 rounded-2xl p-4 space-y-3"
+      style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)" }}
+    >
+      <p className="text-white font-bold text-sm">🤕 {t.addInjuryTitle}</p>
+
+      {available.length === 0 ? (
+        <p className="text-white/40 text-xs">{t.addInjuryNoPlayers}</p>
+      ) : (
+        <>
+          <select
+            value={playerId}
+            onChange={(e) => setPlayerId(e.target.value ? Number(e.target.value) : "")}
+            className={field}
+            style={fieldStyle}
+          >
+            <option value="" style={{ background: "#0c0c14" }}>{t.addInjuryPickPlayer}</option>
+            {available.map((p) => (
+              <option key={p.id} value={p.id} style={{ background: "#0c0c14" }}>{p.name}</option>
+            ))}
+          </select>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t.addInjuryNamePlaceholder}
+            maxLength={60}
+            className={field}
+            style={fieldStyle}
+          />
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={field}
+            style={fieldStyle}
+          />
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-white/50"
+              style={{ background: "rgba(255,255,255,0.06)" }}
+            >
+              {t.addInjuryCancel}
+            </button>
+            <button
+              type="button"
+              disabled={playerId === "" || !name.trim()}
+              onClick={() => onAdd(Number(playerId), name.trim(), date)}
+              className="flex-1 py-2 rounded-xl text-xs font-bold text-white transition-all disabled:opacity-35"
+              style={{ background: playerId !== "" && name.trim() ? "var(--club-primary)" : "rgba(255,255,255,0.1)" }}
+            >
+              {t.addInjurySave}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function LesoesView({ careerId: _careerId, seasonId, allPlayers, isReadOnly }: Props) {
   const [lang] = useLang();
   const t = CLUBE[lang];
   const [tab, setTab] = useState<"ativos" | "historico">("ativos");
+  const [adding, setAdding] = useState(false);
   const { injuries, reload } = useInjuries(seasonId);
+
+  const handleAddInjury = useCallback((playerId: number, injuryName: string, date: string) => {
+    upsertInjury(seasonId, {
+      id: manualInjuryId(),
+      playerId,
+      injuryName,
+      matchDate: date,
+      matchId: "",
+      opponent: "",
+      createdAt: Date.now(),
+    });
+    setAdding(false);
+    reload();
+  }, [seasonId, reload]);
 
   useEffect(() => {
     syncInjuriesFromMatches(seasonId);
@@ -383,7 +484,31 @@ export function LesoesView({ careerId: _careerId, seasonId, allPlayers, isReadOn
             </button>
           );
         })}
+        {!isReadOnly && (
+          <button
+            type="button"
+            onClick={() => setAdding((v) => !v)}
+            className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            style={{
+              background: adding ? "rgba(255,255,255,0.06)" : "rgba(var(--club-primary-rgb),0.14)",
+              color: adding ? "rgba(255,255,255,0.4)" : "var(--club-primary)",
+              border: adding ? "1px solid transparent" : "1px solid rgba(var(--club-primary-rgb),0.3)",
+            }}
+          >
+            {adding ? t.addInjuryCancel : `+ ${t.addInjuryBtn}`}
+          </button>
+        )}
       </div>
+
+      {adding && !isReadOnly && (
+        <AddInjuryForm
+          allPlayers={allPlayers}
+          injuredIds={new Set(active.map((i) => i.playerId))}
+          onAdd={handleAddInjury}
+          onCancel={() => setAdding(false)}
+          t={t as unknown as Record<string, string>}
+        />
+      )}
 
       {tab === "ativos" && (
         <div className="px-4 pb-6 pt-2 flex flex-col gap-3">
@@ -392,6 +517,7 @@ export function LesoesView({ careerId: _careerId, seasonId, allPlayers, isReadOn
               <span className="text-5xl">🏥</span>
               <p className="text-white/40 text-sm">{t.noActiveInjuries}</p>
               <p className="text-white/25 text-xs">{t.injuriesAutoNote}</p>
+              {!isReadOnly && <p className="text-white/25 text-xs">{t.injuriesManualNote}</p>}
             </div>
           ) : (
             active.map((inj) => (
