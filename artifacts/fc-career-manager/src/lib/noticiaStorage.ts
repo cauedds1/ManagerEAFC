@@ -28,10 +28,37 @@ export function getPostsEn(seasonId: string): NewsPost[] {
   return sessionGet<NewsPost[]>(postsKey(seasonId) + "_en") ?? [];
 }
 
+/**
+ * Saves the feed, and pushes it to the server as the season's whole news list.
+ *
+ * Because the push is a full replace, any caller that happens to hold an
+ * incomplete list would wipe the rest of the user's news server-side. That is
+ * exactly what happened: addPost() reads session-then-localStorage, and on a
+ * device where neither was populated yet (fresh browser, or before the season
+ * sync finished) it built `[newPost]` from nothing and replaced the server
+ * copy with a single article.
+ *
+ * A post may now only leave the list if it carries a deletion tombstone.
+ * Anything that vanished for any other reason is a bug, so it is merged back
+ * in rather than persisted as a loss.
+ */
+function preserveUntombstoned(seasonId: string, posts: NewsPost[]): NewsPost[] {
+  const previous = lsGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  if (previous.length === 0) return posts;
+
+  const keptIds = new Set(posts.map((p) => p.id));
+  const tombs = getNewsTombstones(seasonId);
+  const droppedWithoutDeletion = previous.filter((p) => p?.id && !keptIds.has(p.id) && !tombs[p.id]);
+  if (droppedWithoutDeletion.length === 0) return posts;
+
+  return [...posts, ...droppedWithoutDeletion].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+}
+
 export function savePosts(seasonId: string, posts: NewsPost[]): void {
-  sessionSet(postsKey(seasonId), posts);
-  lsSetFresh(postsKey(seasonId), posts);
-  void putSeasonData(seasonId, "news", posts);
+  const safe = preserveUntombstoned(seasonId, posts);
+  sessionSet(postsKey(seasonId), safe);
+  lsSetFresh(postsKey(seasonId), safe);
+  void putSeasonData(seasonId, "news", safe);
 }
 
 export function addPost(seasonId: string, post: NewsPost): void {
