@@ -47,6 +47,26 @@ const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 function tombstonesKey(seasonId: string): string {
   return `fc-career-noticias-del-${seasonId}`;
 }
+/** Persists deletions so every device agrees on them, not just this one. */
+export function saveNewsTombstones(seasonId: string, map: Record<string, number>): void {
+  lsSet(tombstonesKey(seasonId), map);
+  void putSeasonData(seasonId, "news_deleted", map);
+}
+
+/** Merges the server's deletion list into this device's, keeping the earliest
+ *  timestamp per id. Returns true when the local copy gained entries. */
+export function mergeNewsTombstones(seasonId: string, remote: unknown): boolean {
+  if (!remote || typeof remote !== "object") return false;
+  const local = getNewsTombstones(seasonId);
+  let changed = false;
+  for (const [id, ts] of Object.entries(remote as Record<string, unknown>)) {
+    const when = typeof ts === "number" ? ts : Date.now();
+    if (local[id] == null || when < local[id]) { local[id] = when; changed = true; }
+  }
+  if (changed) lsSet(tombstonesKey(seasonId), local);
+  return changed;
+}
+
 export function getNewsTombstones(seasonId: string): Record<string, number> {
   const map = lsGet<Record<string, number>>(tombstonesKey(seasonId)) ?? {};
   const now = Date.now();
@@ -62,7 +82,7 @@ export function removePost(seasonId: string, postId: string): void {
   const posts = getPosts(seasonId).filter((p) => p.id !== postId);
   const tombs = getNewsTombstones(seasonId);
   tombs[postId] = Date.now();
-  lsSet(tombstonesKey(seasonId), tombs);
+  saveNewsTombstones(seasonId, tombs);
   savePosts(seasonId, posts);
 }
 
@@ -94,7 +114,7 @@ export function dedupeWelcomePosts(seasonId: string, careerId: string): number {
   // Tombstone the discarded copies so the sync union cannot resurrect them.
   const tombs = getNewsTombstones(seasonId);
   for (const w of welcomes) if (w.id !== keep.id) tombs[w.id] = Date.now();
-  lsSet(tombstonesKey(seasonId), tombs);
+  saveNewsTombstones(seasonId, tombs);
 
   savePosts(seasonId, cleaned);
   return removed;
