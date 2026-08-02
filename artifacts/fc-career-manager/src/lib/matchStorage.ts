@@ -32,8 +32,20 @@ export function getMatches(seasonId: string): MatchRecord[] {
   );
 }
 
+/** Union of both caches. getMatches() prefers the in-memory map, which is
+ *  empty right after a page load, so an add that runs before the season sync
+ *  finished would rebuild the log from nothing and push that as the complete
+ *  list — the same shape that cost a user their news feed. */
+function knownMatches(seasonId: string): MatchRecord[] {
+  const session = sessionGet<MatchRecord[]>(matchesKey(seasonId)) ?? [];
+  const stored = lsGet<MatchRecord[]>(matchesKey(seasonId)) ?? [];
+  const byId = new Map<string, MatchRecord>();
+  for (const m of [...stored, ...session]) if (m?.id) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+}
+
 export function addMatch(seasonId: string, match: MatchRecord): void {
-  const list = [...getMatches(seasonId), match];
+  const list = [...knownMatches(seasonId).filter((m) => m.id !== match.id), match];
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
   void putSeasonData(seasonId, "matches", list);

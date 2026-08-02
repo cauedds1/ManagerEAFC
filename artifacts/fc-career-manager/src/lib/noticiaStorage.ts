@@ -62,9 +62,17 @@ export function savePosts(seasonId: string, posts: NewsPost[]): void {
 }
 
 export function addPost(seasonId: string, post: NewsPost): void {
-  const posts = getPosts(seasonId);
-  posts.unshift(post);
-  savePosts(seasonId, posts);
+  // Build on the union of both caches, never on whichever one answers first.
+  // getPosts() prefers the in-memory map, which is empty right after a page
+  // load — an add running before the season sync finished would otherwise
+  // rebuild the feed from nothing and push that as the complete list.
+  const session = sessionGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  const stored = lsGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  const byId = new Map<string, NewsPost>();
+  for (const p of [...stored, ...session]) if (p?.id) byId.set(p.id, p);
+  const tombs = getNewsTombstones(seasonId);
+  const known = [...byId.values()].filter((p) => !tombs[p.id]);
+  savePosts(seasonId, [post, ...known.filter((p) => p.id !== post.id)]);
 }
 
 // Deletion tombstones (30 days): the sync merge unions local+server posts so
