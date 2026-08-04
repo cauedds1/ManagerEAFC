@@ -142,8 +142,15 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
         if (post?.id && !tombs[post.id] && !byId.has(post.id)) { byId.set(post.id, post); localOnly++; }
       }
       const merged = [...byId.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
-      sessionSet(newsKey(seasonId), merged);
-      safeSetJson(newsKey(seasonId), merged);
+      // Writes straight into the caches, bypassing savePosts and its guard, so
+      // it has to refuse the same thing: an empty result must never replace a
+      // feed that has posts. A failed fetch or a season the table has not
+      // imported yet would otherwise blank the tab until the next reload.
+      const hadPosts = (sessionGet<NewsLike[]>(newsKey(seasonId))?.length ?? 0) > 0 || localNews.length > 0;
+      if (merged.length > 0 || !hadPosts) {
+        sessionSet(newsKey(seasonId), merged);
+        safeSetJson(newsKey(seasonId), merged);
+      }
       // This device knows posts the table never received — send them.
       if (localOnly > 0) {
         void putSeasonData(seasonId, "news", merged);
