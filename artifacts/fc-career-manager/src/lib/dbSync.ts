@@ -1,11 +1,12 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
-import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones } from "@/lib/noticiaStorage";
+import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones, fetchNewsFromDb } from "@/lib/noticiaStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
 import { hydrateSeasonObjectivesCache } from "@/lib/seasonObjectivesStorage";
 import { sessionSet, sessionGet } from "@/lib/sessionStore";
 import { safeSetJson } from "@/lib/safeLocalStorage";
+import { getEffectiveToken } from "@/lib/authToken";
 import { hydrateMissionsFromDb, getMissionsLocalState } from "@/lib/missionStorage";
 import { hydrateCustomFormations } from "@/lib/customFormations";
 import { hydrateNationalMatches } from "@/lib/matchStorage";
@@ -53,6 +54,11 @@ function getLocalTs(key: string): number {
 }
 
 const FRESHNESS_WINDOW_MS = 30_000;
+
+function authHeaders(): Record<string, string> {
+  const token = getEffectiveToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 function resolveField<T>(
   seasonId: string,
@@ -114,27 +120,23 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   if (data.competition_standings !== undefined) sessionSet(compStandingsKey(seasonId), data.competition_standings);
   if (data.finances !== undefined) sessionSet(financeKey(seasonId), data.finances);
 
-  // News: UNION merge by post id instead of wholesale server-wins. A push
-  // that got lost (network/auth blip) used to make local-only posts vanish on
-  // the next refresh and stay missing on other devices until some later save
-  // pushed them back. Deletions are honored via tombstones.
+  // News now lives in its own table, one row per post, so the feed is read
+  // from there. The union with the local copy stays: it is what pushes back
+  // anything a device still holds after an older client dropped it.
   {
     type NewsLike = { id?: string; createdAt?: number };
-    const serverNews = (data.news as NewsLike[] | undefined) ?? [];
+    const remote = await fetchNewsFromDb(seasonId);
     const localNews = getLocal<NewsLike[]>(newsKey(seasonId)) ?? [];
-    if (data.news !== undefined || localNews.length > 0) {
-      // Adopt deletions made on other devices before merging, otherwise each
-      // device keeps re-pushing what the other one deleted and the two feeds
-      // never converge.
-      const gainedRemote = mergeNewsTombstones(seasonId, data.news_deleted);
-      const tombs = getNewsTombstones(seasonId);
-      const remoteTombCount = Object.keys((data.news_deleted as Record<string, number> | undefined) ?? {}).length;
-      if (!gainedRemote && Object.keys(tombs).length > remoteTombCount) {
-        // This device knows about deletions the server never received.
-        saveNewsTombstones(seasonId, tombs);
+
+    if (remote || localNews.length > 0) {
+      if (remote?.deleted.length) {
+        mergeNewsTombstones(seasonId, Object.fromEntries(remote.deleted.map((id) => [id, Date.now()])));
       }
+      const tombs = getNewsTombstones(seasonId);
       const byId = new Map<string, NewsLike>();
-      for (const post of serverNews) if (post?.id && !tombs[post.id]) byId.set(post.id, post);
+      for (const post of (remote?.posts ?? []) as NewsLike[]) {
+        if (post?.id && !tombs[post.id]) byId.set(post.id, post);
+      }
       let localOnly = 0;
       for (const post of localNews) {
         if (post?.id && !tombs[post.id] && !byId.has(post.id)) { byId.set(post.id, post); localOnly++; }
@@ -142,9 +144,14 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
       const merged = [...byId.values()].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
       sessionSet(newsKey(seasonId), merged);
       safeSetJson(newsKey(seasonId), merged);
-      // Server copy was missing posts (or held tombstoned ones) — repair it.
-      if (localOnly > 0 || merged.length !== serverNews.length) {
+      // This device knows posts the table never received — send them.
+      if (localOnly > 0) {
         void putSeasonData(seasonId, "news", merged);
+        void fetch(`/api/news/${encodeURIComponent(seasonId)}/bulk`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ posts: merged }),
+        }).catch(() => { /* retried on the next sync */ });
       }
     }
   }
