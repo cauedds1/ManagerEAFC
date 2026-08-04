@@ -20,8 +20,22 @@ function lsSetFresh(key: string, value: unknown): boolean {
   return safeSetJsonWithTs(key, value);
 }
 
+/**
+ * Reads the feed, preferring whichever cache actually has posts.
+ *
+ * This used to be `session ?? localStorage ?? []`, and `??` only falls through
+ * on null — an empty array is a value. So the moment anything wrote `[]` into
+ * the in-memory map, the feed rendered blank and the populated localStorage
+ * copy was never consulted. A reload cleared the map and the news came back,
+ * which is exactly how users described it: "they vanish, F5 brings them back".
+ */
 export function getPosts(seasonId: string): NewsPost[] {
-  return sessionGet<NewsPost[]>(postsKey(seasonId)) ?? lsGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  const key = postsKey(seasonId);
+  const session = sessionGet<NewsPost[]>(key);
+  if (session && session.length > 0) return session;
+  const stored = lsGet<NewsPost[]>(key);
+  if (stored && stored.length > 0) return stored;
+  return session ?? stored ?? [];
 }
 
 export function getPostsEn(seasonId: string): NewsPost[] {
@@ -43,12 +57,22 @@ export function getPostsEn(seasonId: string): NewsPost[] {
  * in rather than persisted as a loss.
  */
 function preserveUntombstoned(seasonId: string, posts: NewsPost[]): NewsPost[] {
-  const previous = lsGet<NewsPost[]>(postsKey(seasonId)) ?? [];
+  // Compare against BOTH caches: whichever one the caller did not read from is
+  // exactly the one whose posts would be dropped.
+  const previous = [
+    ...(lsGet<NewsPost[]>(postsKey(seasonId)) ?? []),
+    ...(sessionGet<NewsPost[]>(postsKey(seasonId)) ?? []),
+  ];
   if (previous.length === 0) return posts;
 
   const keptIds = new Set(posts.map((p) => p.id));
   const tombs = getNewsTombstones(seasonId);
-  const droppedWithoutDeletion = previous.filter((p) => p?.id && !keptIds.has(p.id) && !tombs[p.id]);
+  const seen = new Set<string>();
+  const droppedWithoutDeletion = previous.filter((p) => {
+    if (!p?.id || keptIds.has(p.id) || tombs[p.id] || seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  });
   if (droppedWithoutDeletion.length === 0) return posts;
 
   return [...posts, ...droppedWithoutDeletion].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
