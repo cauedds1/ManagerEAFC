@@ -594,6 +594,22 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "player_season_competitions" ADD COLUMN IF NOT EXISTS "bracket_json" text NOT NULL DEFAULT ''`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career" ON "player_season_competitions" ("player_career_id")`);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_player_comps_career_season" ON "player_season_competitions" ("player_career_id", "season_year")`);
+    // News moved out of the season_data JSON blob: one row per post, so a
+    // save can no longer replace (and lose) the whole feed.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "news_posts" (
+        "season_id" text NOT NULL,
+        "id" text NOT NULL,
+        "career_id" text NOT NULL DEFAULT '',
+        "post_json" text NOT NULL,
+        "created_at" bigint NOT NULL,
+        "updated_at" bigint NOT NULL,
+        "deleted_at" bigint,
+        PRIMARY KEY ("season_id", "id")
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_news_posts_season" ON "news_posts" ("season_id")`);
+
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

@@ -54,11 +54,26 @@ function preserveUntombstoned(seasonId: string, posts: NewsPost[]): NewsPost[] {
   return [...posts, ...droppedWithoutDeletion].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
 }
 
+/** Upserts the feed row by row. Posts absent from `list` are left alone on the
+ *  server — only removePost() can take one out. */
+async function pushPosts(seasonId: string, list: NewsPost[]): Promise<void> {
+  if (list.length === 0) return;
+  try {
+    await fetch(`/api/news/${encodeURIComponent(seasonId)}/bulk`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getAuthHeader() },
+      body: JSON.stringify({ posts: list }),
+    });
+  } catch { /* offline — localStorage keeps it until the next save */ }
+}
+
 export function savePosts(seasonId: string, posts: NewsPost[]): void {
   const safe = preserveUntombstoned(seasonId, posts);
   sessionSet(postsKey(seasonId), safe);
   lsSetFresh(postsKey(seasonId), safe);
-  void putSeasonData(seasonId, "news", safe);
+  // One row per post. The old whole-feed replace is gone: no save can drop a
+  // post it simply did not know about.
+  void pushPosts(seasonId, safe);
 }
 
 export function addPost(seasonId: string, post: NewsPost): void {
@@ -119,6 +134,11 @@ export function removePost(seasonId: string, postId: string): void {
   tombs[postId] = Date.now();
   saveNewsTombstones(seasonId, tombs);
   savePosts(seasonId, posts);
+  // Deleting a specific id is now the only server-side removal there is.
+  void fetch(`/api/news/${encodeURIComponent(seasonId)}/${encodeURIComponent(postId)}`, {
+    method: "DELETE",
+    headers: { ...getAuthHeader() },
+  }).catch(() => { /* tombstone still guards the local merge */ });
 }
 
 /**
@@ -214,4 +234,20 @@ export async function deleteMediaFromR2(imageKey?: string, videoKey?: string): P
       }),
     ),
   );
+}
+
+/** Loads the feed from its own table, with the server's deletion list. */
+export async function fetchNewsFromDb(
+  seasonId: string,
+): Promise<{ posts: NewsPost[]; deleted: string[] } | null> {
+  try {
+    const res = await fetch(`/api/news/${encodeURIComponent(seasonId)}`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    const json = await res.json() as { posts?: NewsPost[]; deleted?: string[] };
+    return { posts: json.posts ?? [], deleted: json.deleted ?? [] };
+  } catch {
+    return null;
+  }
 }
