@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useOpponentColor } from "@/lib/opponentColor";
 import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import type { MatchRecord, MatchResult } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS } from "@/types/match";
@@ -204,6 +205,11 @@ function MatchCard({
   const rightName   = isHome ? match.opponent  : clubName;
   const rightScore  = isHome ? match.opponentScore : match.myScore;
   const rightThemed = !isHome;
+  // Same treatment as the match detail: the opponent's half of the bar takes
+  // their crest colour instead of grey, falling back to neutral when the crest
+  // gives nothing usable or the colour would clash with ours.
+  const opponentColor = useOpponentColor(match.opponent, oppResolvedLogo);
+  const opponentBarColor = opponentColor ?? "rgba(255,255,255,0.18)";
 
   const myPoss   = match.matchStats?.possessionPct ?? 0;
   const oppPoss  = myPoss > 0 ? 100 - myPoss : 0;
@@ -498,7 +504,7 @@ function MatchCard({
                 <div
                   style={{
                     width: `${leftPoss}%`,
-                    background: leftThemed ? "var(--club-primary)" : "rgba(255,255,255,0.18)",
+                    background: leftThemed ? "var(--club-primary)" : opponentBarColor,
                     transition: "width 0.4s",
                   }}
                 />
@@ -506,7 +512,7 @@ function MatchCard({
                 <div
                   style={{
                     flex: 1,
-                    background: rightThemed ? "var(--club-primary)" : "rgba(255,255,255,0.18)",
+                    background: rightThemed ? "var(--club-primary)" : opponentBarColor,
                   }}
                 />
               </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useOpponentColor } from "@/lib/opponentColor";
 import { resolveOpponentLogo } from "@/lib/clubLogoResolver";
 import { createPortal } from "react-dom";
 import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
@@ -1346,6 +1347,13 @@ export function MatchDetailPage({
   // The scoreline is rendered home-left / away-right. The stats block below it
   // must use the SAME order, otherwise each column sits under the other club's
   // name — an away match showed our numbers beneath the opponent's crest.
+  // The opponent half of comparison bars was always plain grey. Their crest is
+  // the only colour source available for an arbitrary club, so it is sampled
+  // once and cached; neutral remains the fallback when the crest yields
+  // nothing or the colour would be indistinguishable from ours.
+  const opponentColor = useOpponentColor(match.opponent, oppLogo);
+  const opponentBarColor = opponentColor ?? "rgba(255,255,255,0.15)";
+
   const statPair = (mine: number, opp: number, suffix = "") => ({
     leftVal: `${isHome ? mine : opp}${suffix}`,
     rightVal: `${isHome ? opp : mine}${suffix}`,
@@ -2242,12 +2250,12 @@ export function MatchDetailPage({
                     <div
                       style={{
                         width: `${isHome ? myPoss : oppPoss}%`,
-                        background: isHome ? "var(--club-primary)" : "rgba(255,255,255,0.15)",
+                        background: isHome ? "var(--club-primary)" : opponentBarColor,
                         transition: "width 0.4s",
                       }}
                     />
                     <div style={{ width: 2, background: "rgba(0,0,0,0.5)", flexShrink: 0 }} />
-                    <div style={{ flex: 1, background: isHome ? "rgba(255,255,255,0.15)" : "var(--club-primary)" }} />
+                    <div style={{ flex: 1, background: isHome ? opponentBarColor : "var(--club-primary)" }} />
                   </div>
                 </div>
               )}
