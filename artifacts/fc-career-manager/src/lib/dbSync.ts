@@ -1,5 +1,5 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
-import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones, fetchNewsFromDb } from "@/lib/noticiaStorage";
+import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones, fetchNewsFromDb, notifyNewsChanged } from "@/lib/noticiaStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
@@ -150,6 +150,9 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
       if (merged.length > 0 || !hadPosts) {
         sessionSet(newsKey(seasonId), merged);
         safeSetJson(newsKey(seasonId), merged);
+        // Tell the open tab, otherwise posts pulled from the server sit in the
+        // cache until the user reloads.
+        notifyNewsChanged(seasonId);
       }
       // This device knows posts the table never received — send them.
       if (localOnly > 0) {
