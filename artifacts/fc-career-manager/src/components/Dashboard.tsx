@@ -31,7 +31,7 @@ import { getTransferWindow, saveTransferWindow, type TransferWindowState } from 
 import { getRivals } from "@/lib/rivalsStorage";
 import { fetchPortals } from "@/lib/customPortalStorage";
 import { fetchPortalPhotos, type PortalPhotos } from "@/lib/portalPhotosStorage";
-import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId, dedupeWelcomePosts } from "@/lib/noticiaStorage";
+import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId, dedupeWelcomePosts, NEWS_UPDATED_EVENT } from "@/lib/noticiaStorage";
 import { getFanMood, setFanMood, computeFanMoodDelta, getFanMoodLabel, isEliteClub } from "@/lib/fanMoodStorage";
 import { getBoardMood, setBoardMood, computeBoardMoodDelta, getBoardMoodLabel, getBoardCrisisStreak, setBoardCrisisStreak, getLeagueExpectedOvr, isInGracePeriod } from "@/lib/boardMoodStorage";
 import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, isEliminatedBeforeTarget, normalizeRound, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
@@ -1007,6 +1007,19 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
   useEffect(() => {
     setNoticiasPosts(getNoticiaPosts(activeSeasonId));
+  }, [activeSeasonId]);
+
+  // Re-read whenever the stored feed changes for any reason — a save, or a
+  // sync pulling posts from the server. Previously only a season switch or a
+  // user-generated post refreshed this, so synced news needed a manual reload.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ seasonId?: string }>).detail;
+      if (detail?.seasonId && detail.seasonId !== activeSeasonId) return;
+      setNoticiasPosts(getNoticiaPosts(activeSeasonId));
+    };
+    window.addEventListener(NEWS_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(NEWS_UPDATED_EVENT, handler);
   }, [activeSeasonId]);
 
   useEffect(() => {

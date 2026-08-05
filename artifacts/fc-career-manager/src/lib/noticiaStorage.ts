@@ -5,6 +5,19 @@ import { sessionGet, sessionSet, sessionDel } from "@/lib/sessionStore";
 import { getEffectiveToken } from "@/lib/authToken";
 import { safeSetJson, safeSetJsonWithTs } from "@/lib/safeLocalStorage";
 
+/** Fired whenever the stored feed changes, from a save or from a sync.
+ *  Without it the tab only re-read on a season switch or when the user
+ *  generated a post, so news arriving from the server stayed invisible until
+ *  a manual refresh. */
+export const NEWS_UPDATED_EVENT = "fc:news-updated";
+
+export function notifyNewsChanged(seasonId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(new CustomEvent(NEWS_UPDATED_EVENT, { detail: { seasonId } }));
+  } catch { /* no-op */ }
+}
+
 function postsKey(seasonId: string): string {
   return `fc-career-noticias-${seasonId}`;
 }
@@ -21,21 +34,37 @@ function lsSetFresh(key: string, value: unknown): boolean {
 }
 
 /**
- * Reads the feed, preferring whichever cache actually has posts.
+ * Reads the feed as the UNION of both caches.
  *
- * This used to be `session ?? localStorage ?? []`, and `??` only falls through
- * on null — an empty array is a value. So the moment anything wrote `[]` into
- * the in-memory map, the feed rendered blank and the populated localStorage
- * copy was never consulted. A reload cleared the map and the news came back,
- * which is exactly how users described it: "they vanish, F5 brings them back".
+ * It used to pick one — `session ?? localStorage` — which meant the feed
+ * showed whatever a single cache happened to hold. The two drift constantly:
+ * a localStorage write can fail on quota, a sync writes both but a save that
+ * raced it wrote only one, and the in-memory map is empty right after a
+ * reload. Picking one made posts blink in and out between loads, which is
+ * what users saw as "a notícia de 2h atrás não aparecia e depois do F5
+ * apareceu".
+ *
+ * Merging them means a post is visible while ANY cache still has it, so the
+ * tab is stable no matter which one is fresher. Deleted posts stay gone: the
+ * tombstone list is applied on the way out, so a stale cache cannot bring one
+ * back.
  */
 export function getPosts(seasonId: string): NewsPost[] {
   const key = postsKey(seasonId);
-  const session = sessionGet<NewsPost[]>(key);
-  if (session && session.length > 0) return session;
-  const stored = lsGet<NewsPost[]>(key);
-  if (stored && stored.length > 0) return stored;
-  return session ?? stored ?? [];
+  const session = sessionGet<NewsPost[]>(key) ?? [];
+  const stored = lsGet<NewsPost[]>(key) ?? [];
+  if (session.length === 0 && stored.length === 0) return [];
+
+  const byId = new Map<string, NewsPost>();
+  // Session last: it is the more recently written copy, so it wins on ties.
+  for (const post of [...stored, ...session]) {
+    if (post?.id) byId.set(post.id, post);
+  }
+
+  const tombs = getNewsTombstones(seasonId);
+  return [...byId.values()]
+    .filter((post) => !tombs[post.id])
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
 }
 
 export function getPostsEn(seasonId: string): NewsPost[] {
@@ -98,6 +127,7 @@ export function savePosts(seasonId: string, posts: NewsPost[]): void {
   // One row per post. The old whole-feed replace is gone: no save can drop a
   // post it simply did not know about.
   void pushPosts(seasonId, safe);
+  notifyNewsChanged(seasonId);
 }
 
 export function addPost(seasonId: string, post: NewsPost): void {
