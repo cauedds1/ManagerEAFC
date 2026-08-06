@@ -88,7 +88,7 @@ export function SharedCareerUnavailable() {
 export function SharedCareerFrame({ clubName, children }: { clubName: string; children: ReactNode }) {
   const t = useT();
   return (
-    <div className="flex flex-col" style={{ minHeight: "100dvh" }}>
+    <div className="flex flex-col" style={{ height: "100dvh", overflow: "hidden" }}>
       <div
         className="flex items-center gap-2 px-4 py-2 flex-shrink-0"
         style={{
