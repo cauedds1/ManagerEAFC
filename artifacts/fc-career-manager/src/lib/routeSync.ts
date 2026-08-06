@@ -36,6 +36,13 @@ export function getPreviousAppPath(): string | null {
 }
 
 export function setAppPath(path: string): void {
+  // A career opened through a share link lives at /s/<token>. Rewriting the URL
+  // per tab would drop the token, so a refresh would land the visitor on the
+  // login screen instead of the career they were reading.
+  try {
+    if (window.location.pathname.startsWith("/s/")) return;
+  } catch { /* SSR-safe */ }
+
   if (!path.startsWith("/")) path = `/${path}`;
   if (path === currentPath) return;
   currentPath = path;

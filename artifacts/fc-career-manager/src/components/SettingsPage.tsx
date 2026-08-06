@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { ShareCareerCard, shareCardStrings } from "@/components/ShareCareerCard";
 import { getPreviousAppPath } from "@/lib/routeSync";
 import { useLang } from "@/hooks/useLang";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
@@ -1373,6 +1374,12 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
                   : <p className="text-xs text-white/30">{t.noActiveSeason}</p>
                 }
               </SectionCard>
+
+              {careerId && (
+                <SectionCard {...shareCardStrings(lang)}>
+                  <ShareCareerCard careerId={careerId} />
+                </SectionCard>
+              )}
 
               {careerId && (
                 <SectionCard title={t.exportCareerTitle} subtitle={t.exportCareerSubtitle}>
