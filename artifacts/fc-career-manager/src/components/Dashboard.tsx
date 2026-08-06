@@ -34,9 +34,9 @@ import { fetchPortalPhotos, type PortalPhotos } from "@/lib/portalPhotosStorage"
 import { addPost as addNewsPost, getPosts as getNoticiaPosts, getPostsEn as getNoticiaPostsEn, generatePostId, generateCommentId, dedupeWelcomePosts, NEWS_UPDATED_EVENT } from "@/lib/noticiaStorage";
 import { getFanMood, setFanMood, computeFanMoodDelta, getFanMoodLabel, isEliteClub } from "@/lib/fanMoodStorage";
 import { getBoardMood, setBoardMood, computeBoardMoodDelta, getBoardMoodLabel, getBoardCrisisStreak, setBoardCrisisStreak, getLeagueExpectedOvr, isInGracePeriod } from "@/lib/boardMoodStorage";
-import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, isEliminatedBeforeTarget, normalizeRound, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
+import { getSeasonObjectives, saveSeasonObjectives, markObjectiveFailed, markObjectiveAchieved, computeCupFailureSeverity, normalizeRound, severityBoardPenalty, isLeaguePositionAchieved } from "@/lib/seasonObjectivesStorage";
 import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
-import { getMatchAggregateInfo, getAggregateResult } from "@/lib/matchAutoFill";
+import { reconcileCupObjectives, tieForMatch } from "@/lib/cupObjectiveEngine";
 import { calcSquadAvgOvr } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
 import { getMatches, updateMatch, preloadMatchesIntoSession } from "@/lib/matchStorage";
@@ -725,6 +725,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   const backfillDoneRef = useRef(false);
   const squadPrefetchDoneRef = useRef(false);
   const compPhaseBackfillDoneRef = useRef(false);
+  const cupObjectiveRepairDoneRef = useRef(false);
   const [aiUsageToday, setAiUsageToday] = useState<number | undefined>(undefined);
   const [aiUsageLimit, setAiUsageLimit] = useState<number | undefined>(undefined);
   // Incremented whenever Dashboard updates competition standings externally,
@@ -1538,6 +1539,32 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     setStandingsVersion((v) => v + 1);
   }, [dbSynced, matches, activeSeasonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ─── Cup objective repair ────────────────────────────────────────────────────
+  // Earlier builds settled a knockout round on a single leg, so a 3-1 defeat
+  // away marked the manager eliminated even after a 4-0 win at home overturned
+  // it — and the flag was one-way, so nothing could take it back. Deriving the
+  // objectives again from every match repairs those seasons on open.
+  //
+  // Board mood is deliberately left alone: a penalty applied back then is
+  // history, and re-scoring it here would double-count.
+  useEffect(() => {
+    if (!dbSynced || matches.length === 0 || cupObjectiveRepairDoneRef.current) return;
+    const objectives = getSeasonObjectives(activeSeasonId);
+    if (objectives.length === 0) return;
+    cupObjectiveRepairDoneRef.current = true;
+
+    const avgOvr = calcSquadAvgOvr(allPlayers, getAllPlayerOverrides(career.id));
+    const expectedOvr = getLeagueExpectedOvr(activeSeason?.competitions?.[0] ?? career.clubLeague);
+    const repaired = reconcileCupObjectives(objectives, matches, {
+      squadAvgOvr: avgOvr,
+      opponentOvrEstimate: avgOvr == null || avgOvr <= expectedOvr + 4 ? expectedOvr : null,
+    });
+    if (repaired.changed) {
+      saveSeasonObjectives(activeSeasonId, repaired.objectives);
+      setSeasonObjectives(repaired.objectives);
+    }
+  }, [dbSynced, matches, activeSeasonId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Pre-fetch all league team squads in background so players are always available
   // in match registration autocomplete (goal scorer, MOTM, assists) without needing
   // to manually open each opposing team first.
@@ -2148,56 +2175,33 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       leaguePosition: leaguePos ? { position: leaguePos.position ?? 0, totalTeams: leaguePos.totalTeams ?? 20 } : null,
     });
 
-    // Cup objective evaluation — must run before setting final board score
+    // Cup objective evaluation — must run before setting final board score.
+    //
+    // Cup objectives are re-derived from the whole match list rather than
+    // nudged by this one result. A first-leg defeat looks exactly like an
+    // elimination until the return leg exists, so the decision has to stay
+    // reversible — see cupObjectiveEngine.
     let cupObjectivePenalty = 0;
-    const isCupLoss = match.myScore < match.opponentScore ||
-      (match.penaltyShootout != null && match.penaltyShootout.myScore < match.penaltyShootout.opponentScore);
-    const isPkWin = match.penaltyShootout != null &&
-      match.penaltyShootout.myScore > match.penaltyShootout.opponentScore;
-    const isCupAdvance = match.myScore > match.opponentScore || isPkWin;
-
-    // Determine effective elimination/advance for two-leg ties.
-    // first_leg: skip — wait for second leg aggregate.
-    // second_leg: compute aggregate; fall back to single-match logic if first leg not found.
-    // single/undefined: use individual match result directly.
-    let shouldEvaluateCup = false;
-    let effectiveCupLoss = false;
-    let effectiveCupAdvance = false;
-
-    if (match.legType === 'first_leg') {
-      // Do nothing — defer to second leg
-    } else if (match.legType === 'second_leg') {
-      const agg = getMatchAggregateInfo(match, updatedMatches);
-      if (agg) {
-        const aggResult = getAggregateResult(agg);
-        shouldEvaluateCup = true;
-        if (aggResult === 'derrota') {
-          effectiveCupLoss = true;
-        } else if (aggResult === 'vitoria') {
-          effectiveCupAdvance = true;
-        } else {
-          // Aggregate draw — PKs already captured in isCupLoss/isCupAdvance from second-leg match
-          effectiveCupLoss = isCupLoss;
-          effectiveCupAdvance = isCupAdvance;
-        }
-      } else {
-        // First leg not found — fall back to single-match result
-        if (isCupLoss || isCupAdvance) {
-          shouldEvaluateCup = true;
-          effectiveCupLoss = isCupLoss;
-          effectiveCupAdvance = isCupAdvance;
-        }
-      }
-    } else {
-      // Single-leg match
-      if (isCupLoss || isCupAdvance) {
-        shouldEvaluateCup = true;
-        effectiveCupLoss = isCupLoss;
-        effectiveCupAdvance = isCupAdvance;
-      }
+    const objectivesBefore = getSeasonObjectives(activeSeasonId);
+    const opponentOvrEstimate = (squadAvgOvr == null || squadAvgOvr <= leagueAvgOvr + 4)
+      ? leagueAvgOvr
+      : null;
+    const reconciled = reconcileCupObjectives(objectivesBefore, updatedMatches, {
+      squadAvgOvr,
+      opponentOvrEstimate,
+    });
+    if (reconciled.changed) {
+      saveSeasonObjectives(activeSeasonId, reconciled.objectives);
+      setSeasonObjectives(reconciled.objectives);
+    }
+    for (const failed of reconciled.newlyFailed) {
+      cupObjectivePenalty += severityBoardPenalty(failed.failSeverity ?? "moderate");
     }
 
-    if (shouldEvaluateCup && effectiveCupLoss) {
+    // Fans react to being knocked out, not to dropping a leg — a 3-1 defeat
+    // that a 4-0 return leg overturns costs nothing. Only a settled tie counts.
+    const eliminatedNow = tieForMatch(match, updatedMatches)?.outcome === "lost";
+    if (eliminatedNow) {
       // Getting knocked out hurts fans well beyond a regular loss — scaled by
       // how deep the run was (semi/final cuts deepest) and worse in clássicos.
       const elimIdx = normalizeRound(match.stage);
@@ -2206,64 +2210,6 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       if (adjustedMood !== newMoodScore) {
         void setFanMood(activeSeasonId, adjustedMood);
         setFanMoodScore(adjustedMood);
-      }
-    }
-
-    if (shouldEvaluateCup) {
-      const currentObjectives = getSeasonObjectives(activeSeasonId);
-      const pendingCupObjectives = currentObjectives.filter(
-        (o) => o.status === "pending" && o.type === "cup_round" &&
-          o.competition && match.tournament.toLowerCase().includes(o.competition.toLowerCase()),
-      );
-      if (pendingCupObjectives.length > 0) {
-        let latestObjs = currentObjectives;
-        for (const obj of pendingCupObjectives) {
-          const stageIdx = normalizeRound(match.stage);
-          const targetIdx = normalizeRound(obj.target);
-          const opponentOvrEstimate = (squadAvgOvr == null || squadAvgOvr <= leagueAvgOvr + 4)
-            ? leagueAvgOvr
-            : null;
-
-          // "Campeão/Título" targets are NOT a round: they mean WINNING the
-          // final. Any elimination fails them (this used to fall through the
-          // round parser as -1 and be marked achieved on elimination).
-          const isChampionTarget = /campe|t[ií]tulo|champion|title/.test(obj.target.toLowerCase());
-          if (isChampionTarget) {
-            if (effectiveCupLoss) {
-              const severity = computeCupFailureSeverity("final", match.stage, squadAvgOvr, opponentOvrEstimate);
-              latestObjs = markObjectiveFailed(activeSeasonId, obj.id, severity, updatedMatches.length);
-              cupObjectivePenalty += severityBoardPenalty(severity);
-            } else if (effectiveCupAdvance && stageIdx === 4) {
-              // Won the final → champion
-              latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
-            }
-            continue;
-          }
-
-          const atTargetStage = stageIdx >= 0 && targetIdx >= 0 && stageIdx === targetIdx;
-
-          if (atTargetStage) {
-            // User registered a match at the exact target phase → achieved regardless of result
-            latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
-          } else if (effectiveCupLoss) {
-            if (targetIdx < 0 || stageIdx < 0) {
-              // Unparseable target/stage — never assume achieved on an elimination
-            } else if (isEliminatedBeforeTarget(match.stage, obj.target)) {
-              // Eliminated before target round — failed
-              const severity = computeCupFailureSeverity(obj.target, match.stage, squadAvgOvr, opponentOvrEstimate);
-              latestObjs = markObjectiveFailed(activeSeasonId, obj.id, severity, updatedMatches.length);
-              cupObjectivePenalty += severityBoardPenalty(severity);
-            } else {
-              // Eliminated at a stage beyond the target — objective was already met
-              latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
-            }
-          } else if (effectiveCupAdvance && stageIdx >= 0 && targetIdx >= 0 && stageIdx > targetIdx) {
-            // Advanced past target without being caught at target stage (safety fallback)
-            latestObjs = markObjectiveAchieved(activeSeasonId, obj.id, updatedMatches.length);
-          }
-          // else: advancing but below target — remain pending
-        }
-        setSeasonObjectives(latestObjs);
       }
     }
 
