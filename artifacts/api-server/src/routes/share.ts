@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, careersTable, seasonsTable, seasonDataTable, careerDataTable } from "@workspace/db";
+import { db, careersTable, seasonsTable, seasonDataTable, careerDataTable, usersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 
@@ -170,8 +170,23 @@ router.get("/share/:token", async (req, res) => {
       try { careerData[row.key] = JSON.parse(row.valueJson); } catch { careerData[row.key] = row.valueJson; }
     }
 
+    // The career's content is written in the owner's language, so the viewer
+    // should read the UI in it too rather than in whatever their browser
+    // happens to be set to. This is the only owner attribute exposed, and it
+    // identifies nobody.
+    let ownerLang: string | null = null;
+    if (career.userId != null) {
+      const [owner] = await db
+        .select({ lang: usersTable.lang })
+        .from(usersTable)
+        .where(eq(usersTable.id, career.userId))
+        .limit(1);
+      ownerLang = owner?.lang ?? null;
+    }
+
     // Game data only — no email, plan or user id.
     res.json({
+      lang: ownerLang,
       career: {
         id: career.id,
         coachJson: career.coachJson,

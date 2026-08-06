@@ -2,6 +2,7 @@ import type { Career } from "@/types/career";
 import { getEffectiveToken } from "@/lib/authToken";
 import { syncSeasonFromDb, syncCareerFromDb } from "@/lib/dbSync";
 import { setSharedSeasons } from "@/lib/seasonStorage";
+import { applyLangFromServer } from "@/hooks/useLang";
 import type { Season } from "@/types/career";
 
 /**
@@ -78,6 +79,7 @@ interface SharedSeason {
 }
 
 interface SharedPayload {
+  lang?: string | null;
   career: Record<string, unknown>;
   seasons: SharedSeason[];
   seasonData: Record<string, Record<string, unknown>>;
@@ -105,6 +107,13 @@ export async function loadSharedCareer(token: string): Promise<SharedCareer | nu
     if (!res.ok) return null;
     payload = (await res.json()) as SharedPayload;
   } catch { return null; }
+
+  // The career reads in the language it was written in. A visitor who already
+  // picked a language keeps theirs; one arriving cold gets the owner's instead
+  // of whatever their browser defaults to.
+  try {
+    if (!localStorage.getItem("fc_lang")) applyLangFromServer(payload.lang);
+  } catch { /* storage blocked — the browser default still applies */ }
 
   const raw = payload.career;
   const careerId = String(raw.id);
