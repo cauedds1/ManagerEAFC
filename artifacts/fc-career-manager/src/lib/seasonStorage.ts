@@ -8,7 +8,21 @@ function getAuthHeaders(): HeadersInit {
     : { "Content-Type": "application/json" };
 }
 
+/**
+ * Seasons of a career opened through a public share link.
+ *
+ * The viewer has no auth token, so the normal endpoint would answer 403.
+ * Serving them from here keeps every screen on the same getSeasons() call
+ * instead of needing a shared-mode branch.
+ */
+let sharedSeasons: { careerId: string; seasons: Season[] } | null = null;
+
+export function setSharedSeasons(careerId: string, seasons: Season[]): void {
+  sharedSeasons = { careerId, seasons };
+}
+
 export async function getSeasons(careerId: string): Promise<Season[]> {
+  if (sharedSeasons?.careerId === careerId) return sharedSeasons.seasons;
   try {
     const res = await fetch(`/api/careers/${careerId}/seasons`, { headers: getAuthHeaders() });
     if (!res.ok) return [];

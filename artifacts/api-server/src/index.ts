@@ -610,6 +610,19 @@ async function ensurePlayerModeTables() {
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_news_posts_season" ON "news_posts" ("season_id")`);
 
+    // Read-only career sharing: an unguessable token per career. Revoked rows
+    // are kept so a leaked link can never be recycled by a later share.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "career_shares" (
+        "token" text PRIMARY KEY NOT NULL,
+        "career_id" text NOT NULL,
+        "user_id" integer NOT NULL,
+        "created_at" bigint NOT NULL,
+        "revoked_at" bigint
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_career_shares_career" ON "career_shares" ("career_id")`);
+
     logger.info("Player mode tables verified/created");
   } catch (err) {
     logger.warn({ err }, "ensurePlayerModeTables failed (non-fatal)");

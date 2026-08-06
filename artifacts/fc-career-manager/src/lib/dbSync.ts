@@ -84,14 +84,32 @@ function resolveField<T>(
   }
 }
 
-export async function syncSeasonFromDb(seasonId: string): Promise<void> {
-  const data = await loadSeasonData(seasonId);
+/**
+ * Hydrates the local caches for a season.
+ *
+ * @param providedData  Already-loaded payload. The public share viewer passes
+ *   it because it has no auth token and must not fetch or push anything; the
+ *   normal path leaves it undefined and loads from the API.
+ */
+export async function syncSeasonFromDb(
+  seasonId: string,
+  providedData?: Record<string, unknown>,
+): Promise<void> {
+  const readOnly = providedData !== undefined;
+  const data = providedData ?? await loadSeasonData(seasonId);
 
   if (Object.keys(data).length === 0) {
+    if (readOnly) return;
     await migrateSeasonToDb(seasonId);
     return;
   }
 
+  if (readOnly) {
+    // A shared career is a snapshot: adopt it wholesale, never merge it with
+    // whatever this browser happens to hold for its own careers.
+    if (data.matches !== undefined) sessionSet(matchesKey(seasonId), data.matches);
+    if (data.matches_national !== undefined) hydrateNationalMatches(seasonId, data.matches_national);
+  } else {
   resolveField(
     seasonId,
     matchesKey(seasonId),
@@ -110,6 +128,7 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
     (v) => hydrateNationalMatches(seasonId, v),
     "matches_national",
   );
+  }
 
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);
@@ -125,7 +144,9 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
   // anything a device still holds after an older client dropped it.
   {
     type NewsLike = { id?: string; createdAt?: number };
-    const remote = await fetchNewsFromDb(seasonId);
+    const remote = readOnly
+      ? { posts: (data.news as NewsLike[] | undefined) ?? [], deleted: [] }
+      : await fetchNewsFromDb(seasonId);
     const localNews = getLocal<NewsLike[]>(newsKey(seasonId)) ?? [];
 
     if (remote || localNews.length > 0) {
@@ -155,7 +176,7 @@ export async function syncSeasonFromDb(seasonId: string): Promise<void> {
         notifyNewsChanged(seasonId);
       }
       // This device knows posts the table never received — send them.
-      if (localOnly > 0) {
+      if (localOnly > 0 && !readOnly) {
         void putSeasonData(seasonId, "news", merged);
         void fetch(`/api/news/${encodeURIComponent(seasonId)}/bulk`, {
           method: "POST",
@@ -222,10 +243,15 @@ async function migrateSeasonToDb(seasonId: string): Promise<void> {
   await Promise.all(tasks);
 }
 
-export async function syncCareerFromDb(careerId: string): Promise<void> {
-  const data = await loadCareerData(careerId);
+export async function syncCareerFromDb(
+  careerId: string,
+  providedData?: Record<string, unknown>,
+): Promise<void> {
+  const readOnly = providedData !== undefined;
+  const data = providedData ?? await loadCareerData(careerId);
 
   if (Object.keys(data).length === 0) {
+    if (readOnly) return;
     await migrateCareerToDb(careerId);
     return;
   }

@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense, Component } from "react";
+import { shareTokenFromPath, loadSharedCareer } from "@/lib/shareCareer";
+import { SharedCareerFrame, SharedCareerLoading, SharedCareerUnavailable } from "@/components/SharedCareerFrame";
 import type { ReactNode, ErrorInfo } from "react";
 import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
@@ -436,6 +438,10 @@ export default function App() {
   const [isImpersonating, setIsImpersonating] = useState(false);
   const [impersonatedUserName, setImpersonatedUserName] = useState("");
   const [isDemo, setIsDemo] = useState(false);
+  // Career opened through a public share link: fully read-only, no account.
+  const [sharedView, setSharedView] = useState<"loading" | "ready" | "unavailable" | null>(
+    () => (shareTokenFromPath() ? "loading" : null),
+  );
   const [demoInitialTab, setDemoInitialTab] = useState<string | null>(null);
   const [planPromotion, setPlanPromotion] = useState<{ plan: "pro" | "ultra" } | null>(null);
   const [activePlayerCareerId, setActivePlayerCareerId] = useState<number | null>(null);
@@ -789,6 +795,24 @@ export default function App() {
         }).catch(() => {});
       }
     } catch {}
+
+    const shareToken = shareTokenFromPath();
+    if (shareToken) {
+      void loadSharedCareer(shareToken).then((shared) => {
+        if (!shared) { setSharedView("unavailable"); return; }
+        void resolveTheme({
+          name: shared.career.clubName,
+          apiFootballId: shared.career.clubId > 0 ? shared.career.clubId : undefined,
+          logo: shared.career.clubLogo || undefined,
+          savedPrimary: shared.career.clubPrimary,
+          savedSecondary: shared.career.clubSecondary,
+        });
+        setActiveCareer(shared.career);
+        setView("dashboard");
+        setSharedView("ready");
+      });
+      return undefined; // a shared link never boots the owner's own session
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
 
@@ -1223,6 +1247,27 @@ export default function App() {
           initialStep={0}
           initialCoach={wizardMode === "change-club" ? activeCareer?.coach : null}
         />
+      );
+    }
+
+    if (sharedView === "loading") return <SharedCareerLoading />;
+    if (sharedView === "unavailable") return <SharedCareerUnavailable />;
+
+    if (sharedView && view === "dashboard" && activeCareer) {
+      return (
+        <SharedCareerFrame clubName={activeCareer.clubName}>
+          <Dashboard
+            career={activeCareer}
+            onSeasonChange={handleSeasonChange}
+            onGoToCareers={() => { window.location.href = "/"; }}
+            onChangeClub={() => {}}
+            onReloadClubs={handleReloadClubs}
+            onSyncData={async () => {}}
+            onCareerUpdated={() => {}}
+            initialTab={bootManagerTab as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
+            isDemo
+          />
+        </SharedCareerFrame>
       );
     }
 
