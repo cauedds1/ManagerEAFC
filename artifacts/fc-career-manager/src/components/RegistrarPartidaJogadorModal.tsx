@@ -88,6 +88,26 @@ const defaultForm: MatchForm = {
   myGoals: "0", opponentGoals: "0", seasonYear: "", notes: "",
 };
 
+/**
+ * The next match falls on the career's calendar, not on today's real date.
+ *
+ * Someone six seasons into a save is playing in 2031; defaulting to the real
+ * date put every new match years away from the rest of the career. A week past
+ * the latest match registered is the ordinary league cadence and is right far
+ * more often than "today" ever was — and it stays editable.
+ */
+function nextMatchDate(matches: PlayerMatch[]): string {
+  let latest = "";
+  for (const m of matches) {
+    if (m.date && m.date > latest) latest = m.date;
+  }
+  if (!latest) return new Date().toISOString().slice(0, 10);
+  const d = new Date(`${latest}T12:00:00Z`);
+  if (isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  d.setUTCDate(d.getUTCDate() + 7);
+  return d.toISOString().slice(0, 10);
+}
+
 function toForm(m: PlayerMatch): MatchForm {
   return {
     date: m.date, clubName: m.clubName, clubLogo: m.clubLogo ?? "", opponentName: m.opponentName, opponentLogo: m.opponentLogo ?? "",
@@ -137,7 +157,9 @@ const CHIPS = ["Premier League", "Champions League", "Copa", "La Liga"];
 export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches = [], lang, teamContext = "club", onClose, onSaved }: Props) {
   // Restore an in-progress draft when registering a new match.
   const draft0 = editMatch ? null : loadPlayerDraft<DraftShape>(careerId, teamContext);
-  const [form, setForm] = useState<MatchForm>(editMatch ? toForm(editMatch) : (draft0?.form ?? defaultForm));
+  const [form, setForm] = useState<MatchForm>(
+    editMatch ? toForm(editMatch) : (draft0?.form ?? { ...defaultForm, date: nextMatchDate(allMatches) }),
+  );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [extra, setExtra] = useState(editMatch ? flagFromMatch(editMatch, "extraTime") : (draft0?.extra ?? false));
@@ -244,8 +266,19 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
 
   const posGroup: PosGroup = POS_GROUP[career?.position ?? ""] ?? "ATA";
   const my = N(form.myGoals), op = N(form.opponentGoals);
-  // Assists you provided on teammate goals are folded into your assist tally.
+  // Assists you provided on teammate goals.
   const userAssistsFromTeam = Object.values(teamGoals).flat().filter((g) => g.assistId === MY_ID).length;
+
+  // Tagging yourself as the assister moves the Assists counter itself rather
+  // than being added on top of it at save time. Storing both double-counted:
+  // type 1, tag one teammate goal, and the match was saved with 2.
+  const prevTeamAssistsRef = useRef(userAssistsFromTeam);
+  useEffect(() => {
+    const delta = userAssistsFromTeam - prevTeamAssistsRef.current;
+    prevTeamAssistsRef.current = userAssistsFromTeam;
+    if (delta === 0) return;
+    setPerf((p) => ({ ...p, assists: String(Math.max(0, N(p.assists) + delta)) }));
+  }, [userAssistsFromTeam]);
   // Goal-count badges for the lineup (you + teammates).
   const goalCountById: Record<number, number> = { [MY_ID]: perf.goals.length };
   for (const [id, arr] of Object.entries(teamGoals)) goalCountById[Number(id)] = arr.length;
@@ -284,8 +317,12 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
     setSaving(true);
     setSaveError(null);
     try {
-      const yc = perf.yellowCard2 ? 2 : perf.yellowCard ? 1 : 0;
-      const rc = perf.redCard || perf.yellowCard2 ? 1 : 0;
+      // Not on the pitch: the fixture is recorded, the personal line is empty.
+      // Writing a rating of 0 rather than the slider's default keeps it out of
+      // every average, all of which already ignore non-positive ratings.
+      const dnp = perf.didNotPlay === true;
+      const yc = dnp ? 0 : perf.yellowCard2 ? 2 : perf.yellowCard ? 1 : 0;
+      const rc = dnp ? 0 : perf.redCard || perf.yellowCard2 ? 1 : 0;
       // Snapshot the names of every teammate referenced by this match, so the
       // summary still resolves them after a transfer (squad ids change clubs).
       const teamNames: Record<number, string> = {};
@@ -312,12 +349,13 @@ export function RegistrarPartidaJogadorModal({ careerId, editMatch, allMatches =
         teamContext: editMatch ? (editMatch.teamContext ?? "club") : teamContext,
         date: form.date, clubName: form.clubName, clubLogo: form.clubLogo, opponentName: form.opponentName, opponentLogo: form.opponentLogo,
         competition: form.competition, stage: form.stage, location: form.location, legType: form.legType, tieId: form.tieId, tablePosition: form.tablePosition, motm: form.motm,
-        result, myGoals: my, opponentGoals: op, minutesPlayed: perfMinutes(perf), rating: perf.rating.toFixed(1),
-        goals: perf.goals.length, assists: N(perf.assists) + userAssistsFromTeam, yellowCards: yc, redCards: rc,
+        result, myGoals: my, opponentGoals: op, minutesPlayed: perfMinutes(perf),
+        rating: dnp ? "0" : perf.rating.toFixed(1),
+        goals: dnp ? 0 : perf.goals.length, assists: dnp ? 0 : N(perf.assists), yellowCards: yc, redCards: rc,
         seasonYear: form.seasonYear || career?.currentSeason || "2025/26", notes: form.notes,
-        shots: N(perf.shots), shotAccuracy: N(perf.shotAccuracy), passes: N(perf.passes), passesAccuracy: N(perf.passesAccuracy), keyPasses: N(perf.keyPasses),
-        dribbles: N(perf.dribbles), dribbleSuccess: N(perf.dribbleSuccess), recoveries: N(perf.recoveries), losses: N(perf.losses),
-        tackles: N(perf.tackles), tackleSuccess: N(perf.tackleSuccess), saves: N(perf.saves), penaltiesSaved: N(perf.penaltiesSaved),
+        shots: dnp ? 0 : N(perf.shots), shotAccuracy: dnp ? 0 : N(perf.shotAccuracy), passes: dnp ? 0 : N(perf.passes), passesAccuracy: dnp ? 0 : N(perf.passesAccuracy), keyPasses: dnp ? 0 : N(perf.keyPasses),
+        dribbles: dnp ? 0 : N(perf.dribbles), dribbleSuccess: dnp ? 0 : N(perf.dribbleSuccess), recoveries: dnp ? 0 : N(perf.recoveries), losses: dnp ? 0 : N(perf.losses),
+        tackles: dnp ? 0 : N(perf.tackles), tackleSuccess: dnp ? 0 : N(perf.tackleSuccess), saves: dnp ? 0 : N(perf.saves), penaltiesSaved: dnp ? 0 : N(perf.penaltiesSaved),
         eventsJson: JSON.stringify({ ...perf, teamGoals, teamRatings, teamMinutes, oppGoals, teamNames, extraTime: extra, penalties: pens, ...(pens && penWinner ? { penaltyWinner: penWinner } : {}), ...(lineup ? { lineup } : {}) }),
       };
       // lang rides along so the auto-news post comes out in the CURRENT app

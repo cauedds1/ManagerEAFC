@@ -7,6 +7,7 @@ import { parseAttributes, computeOverall, hasAttributes, ATTR_BASE, ATTR_CATEGOR
 import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import { PlayerProfileEditModal } from "./PlayerProfileEditModal";
 import type { Lang } from "@/lib/i18n";
+import { isAppearance } from "@/lib/playerAppearance";
 
 // The 6 FC-style face stats are the average of each attribute category. Source
 // of truth is career.attributesDetail (what the Craque → Atributos tab saves),
@@ -215,8 +216,12 @@ export function PlayerCareerProfile({ careerId, career, lang, teamContext = "clu
   const seasonLabel = career?.currentSeason ?? "";
   // Scope to the active context first (club vs national) so their stats separate.
   const ctxMatches = useMemo(() => allMatches.filter(m => (m.teamContext ?? "club") === teamContext), [allMatches, teamContext]);
+  // Only matches you featured in count toward your record — a fixture logged
+  // while injured or suspended is the club's, not an appearance of yours.
   const matches = useMemo(
-    () => (scope === "season" && seasonLabel ? ctxMatches.filter(m => !m.seasonYear || m.seasonYear === seasonLabel) : ctxMatches),
+    () => (scope === "season" && seasonLabel
+      ? ctxMatches.filter(m => (!m.seasonYear || m.seasonYear === seasonLabel) && isAppearance(m))
+      : ctxMatches.filter(isAppearance)),
     [ctxMatches, scope, seasonLabel],
   );
 

@@ -3,6 +3,7 @@ import type { PlayerCareer, PlayerMatch, PlayerInjury } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import type { Lang } from "@/lib/i18n";
+import { isAppearance } from "@/lib/playerAppearance";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -115,8 +116,12 @@ export function PlayerSeasonTab({ careerId, career, lang }: Props) {
     finally { setRecovering(null); }
   };
 
+  // Matches you actually featured in. Fixtures logged while injured or
+  // suspended stay in the history but are not your season.
   const chrono = useMemo(
-    () => matches.filter((m) => !m.seasonYear || m.seasonYear === seasonLabel).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id)),
+    () => matches
+      .filter((m) => (!m.seasonYear || m.seasonYear === seasonLabel) && isAppearance(m))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id)),
     [matches, seasonLabel],
   );
 

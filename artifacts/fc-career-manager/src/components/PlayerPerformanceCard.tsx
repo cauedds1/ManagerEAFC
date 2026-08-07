@@ -23,6 +23,13 @@ export interface PlayerPerf {
   redCard: boolean; redCardMinute: string;
   injured: boolean; injuryMinute: string;
   substituted: boolean; subMinute: string; subDirection: "off" | "on";
+  /**
+   * The match happened but you were not on the pitch — injured, suspended, or
+   * an unused substitute. It still belongs in the log as a club fixture; it is
+   * simply not an appearance, so it contributes no minutes, no rating and no
+   * stats to your season.
+   */
+  didNotPlay?: boolean;
   // Full per-tab stats captured via the Full Stats drawer (Player Mode).
   // Persisted verbatim inside the match eventsJson alongside the rest of perf.
   fullStats?: Record<string, number | string>;
@@ -37,12 +44,13 @@ export function defaultPerf(rating = 7): PlayerPerf {
     ownGoal: false, ownGoalMinute: "", missedPenalty: false, missedPenaltyMinute: "",
     yellowCard: false, yellowCardMinute: "", yellowCard2: false, yellowCard2Minute: "",
     redCard: false, redCardMinute: "", injured: false, injuryMinute: "",
-    substituted: false, subMinute: "", subDirection: "off",
+    substituted: false, subMinute: "", subDirection: "off", didNotPlay: false,
   };
 }
 
 /** Minutes played, derived from the substitution event (full match = 90). */
 export function perfMinutes(p: PlayerPerf): number {
+  if (p.didNotPlay) return 0;
   if (!p.substituted) return 90;
   const raw = parseInt(p.subMinute, 10);
   // Substituted but no minute typed yet → treat as a full match rather than
@@ -53,10 +61,10 @@ export function perfMinutes(p: PlayerPerf): number {
 }
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { rating: "Nota", goalsSection: "Gols", addGoal: "+ Gol", noGoals: "Nenhum gol", stats: "Estatísticas", events: "Eventos", minute: "Minuto", min: "min", assists: "Assist.", total: "Total", key: "Chave", shots: "Finalizações", passes: "Passes", dribbles: "Dribles", recLoss: "Rec. / Perdas", rec: "Rec.", loss: "Perdas", duels: "Divididas", saves: "Defesas", pensSaved: "Pênaltis def.", gk: "Goleiro", ownGoal: "Gol contra", missedPen: "Pênalti perdido", yellow: "Cartão amarelo", yellow1: "1º amarelo", yellow2: "2º amarelo", red: "Cartão vermelho", injured: "Lesionado", subbed: "Substituído", subOff: "Saí aos", subOn: "Entrei aos", poor: "Ruim", below: "Abaixo", avg: "Regular", good: "Bom", great: "Ótimo", exc: "Excelente" },
-  en: { rating: "Rating", goalsSection: "Goals", addGoal: "+ Goal", noGoals: "No goals", stats: "Statistics", events: "Events", minute: "Minute", min: "min", assists: "Assists", total: "Total", key: "Key", shots: "Shots", passes: "Passes", dribbles: "Dribbles", recLoss: "Rec. / Losses", rec: "Rec.", loss: "Losses", duels: "Tackles", saves: "Saves", pensSaved: "Pens saved", gk: "Goalkeeper", ownGoal: "Own goal", missedPen: "Missed penalty", yellow: "Yellow card", yellow1: "1st yellow", yellow2: "2nd yellow", red: "Red card", injured: "Injured", subbed: "Substituted", subOff: "Off at", subOn: "On at", poor: "Poor", below: "Below", avg: "Average", good: "Good", great: "Great", exc: "Excellent" },
-  de: { rating: "Note", goalsSection: "Tore", addGoal: "+ Tor", noGoals: "Keine Tore", stats: "Statistiken", events: "Ereignisse", minute: "Minute", min: "Min", assists: "Vorlagen", total: "Gesamt", key: "Schlüssel", shots: "Schüsse", passes: "Pässe", dribbles: "Dribblings", recLoss: "Rec. / Verluste", rec: "Rec.", loss: "Verluste", duels: "Zweikämpfe", saves: "Paraden", pensSaved: "Geh. Elfm.", gk: "Torwart", ownGoal: "Eigentor", missedPen: "Verschossen", yellow: "Gelbe Karte", yellow1: "1. Gelb", yellow2: "2. Gelb", red: "Rote Karte", injured: "Verletzt", subbed: "Ausgewechselt", subOff: "Raus in", subOn: "Rein in", poor: "Schwach", below: "Mäßig", avg: "Durchschn.", good: "Gut", great: "Stark", exc: "Exzellent" },
-  es: { rating: "Nota", goalsSection: "Goles", addGoal: "+ Gol", noGoals: "Sin goles", stats: "Estadísticas", events: "Eventos", minute: "Minuto", min: "min", assists: "Asist.", total: "Total", key: "Clave", shots: "Tiros", passes: "Pases", dribbles: "Regates", recLoss: "Rec. / Pérdidas", rec: "Rec.", loss: "Pérdidas", duels: "Entradas", saves: "Paradas", pensSaved: "Penaltis par.", gk: "Portero", ownGoal: "Gol en contra", missedPen: "Penalti fallado", yellow: "Tarjeta amarilla", yellow1: "1ª amarilla", yellow2: "2ª amarilla", red: "Tarjeta roja", injured: "Lesionado", subbed: "Sustituido", subOff: "Salí al", subOn: "Entré al", poor: "Malo", below: "Bajo", avg: "Regular", good: "Bueno", great: "Genial", exc: "Excelente" },
+  pt: { rating: "Nota", goalsSection: "Gols", addGoal: "+ Gol", noGoals: "Nenhum gol", stats: "Estatísticas", events: "Eventos", minute: "Minuto", min: "min", assists: "Assist.", total: "Total", key: "Chave", shots: "Finalizações", passes: "Passes", dribbles: "Dribles", recLoss: "Rec. / Perdas", rec: "Rec.", loss: "Perdas", duels: "Divididas", saves: "Defesas", pensSaved: "Pênaltis def.", gk: "Goleiro", ownGoal: "Gol contra", missedPen: "Pênalti perdido", yellow: "Cartão amarelo", yellow1: "1º amarelo", yellow2: "2º amarelo", red: "Cartão vermelho", injured: "Lesionado", subbed: "Substituído", subOff: "Saí aos", subOn: "Entrei aos", poor: "Ruim", below: "Abaixo", avg: "Regular", good: "Bom", great: "Ótimo", exc: "Excelente", dnp: "Não joguei esta partida", dnpHint: "A partida fica no seu histórico como jogo do time, mas não conta como jogo seu — sem minutos, sem nota e sem estatísticas na temporada.", },
+  en: { rating: "Rating", goalsSection: "Goals", addGoal: "+ Goal", noGoals: "No goals", stats: "Statistics", events: "Events", minute: "Minute", min: "min", assists: "Assists", total: "Total", key: "Key", shots: "Shots", passes: "Passes", dribbles: "Dribbles", recLoss: "Rec. / Losses", rec: "Rec.", loss: "Losses", duels: "Tackles", saves: "Saves", pensSaved: "Pens saved", gk: "Goalkeeper", ownGoal: "Own goal", missedPen: "Missed penalty", yellow: "Yellow card", yellow1: "1st yellow", yellow2: "2nd yellow", red: "Red card", injured: "Injured", subbed: "Substituted", subOff: "Off at", subOn: "On at", poor: "Poor", below: "Below", avg: "Average", good: "Good", great: "Great", exc: "Excellent", dnp: "I did not play this match", dnpHint: "The match stays in your log as a team fixture, but it is not an appearance — no minutes, no rating and no stats added to your season.", },
+  de: { rating: "Note", goalsSection: "Tore", addGoal: "+ Tor", noGoals: "Keine Tore", stats: "Statistiken", events: "Ereignisse", minute: "Minute", min: "Min", assists: "Vorlagen", total: "Gesamt", key: "Schlüssel", shots: "Schüsse", passes: "Pässe", dribbles: "Dribblings", recLoss: "Rec. / Verluste", rec: "Rec.", loss: "Verluste", duels: "Zweikämpfe", saves: "Paraden", pensSaved: "Geh. Elfm.", gk: "Torwart", ownGoal: "Eigentor", missedPen: "Verschossen", yellow: "Gelbe Karte", yellow1: "1. Gelb", yellow2: "2. Gelb", red: "Rote Karte", injured: "Verletzt", subbed: "Ausgewechselt", subOff: "Raus in", subOn: "Rein in", poor: "Schwach", below: "Mäßig", avg: "Durchschn.", good: "Gut", great: "Stark", exc: "Exzellent", dnp: "Ich habe nicht gespielt", dnpHint: "Das Spiel bleibt als Team-Partie im Verlauf, zählt aber nicht als Einsatz — keine Minuten, keine Note, keine Statistiken für die Saison.", },
+  es: { rating: "Nota", goalsSection: "Goles", addGoal: "+ Gol", noGoals: "Sin goles", stats: "Estadísticas", events: "Eventos", minute: "Minuto", min: "min", assists: "Asist.", total: "Total", key: "Clave", shots: "Tiros", passes: "Pases", dribbles: "Regates", recLoss: "Rec. / Pérdidas", rec: "Rec.", loss: "Pérdidas", duels: "Entradas", saves: "Paradas", pensSaved: "Penaltis par.", gk: "Portero", ownGoal: "Gol en contra", missedPen: "Penalti fallado", yellow: "Tarjeta amarilla", yellow1: "1ª amarilla", yellow2: "2ª amarilla", red: "Tarjeta roja", injured: "Lesionado", subbed: "Sustituido", subOff: "Salí al", subOn: "Entré al", poor: "Malo", below: "Bajo", avg: "Regular", good: "Bueno", great: "Genial", exc: "Excelente", dnp: "No jugué este partido", dnpHint: "El partido queda en tu historial como partido del equipo, pero no cuenta como participación — sin minutos, sin nota y sin estadísticas en la temporada.", },
 };
 
 function ratingColor(v: number) {
@@ -101,8 +109,25 @@ export function PlayerPerformanceCard({ perf, setPerf, posGroup, lang, assistOpt
     </div>
   );
 
+  // Injured, suspended or an unused sub: the fixture still belongs in the log,
+  // but nothing below applies, so the rest of the card is put away entirely.
+  if (perf.didNotPlay) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+          <Toggle checked onChange={() => up({ didNotPlay: false })} label={t.dnp} />
+        </div>
+        <p className="text-white/35 text-xs leading-relaxed px-1">{t.dnpHint}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <Toggle checked={false} onChange={() => up({ didNotPlay: true })} label={t.dnp} />
+      </div>
+
       {/* NOTA */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
