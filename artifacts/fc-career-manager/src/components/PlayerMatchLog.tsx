@@ -7,6 +7,7 @@ import { PlayerMatchDetail } from "./PlayerMatchDetail";
 import { ClubBadge } from "./PlayerMatchPickers";
 import { playerAggregateInfo } from "@/lib/playerMatchAutoFill";
 import { hasPlayerDraft, clearPlayerDraft } from "@/lib/playerMatchDraft";
+import { isAppearance } from "@/lib/playerAppearance";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -24,10 +25,10 @@ const RS: Record<string, { color: string; bg: string }> = {
 interface Props { careerId: number; lang: Lang; currentSeason?: string; career?: PlayerCareer | null; teamContext?: "club" | "national" }
 
 const T: Record<Lang, Record<string, string>> = {
-  pt: { title: "Partidas", add: "Registrar", noMatches: "Nenhuma partida registrada", noFilter: "Nenhuma partida com esse filtro", all: "Todos", wins: "Vitórias", draws: "Empates", losses: "Derrotas", gf: "Gols Pró", ga: "Gols Con.", tournament: "Torneio", favorites: "Favoritas", draftTitle: "Registro em andamento", draftSub: "Você tem um rascunho salvo de registro de partida.", draftDiscard: "Descartar", draftContinue: "Continuar registro", list: "Modo lista", grid: "Modo grade", edit: "Editar", del: "Excluir", vsh: "Casa", vsa: "Fora", round: "Rodada" },
-  en: { title: "Matches", add: "Register", noMatches: "No matches registered", noFilter: "No matches with this filter", all: "All", wins: "Wins", draws: "Draws", losses: "Losses", gf: "Goals For", ga: "Goals Ag.", tournament: "Tournament", favorites: "Favorites", draftTitle: "Registration in progress", draftSub: "You have a saved match registration draft.", draftDiscard: "Discard", draftContinue: "Continue", list: "List view", grid: "Grid view", edit: "Edit", del: "Delete", vsh: "Home", vsa: "Away", round: "Round" },
-  de: { title: "Spiele", add: "Erfassen", noMatches: "Keine Spiele erfasst", noFilter: "Keine Spiele mit diesem Filter", all: "Alle", wins: "Siege", draws: "Unent.", losses: "Niederl.", gf: "Tore", ga: "Gegentore", tournament: "Wettbewerb", favorites: "Favoriten", draftTitle: "Erfassung läuft", draftSub: "Du hast einen gespeicherten Spielentwurf.", draftDiscard: "Verwerfen", draftContinue: "Fortsetzen", list: "Listenansicht", grid: "Rasteransicht", edit: "Bearbeiten", del: "Löschen", vsh: "Heim", vsa: "Auswärts", round: "Runde" },
-  es: { title: "Partidos", add: "Registrar", noMatches: "Sin partidos registrados", noFilter: "Sin partidos con este filtro", all: "Todos", wins: "Victorias", draws: "Empates", losses: "Derrotas", gf: "Goles a favor", ga: "Goles en contra", tournament: "Torneo", favorites: "Favoritos", draftTitle: "Registro en curso", draftSub: "Tienes un borrador de registro de partido guardado.", draftDiscard: "Descartar", draftContinue: "Continuar", list: "Vista lista", grid: "Vista cuadrícula", edit: "Editar", del: "Eliminar", vsh: "Local", vsa: "Visitante", round: "Jornada" },
+  pt: { title: "Partidas", add: "Registrar", noMatches: "Nenhuma partida registrada", noFilter: "Nenhuma partida com esse filtro", all: "Todos", wins: "Vitórias", draws: "Empates", losses: "Derrotas", gf: "Gols Pró", ga: "Gols Con.", tournament: "Torneio", favorites: "Favoritas", draftTitle: "Registro em andamento", draftSub: "Você tem um rascunho salvo de registro de partida.", draftDiscard: "Descartar", draftContinue: "Continuar registro", list: "Modo lista", grid: "Modo grade", edit: "Editar", del: "Excluir", vsh: "Casa", vsa: "Fora", round: "Rodada", dnp: "Não jogou" },
+  en: { title: "Matches", add: "Register", noMatches: "No matches registered", noFilter: "No matches with this filter", all: "All", wins: "Wins", draws: "Draws", losses: "Losses", gf: "Goals For", ga: "Goals Ag.", tournament: "Tournament", favorites: "Favorites", draftTitle: "Registration in progress", draftSub: "You have a saved match registration draft.", draftDiscard: "Discard", draftContinue: "Continue", list: "List view", grid: "Grid view", edit: "Edit", del: "Delete", vsh: "Home", vsa: "Away", round: "Round", dnp: "Did not play" },
+  de: { title: "Spiele", add: "Erfassen", noMatches: "Keine Spiele erfasst", noFilter: "Keine Spiele mit diesem Filter", all: "Alle", wins: "Siege", draws: "Unent.", losses: "Niederl.", gf: "Tore", ga: "Gegentore", tournament: "Wettbewerb", favorites: "Favoriten", draftTitle: "Erfassung läuft", draftSub: "Du hast einen gespeicherten Spielentwurf.", draftDiscard: "Verwerfen", draftContinue: "Fortsetzen", list: "Listenansicht", grid: "Rasteransicht", edit: "Bearbeiten", del: "Löschen", vsh: "Heim", vsa: "Auswärts", round: "Runde", dnp: "Nicht gespielt" },
+  es: { title: "Partidos", add: "Registrar", noMatches: "Sin partidos registrados", noFilter: "Sin partidos con este filtro", all: "Todos", wins: "Victorias", draws: "Empates", losses: "Derrotas", gf: "Goles a favor", ga: "Goles en contra", tournament: "Torneo", favorites: "Favoritos", draftTitle: "Registro en curso", draftSub: "Tienes un borrador de registro de partido guardado.", draftDiscard: "Descartar", draftContinue: "Continuar", list: "Vista lista", grid: "Vista cuadrícula", edit: "Editar", del: "Eliminar", vsh: "Local", vsa: "Visitante", round: "Jornada", dnp: "No jugó" },
 };
 
 function resultLetter(r: string, lang: Lang) {
@@ -97,6 +98,9 @@ function MatchCard({ m, lang, allMatches, onClick, onFav, onDelete }: { m: Playe
       <div className="flex items-center justify-between gap-2 px-3.5 py-2" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
         <span className="text-white/30 text-[11px] truncate">{m.stage || "—"}</span>
         <div className="flex items-center gap-2 flex-shrink-0">
+          {!isAppearance(m) && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.4)" }}>{t.dnp}</span>
+          )}
           {(m.goals > 0 || m.assists > 0) && <span className="text-[10px] font-semibold" style={{ color: `rgba(${G_RGB},0.7)` }}>{m.goals > 0 ? `${m.goals}G` : ""} {m.assists > 0 ? `${m.assists}A` : ""}</span>}
           {m.rating && parseFloat(m.rating) > 0 && <span className="text-[10px] font-bold text-yellow-400/80">★ {parseFloat(m.rating).toFixed(1)}</span>}
           <span className="text-xs opacity-50" title={m.location === "fora" ? t.vsa : t.vsh}>{LOC_ICON[m.location ?? "casa"]}</span>

@@ -45,25 +45,85 @@ async function buildContext(career: Career, careerId: number, seasonYear: string
   return `${base}\n${intStr ? intStr + "\n" : ""}${attached}`;
 }
 
-// Real teammate names from the club's cached roster + user-signed additions —
-// so "companheiro" replies come from the actual squad, not invented names.
-async function realTeammates(career: Career, careerId: number, limit = 5): Promise<string[]> {
+/**
+ * Real teammate names, so "companheiro" replies come from the actual squad
+ * rather than invented ones.
+ *
+ * Scoped to the squad the post is about. User-added members carry the club they
+ * were signed to, and every one of them used to be pooled together regardless —
+ * so national-team call-ups (and players left behind at a former club) turned up
+ * replying to club matters, which reads as nonsense.
+ */
+async function realTeammates(career: Career, careerId: number, limit = 5, context: "club" | "national" = "club"): Promise<string[]> {
   const names: string[] = [];
+  const national = context === "national";
+  const teamId = national ? career.nationalTeamId : career.clubId;
   try {
-    if (career.clubId > 0) {
+    if (teamId > 0) {
       const rows = await db.select({ name: squadPlayersTable.name }).from(squadPlayersTable)
-        .where(eq(squadPlayersTable.teamId, career.clubId)).limit(limit * 3);
+        .where(eq(squadPlayersTable.teamId, teamId)).limit(limit * 3);
       for (const r of rows) if (r.name && r.name !== career.playerName) names.push(r.name);
     }
-    const added = await db.select({ name: playerSquadMembersTable.name, kind: playerSquadMembersTable.kind })
-      .from(playerSquadMembersTable).where(eq(playerSquadMembersTable.playerCareerId, careerId)).limit(20);
-    for (const a of added) if (a.kind === "added" && a.name) names.push(a.name);
+    const added = await db.select({ name: playerSquadMembersTable.name, kind: playerSquadMembersTable.kind, clubId: playerSquadMembersTable.clubId, clubName: playerSquadMembersTable.clubName })
+      .from(playerSquadMembersTable).where(eq(playerSquadMembersTable.playerCareerId, careerId)).limit(60);
+    const wantedName = (national ? career.nationalTeamName : career.clubName).trim().toLowerCase();
+    for (const a of added) {
+      if (a.kind !== "added" || !a.name) continue;
+      // Match on id when both sides have one; fall back to the club name for
+      // custom clubs, which are all stored with clubId 0.
+      const sameSquad = teamId > 0 && a.clubId > 0
+        ? a.clubId === teamId
+        : wantedName.length > 0 && a.clubName.trim().toLowerCase() === wantedName;
+      if (sameSquad) names.push(a.name);
+    }
   } catch { /* teammates are flavor, never block */ }
   // Spread picks across the roster instead of taking the first N goalkeepers.
   const uniq = [...new Set(names)];
   if (uniq.length <= limit) return uniq;
   const step = Math.max(1, Math.floor(uniq.length / limit));
   return Array.from({ length: limit }, (_, i) => uniq[(i * step + careerId) % uniq.length]);
+}
+
+/**
+ * Whether a post is about club or country.
+ *
+ * A post pinned to a match follows that match; a free-form one follows the most
+ * recent match played, which is the squad the player is actually with.
+ */
+async function matchContext(careerId: number, matchId?: number): Promise<"club" | "national"> {
+  try {
+    if (matchId && matchId > 0) {
+      const [m] = await db.select({ ctx: playerMatchesTable.teamContext })
+        .from(playerMatchesTable)
+        .where(and(eq(playerMatchesTable.id, matchId), eq(playerMatchesTable.playerCareerId, careerId)))
+        .limit(1);
+      if (m) return m.ctx === "national" ? "national" : "club";
+    }
+    const [last] = await db.select({ ctx: playerMatchesTable.teamContext })
+      .from(playerMatchesTable)
+      .where(eq(playerMatchesTable.playerCareerId, careerId))
+      .orderBy(desc(playerMatchesTable.date), desc(playerMatchesTable.id))
+      .limit(1);
+    return last?.ctx === "national" ? "national" : "club";
+  } catch { return "club"; }
+}
+
+/**
+ * The career's own calendar date, not today's.
+ *
+ * A feed stamped with the real date reads as years out of place in a save that
+ * has run several seasons past the present.
+ */
+async function careerToday(careerId: number): Promise<string> {
+  try {
+    const [m] = await db.select({ date: playerMatchesTable.date })
+      .from(playerMatchesTable)
+      .where(eq(playerMatchesTable.playerCareerId, careerId))
+      .orderBy(desc(playerMatchesTable.date))
+      .limit(1);
+    if (m?.date) return m.date;
+  } catch { /* fall back to the real date */ }
+  return new Date().toISOString().slice(0, 10);
 }
 
 // Fame drives HOW MUCH the internet cares; form drives the TONE. Both are
@@ -122,7 +182,7 @@ router.post("/player/:careerId/tweets/generate", requireAuth, async (req: AuthRe
     const modelPlan = modelPlanFor(quota.aiModel);
     const ctx = await buildContext(career, careerId, seasonYear, matchId);
     const eng = await buildEngagement(career, careerId);
-    const teammates = await realTeammates(career, careerId);
+    const teammates = await realTeammates(career, careerId, 5, await matchContext(careerId, matchId));
 
     const sys = `Você gera um feed estilo X (Twitter) de PESSOAS COMUNS (torcedores do clube, torcedores rivais, jornalistas, analistas, companheiros, neutros) opinando sobre o jogador ${career.playerName} e o clube dele. Tom autêntico de rede social: gírias, emojis, opiniões fortes (elogios, cobranças, zoeira, provocações de rival). Use os dados reais; não invente números absurdos; nunca cite OVR.
 ${eng.moodLine}
@@ -150,7 +210,7 @@ Responda APENAS JSON válido (sem markdown), um array:
     let arr: Array<{ authorType?: string; authorName?: string; authorHandle?: string; verified?: boolean; content?: string; likes?: number; retweets?: number; replies?: unknown[] }>;
     try { arr = JSON.parse(m[0]); } catch { res.status(502).json({ error: "IA retornou formato inválido" }); return; }
     const now = Date.now();
-    const date = new Date().toISOString().slice(0, 10);
+    const date = await careerToday(careerId);
     const num = (v: unknown, d: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : d);
 
     const rows = arr.filter((t) => t.content && t.content.trim()).slice(0, 12).map((t, i) => {
@@ -198,7 +258,7 @@ router.post("/player/:careerId/tweets/post", requireAuth, async (req: AuthReques
     const { limits: postLimits } = await getPlayerPlanState(req.user!.id);
     const modelPlan = modelPlanFor(postLimits.aiModel);
     const eng = await buildEngagement(career, careerId);
-    const teammates = await realTeammates(career, careerId);
+    const teammates = await realTeammates(career, careerId, 5, await matchContext(careerId));
 
     let replies: Array<{ authorType: string; authorName: string; authorHandle: string; content: string; likes: number; verified?: boolean }> = [];
     if (postQuota.ok) try {
@@ -225,7 +285,7 @@ ${eng.clubLine}${teammates.length ? `\nCOMPANHEIROS DE ELENCO REAIS: ${teammates
 
     const handle = "@" + career.playerName.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 15);
     const [tweet] = await db.insert(playerTweetsTable).values({
-      playerCareerId: careerId, date: new Date().toISOString().slice(0, 10), seasonYear,
+      playerCareerId: careerId, date: await careerToday(careerId), seasonYear,
       authorType: "self", authorName: career.playerName, authorHandle: handle,
       content: (content ?? "").trim().slice(0, 400), likes: baseLikes, retweets: baseRts,
       verified: true, isUser: true, liked: false, reposted: false,

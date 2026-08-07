@@ -115,7 +115,8 @@ export async function buildPlayerPerfContext(
   const nameLc = career.playerName.trim().toLowerCase();
   const isMotm = (mm: string | null) => (mm || "").trim().toLowerCase() === nameLc && nameLc.length > 0;
 
-  const recent: RecentMatch[] = rows.slice(0, recentLimit).map((m) => ({
+  const played = rows.filter((m) => (m.minutes ?? 0) > 0);
+  const recent: RecentMatch[] = played.slice(0, recentLimit).map((m) => ({
     date: m.date, opponent: m.opponent, result: m.result, myGoals: m.myGoals, opGoals: m.opGoals,
     goals: m.goals, assists: m.assists, rating: m.rating, minutes: m.minutes, motm: isMotm(m.motm),
     competition: m.competition, seasonYear: m.seasonYear,
@@ -132,7 +133,9 @@ export async function buildPlayerPerfContext(
   // they'd inflate every past/future season's totals and award suggestions).
   const isCurrent = season === (career.currentSeason ?? "");
   const inSeason = (sy: string | null | undefined) => (sy || "") === season || (!sy && isCurrent);
-  const sm = seasonAll.filter((m) => inSeason(m.seasonYear));
+  // Zero minutes means the player did not feature (injured, suspended, unused
+  // sub). The fixture is the club's; it is not an appearance of theirs.
+  const sm = seasonAll.filter((m) => inSeason(m.seasonYear) && (m.minutes ?? 0) > 0);
 
   let goals = 0, assists = 0, minutes = 0, wins = 0, draws = 0, losses = 0, cleanSheets = 0, motm = 0, rSum = 0, rN = 0, yellows = 0, reds = 0, starts = 0;
   for (const m of sm) {
@@ -148,7 +151,7 @@ export async function buildPlayerPerfContext(
   const startsShare = apps ? starts / apps : 0;
 
   // Recent form (last 5 overall, chronological-agnostic — most recent slice).
-  const last5 = rows.slice(0, 5);
+  const last5 = played.slice(0, 5);
   let fw = 0, fd = 0, fl = 0, fg = 0, fa = 0, frs = 0, frn = 0;
   for (const m of last5) {
     if (m.result === "vitoria") fw++; else if (m.result === "empate") fd++; else fl++;
@@ -156,6 +159,25 @@ export async function buildPlayerPerfContext(
   }
   const favg = frn ? frs / frn : 0;
   const form = last5.length ? { w: fw, d: fd, l: fl, goals: fg, assists: fa, avg: favg, label: formLabel(favg, last5.length), count: last5.length } : null;
+
+  // The national team is kept out of the club numbers above on purpose — it is
+  // a separate story and would skew form and season totals. But leaving it out
+  // entirely meant the AI had no idea the player had ever been capped, and
+  // wrote as if the call-ups never happened. It gets its own line instead.
+  const capRows = await db
+    .select({ date: playerMatchesTable.date, opponent: playerMatchesTable.opponentName, goals: playerMatchesTable.goals, assists: playerMatchesTable.assists, minutes: playerMatchesTable.minutesPlayed, competition: playerMatchesTable.competition })
+    .from(playerMatchesTable)
+    .where(and(eq(playerMatchesTable.playerCareerId, careerId), eq(playerMatchesTable.teamContext, "national")))
+    .orderBy(desc(playerMatchesTable.date));
+  const capped = capRows.filter((m) => (m.minutes ?? 0) > 0);
+  const natGoals = capped.reduce((s, m) => s + m.goals, 0);
+  const natAssists = capped.reduce((s, m) => s + m.assists, 0);
+  const natTeam = (career.nationalTeamName || "").trim();
+  const nationalStr = capped.length
+    ? `- SELEÇÃO${natTeam ? ` (${natTeam})` : ""}: ${capped.length} jogo(s), ${natGoals} gol(s), ${natAssists} assist. Último: ${capped[0].date} vs ${capped[0].opponent}${capped[0].competition ? ` [${capped[0].competition}]` : ""}. É um jogador convocado — trate as convocações como parte real da carreira.`
+    : natTeam
+      ? `- SELEÇÃO: vinculado a ${natTeam}, mas ainda sem jogos registrados pela seleção.`
+      : "";
 
   const activeInjuries = await db.select({ date: playerInjuriesTable.date }).from(playerInjuriesTable).where(and(eq(playerInjuriesTable.playerCareerId, careerId), eq(playerInjuriesTable.status, "active")));
   const injured = activeInjuries.length > 0;
@@ -193,7 +215,7 @@ export async function buildPlayerPerfContext(
 - Fase de carreira: ${experienceLabel}
 DESEMPENHO:
 ${seasonLine}
-${formStr ? formStr + "\n" : ""}${injuryStr ? injuryStr + "\n" : ""}PARTIDAS RECENTES (mais recente primeiro):
+${formStr ? formStr + "\n" : ""}${nationalStr ? nationalStr + "\n" : ""}${injuryStr ? injuryStr + "\n" : ""}PARTIDAS RECENTES (mais recente primeiro):
 ${recentStr}`;
 
   return {
