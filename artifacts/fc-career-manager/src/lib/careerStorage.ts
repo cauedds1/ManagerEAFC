@@ -4,6 +4,7 @@ import { getCurrentSeason } from "@/lib/api";
 import { createSeason } from "@/lib/seasonStorage";
 
 import { getEffectiveToken } from "@/lib/authToken";
+import { safeSetJson } from "@/lib/safeLocalStorage";
 
 export { getEffectiveToken };
 
@@ -62,7 +63,7 @@ export async function fetchCareersFromApi(): Promise<Career[]> {
   if (!res.ok) return listCareers();
   const data = await res.json() as Career[];
   if (!Array.isArray(data)) return listCareers();
-  try { localStorage.setItem(CAREERS_KEY, JSON.stringify(data)); } catch {}
+  safeSetJson(CAREERS_KEY, data);
   return data;
 }
 
@@ -74,17 +75,13 @@ export function saveCareer(career: Career): void {
   } else {
     careers.push(career);
   }
-  try {
-    localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
-  } catch {}
+  safeSetJson(CAREERS_KEY, careers);
   syncCareerToDb(career).catch(() => {});
 }
 
 export function deleteCareer(id: string): void {
   const careers = listCareers().filter((c) => c.id !== id);
-  try {
-    localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
-  } catch {}
+  safeSetJson(CAREERS_KEY, careers);
   fetch(`/api/careers/${id}`, { method: "DELETE", headers: getAuthHeaders() }).catch(() => {});
 }
 
@@ -129,15 +126,15 @@ export function updateCareerSeason(id: string, season: string): void {
   const idx = careers.findIndex((c) => c.id === id);
   if (idx >= 0) {
     careers[idx] = { ...careers[idx], season, updatedAt: Date.now() };
-    try {
-      localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
-    } catch {}
-    fetch(`/api/careers/${id}`, {
-      method: "PUT",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ season }),
-    }).catch(() => {});
+    safeSetJson(CAREERS_KEY, careers);
   }
+  // The server is told either way: a local list that has lost the career (a
+  // cleared or full storage) must not silently swallow the change.
+  fetch(`/api/careers/${id}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ season }),
+  }).catch(() => {});
 }
 
 export function updateCareerLeague(id: string, clubLeague: string, competitions: string[]): void {
@@ -145,34 +142,57 @@ export function updateCareerLeague(id: string, clubLeague: string, competitions:
   const idx = careers.findIndex((c) => c.id === id);
   if (idx >= 0) {
     careers[idx] = { ...careers[idx], clubLeague, competitions, updatedAt: Date.now() };
-    try {
-      localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
-    } catch {}
-    fetch(`/api/careers/${id}`, {
-      method: "PUT",
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ clubLeague, competitions }),
-    }).catch(() => {});
+    safeSetJson(CAREERS_KEY, careers);
   }
-}
-
-// Set (or clear, with empty strings + 0) the national team the manager coaches
-// alongside the club. Local list first, server mirror best-effort — same
-// pattern as the other career field updaters. Returns the updated career.
-export function updateCareerNationalTeam(id: string, nationalTeamName: string, nationalTeamLogo: string, nationalTeamId: number): Career | null {
-  const careers = listCareers();
-  const idx = careers.findIndex((c) => c.id === id);
-  if (idx < 0) return null;
-  careers[idx] = { ...careers[idx], nationalTeamName, nationalTeamLogo, nationalTeamId, updatedAt: Date.now() };
-  try {
-    localStorage.setItem(CAREERS_KEY, JSON.stringify(careers));
-  } catch {}
   fetch(`/api/careers/${id}`, {
     method: "PUT",
     headers: getAuthHeaders(),
-    body: JSON.stringify({ nationalTeamName, nationalTeamLogo, nationalTeamId }),
+    body: JSON.stringify({ clubLeague, competitions }),
   }).catch(() => {});
-  return careers[idx];
+}
+
+/**
+ * Takes over (or leaves) a national-team job.
+ *
+ * This used to read the careers list out of localStorage, refuse outright when
+ * the career was not in it, and fire the API call without looking at the
+ * answer. Both halves failed on a full quota: the mirror never gets written
+ * (the setItem was wrapped in a bare catch), so the career goes missing from
+ * the local list and the save is rejected forever — reloading changes nothing,
+ * because the storage is still full. Meanwhile the server, which accepts these
+ * fields perfectly well, was never consulted about whether it worked.
+ *
+ * So the server is the authority now, the local list is a mirror that gets
+ * repaired rather than trusted, and the call only reports failure when neither
+ * one accepted the change.
+ */
+export async function updateCareerNationalTeam(
+  career: Career,
+  nationalTeamName: string,
+  nationalTeamLogo: string,
+  nationalTeamId: number,
+): Promise<Career | null> {
+  const updated: Career = { ...career, nationalTeamName, nationalTeamLogo, nationalTeamId, updatedAt: Date.now() };
+
+  // Mirror locally, inserting the career when the list has lost it.
+  const careers = listCareers();
+  const idx = careers.findIndex((c) => c.id === career.id);
+  if (idx >= 0) careers[idx] = updated; else careers.push(updated);
+  const storedLocally = safeSetJson(CAREERS_KEY, careers);
+
+  // Signed out: local is all there is, and it either worked or it didn't.
+  if (!getEffectiveToken()) return storedLocally ? updated : null;
+
+  try {
+    const res = await fetch(`/api/careers/${career.id}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ nationalTeamName, nationalTeamLogo, nationalTeamId }),
+    });
+    if (res.ok) return updated;
+  } catch { /* offline — the local mirror may still have taken it */ }
+
+  return storedLocally ? updated : null;
 }
 
 export function getActiveCareer(id?: string): Career | null {

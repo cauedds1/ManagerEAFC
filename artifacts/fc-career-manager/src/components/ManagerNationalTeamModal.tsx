@@ -39,35 +39,41 @@ export function ManagerNationalTeamModal({ career, lang, onClose, onSaved }: {
   }, [q, lang]);
 
   const [error, setError] = useState(false);
-  const save = (name: string, logo: string, teamId: number) => {
-    const updated = updateCareerNationalTeam(career.id, name, logo, teamId);
-    if (updated) { onSaved(updated); return; }
-    // Local career cache missing (cleared storage): unlock the UI and say so
-    // instead of leaving every button dead with "saving" forever.
+  // Anything thrown here would leave `saving` stuck true and every button in
+  // the modal permanently disabled, so the whole save is wrapped.
+  const save = async (name: string, logo: string, teamId: number) => {
+    try {
+      const updated = await updateCareerNationalTeam(career, name, logo, teamId);
+      if (updated) { onSaved(updated); return; }
+    } catch { /* fall through to the error state */ }
     setSaving(false);
     setError(true);
   };
 
   const pick = async (entry: NationalTeamEntry) => {
     setSaving(true);
+    setError(false);
     const staticId = nationalTeamAfId(entry.code);
-    if (staticId > 0) { save(nationalTeamName(entry, lang), crestUrl(entry.code), staticId); return; }
+    if (staticId > 0) { await save(nationalTeamName(entry, lang), crestUrl(entry.code), staticId); return; }
     const resolved = await resolveNationalTeamAfId(entry.en);
-    if (resolved) { save(nationalTeamName(entry, lang), resolved.logo, resolved.id); return; }
-    save(nationalTeamName(entry, lang), crestUrl(entry.code), 0);
+    if (resolved) { await save(nationalTeamName(entry, lang), resolved.logo, resolved.id); return; }
+    await save(nationalTeamName(entry, lang), crestUrl(entry.code), 0);
   };
 
   const pickTyped = async () => {
     const name = q.trim();
     setSaving(true);
+    setError(false);
     const resolved = await resolveNationalTeamAfId(name);
-    if (resolved) { save(name, resolved.logo, resolved.id); return; }
-    save(name, "", 0);
+    if (resolved) { await save(name, resolved.logo, resolved.id); return; }
+    await save(name, "", 0);
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!confirm(t.removeConfirm)) return;
-    save("", "", 0);
+    setSaving(true);
+    setError(false);
+    await save("", "", 0);
   };
 
   return (
@@ -89,7 +95,7 @@ export function ManagerNationalTeamModal({ career, lang, onClose, onSaved }: {
                 <div style={{ color: "rgba(255,255,255,0.4)", fontSize: 10, fontWeight: 700, textTransform: "uppercase" }}>{t.current}</div>
                 <div style={{ color: "white", fontWeight: 800, fontSize: 14 }}>{career.nationalTeamName}</div>
               </div>
-              <button onClick={remove} disabled={saving} style={{ padding: "6px 12px", borderRadius: 9, background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.25)", color: "#f87171", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t.remove}</button>
+              <button onClick={() => void remove()} disabled={saving} style={{ padding: "6px 12px", borderRadius: 9, background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.25)", color: "#f87171", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{t.remove}</button>
             </div>
           )}
 
