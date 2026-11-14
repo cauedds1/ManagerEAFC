@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<title>HUD</title>
+<style>
+  /* The window is transparent and click-through: everything here floats over
+     a running game, so nothing may paint a background of its own. */
+  html, body {
+    margin: 0; height: 100%; background: transparent; overflow: hidden;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    user-select: none; pointer-events: none;
+  }
+
+  /* Bottom right, away from everything the readers parse: the title strip
+     across the top and the panels down the middle. */
+  #stack {
+    position: fixed; right: 22px; bottom: 22px;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 9px;
+  }
+
+  .toast {
+    display: flex; align-items: flex-start; gap: 10px;
+    min-width: 230px; max-width: 390px;
+    padding: 11px 14px; border-radius: 13px;
+    /* A game frame can be a floodlit pitch or a night sky, so the card carries
+       its own near-opaque backing rather than relying on blur over whatever is
+       behind it. */
+    background: rgba(10,10,16,0.93);
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 10px 34px rgba(0,0,0,0.55);
+    backdrop-filter: blur(8px);
+    animation: in 180ms cubic-bezier(.2,.9,.3,1);
+  }
+  .toast.out { animation: out 180ms ease-in forwards; }
+
+  @keyframes in  { from { opacity: 0; transform: translateX(26px) scale(.97); } }
+  @keyframes out { to   { opacity: 0; transform: translateX(26px) scale(.97); } }
+
+  /* The stripe is the only thing that differs between kinds, so the cards read
+     as one family and the colour carries the meaning. */
+  .bar { width: 3px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+  .toast.ok    .bar { background: #00e676; }
+  .toast.warn  .bar { background: #fbbf24; }
+  .toast.error .bar { background: #f87171; }
+  .toast.info  .bar { background: #38bdf8; }
+
+  .icon { font-size: 15px; line-height: 1.2; flex-shrink: 0; }
+  .body { min-width: 0; }
+  .title { color: #fff; font-weight: 700; font-size: 13px; }
+  .detail { color: rgba(255,255,255,0.5); font-size: 12px; margin-top: 2px; }
+  .hint { color: rgba(255,255,255,0.32); font-size: 11px; margin-top: 4px; }
+  .count {
+    margin-left: auto; align-self: center; flex-shrink: 0;
+    color: rgba(255,255,255,0.35); font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Progress gets a moving stripe instead of a static one — a capture takes a
+     couple of seconds and a still card looks stuck. */
+  .toast.busy .bar {
+    background: linear-gradient(180deg, rgba(56,189,248,0.15), #38bdf8, rgba(56,189,248,0.15));
+    background-size: 100% 220%;
+    animation: slide 1.1s linear infinite;
+  }
+  @keyframes slide { to { background-position: 0 -220%; } }
+</style>
+</head>
+<body>
+  <div id="stack"></div>
+  <script src="./hud.js"></script>
+</body>
+</html>
