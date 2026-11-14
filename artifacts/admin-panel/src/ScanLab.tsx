@@ -45,6 +45,11 @@ const ENDPOINTS: Endpoint[] = [
     wants: ["myClubName"],
   },
   {
+    id: "events", path: "/api/scan-match-events", label: "Eventos da partida",
+    hint: "Linha do tempo — gols, assistências e substituições com minuto",
+    wants: ["squadNames"],
+  },
+  {
     id: "matchstats", path: "/api/scan-match-stats", label: "Fim de jogo (EA FC)",
     hint: "Estatísticas finais — placar, posse, chutes, passes",
     wants: [],
