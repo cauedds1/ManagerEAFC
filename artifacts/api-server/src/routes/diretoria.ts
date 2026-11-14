@@ -7,6 +7,9 @@ import { callDiretoriaWithPlan, callDiretoriaChatWithPlan } from "../lib/aiProvi
 import { getPlanLimits } from "../lib/planLimits";
 import { db, clubInfoCacheTable } from "@workspace/db";
 import { checkDemoRateLimit } from "../lib/demoRateLimit";
+import { buildSituationLines } from "../lib/clubSituation";
+import { assembleShortlist } from "../lib/transferShortlist";
+import { buildShortlistBlock, resolvePicks } from "../lib/transferMarket";
 
 const router = Router();
 
@@ -1289,6 +1292,15 @@ router.post("/diretoria/check-triggers", requireAuth, async (req: AuthRequest, r
   res.json({ notifications: unique, meetingTrigger });
 });
 
+/**
+ * Four names this club could actually sign for a position.
+ *
+ * Same request and response as before, so the panel in the boardroom needs no
+ * change — but the names no longer come from the model. They come from the
+ * player database through `assembleShortlist`, and the model is left with the
+ * one job it is good at: saying why each one fits this club. A suggestion it
+ * cannot tie back to the list is dropped.
+ */
 router.post("/diretoria/suggest-transfer", requireAuth, async (req: AuthRequest, res) => {
   const plan = req.user!.plan;
   const limits = getPlanLimits(plan);
@@ -1315,53 +1327,58 @@ router.post("/diretoria/suggest-transfer", requireAuth, async (req: AuthRequest,
     return;
   }
 
-  const tier = clubTierFromLeague(context.clubLeague);
-  const squadStr = currentSquad.slice(0, 20).map((p) => `${p.name} (${p.position})`).join(", ");
+  const market = await assembleShortlist({
+    context,
+    positionText: position,
+    squadNames: (currentSquad ?? []).map((p) => p.name),
+    perProfile: 2,
+  });
 
-  const transferLangInstruction = transferLang === "en"
-    ? "\n\nCRITICAL: Write all text fields (especially the 'reasoning' field) entirely in English. Do NOT write in Portuguese."
-    : transferLang === "es"
-    ? "\n\nCRÍTICO: Escribe todos los campos de texto (especialmente el campo 'reasoning') completamente en español. No escribas en portugués."
+  if (!market.group) {
+    res.json({
+      suggestions: [],
+      note: "Não reconheci a posição. Diga goleiro, defensor, meio-campista ou atacante.",
+    });
+    return;
+  }
+  if (market.failed) {
+    res.status(503).json({ error: "Banco de jogadores indisponível", code: "MARKET_UNAVAILABLE" });
+    return;
+  }
+  if (market.list.length === 0) {
+    res.json({
+      suggestions: [],
+      note: "Nenhum jogador do banco se encaixa no nível e no orçamento do clube para essa posição.",
+    });
+    return;
+  }
+
+  // The typed budget, when there is one, is a limit the shortlist could not see:
+  // it arrives as free text ("uns 2 milhões"), so it is given to the model as a
+  // reason to prefer the cheaper names rather than parsed into a filter.
+  const budgetNote = estimatedBudget?.trim()
+    ? `\nO treinador falou em um orçamento de "${estimatedBudget.trim()}" — prefira as opções que cabem nisso e diga abertamente se alguma não cabe.`
     : "";
-  const systemPrompt = `Você é um diretor de futebol experiente especializado em mercado da bola. Você conhece profundamente o futebol mundial e faz indicações realistas de reforços baseadas no perfil financeiro e competitivo do clube.${transferLangInstruction}`;
 
-  const fmtBudget = (n: number) => {
-    if (n >= 1_000_000) return `€${(n / 1_000_000).toFixed(1)}M`;
-    if (n >= 1_000) return `€${(n / 1_000).toFixed(0)}k`;
-    return `€${n}`;
-  };
-  const budgetFromContext = context.remainingTransferBudget != null && context.remainingTransferBudget > 0
-    ? fmtBudget(context.remainingTransferBudget)
-    : null;
-  const budgetLine = estimatedBudget?.trim()
-    ? `Orçamento disponível para a contratação: ${estimatedBudget}`
-    : budgetFromContext
-      ? `Orçamento restante do clube para transferências: ${budgetFromContext} — respeite esse limite`
-      : `Orçamento: não informado — calibre ao nível ${tier} (sem grandes estrelas globais)`;
+  const langInstruction = transferLang === "en"
+    ? "\n\nCRITICAL: write every 'reasoning' field entirely in English. Player names, clubs and leagues stay exactly as given."
+    : transferLang === "es"
+    ? "\n\nCRÍTICO: escribe cada campo 'reasoning' completamente en español. Los nombres de jugadores, clubes y ligas se mantienen exactamente como se te dieron."
+    : "";
 
-  const userPrompt = `Clube: ${context.clubName} — ${context.clubLeague} (${tier})
-Posição que precisa de reforço: ${position}
-Elenco atual (principais): ${squadStr || "não informado"}
-${budgetLine}
+  const systemPrompt = "Você é um diretor de futebol experiente. Você NÃO escolhe nomes: " +
+    "eles já vieram do banco de dados do clube. Seu trabalho é explicar, em uma frase por jogador, " +
+    "por que cada um se encaixa neste clube." + langInstruction;
 
-Sugira 4 jogadores REAIS que este clube poderia contratar para a posição de ${position}, levando em conta:
-- O nível e divisão do clube (${tier}) e o orçamento informado — ajuste os nomes à realidade financeira
-- Jogadores que já passaram por ligas europeias ou brasileiras de alto nível
-- Variedade: 1-2 opções de menor custo (sub-25 promissores ou veteranos), 1-2 opções de perfil médio
-- Inclua jogadores que estejam livres ou com contratos expirando quando possível
+  const userPrompt = `${buildSituationLines(context)}
+${buildShortlistBlock(market.list)}${market.bandNote}${budgetNote}
+
+Escolha até 4 jogadores DA LISTA acima para a posição de ${position} e explique cada escolha.
 
 Responda APENAS com JSON puro (sem markdown):
 {
-  "suggestions": [
-    {
-      "name": "<Nome Real do Jogador>",
-      "position": "${position}",
-      "age": <idade>,
-      "currentClub": "<clube atual ou 'Livre'>",
-      "nationality": "<nacionalidade>",
-      "estimatedFee": "<valor estimado em € ou 'Livre'>",
-      "reasoning": "<frase curta explicando o encaixe no perfil do clube>"
-    }
+  "picks": [
+    { "index": <número exato da lista>, "name": "<nome exato da lista>", "reasoning": "<uma frase sobre o encaixe no clube>" }
   ]
 }`;
 
@@ -1373,18 +1390,39 @@ Responda APENAS com JSON puro (sem markdown):
       .replace(/```\s*$/i, "")
       .trim();
     const parsed = JSON.parse(jsonStr) as {
-      suggestions: Array<{
-        name: string;
-        position: string;
-        age: number;
-        currentClub: string;
-        nationality: string;
-        estimatedFee: string;
-        reasoning: string;
-      }>;
+      picks?: Array<{ index?: number; name?: string; reasoning?: string }>;
     };
+    const picks = parsed.picks ?? [];
 
-    res.json({ suggestions: parsed.suggestions ?? [] });
+    // Resolved against the list, then paired back up with the reasoning by the
+    // same key. Anything the model invented has already been dropped.
+    const resolved = resolvePicks(market.list, picks);
+    const reasonFor = new Map<number, string>();
+    for (const pick of picks) {
+      const one = resolvePicks(market.list, [pick])[0];
+      if (one && pick.reasoning) reasonFor.set(one.sofifaId, pick.reasoning);
+    }
+
+    const suggestions = resolved.map((p) => ({
+      name: p.name,
+      position: p.positions,
+      // The player table holds no ages, and an invented one would read as fact.
+      age: null,
+      currentClub: p.clubName,
+      nationality: p.nationality,
+      estimatedFee: p.valueEur == null
+        ? "valor não informado"
+        : p.valueEur >= 1_000_000
+          ? `€${(p.valueEur / 1_000_000).toFixed(1)}M`
+          : `€${Math.round(p.valueEur / 1_000)}k`,
+      overall: p.overall,
+      potential: p.potential,
+      league: p.leagueName,
+      profile: p.profile,
+      reasoning: reasonFor.get(p.sofifaId) ?? "",
+    }));
+
+    res.json({ suggestions });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     res.status(500).json({ error: "Erro ao sugerir reforços", details: msg });
