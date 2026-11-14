@@ -152,6 +152,23 @@ senão a primeira partida de uma instalação nova dependeria de um CDN estar no
 e quando não estivesse o modo automático simplesmente nunca dispararia — sem erro
 nenhum, porque nada foi apertado.
 
+## Apertei a tecla e não apareceu nada
+
+Três causas diferentes, com a mesma aparência. Na bandeja, em **Testar o aviso
+na tela**, com o jogo minimizado:
+
+- **O aviso aparece** → o programa está bem. Durante o jogo ele só é desenhado
+  se o jogo estiver em **Janela sem bordas** (veja abaixo).
+- **Não aparece nem fora do jogo** → mande o diagnóstico: bandeja → **Abrir a
+  pasta de diagnóstico** → `capture.log`.
+
+Se o aviso não chega à tela, o programa manda a mensagem pela **notificação do
+Windows**, que o jogo não consegue suprimir. Então silêncio total normalmente
+significa que a tecla nem chegou a disparar — outro programa pode já usar a
+combinação, e o log diz quais foram recusadas.
+
+O log não guarda a sua chave de dispositivo.
+
 ## O overlay precisa de "Janela sem bordas"
 
 As janelas do app não são injetadas no jogo: são janelas normais sempre-no-topo

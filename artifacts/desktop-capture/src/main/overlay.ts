@@ -84,11 +84,25 @@ export function createHud(): BrowserWindow {
   return hudWindow;
 }
 
-/** Pushes a toast to the display, raising it if it is not up yet. */
-export function toast(payload: unknown): void {
+/**
+ * Pushes a toast to the display.
+ *
+ * @returns whether the display is actually on screen. It is not a formality:
+ *          a game holding the display exclusively means nothing can be drawn
+ *          over it, and the card goes nowhere. The caller is then the only
+ *          thing that can reach the user, through a channel the game does not
+ *          own — which is why this reports rather than assuming.
+ */
+export function toast(payload: unknown): boolean {
   const hud = createHud();
   if (!hud.isVisible()) hud.showInactive();
   hud.webContents.send("overlay:toast", payload);
+  return hud.isVisible();
+}
+
+/** Whether the heads-up display is currently on screen at all. */
+export function hudReachedScreen(): boolean {
+  return Boolean(hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible());
 }
 
 /**
