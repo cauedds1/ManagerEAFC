@@ -52,6 +52,33 @@ const DEFAULT_TTL: Record<ToastKind, number> = {
 
 interface Live { el: HTMLElement; timer: number | null }
 
+/**
+ * Cards on screen at once.
+ *
+ * Now that every kind of screen owns a channel, a quick sequence — which
+ * automatic mode produces by design — can raise six at a time. Beyond about
+ * four the stack stops being glanceable and starts being a wall over the
+ * pitch, so the oldest is retired early. Nothing is lost that was not already
+ * seconds from expiring, and the newest is always the one that matters.
+ */
+const MAX_VISIBLE = 4;
+
+function trimStack(): void {
+  const host = stack();
+  if (!host) return;
+  // Only cards still settling count; one already animating out is on its way.
+  const live = [...host.children].filter((c) => !c.classList.contains("out"));
+  for (let i = 0; i < live.length - MAX_VISIBLE; i++) {
+    const el = live[i] as HTMLElement;
+    for (const [channel, entry] of byChannel) {
+      if (entry.el !== el) continue;
+      dismiss(entry);
+      byChannel.delete(channel);
+      break;
+    }
+  }
+}
+
 const stack = () => document.getElementById("stack") as HTMLDivElement;
 const byChannel = new Map<string, Live>();
 
@@ -139,6 +166,7 @@ export function show(t: Toast): void {
     }, ttl);
   }
   byChannel.set(channel, live);
+  trimStack();
 }
 
 export function clearChannel(channel: string): void {
@@ -158,27 +186,58 @@ export function clearChannel(channel: string): void {
  * checking means leaving the game.
  */
 export const toasts = {
+  /**
+   * One channel per KIND of screen, not one for capturing in general.
+   *
+   * Sharing a channel made each read erase the one before it, so a sequence —
+   * which is exactly what automatic mode produces — confirmed only whatever
+   * came last. The kick-off card has to survive long enough to be read even
+   * if the table is captured straight after it.
+   */
   reading: (what: string): Toast => ({
-    kind: "busy", icon: "◴", title: `Lendo ${what}…`, channel: "capture", ttl: 0,
+    kind: "busy", icon: "◴", title: `Lendo ${what}…`, channel: "cap:reading", ttl: 0,
   }),
 
-  kickoff: (opponent: string, venue: string, players: number): Toast => ({
-    kind: "ok", icon: "✓", title: "Partida aberta",
-    detail: `${venue === "casa" ? "vs" : "fora, vs"} ${opponent} · ${players} jogadores`,
-    channel: "capture",
+  /** Names the fixture, because "lida" alone does not say whether it got the
+   *  right match — and checking means leaving the game. */
+  kickoff: (home: string, away: string, venue: string, players: number): Toast => ({
+    kind: "ok", icon: "⚽", title: "Início de partida registrado",
+    detail: `${home} × ${away}`,
+    hint: `${venue === "casa" ? "Em casa" : "Fora de casa"} · ${players} jogadores lidos`,
+    channel: "cap:kickoff",
+  }),
+
+  gamePlan: (club: string, formation: string, starters: number): Toast => ({
+    kind: "ok", icon: "▦", title: "Escalação registrada",
+    detail: `${club} · ${formation}`,
+    hint: `${starters} titulares`,
+    channel: "cap:gamePlan",
   }),
 
   players: (name: string, done: number): Toast => ({
-    kind: "ok", icon: "✓", title: "Jogador lido", detail: name,
-    count: String(done), channel: "capture",
+    kind: "ok", icon: "👤", title: "Jogador registrado", detail: name,
+    count: String(done), channel: "cap:players",
+  }),
+
+  matchEvents: (goals: number, subs: number, score: string): Toast => ({
+    kind: "ok", icon: "⚡", title: "Eventos registrados", detail: score,
+    hint: `${goals} ${goals === 1 ? "gol" : "gols"} · ${subs} ${subs === 1 ? "substituição" : "substituições"}`,
+    channel: "cap:events",
+  }),
+
+  leagueTable: (competition: string, from: number, to: number, partial: boolean): Toast => ({
+    kind: "ok", icon: "☰", title: "Tabela registrada",
+    detail: competition || "Classificação",
+    hint: partial ? `${from}º ao ${to}º — role para ler o resto` : `${to} times`,
+    channel: "cap:table",
   }),
 
   fullTime: (score: string): Toast => ({
-    kind: "ok", icon: "✓", title: "Fim de jogo lido", detail: score, channel: "capture",
+    kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime",
   }),
 
   registered: (summary: string): Toast => ({
-    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "capture",
+    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "cap:saved",
   }),
 
   screenshot: (used: number, limit: number): Toast => ({
@@ -203,9 +262,14 @@ export const toasts = {
     hint: "Resolva antes de registrar — Alt+9 mostra o rascunho.", channel: "review",
   }),
 
+  /**
+   * In automatic mode nothing was pressed, so a failure that says nothing
+   * leaves the user believing a screen was recorded when it was not. This is
+   * the only sign they get.
+   */
   failed: (what: string): Toast => ({
     kind: "error", icon: "×", title: `Não consegui ler ${what}`,
-    hint: "Tente de novo com a tela parada.", channel: "capture",
+    hint: "Tente de novo com a tela parada.", channel: "cap:failed",
   }),
 
   notConfigured: (): Toast => ({
