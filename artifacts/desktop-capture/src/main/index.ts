@@ -424,16 +424,23 @@ async function readScreen(action: CaptureAction): Promise<void> {
     return;
   }
 
-  const before = base.players.length;
   draft = applyPlayers(base, result.value);
-  const added = draft.players.length;
-  if (added === before) {
-    // The screen was read and held nobody new. Saying "registrado" here would
-    // be the one message the user must not trust.
+
+  // Reported from what the reply actually carried, not from the list growing.
+  // In PES the second capture of the screen adds no new NAMES — every rating
+  // was already there — while adding the one thing it was taken for: another
+  // player's detail.
+  const reply = result.value as { ratings?: unknown[]; selectedPlayer?: string; playerName?: string };
+  const ratingsRead = Array.isArray(reply.ratings) ? reply.ratings.length : 0;
+  const detailFor = (reply.selectedPlayer ?? reply.playerName ?? "").trim();
+
+  if (ratingsRead === 0 && !detailFor) {
+    // Nothing usable came back. Saying "registrado" here would be the one
+    // message the user must not trust.
     toast(toasts.noPlayersRead());
     return;
   }
-  toast(toasts.players(draft.players[added - 1]?.name ?? "jogador", added));
+  toast(toasts.players(detailFor, ratingsRead, draft.players.length));
 }
 
 /** Turns a failure into the one sentence that tells the user what to change. */

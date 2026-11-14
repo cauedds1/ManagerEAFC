@@ -73,6 +73,12 @@ The interface may be in Portuguese, English, Spanish OR German — match labels 
 Read the numbers EXACTLY as shown. Ignore team totals; read only the player's own stats.
 
 Return ONLY a single JSON object mapping these exact keys to the value you read.
+
+playerName = the name of the player this screen belongs to, exactly as printed. It is the heading
+of the screen, not a label. Without it the caller cannot tell whose numbers these are and has to
+throw them away, so read it carefully — but if the name genuinely is not visible, omit the key
+rather than inventing one.
+
 Each line lists the key and its label in Portuguese / English / Spanish / German:
 rating = Nota / Match rating / Nota / Note (decimal 0.0-10.0, e.g. 7.6)
 goals = Gols / Goals / Goles / Tore
@@ -125,7 +131,18 @@ router.post("/player/match-stats/scan", async (req, res) => {
       rating = Math.max(0, Math.min(10, Math.round(Number(r) * 10) / 10));
     }
 
-    res.json({ stats, rating, provider, count: Object.keys(stats).length + (rating != null ? 1 : 0) });
+    // The name rides alongside the numbers: a stat line with nobody attached
+    // cannot be filed, and guessing the player is worse than dropping it.
+    const playerName = typeof parsed.playerName === "string" ? parsed.playerName.trim() : "";
+
+    res.json({
+      stats,
+      rating,
+      playerName: playerName || null,
+      provider,
+      count: Object.keys(stats).length + (rating != null ? 1 : 0),
+      ...(playerName ? {} : { warning: "no_player_name" }),
+    });
   } catch (err) {
     console.error("[scanPlayerMatchStats]", err);
     res.status(500).json({ error: err instanceof Error ? err.message : "Scan failed" });
