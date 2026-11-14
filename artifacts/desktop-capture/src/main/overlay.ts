@@ -91,6 +91,18 @@ export function toast(payload: unknown): void {
   hud.webContents.send("overlay:toast", payload);
 }
 
+/**
+ * Retires whatever card is on a channel.
+ *
+ * Only busy cards need this — they are raised with no expiry, so the thing
+ * that started one has to end it. Raising the HUD here would be wrong: there is
+ * nothing to show.
+ */
+export function clearToast(channel: string): void {
+  if (!hudWindow || hudWindow.isDestroyed()) return;
+  hudWindow.webContents.send("overlay:clear", channel);
+}
+
 // ── Panel ────────────────────────────────────────────────────────────────────
 
 /**

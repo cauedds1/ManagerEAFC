@@ -11,4 +11,15 @@ contextBridge.exposeInMainWorld("hud", {
   onToast(handler: (payload: unknown) => void): void {
     ipcRenderer.on("overlay:toast", (_e, payload: unknown) => handler(payload));
   },
+  /**
+   * Retires a channel's card.
+   *
+   * Needed because a busy card has no expiry: it stays until the thing it is
+   * waiting for finishes. The confirmation that follows lands on its own
+   * channel, so without this the "Lendo…" card would sit over the pitch for the
+   * rest of the match.
+   */
+  onClear(handler: (channel: string) => void): void {
+    ipcRenderer.on("overlay:clear", (_e, channel: string) => handler(channel));
+  },
 });

@@ -79,6 +79,14 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
 export const MAX_SCREENSHOTS_PER_MATCH = 7;
 
 export interface AppConfig {
+  /**
+   * Which game is being played.
+   *
+   * Not a cosmetic setting: the player performance screens differ enough that
+   * each game needs its own reader, and sending one game's screen to the
+   * other's reader does not fail — it returns a plausible, wrong answer.
+   */
+  game: "pes" | "eafc";
   /** Where the web app lives, so a self-hosted or staging instance works too. */
   apiBaseUrl: string;
   /** Device token pasted from the website. Never the account password. */
@@ -86,6 +94,14 @@ export interface AppConfig {
   /** Which career and season captures are filed under. */
   careerId: string;
   seasonId: string;
+  /**
+   * The user's club, as the career names it.
+   *
+   * Sent with every read so the server can work out which crest on the team
+   * sheet is theirs. Without it the reader returns two anonymous columns and
+   * cannot say whether the match is home or away.
+   */
+  clubName: string;
   hotkeys: Record<CaptureAction, string>;
   /** Ask for confirmation before registering, rather than filing silently. */
   confirmBeforeRegister: boolean;
@@ -97,10 +113,12 @@ export interface AppConfig {
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
+  game: "pes",
   apiBaseUrl: "https://fccareerhub.com",
   deviceToken: "",
   careerId: "",
   seasonId: "",
+  clubName: "",
   hotkeys: { ...DEFAULT_HOTKEYS },
   confirmBeforeRegister: true,
   soundOnCapture: true,

@@ -1,0 +1,137 @@
+import { desktopCapturer, screen } from "electron";
+import { captureSize } from "../shared/capturePlan";
+
+/**
+ * Taking the picture and sending it to a reader.
+ *
+ * The thin half of the capture pipeline: everything that needs a real screen
+ * and a real network, and nothing that needs a decision. The decisions — which
+ * reader, how big, how the answer merges — are in `capturePlan`, where they can
+ * be checked without a game running.
+ */
+
+export interface Grab {
+  /** Base64 JPEG, no data: prefix — the readers take the bare payload. */
+  data: string;
+  mimeType: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * JPEG rather than PNG, at a quality that keeps small text readable.
+ *
+ * A 4K PNG is around 8MB, which base64-encodes past the server's 10MB body
+ * limit on its own. The same frame as JPEG is under a megabyte, and the
+ * artefacts a reader cares about — the shape of a digit, the edge of a letter —
+ * survive at this quality. Lower starts to cost readings.
+ */
+const JPEG_QUALITY = 90;
+
+/**
+ * Grabs the display the player is looking at.
+ *
+ * The cursor's display, matching the overlay, because in a multi-monitor setup
+ * the game is on the screen being used and the other one is likely a browser.
+ * Reading the wrong monitor would be a confident reading of the wrong thing.
+ *
+ * @returns null when the capturer returned nothing usable — on Windows this is
+ *          what a protected or exclusive-fullscreen surface looks like, and it
+ *          is a case to report, not to retry.
+ */
+export async function grabScreen(): Promise<Grab | null> {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const size = captureSize(display.size.width, display.size.height, display.scaleFactor);
+
+  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+  if (sources.length === 0) return null;
+
+  // display_id is a string on every platform; the Display id is a number.
+  const wanted = String(display.id);
+  const source = sources.find((s) => s.display_id === wanted) ?? sources[0];
+  if (!source || source.thumbnail.isEmpty()) return null;
+
+  const jpeg = source.thumbnail.toJPEG(JPEG_QUALITY);
+  if (jpeg.length === 0) return null;
+
+  const { width, height } = source.thumbnail.getSize();
+  return { data: jpeg.toString("base64"), mimeType: "image/jpeg", width, height };
+}
+
+// ── Talking to the API ───────────────────────────────────────────────────────
+
+export interface ApiFailure {
+  kind: "auth" | "scope" | "unreadable" | "network" | "server";
+  status: number | null;
+  message: string;
+}
+
+/**
+ * A reading, or a reason there is none.
+ *
+ * Never throws. Every caller is a keypress during a match, and an unhandled
+ * rejection there is a shortcut that silently stops working for the rest of the
+ * session.
+ */
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: ApiFailure };
+
+/** How long a reader is given. A vision call is slow; a hung one is worse. */
+const TIMEOUT_MS = 45_000;
+
+export async function postJson<T>(args: {
+  baseUrl: string;
+  token: string;
+  path: string;
+  body: unknown;
+}): Promise<ApiResult<T>> {
+  const { baseUrl, token, path, body } = args;
+  const url = `${baseUrl.replace(/\/+$/, "")}${path}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+
+    if (res.ok) {
+      return { ok: true, value: (await res.json()) as T };
+    }
+
+    // Each of these means something different to the user, so they are told
+    // apart here rather than all becoming "deu erro".
+    const kind: ApiFailure["kind"] =
+      res.status === 401 ? "auth"
+        : res.status === 403 ? "scope"
+          // 422 is the readers' own answer for "this is not that screen".
+          : res.status === 422 ? "unreadable"
+            : "server";
+
+    let message = `HTTP ${res.status}`;
+    try {
+      const parsed = await res.json() as { error?: unknown };
+      if (typeof parsed?.error === "string") message = parsed.error;
+    } catch { /* a non-JSON error body is still an error */ }
+
+    return { ok: false, error: { kind, status: res.status, message } };
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === "AbortError";
+    return {
+      ok: false,
+      error: {
+        kind: "network",
+        status: null,
+        message: aborted ? "A leitura demorou demais e foi cancelada." : "Sem conexão com o servidor.",
+      },
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}

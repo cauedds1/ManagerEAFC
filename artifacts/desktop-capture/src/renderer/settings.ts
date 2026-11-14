@@ -230,7 +230,17 @@ function readForm(): void {
   // empty value means "not loaded yet", not "nothing chosen".
   const careerEl = $<HTMLSelectElement>("careerId");
   const seasonEl = $<HTMLSelectElement>("seasonId");
-  if (careerEl.value) { config.careerId = careerEl.value; desiredCareerId = careerEl.value; }
+  const gameEl = $<HTMLSelectElement>("game");
+  if (gameEl.value === "pes" || gameEl.value === "eafc") config.game = gameEl.value;
+  if (careerEl.value) {
+    config.careerId = careerEl.value;
+    desiredCareerId = careerEl.value;
+    // Carried along with the career rather than typed: the readers need the
+    // club's name to tell which crest on the team sheet is the user's, and a
+    // name the user retyped by hand would not match the career's.
+    const chosen = careerEl.selectedOptions[0];
+    if (chosen?.dataset.clubName) config.clubName = chosen.dataset.clubName;
+  }
   if (seasonEl.value) { config.seasonId = seasonEl.value; desiredSeasonId = seasonEl.value; }
   config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
   config.soundOnCapture = $<HTMLInputElement>("soundOnCapture").checked;
@@ -240,6 +250,7 @@ function readForm(): void {
 function writeForm(): void {
   $<HTMLInputElement>("apiBaseUrl").value = config.apiBaseUrl;
   $<HTMLInputElement>("deviceToken").value = config.deviceToken;
+  $<HTMLSelectElement>("game").value = config.game;
   $<HTMLInputElement>("confirmBeforeRegister").checked = config.confirmBeforeRegister;
   $<HTMLInputElement>("soundOnCapture").checked = config.soundOnCapture;
   $<HTMLInputElement>("launchAtLogin").checked = config.launchAtLogin;
@@ -254,7 +265,12 @@ function setStatus(text: string, tone: "ok" | "bad" | "" = ""): void {
 
 // ── Career and season lists ──────────────────────────────────────────────────
 
-function fillSelect(id: string, items: { value: string; label: string }[], selected: string, placeholder: string): void {
+function fillSelect(
+  id: string,
+  items: { value: string; label: string; clubName?: string }[],
+  selected: string,
+  placeholder: string,
+): void {
   const el = $<HTMLSelectElement>(id);
   el.textContent = "";
   const first = document.createElement("option");
@@ -265,6 +281,9 @@ function fillSelect(id: string, items: { value: string; label: string }[], selec
     const opt = document.createElement("option");
     opt.value = item.value;
     opt.textContent = item.label;
+    // Kept on the option so readForm can take the club's name straight from
+    // whatever the user picked, without a second lookup that could disagree.
+    if (item.clubName) opt.dataset.clubName = item.clubName;
     if (item.value === selected) opt.selected = true;
     el.append(opt);
   }
@@ -276,7 +295,12 @@ async function refreshCareers(): Promise<void> {
   setStatus("Conectando…");
   try {
     const careers = await window.capture.listCareers(config.apiBaseUrl, config.deviceToken);
-    fillSelect("careerId", careers.map((c) => ({ value: c.id, label: c.clubName || c.id })), desiredCareerId, "Escolha uma carreira");
+    fillSelect(
+      "careerId",
+      careers.map((c) => ({ value: c.id, label: c.clubName || c.id, clubName: c.clubName })),
+      desiredCareerId,
+      "Escolha uma carreira",
+    );
     config.careerId = $<HTMLSelectElement>("careerId").value;
     setStatus(careers.length ? "" : "Nenhuma carreira encontrada.", careers.length ? "" : "bad");
     await refreshSeasons();

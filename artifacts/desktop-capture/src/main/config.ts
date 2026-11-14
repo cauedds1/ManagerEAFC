@@ -68,10 +68,15 @@ export function loadConfig(): AppConfig {
 
   const src = raw as Record<string, unknown>;
   return {
+    // Only the two known values survive. A config hand-edited to a third game
+    // would otherwise pick a reader by falling through, and a wrong reader
+    // returns a plausible answer rather than an error.
+    game: src.game === "eafc" ? "eafc" : "pes",
     apiBaseUrl: normalizeBaseUrl(src.apiBaseUrl),
     deviceToken: str(src.deviceToken, ""),
     careerId: str(src.careerId, ""),
     seasonId: str(src.seasonId, ""),
+    clubName: str(src.clubName, ""),
     hotkeys: readHotkeys(src.hotkeys),
     confirmBeforeRegister: bool(src.confirmBeforeRegister, DEFAULT_CONFIG.confirmBeforeRegister),
     soundOnCapture: bool(src.soundOnCapture, DEFAULT_CONFIG.soundOnCapture),
