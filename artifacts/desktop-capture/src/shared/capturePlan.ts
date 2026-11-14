@@ -294,14 +294,28 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
 
   const mine: MatchDraft["goals"] = [];
   const theirs: MatchDraft["opponentGoals"] = [];
+  let sideless = 0;
+
   for (const raw of Array.isArray(read.goals) ? read.goals : []) {
     const g = raw as { minute?: unknown; side?: unknown; scorer?: unknown; assist?: unknown };
     const scorer = str(g?.scorer);
     if (!scorer) continue;
     const minute = str(g?.minute);
-    if (g?.side === side) {
+
+    // The column a goal sits in is the only thing that says whose it is, so a
+    // goal without one is dropped rather than filed. Defaulting it to the
+    // opponent would put the user's own scorer in the conceded list.
+    if (g?.side !== "home" && g?.side !== "away") {
+      sideless++;
+      continue;
+    }
+
+    if (g.side === side) {
+      // The user's own: scorer and whoever set it up.
       mine.push({ minute, scorer, assist: str(g?.assist) || null });
     } else {
+      // Conceded: the scorer only. Who assisted an opponent's goal is not
+      // something this product keeps, and the match record has no room for it.
       theirs.push({ minute, scorer });
     }
   }
@@ -309,6 +323,9 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
   const subs: MatchDraft["substitutions"] = [];
   for (const raw of Array.isArray(read.substitutions) ? read.substitutions : []) {
     const sub = raw as { minute?: unknown; side?: unknown; on?: unknown; off?: unknown };
+    // Only the user's own changes. The opponent's are on the same screen and
+    // belong to a squad this career does not hold, so there is nowhere to put
+    // them and nothing that would read them.
     if (sub?.side !== side) continue;
     const on = str(sub?.on) || null;
     const off = str(sub?.off) || null;
@@ -328,6 +345,12 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
 
   let warnings = draft.warnings.filter((w) => !w.startsWith("Não deu para saber qual time"));
   for (const w of readerWarnings) warnings = addWarning(warnings, w);
+  if (sideless > 0) {
+    warnings = addWarning(
+      warnings,
+      `${sideless} gol(s) sem lado identificável na tela — não foram gravados.`,
+    );
+  }
 
   return {
     ...draft,
