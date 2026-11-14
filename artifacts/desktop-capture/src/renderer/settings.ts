@@ -39,6 +39,8 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   toggleOverlay: { title: "Abrir o app por cima", hint: "Notícias, elenco, tabela — sem minimizar o jogo" },
   generateNews:  { title: "Gerar notícia",         hint: "Abre o criador de notícias sobre o jogo" },
   screenshot:    { title: "Guardar print",         hint: "Salva o momento na galeria da partida (até 7)" },
+  openChats:     { title: "Abrir conversas",       hint: "Diretoria, comissão técnica e gestor de transferências" },
+  openGoals:     { title: "Abrir metas",           hint: "Define as metas da temporada com a comissão técnica" },
 };
 
 let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };

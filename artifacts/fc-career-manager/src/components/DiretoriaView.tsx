@@ -38,6 +38,25 @@ import {
 import { getLeaguePosition } from "@/lib/leagueStorage";
 import { getAiHeaders } from "@/lib/apiStorage";
 import { SeasonGoalsChat } from "./SeasonGoalsChat";
+
+/**
+ * Whether this page was opened asking for the objectives window.
+ *
+ * The capture client's "Abrir metas" shortcut points the overlay at
+ * /manager/diretoria?metas=1, so the user reaches the conversation from inside
+ * the game in one keystroke instead of finding the tab and then the button.
+ *
+ * Read once at module load rather than in an effect: the Dashboard rewrites the
+ * URL to a bare /manager/diretoria as soon as the tab settles, and by the time
+ * a mount effect runs the query can already be gone.
+ */
+const BOOT_OPEN_GOALS = (() => {
+  try {
+    return new URLSearchParams(window.location.search).get("metas") === "1";
+  } catch {
+    return false;
+  }
+})();
 import type { SquadPlayer } from "@/lib/squadCache";
 import { buildPlayerPerformanceContext, buildSquadOvrContext, buildPlayerContextString, playerDisplayName } from "@/lib/playerContext";
 import { getAllPlayerOverrides } from "@/lib/playerStatsStorage";
@@ -535,7 +554,7 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
   const [panel, setPanel] = useState<"list" | "chat" | "meeting" | "history" | "history-detail">("list");
   // Kept out of `panel` on purpose: the objectives window floats over
   // whatever the user was already doing instead of replacing it.
-  const [showGoals, setShowGoals] = useState(false);
+  const [showGoals, setShowGoals] = useState(BOOT_OPEN_GOALS);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [activeMeeting, setActiveMeeting] = useState<MeetingRecord | null>(null);
   const [closedMeetings, setClosedMeetings] = useState<MeetingRecord[]>([]);

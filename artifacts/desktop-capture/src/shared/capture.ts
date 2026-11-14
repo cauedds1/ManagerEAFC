@@ -27,7 +27,11 @@ export type CaptureAction =
   /** Open the app's news composer, over the game. */
   | "generateNews"
   /** Keep the current frame as a picture, attached to this match. */
-  | "screenshot";
+  | "screenshot"
+  /** Open the boardroom over the game: the staff and the transfer director. */
+  | "openChats"
+  /** Open the season objectives conversation over the game. */
+  | "openGoals";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
@@ -39,6 +43,8 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "toggleOverlay",
   "generateNews",
   "screenshot",
+  "openChats",
+  "openGoals",
 ];
 
 /**
@@ -59,6 +65,8 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   toggleOverlay: "Alt+F",
   generateNews:  "Alt+N",
   screenshot:    "Alt+S",
+  openChats:     "Alt+C",
+  openGoals:     "Alt+M",
 };
 
 /**

@@ -115,11 +115,30 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
-  // The news composer is the web app's own screen; the client only points the
-  // panel at it rather than keeping a second copy that could fall behind.
-  if (action === "generateNews") {
+  // These are the web app's own screens; the client only points the panel at
+  // them rather than keeping a second copy that could fall behind.
+  //
+  // Every one reaches its screen through the deep link the app already honours
+  // at boot, so the overlay needs no private entry points and cannot drift out
+  // of step with the app's own navigation.
+  const PAGES: Partial<Record<CaptureAction, string>> = {
+    generateNews: "/manager/noticias",
+    openChats: "/manager/diretoria",
+    // The objectives window floats over the boardroom rather than owning a tab,
+    // so the tab is the destination and the query opens the window on top.
+    openGoals: "/manager/diretoria?metas=1",
+  };
+
+  const page = PAGES[action];
+  if (page) {
     followActiveDisplay();
-    showPanelAt(config.apiBaseUrl, "/manager/noticias");
+    showPanelAt(config.apiBaseUrl, page);
+    // A panel told to show and left behind the game means something holds the
+    // display exclusively — the same check the overlay toggle makes, for the
+    // same reason: a key that appears to do nothing is the worst outcome.
+    setTimeout(() => {
+      if (getMode() === "panel" && !panelReachedScreen()) warnExclusiveFullscreen();
+    }, 120);
     return;
   }
 
@@ -244,6 +263,13 @@ app.whenReady().then(() => {
 // Closing the settings window leaves the client running in the tray — quitting
 // is an explicit choice from the tray menu, otherwise the shortcuts would stop
 // working the moment the user tidied their desktop.
-app.on("window-all-closed", (e: Event) => e.preventDefault());
+//
+// Subscribing at all is what keeps the app alive: Electron quits on its own
+// when the last window closes ONLY if nothing is listening. This handler
+// therefore does nothing deliberately. It used to call preventDefault on an
+// argument that is never passed — the listener takes none — so it threw on the
+// first close and the app quit anyway, which is the exact thing it was written
+// to prevent.
+app.on("window-all-closed", () => { /* stay in the tray */ });
 
 app.on("will-quit", () => { releaseHotkeys(); destroyOverlay(); });
