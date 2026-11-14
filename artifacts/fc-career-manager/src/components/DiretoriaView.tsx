@@ -37,6 +37,7 @@ import {
 } from "@/lib/diretoriaStorage";
 import { getLeaguePosition } from "@/lib/leagueStorage";
 import { getAiHeaders } from "@/lib/apiStorage";
+import { SeasonGoalsChat } from "./SeasonGoalsChat";
 import type { SquadPlayer } from "@/lib/squadCache";
 import { buildPlayerPerformanceContext, buildSquadOvrContext, buildPlayerContextString, playerDisplayName } from "@/lib/playerContext";
 import { getAllPlayerOverrides } from "@/lib/playerStatsStorage";
@@ -532,6 +533,9 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
   const [notifications, setNotifications] = useState<PendingNotification[]>([]);
   const [meetingTrigger, setMeetingTrigger] = useState<MeetingTrigger | null>(null);
   const [panel, setPanel] = useState<"list" | "chat" | "meeting" | "history" | "history-detail">("list");
+  // Kept out of `panel` on purpose: the objectives window floats over
+  // whatever the user was already doing instead of replacing it.
+  const [showGoals, setShowGoals] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [activeMeeting, setActiveMeeting] = useState<MeetingRecord | null>(null);
   const [closedMeetings, setClosedMeetings] = useState<MeetingRecord[]>([]);
@@ -1355,6 +1359,49 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
           </div>
 
           <div className="flex flex-col flex-1 min-h-0">
+            <button
+              onClick={() => setShowGoals(true)}
+              className="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-all flex-shrink-0 hover:bg-white/5"
+              style={{ borderBottom: "1px solid var(--surface-border)", borderLeft: "2px solid transparent" }}
+            >
+              <div
+                className="w-8 h-8 rounded-full flex items-center justify-center text-sm flex-shrink-0"
+                style={{ background: "rgba(var(--club-primary-rgb),0.15)", border: "1px solid rgba(var(--club-primary-rgb),0.25)" }}
+              >
+                🎯
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-white text-sm font-semibold truncate">{t.goalsEntryTitle}</p>
+                <p className="text-white/35 text-xs truncate">{t.goalsEntrySubtitle}</p>
+              </div>
+            </button>
+
+            {/* Floats over the boardroom rather than replacing it: the user is
+                usually here to do something else and setting objectives is a
+                detour, not a destination. */}
+            {showGoals && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                style={{ background: "rgba(0,0,0,0.72)" }}
+                onClick={() => setShowGoals(false)}
+              >
+                <div
+                  className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
+                  style={{ height: "min(80vh, 720px)", background: "#0b0b12", border: "1px solid var(--surface-border)" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <SeasonGoalsChat
+                    seasonId={seasonId}
+                    context={buildClubContext()}
+                    competitions={currentCompetitions}
+                    staffName={members.find((m) => m.role === "auxiliar_tecnico")?.name}
+                    staffRole={members.find((m) => m.role === "auxiliar_tecnico")?.roleLabel}
+                    onClose={() => setShowGoals(false)}
+                  />
+                </div>
+              </div>
+            )}
+
             {activeMeeting && (
               <button
                 onClick={() => setPanel("meeting")}
