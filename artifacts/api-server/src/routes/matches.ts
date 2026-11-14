@@ -1,0 +1,229 @@
+import { Router } from "express";
+import { db, seasonDataTable, careersTable, seasonsTable } from "@workspace/db";
+import { eq, sql } from "drizzle-orm";
+import { requireAuth, type AuthRequest } from "../middleware/auth";
+
+/**
+ * Manager-mode match storage, one row per match.
+ *
+ * Matches used to live in season_data as a single JSON blob holding the whole
+ * season, so every save replaced the entire list in one statement. Any client
+ * holding a stale copy silently dropped the matches it had never seen — the
+ * same shape of bug that once cost a user most of their news feed.
+ *
+ * That was survivable while the web app was the only writer. It stops being
+ * survivable the moment a second one exists: the desktop capture client
+ * registers a match the open browser tab knows nothing about, and the next
+ * save from that tab would erase it.
+ *
+ * Here a match is a row. Writing one is an upsert that cannot touch its
+ * neighbours, and a match only leaves the season through an explicit delete of
+ * that id, recorded as a tombstone so a device still holding the match cannot
+ * bring it back.
+ */
+
+const router = Router();
+
+// ── Ownership ────────────────────────────────────────────────────────────────
+
+async function ownsSeason(seasonId: string, userId: number): Promise<boolean> {
+  const seasons = await db
+    .select({ careerId: seasonsTable.careerId })
+    .from(seasonsTable)
+    .where(eq(seasonsTable.id, seasonId));
+  if (seasons.length === 0) return false;
+
+  const careers = await db
+    .select({ userId: careersTable.userId })
+    .from(careersTable)
+    .where(eq(careersTable.id, seasons[0].careerId));
+  if (careers.length === 0) return false;
+
+  const owner = careers[0].userId;
+  return owner === null || owner === userId;
+}
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+interface StoredRow {
+  id: string;
+  match_json: string;
+  deleted_at: string | number | null;
+}
+
+interface IncomingMatch {
+  id?: unknown;
+  careerId?: unknown;
+  createdAt?: unknown;
+  date?: unknown;
+}
+
+function matchId(m: IncomingMatch): string | null {
+  return typeof m?.id === "string" && m.id.trim() ? m.id : null;
+}
+
+function createdAt(m: IncomingMatch): number {
+  return typeof m?.createdAt === "number" ? m.createdAt : Date.now();
+}
+
+function careerIdOf(m: IncomingMatch): string {
+  return typeof m?.careerId === "string" ? m.careerId : "";
+}
+
+function playedAt(m: IncomingMatch): string {
+  return typeof m?.date === "string" ? m.date : "";
+}
+
+// ── Writes ───────────────────────────────────────────────────────────────────
+
+/** Upserts one match. Never touches any other row. */
+async function upsertMatch(seasonId: string, match: IncomingMatch): Promise<boolean> {
+  const id = matchId(match);
+  if (!id) return false;
+  const now = Date.now();
+  await db.execute(sql`
+    INSERT INTO "season_matches"
+      ("season_id", "id", "career_id", "match_json", "played_at", "created_at", "updated_at", "deleted_at")
+    VALUES (${seasonId}, ${id}, ${careerIdOf(match)}, ${JSON.stringify(match)}, ${playedAt(match)}, ${createdAt(match)}, ${now}, NULL)
+    ON CONFLICT ("season_id", "id") DO UPDATE
+      SET "match_json" = EXCLUDED."match_json",
+          "played_at"  = EXCLUDED."played_at",
+          "updated_at" = EXCLUDED."updated_at"
+  `);
+  return true;
+}
+
+/**
+ * Imports the legacy season_data blob the first time a season is read.
+ * Idempotent: it only runs while the season has no rows at all.
+ */
+async function importLegacyBlob(seasonId: string): Promise<number> {
+  const existing = await db.execute(sql`
+    SELECT 1 FROM "season_matches" WHERE "season_id" = ${seasonId} LIMIT 1
+  `);
+  if (existing.rows.length > 0) return 0;
+
+  const rows = await db
+    .select({ key: seasonDataTable.key, valueJson: seasonDataTable.valueJson })
+    .from(seasonDataTable)
+    .where(eq(seasonDataTable.seasonId, seasonId));
+
+  const blob = rows.find((r) => r.key === "matches");
+  if (!blob) return 0;
+
+  let matches: IncomingMatch[];
+  try {
+    const parsed = JSON.parse(blob.valueJson);
+    matches = Array.isArray(parsed) ? parsed : [];
+  } catch { return 0; }
+  if (matches.length === 0) return 0;
+
+  let imported = 0;
+  for (const match of matches) {
+    if (await upsertMatch(seasonId, match)) imported++;
+  }
+  return imported;
+}
+
+// ── Routes ───────────────────────────────────────────────────────────────────
+
+router.get("/matches/:seasonId", requireAuth, async (req: AuthRequest, res) => {
+  const seasonId = String(req.params.seasonId);
+  try {
+    if (!await ownsSeason(seasonId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" }); return;
+    }
+
+    const imported = await importLegacyBlob(seasonId);
+    if (imported > 0) {
+      console.info(`[matches] season ${seasonId}: imported ${imported} matches from the legacy blob`);
+    }
+
+    const result = await db.execute(sql`
+      SELECT "id", "match_json", "deleted_at" FROM "season_matches"
+      WHERE "season_id" = ${seasonId}
+      ORDER BY "created_at" ASC
+    `);
+
+    const matches: unknown[] = [];
+    const deleted: string[] = [];
+    for (const raw of result.rows as unknown as StoredRow[]) {
+      if (raw.deleted_at != null) { deleted.push(raw.id); continue; }
+      try { matches.push(JSON.parse(raw.match_json)); } catch { /* skip corrupt row */ }
+    }
+
+    res.json({ matches, deleted });
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao carregar partidas", details: String(err) });
+  }
+});
+
+/** Upserts matches without removing anything. Safe to call with a partial list. */
+router.post("/matches/:seasonId/bulk", requireAuth, async (req: AuthRequest, res) => {
+  const seasonId = String(req.params.seasonId);
+  const { matches } = req.body as { matches?: IncomingMatch[] };
+  if (!Array.isArray(matches)) { res.status(400).json({ error: "matches é obrigatório" }); return; }
+  try {
+    if (!await ownsSeason(seasonId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" }); return;
+    }
+    // Make sure the legacy season is in place before adding to it, otherwise
+    // the import would later be skipped and older matches would never arrive.
+    await importLegacyBlob(seasonId);
+
+    let saved = 0;
+    for (const match of matches.slice(0, 500)) {
+      if (await upsertMatch(seasonId, match)) saved++;
+    }
+    res.json({ ok: true, saved });
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao salvar partidas", details: String(err) });
+  }
+});
+
+/**
+ * Registers a single match. This is the endpoint the desktop capture client
+ * uses, and the reason the whole table exists: one match in, nothing else
+ * touched, whatever any other device happens to be holding.
+ */
+router.post("/matches/:seasonId", requireAuth, async (req: AuthRequest, res) => {
+  const seasonId = String(req.params.seasonId);
+  const { match } = req.body as { match?: IncomingMatch };
+  if (!match || typeof match !== "object") { res.status(400).json({ error: "match é obrigatório" }); return; }
+  if (!matchId(match)) { res.status(400).json({ error: "match.id é obrigatório" }); return; }
+  try {
+    if (!await ownsSeason(seasonId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" }); return;
+    }
+    await importLegacyBlob(seasonId);
+    await upsertMatch(seasonId, match);
+    res.json({ ok: true, id: matchId(match) });
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao registrar partida", details: String(err) });
+  }
+});
+
+/** The only way a match leaves the season. The soft delete doubles as a synced
+ *  tombstone, so a device that still holds the match cannot resurrect it. */
+router.delete("/matches/:seasonId/:matchId", requireAuth, async (req: AuthRequest, res) => {
+  const seasonId = String(req.params.seasonId);
+  const id = String(req.params.matchId);
+  try {
+    if (!await ownsSeason(seasonId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" }); return;
+    }
+    const now = Date.now();
+    await db.execute(sql`
+      INSERT INTO "season_matches"
+        ("season_id", "id", "career_id", "match_json", "played_at", "created_at", "updated_at", "deleted_at")
+      VALUES (${seasonId}, ${id}, '', '{}', '', ${now}, ${now}, ${now})
+      ON CONFLICT ("season_id", "id") DO UPDATE
+        SET "deleted_at" = ${now}, "updated_at" = ${now}
+    `);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao excluir partida", details: String(err) });
+  }
+});
+
+export default router;

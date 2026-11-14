@@ -610,6 +610,26 @@ async function ensurePlayerModeTables() {
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_news_posts_season" ON "news_posts" ("season_id")`);
 
+    // Matches moved out of the season_data JSON blob for the same reason as the
+    // news did: every save rewrote the whole season's list, so any client
+    // holding a stale copy could drop matches it had never seen. One row per
+    // match makes that impossible, and lets a second writer — the desktop
+    // capture client — add a match without the web app overwriting it.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "season_matches" (
+        "season_id" text NOT NULL,
+        "id" text NOT NULL,
+        "career_id" text NOT NULL DEFAULT '',
+        "match_json" text NOT NULL,
+        "played_at" text NOT NULL DEFAULT '',
+        "created_at" bigint NOT NULL,
+        "updated_at" bigint NOT NULL,
+        "deleted_at" bigint,
+        PRIMARY KEY ("season_id", "id")
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_season_matches_season" ON "season_matches" ("season_id")`);
+
     // Read-only career sharing: an unguessable token per career. Revoked rows
     // are kept so a leaked link can never be recycled by a later share.
     await db.execute(sql`
