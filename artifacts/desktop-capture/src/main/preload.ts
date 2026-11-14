@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld("capture", {
   listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }> {
     return ipcRenderer.invoke("windows:list");
   },
+  makeBorderless(title: string): Promise<{ ok: boolean; reason?: string; width?: number; height?: number }> {
+    return ipcRenderer.invoke("windows:borderless", title);
+  },
   loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
   saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
   listCareers: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:careers", apiBaseUrl, token),

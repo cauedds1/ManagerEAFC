@@ -26,6 +26,7 @@ declare global {
       listCareers(apiBaseUrl: string, token: string): Promise<{ id: string; clubName: string }[]>;
       listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
       isAvailable(accelerator: string): Promise<boolean>;
+      makeBorderless(title: string): Promise<{ ok: boolean; reason?: string; width?: number; height?: number }>;
     };
   }
 }
@@ -44,6 +45,7 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   openChats:     { title: "Abrir conversas",       hint: "Diretoria, comissão técnica e gestor de transferências" },
   openGoals:     { title: "Abrir metas",           hint: "Define as metas da temporada com a comissão técnica" },
   toggleAuto:    { title: "Modo automático",       hint: "Liga e desliga o registro automático sem sair do jogo" },
+  borderless:    { title: "Jogo sem bordas",       hint: "Tira a borda da janela do jogo e estica até o monitor, para o overlay aparecer" },
 };
 
 let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };
@@ -382,6 +384,32 @@ window.addEventListener("keydown", onRecordingKeyDown, true);
 window.addEventListener("blur", () => { if (recording) stopRecording(); });
 
 $<HTMLButtonElement>("refreshWindows").addEventListener("click", () => { void refreshWindows(); });
+
+/**
+ * Said here as well as on the heads-up display.
+ *
+ * The user pressing this button is looking at this window, and the card is
+ * drawn on whichever screen the game is on — which, with a second monitor, is
+ * not the one being read.
+ */
+$<HTMLButtonElement>("makeBorderless").addEventListener("click", () => {
+  void (async () => {
+    const title = $<HTMLSelectElement>("gameWindow").value;
+    if (!title) {
+      setStatus("Escolha a janela do jogo primeiro.", "bad");
+      return;
+    }
+    setStatus("Tirando as bordas…");
+    const result = await window.capture.makeBorderless(title);
+    if (result.ok) {
+      setStatus(`Pronto — a janela ocupa ${result.width}×${result.height}.`, "ok");
+    } else if (result.reason === "not-found") {
+      setStatus("Não encontrei essa janela. O jogo está aberto e em 'Janela'?", "bad");
+    } else {
+      setStatus("Não consegui tirar as bordas. Veja o diagnóstico na bandeja.", "bad");
+    }
+  })();
+});
 $<HTMLButtonElement>("save").addEventListener("click", () => void save());
 $<HTMLButtonElement>("reset").addEventListener("click", () => {
   config.hotkeys = { ...DEFAULT_HOTKEYS };

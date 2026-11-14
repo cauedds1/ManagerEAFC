@@ -16,6 +16,7 @@ import {
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
+import { makeBorderless } from "./borderless";
 import { toast as rawToast, clearToast, hudReachedScreen } from "./overlay";
 import { log, logFilePath } from "./log";
 import { toasts } from "../shared/toastCopy";
@@ -135,6 +136,14 @@ function refreshTray(): void {
       click: () => { void setAutomatic(!isWatching()); },
     },
     { type: "separator" },
+    {
+      // In the tray as well as on a shortcut: a user whose overlay never
+      // appears cannot be told to press a key, because a key that appears to
+      // do nothing is what they came here about.
+      label: "Deixar o jogo sem bordas",
+      enabled: Boolean(config.gameWindow),
+      click: () => { void goBorderless(); },
+    },
     { label: "Testar o aviso na tela", click: () => testOverlay() },
     { label: "Abrir a pasta de diagnóstico", click: () => { void shell.openPath(dirname(logFilePath())); } },
     { type: "separator" },
@@ -206,6 +215,14 @@ function testOverlay(): void {
  */
 function onAction(action: CaptureAction): void {
   log("[acao]", action);
+
+  // Before the configured check, deliberately: taking the frame off the game's
+  // window needs no account, and it is wanted most during setup — when the
+  // settings window is what opens behind a fullscreen game.
+  if (action === "borderless") {
+    void goBorderless();
+    return;
+  }
 
   if (!isConfigured(config)) {
     // Said out loud as well as opening the window. With the game in
@@ -449,6 +466,39 @@ async function setAutomatic(on: boolean): Promise<void> {
   toast(started ? toasts.autoOn() : toasts.autoFailed());
 }
 
+/**
+ * Makes the game's window borderless and the size of its monitor.
+ *
+ * The honest answer to "can anything be drawn over fullscreen": not over
+ * exclusive fullscreen, by anyone who is not inside the game's own rendering.
+ * So instead of fighting that, the game is kept in windowed mode — where the
+ * window manager is still in charge and the overlay works — and the window is
+ * made to look like fullscreen.
+ *
+ * Reported either way. A key that silently does nothing is the failure this
+ * whole area of the app has been chasing.
+ */
+async function goBorderless(): Promise<void> {
+  const title = config.gameWindow;
+  const result = await makeBorderless(title);
+
+  if (result.ok) {
+    toast(toasts.borderlessDone(result.width, result.height));
+    return;
+  }
+
+  if (result.reason === "no-window") {
+    toast(toasts.borderlessNoWindow());
+    openSettings();
+    return;
+  }
+  if (result.reason === "not-found") {
+    toast(toasts.borderlessNotFound(title));
+    return;
+  }
+  toast(toasts.borderlessFailed());
+}
+
 /** What each reader's screen is called, for the messages. */
 const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
   kickoff: "a escalação",
@@ -656,7 +706,7 @@ function warnExclusiveFullscreen(): void {
   if (tray) {
     tray.displayBalloon?.({
       title: "O app não aparece por cima do jogo",
-      content: "Mude o jogo para 'Janela sem bordas' nas opções de vídeo. Em tela cheia exclusiva o Windows não deixa nada ser desenhado por cima.",
+      content: "Em tela cheia exclusiva o Windows não deixa nada ser desenhado por cima. Ponha o jogo em 'Janela' e aperte Alt+B: ele vira tela cheia sem bordas e o overlay volta a aparecer.",
     });
   }
 }
@@ -697,6 +747,20 @@ ipcMain.handle("hotkeys:probe", (_e, accelerator: string) => isAvailable(acceler
 ipcMain.handle("windows:list", async () => {
   const windows = await listWindows();
   return { windows, suggested: guessGameWindow(windows) };
+});
+
+/**
+ * The same thing Alt+B does, from the settings window.
+ *
+ * The title comes from the argument rather than the stored config so the
+ * button works on the selection as it stands, before anything is saved —
+ * otherwise trying it out would mean saving first, and the user is here
+ * precisely because they are not sure they picked the right window.
+ */
+ipcMain.handle("windows:borderless", async (_e, title: string) => {
+  const result = await makeBorderless(typeof title === "string" ? title : "");
+  if (result.ok) toast(toasts.borderlessDone(result.width, result.height));
+  return result;
 });
 
 /**
