@@ -67,7 +67,9 @@ function trimStack(): void {
   const host = stack();
   if (!host) return;
   // Only cards still settling count; one already animating out is on its way.
-  const live = [...host.children].filter((c) => !c.classList.contains("out"));
+  // Array.from rather than a spread: an HTMLCollection is only iterable under
+  // a lib/target this package does not set, and the spread does not compile.
+  const live = Array.from(host.children).filter((c) => !c.classList.contains("out"));
   for (let i = 0; i < live.length - MAX_VISIBLE; i++) {
     const el = live[i] as HTMLElement;
     for (const [channel, entry] of byChannel) {
