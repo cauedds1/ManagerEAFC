@@ -42,6 +42,17 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
 let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };
 let recording: CaptureAction | null = null;
 
+/**
+ * The career and season the saved config asked for.
+ *
+ * Their <select>s start empty and are filled once the lists arrive, so reading
+ * the form before then returns "" — and that blank was overwriting the stored
+ * choice on every open, leaving the window asking the user to pick a career
+ * they had already picked. Held separately until the options exist.
+ */
+let desiredCareerId = "";
+let desiredSeasonId = "";
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 // ── Shortcut recorder ────────────────────────────────────────────────────────
@@ -211,8 +222,12 @@ function render(): void {
 function readForm(): void {
   config.apiBaseUrl = $<HTMLInputElement>("apiBaseUrl").value.trim().replace(/\/+$/, "");
   config.deviceToken = $<HTMLInputElement>("deviceToken").value.trim();
-  config.careerId = $<HTMLSelectElement>("careerId").value;
-  config.seasonId = $<HTMLSelectElement>("seasonId").value;
+  // Only trust the selects once they actually hold options; before that an
+  // empty value means "not loaded yet", not "nothing chosen".
+  const careerEl = $<HTMLSelectElement>("careerId");
+  const seasonEl = $<HTMLSelectElement>("seasonId");
+  if (careerEl.value) { config.careerId = careerEl.value; desiredCareerId = careerEl.value; }
+  if (seasonEl.value) { config.seasonId = seasonEl.value; desiredSeasonId = seasonEl.value; }
   config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
   config.soundOnCapture = $<HTMLInputElement>("soundOnCapture").checked;
   config.launchAtLogin = $<HTMLInputElement>("launchAtLogin").checked;
@@ -257,7 +272,8 @@ async function refreshCareers(): Promise<void> {
   setStatus("Conectando…");
   try {
     const careers = await window.capture.listCareers(config.apiBaseUrl, config.deviceToken);
-    fillSelect("careerId", careers.map((c) => ({ value: c.id, label: c.clubName || c.id })), config.careerId, "Escolha uma carreira");
+    fillSelect("careerId", careers.map((c) => ({ value: c.id, label: c.clubName || c.id })), desiredCareerId, "Escolha uma carreira");
+    config.careerId = $<HTMLSelectElement>("careerId").value;
     setStatus(careers.length ? "" : "Nenhuma carreira encontrada.", careers.length ? "" : "bad");
     await refreshSeasons();
   } catch {
@@ -273,7 +289,8 @@ async function refreshSeasons(): Promise<void> {
   }
   try {
     const seasons = await window.capture.listSeasons(config.apiBaseUrl, config.deviceToken, config.careerId);
-    fillSelect("seasonId", seasons.map((s) => ({ value: s.id, label: s.label || s.id })), config.seasonId, "Escolha uma temporada");
+    fillSelect("seasonId", seasons.map((s) => ({ value: s.id, label: s.label || s.id })), desiredSeasonId, "Escolha uma temporada");
+    config.seasonId = $<HTMLSelectElement>("seasonId").value;
   } catch {
     setStatus("Não consegui listar as temporadas.", "bad");
   }
@@ -317,6 +334,8 @@ $<HTMLSelectElement>("careerId").addEventListener("change", () => void refreshSe
 
 void (async () => {
   config = await window.capture.loadConfig();
+  desiredCareerId = config.careerId;
+  desiredSeasonId = config.seasonId;
   writeForm();
   if (config.deviceToken) void refreshCareers();
 })();
