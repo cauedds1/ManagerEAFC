@@ -50,7 +50,8 @@ async function leagueStats(): Promise<LeagueStat[]> {
     return leagueStatsCache.stats;
   }
 
-  const rows = await db.execute(sql`
+  type Row = { league_name: string; median: string | number; n: string | number };
+  const rows = await db.execute<Row>(sql`
     SELECT league_name,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY overall) AS median,
            count(*) AS n
@@ -60,8 +61,7 @@ async function leagueStats(): Promise<LeagueStat[]> {
     HAVING count(*) >= 40
   `);
 
-  type Row = { league_name: string; median: string | number; n: string | number };
-  const stats: LeagueStat[] = (rows as unknown as Row[])
+  const stats: LeagueStat[] = rows.rows
     .map((r) => ({
       name: r.league_name,
       folded: fold(r.league_name),
@@ -156,21 +156,21 @@ export function poolQueries(args: PoolQueryArgs) {
 
 async function fetchPool(args: PoolQueryArgs): Promise<Candidate[]> {
   const q = poolQueries(args);
-  const [best, middle, upside] = await Promise.all([
-    db.execute(q.best), db.execute(q.middle), db.execute(q.upside),
-  ]);
-
   type Row = {
     sofifa_id: number; short_name: string; long_name: string; club_name: string;
     league_name: string; overall: number; potential: number; nationality: string;
     positions: string; value_eur: string | number | null;
   };
 
+  const [best, middle, upside] = await Promise.all([
+    db.execute<Row>(q.best), db.execute<Row>(q.middle), db.execute<Row>(q.upside),
+  ]);
+
   const seen = new Set<number>();
   const out: Candidate[] = [];
 
   for (const chunk of [best, middle, upside]) {
-    for (const r of chunk as unknown as Row[]) {
+    for (const r of chunk.rows) {
       if (seen.has(r.sofifa_id)) continue;
       seen.add(r.sofifa_id);
       out.push({

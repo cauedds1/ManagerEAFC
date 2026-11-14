@@ -44,7 +44,12 @@ function authenticateDevice(req: AuthRequest, res: Response, next: NextFunction,
 
   const hash = hashDeviceToken(token);
 
-  db.execute(sql`
+  type Row = {
+    id: string; token_hash: string; revoked_at: string | number | null;
+    user_id: number; email: string; name: string; plan: string | null;
+  };
+
+  db.execute<Row>(sql`
     SELECT d."id", d."token_hash", d."revoked_at",
            u."id" AS user_id, u."email", u."name", u."plan"
       FROM "device_tokens" d
@@ -52,12 +57,12 @@ function authenticateDevice(req: AuthRequest, res: Response, next: NextFunction,
      WHERE d."token_hash" = ${hash}
      LIMIT 1
   `)
-    .then(async (rows) => {
-      type Row = {
-        id: string; token_hash: string; revoked_at: string | number | null;
-        user_id: number; email: string; name: string; plan: string | null;
-      };
-      const row = (rows as unknown as Row[])[0];
+    .then(async (result) => {
+      // .rows, not the result itself: drizzle's node-postgres driver resolves
+      // execute() to a pg QueryResult. Typed rather than cast, so the compiler
+      // catches it if that ever changes — an `as unknown as` here is what hid
+      // this bug long enough to ship it.
+      const row = result.rows[0];
 
       // Confirmed against the row rather than trusted from the lookup: the
       // query found it by hash, but comparing explicitly keeps this correct if

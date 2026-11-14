@@ -41,14 +41,14 @@ function refuseDevice(req: AuthRequest): { status: number; body: unknown } | nul
   return null;
 }
 
-interface Row {
+type Row = {
   id: string;
   label: string;
   hint: string;
   created_at: string | number;
   last_used_at: string | number | null;
   revoked_at: string | number | null;
-}
+};
 
 const toJson = (r: Row) => ({
   id: r.id,
@@ -69,14 +69,14 @@ router.get("/device-tokens", requireAuth, async (req: AuthRequest, res) => {
   }
 
   try {
-    const rows = await db.execute(sql`
+    const rows = await db.execute<Row>(sql`
       SELECT "id", "label", "hint", "created_at", "last_used_at", "revoked_at"
         FROM "device_tokens"
        WHERE "user_id" = ${req.user!.id}
        ORDER BY "created_at" DESC
        LIMIT 50
     `);
-    res.json({ devices: (rows as unknown as Row[]).map(toJson) });
+    res.json({ devices: rows.rows.map(toJson) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     res.status(500).json({ error: "Erro ao listar dispositivos", details: msg });
@@ -100,11 +100,11 @@ router.post("/device-tokens", requireAuth, async (req: AuthRequest, res) => {
   const label = cleanLabel((req.body as { label?: unknown } | undefined)?.label);
 
   try {
-    const live = await db.execute(sql`
+    const live = await db.execute<{ n: string | number }>(sql`
       SELECT count(*) AS n FROM "device_tokens"
        WHERE "user_id" = ${req.user!.id} AND "revoked_at" IS NULL
     `);
-    const count = Number((live as unknown as { n: string | number }[])[0]?.n ?? 0);
+    const count = Number(live.rows[0]?.n ?? 0);
     if (count >= MAX_DEVICES) {
       res.status(409).json({
         error: `Você já tem ${MAX_DEVICES} dispositivos ativos. Revogue um para criar outro.`,
@@ -148,7 +148,7 @@ router.delete("/device-tokens/:id", requireAuth, async (req: AuthRequest, res) =
   }
 
   try {
-    const rows = await db.execute(sql`
+    const rows = await db.execute<{ id: string }>(sql`
       UPDATE "device_tokens"
          SET "revoked_at" = ${Date.now()}
        WHERE "id" = ${req.params.id}
@@ -157,7 +157,7 @@ router.delete("/device-tokens/:id", requireAuth, async (req: AuthRequest, res) =
       RETURNING "id"
     `);
 
-    if ((rows as unknown as { id: string }[]).length === 0) {
+    if (rows.rows.length === 0) {
       // Either it is not theirs or it was already revoked. The two are not
       // distinguished on purpose: saying which would confirm that somebody
       // else's device id exists.

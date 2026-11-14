@@ -78,11 +78,19 @@ for (const group of PLAYER_NAME_ALIASES) {
 
 // Returns all known synonyms of `q` (including q itself), trimmed.
 // If q has no aliases, returns just [q.trim()].
+/** Shortest query the fuzzy fallback will act on. "vini" is four. */
+const MIN_FUZZY_ALIAS = 4;
+
 export function expandAliases(q: string): string[] {
   const n = normalize(q);
   if (!n) return [q.trim()];
   const direct = aliasIndex.get(n);
   if (direct) return Array.from(direct);
+  // The substring fallback below needs a query long enough to mean something.
+  // Without this, "Ed" returns Ederson's aliases and "Jo" returns Joao Felix's
+  // — a two-letter reading off a screen would claim a specific footballer, and
+  // score 0.9 against him. An exact hit above is still honoured at any length.
+  if (n.length < MIN_FUZZY_ALIAS) return [q.trim()];
   for (const [key, set] of aliasIndex.entries()) {
     if (n === key || n.includes(key) || key.includes(n)) {
       return Array.from(set);
