@@ -83,13 +83,27 @@ function openSettings(): void {
 
 // ── Tray ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The tray icon.
+ *
+ * This app has no window of its own: the tray is the only way to reach the
+ * settings, so an icon nobody can see means a user who cannot configure or
+ * quit it. It used to be a 1×1 transparent pixel, which is exactly that.
+ *
+ * Loaded from dist rather than bundled as a data URL so the same file serves
+ * the tray and the installer, and .ico on Windows because the tray scales it
+ * to whatever the taskbar is using and a single-size PNG goes soft.
+ */
 function trayIcon() {
-  // A 1×1 transparent placeholder keeps the tray working before real art
-  // exists; Electron refuses an empty image and the app would not start.
-  const icon = nativeImage.createFromDataURL(
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  );
-  return icon.isEmpty() ? nativeImage.createEmpty() : icon;
+  const name = process.platform === "win32" ? "icon.ico" : "icon.png";
+  const icon = nativeImage.createFromPath(join(__dirname, "..", name));
+  // A missing or unreadable file must not stop the app from starting — but it
+  // is worth saying, because the symptom is an invisible tray icon.
+  if (icon.isEmpty()) {
+    console.warn(`[tray] ${name} não encontrado em dist — ícone invisível na bandeja`);
+    return nativeImage.createEmpty();
+  }
+  return icon;
 }
 
 function refreshTray(): void {

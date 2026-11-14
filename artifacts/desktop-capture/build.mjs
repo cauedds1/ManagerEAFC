@@ -7,7 +7,7 @@
  * it into a single self-contained script instead.
  */
 import { build } from "esbuild";
-import { cpSync, mkdirSync } from "node:fs";
+import { existsSync, cpSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,5 +26,12 @@ for (const name of ["settings", "hud"]) {
     sourcemap: true,
   });
   cpSync(join(root, "src", "renderer", `${name}.html`), join(out, `${name}.html`));
+}
+
+// The tray loads these at runtime from a path relative to __dirname, and a
+// packaged app has no src/ or build/ to reach into — only what landed in dist.
+for (const icon of ["icon.png", "icon.ico"]) {
+  const from = join(root, "build", icon);
+  if (existsSync(from)) cpSync(from, join(root, "dist", icon));
 }
 console.log("renderer → dist/renderer");

@@ -1,0 +1,81 @@
+name: Cliente de captura (Windows)
+
+# Only on demand, or on a capture-v* tag.
+#
+# Not on every push to main: this is the only job in the repository that needs
+# a Windows runner, those bill at twice the rate of Linux ones, and almost no
+# commit here touches the capture client. Run it from the Actions tab when you
+# want a build.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch ou tag para compilar"
+        required: false
+        default: "main"
+  push:
+    tags:
+      - "capture-v*"
+
+jobs:
+  build:
+    name: Gerar o .exe
+    runs-on: windows-latest
+    env:
+      CI: 1
+      # electron-builder downloads the Electron binary into its own cache. The
+      # electron package's install script is blocked by pnpm here (see the
+      # package README), and it is not needed for packaging — only for `dev`.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # The whole workspace, because the lockfile covers all of it and a
+      # filtered install still has to read it. The capture client itself has no
+      # workspace dependencies.
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Conferir tipos
+        run: pnpm --filter @workspace/desktop-capture typecheck
+
+      - name: Empacotar
+        run: pnpm --filter @workspace/desktop-capture dist:win
+
+      # Two artifacts, deliberately: the installer for normal use, and a
+      # portable .exe that runs with nothing installed — which is what someone
+      # testing a build actually wants.
+      - name: Publicar o instalador e o portátil
+        uses: actions/upload-artifact@v4
+        with:
+          name: fc-career-hub-captura
+          path: |
+            artifacts/desktop-capture/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      # On a tag, the build also becomes a release people can link to, instead
+      # of an artifact that expires and needs a GitHub login to download.
+      - name: Publicar release
+        if: startsWith(github.ref, 'refs/tags/capture-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/desktop-capture/release/*.exe
+          body: |
+            Cliente de captura do FC Career Hub.
+
+            **Não é assinado digitalmente.** O Windows vai mostrar
+            "O Windows protegeu o seu PC" na primeira execução — clique em
+            "Mais informações" e depois em "Executar assim mesmo".
