@@ -1,0 +1,248 @@
+/**
+ * What the heads-up display says.
+ *
+ * Separated from the renderer because BOTH processes need it. The main process
+ * decides what happened and therefore which message to raise; the renderer only
+ * draws it. While this lived in the renderer, the main process could not name a
+ * message without importing a module that touches `document` at load.
+ *
+ * Each message says what was READ rather than that something was read.
+ * "Escalação lida" alone leaves the user wondering whether it got the right
+ * match, and checking means leaving the game.
+ */
+
+export type ToastKind = "ok" | "warn" | "error" | "info" | "busy";
+
+export interface Toast {
+  kind: ToastKind;
+  icon: string;
+  title: string;
+  detail?: string;
+  hint?: string;
+  /** Shown on the right, e.g. "3/7" for the screenshot gallery. */
+  count?: string;
+  /**
+   * Toasts sharing a channel replace one another, so an action fired
+   * repeatedly keeps one card instead of a column of them.
+   */
+  channel?: string;
+  /** Milliseconds. 0 keeps it until something replaces or clears it. */
+  ttl?: number;
+}
+
+
+
+
+/**
+ * The vocabulary, in one place.
+ *
+ * Each says what was read rather than that something was read — "Escalação
+ * lida" alone leaves the user wondering whether it got the right match, and
+ * checking means leaving the game.
+ */
+export const toasts = {
+  /**
+   * One channel per KIND of screen, not one for capturing in general.
+   *
+   * Sharing a channel made each read erase the one before it, so a sequence —
+   * which is exactly what automatic mode produces — confirmed only whatever
+   * came last. The kick-off card has to survive long enough to be read even
+   * if the table is captured straight after it.
+   */
+  reading: (what: string): Toast => ({
+    kind: "busy", icon: "◴", title: `Lendo ${what}…`, channel: "cap:reading", ttl: 0,
+  }),
+
+  /** Names the fixture, because "lida" alone does not say whether it got the
+   *  right match — and checking means leaving the game. */
+  kickoff: (home: string, away: string, venue: string, players: number): Toast => ({
+    kind: "ok", icon: "⚽", title: "Início de partida registrado",
+    detail: `${home} × ${away}`,
+    hint: `${venue === "casa" ? "Em casa" : "Fora de casa"} · ${players} jogadores lidos`,
+    channel: "cap:kickoff",
+  }),
+
+  gamePlan: (club: string, formation: string, starters: number): Toast => ({
+    kind: "ok", icon: "▦", title: "Escalação registrada",
+    detail: `${club} · ${formation}`,
+    hint: `${starters} titulares`,
+    channel: "cap:gamePlan",
+  }),
+
+  players: (name: string, done: number): Toast => ({
+    kind: "ok", icon: "👤", title: "Jogador registrado", detail: name,
+    count: String(done), channel: "cap:players",
+  }),
+
+  matchEvents: (goals: number, subs: number, score: string): Toast => ({
+    kind: "ok", icon: "⚡", title: "Eventos registrados", detail: score,
+    hint: `${goals} ${goals === 1 ? "gol" : "gols"} · ${subs} ${subs === 1 ? "substituição" : "substituições"}`,
+    channel: "cap:events",
+  }),
+
+  /**
+   * `rows` is how many rows were actually read; `to` is the highest position
+   * printed. They are not the same number and must not be swapped. Positions
+   * skip whenever clubs tie — 21, 21, 23 — so a twenty-team league with one
+   * tie ends at 19 and would have been announced as having nineteen teams.
+   *
+   * Nothing here assumes a league size: Série C has twenty, the Premier
+   * League twenty, a Brazilian state cup far fewer.
+   */
+  /**
+   * `rows` is how many rows were read; `to` is the highest position printed.
+   * They are not the same number and must not be swapped — positions skip
+   * whenever clubs tie (21, 21, 23), so a twenty-team league with one tie ends
+   * at 19th.
+   *
+   * `missing` comes from the competition's known size when there is one, and
+   * is null when there is not. Saying how many are left is far more use than
+   * a range the user has to subtract in their head, but inventing that number
+   * would be worse than staying quiet.
+   */
+  leagueTable: (
+    competition: string, from: number, to: number, rows: number,
+    complete: boolean, missing: number | null,
+  ): Toast => ({
+    kind: "ok", icon: "☰", title: "Tabela registrada",
+    detail: competition || "Classificação",
+    hint: complete
+      ? `${rows} ${rows === 1 ? "time" : "times"}`
+      : missing != null && missing > 0
+        ? `${from}º ao ${to}º — faltam ${missing}`
+        : `${from}º ao ${to}º — role para ler o resto`,
+    channel: "cap:table",
+  }),
+
+  fullTime: (score: string): Toast => ({
+    kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime",
+  }),
+
+  registered: (summary: string): Toast => ({
+    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "cap:saved",
+  }),
+
+  screenshot: (used: number, limit: number): Toast => ({
+    kind: "ok", icon: "📸", title: "Print guardado",
+    count: `${used}/${limit}`, channel: "shot",
+  }),
+
+  screenshotFull: (limit: number): Toast => ({
+    kind: "warn", icon: "📸", title: "Galeria cheia",
+    detail: `Esta partida já tem ${limit} prints.`,
+    hint: "Apague um no app para guardar outro.", channel: "shot",
+  }),
+
+  newsOpened: (): Toast => ({
+    kind: "info", icon: "📰", title: "Criador de notícias aberto",
+    hint: "Alt+F fecha e volta ao jogo.", channel: "news",
+  }),
+
+  /** The one that must not be missed: something was read but not resolved. */
+  needsReview: (count: number): Toast => ({
+    kind: "warn", icon: "!", title: `${count} ${count === 1 ? "jogador não reconhecido" : "jogadores não reconhecidos"}`,
+    hint: "Resolva antes de registrar — Alt+9 mostra o rascunho.", channel: "review",
+  }),
+
+  /**
+   * In automatic mode nothing was pressed, so a failure that says nothing
+   * leaves the user believing a screen was recorded when it was not. This is
+   * the only sign they get.
+   */
+  failed: (what: string): Toast => ({
+    kind: "error", icon: "×", title: `Não consegui ler ${what}`,
+    hint: "Tente de novo com a tela parada.", channel: "cap:failed",
+  }),
+
+  notConfigured: (): Toast => ({
+    kind: "error", icon: "×", title: "Falta configurar",
+    hint: "Abra as configurações pelo ícone na bandeja.", channel: "setup",
+  }),
+
+  // ── Readings that did not land ─────────────────────────────────────────────
+
+  /**
+   * The capturer returned nothing.
+   *
+   * On Windows this is what a protected surface or exclusive fullscreen looks
+   * like, and it is a different problem from a reader that could not understand
+   * the picture — so it gets its own message with its own fix.
+   */
+  grabFailed: (): Toast => ({
+    kind: "error", icon: "×", title: "Não consegui capturar a tela",
+    detail: "O Windows bloqueou a captura.",
+    hint: "Mude o jogo para 'Janela sem bordas' nas opções de vídeo.", channel: "cap:failed",
+  }),
+
+  /** The reader understood the picture and said it is not that screen. */
+  wrongScreen: (what: string): Toast => ({
+    kind: "warn", icon: "?", title: `Esta não parece ser ${what}`,
+    hint: "Abra a tela certa e tente de novo.", channel: "cap:failed",
+  }),
+
+  badToken: (): Toast => ({
+    kind: "error", icon: "×", title: "Chave do dispositivo inválida",
+    hint: "Gere outra nas configurações da carreira, no site.", channel: "setup", ttl: 11000,
+  }),
+
+  tokenScope: (): Toast => ({
+    kind: "error", icon: "×", title: "Esta chave não pode fazer isso",
+    hint: "Gere outra no site — esta é antiga.", channel: "setup", ttl: 11000,
+  }),
+
+  offline: (detail: string): Toast => ({
+    kind: "error", icon: "×", title: "Sem resposta do servidor", detail,
+    hint: "Confira a internet e tente de novo.", channel: "cap:failed",
+  }),
+
+  /**
+   * The screen was read and held nobody new.
+   *
+   * Said instead of a confirmation on purpose: "jogador registrado" here would
+   * be the one message the user must not trust.
+   */
+  noPlayersRead: (): Toast => ({
+    kind: "warn", icon: "?", title: "Nenhum jogador novo nesta tela",
+    hint: "Confira se é a tela de desempenho.", channel: "cap:players",
+  }),
+
+  /** Separate from the kick-off confirmation, which expires in two seconds. */
+  sideUnknown: (): Toast => ({
+    kind: "warn", icon: "!", title: "Não sei se o jogo é em casa ou fora",
+    detail: "Não reconheci o seu escudo na tela.",
+    hint: "Confirme no app antes de registrar.", channel: "review",
+  }),
+
+  // ── The draft ──────────────────────────────────────────────────────────────
+
+  draft: (summary: string, complete: boolean): Toast => ({
+    kind: complete ? "ok" : "info", icon: complete ? "✓" : "◷",
+    title: "Rascunho da partida", detail: summary, channel: "draft", ttl: 6000,
+  }),
+
+  discarded: (): Toast => ({
+    kind: "info", icon: "🗑", title: "Rascunho descartado", channel: "draft",
+  }),
+
+  /**
+   * Registering is not wired yet, and this says so.
+   *
+   * The draft holds player NAMES; a match in this product holds player ids.
+   * Resolving one to the other needs the squad and the name matcher, which live
+   * in the web app — so this must hand the draft over there rather than guess
+   * ids here. Until that screen exists, a message that looked like a save would
+   * be the worst thing on this list.
+   */
+  registerNotReady: (summary: string): Toast => ({
+    kind: "warn", icon: "!", title: "Registro ainda não está pronto",
+    detail: summary,
+    hint: "A leitura das telas já funciona; o envio da partida é o próximo passo.",
+    channel: "cap:saved", ttl: 9000,
+  }),
+
+  fullscreenBlocked: (): Toast => ({
+    kind: "warn", icon: "▣", title: "O app não aparece por cima",
+    detail: "Em tela cheia exclusiva nada pode ser desenhado sobre o jogo.",
+    hint: "Mude para 'Janela sem bordas' nas opções de vídeo.", channel: "overlay", ttl: 11000,
+  }),
+};

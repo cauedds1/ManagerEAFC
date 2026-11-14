@@ -6,7 +6,13 @@ import {
   createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
 } from "./overlay";
-import type { AppConfig, CaptureAction } from "../shared/capture";
+import { emptyDraft, type AppConfig, type CaptureAction, type MatchDraft } from "../shared/capture";
+import {
+  endpointFor, applyKickoff, applyMatchStats, applyPlayers, draftSummary, draftIsComplete,
+} from "../shared/capturePlan";
+import { grabScreen, postJson, type ApiFailure } from "./capture";
+import { toast, clearToast } from "./overlay";
+import { toasts } from "../shared/toastCopy";
 
 /**
  * Desktop capture client.
@@ -21,6 +27,15 @@ let tray: Tray | null = null;
 let settingsWindow: BrowserWindow | null = null;
 let config: AppConfig = loadConfig();
 let bindings: BindingResult[] = [];
+
+/**
+ * The match being built up, or null between matches.
+ *
+ * Deliberately in memory only. A draft that survived a restart would be a draft
+ * the user forgot about, and registering a half-read match from two days ago is
+ * worse than losing one that was still on screen.
+ */
+let draft: MatchDraft | null = null;
 
 // A second copy of the app would register the same shortcuts and race the
 // first for every keypress, so the attempt just surfaces the existing one.
@@ -162,7 +177,129 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
+  if (action === "discard") {
+    draft = null;
+    toast(toasts.discarded());
+    return;
+  }
+
+  if (action === "showDraft") {
+    toast(toasts.draft(draftSummary(draft), draftIsComplete(draft)));
+    return;
+  }
+
+  if (action === "register") {
+    // The draft holds names, and a match in this product holds player ids.
+    // Resolving one to the other needs the squad and the name matcher, which
+    // live in the web app — so registering hands the draft over there rather
+    // than guessing ids here. Until that screen exists, say so plainly instead
+    // of appearing to save something.
+    toast(toasts.registerNotReady(draftSummary(draft)));
+    return;
+  }
+
+  if (action === "kickoff" || action === "matchStats" || action === "playerStats") {
+    void readScreen(action);
+    return;
+  }
+
   console.info(`[capture] ${action}`);
+}
+
+/** What each reader's screen is called, for the messages. */
+const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
+  kickoff: "a escalação",
+  matchStats: "o fim de jogo",
+  playerStats: "o desempenho",
+};
+
+/**
+ * Reads one screen into the draft.
+ *
+ * Every step that can fail says something different, because in automatic mode
+ * nothing was pressed: a read that fails silently leaves the user believing a
+ * screen was recorded when it was not, and that is only discovered when the
+ * match is registered wrong.
+ */
+async function readScreen(action: CaptureAction): Promise<void> {
+  const what = SCREEN_NAME[action] ?? "a tela";
+  const path = endpointFor(action, config.game);
+  if (!path) return;
+
+  toast(toasts.reading(what));
+
+  // The overlay is hidden for the grab: its own status card sits over the part
+  // of the screen the reader needs, and the previous confirmation would be read
+  // as part of this screen.
+  const grab = await withOverlayHidden(() => grabScreen());
+  if (!grab) {
+    clearToast("cap:reading");
+    toast(toasts.grabFailed());
+    return;
+  }
+
+  const result = await postJson<Record<string, unknown>>({
+    baseUrl: config.apiBaseUrl,
+    token: config.deviceToken,
+    path,
+    body: {
+      image: grab.data,
+      mimeType: grab.mimeType,
+      myClubName: config.clubName ?? "",
+      squadNames: [],
+    },
+  });
+
+  // The busy card has no expiry, so whatever happens next has to retire it —
+  // every path below this line, including the failures.
+  clearToast("cap:reading");
+
+  if (!result.ok) {
+    toast(failureToast(result.error, what));
+    return;
+  }
+
+  const base = draft ?? emptyDraft();
+  if (action === "kickoff") {
+    draft = applyKickoff(base, result.value);
+    toast(toasts.kickoff(
+      draft.homeTeam || "?", draft.awayTeam || "?",
+      draft.location ?? "casa", draft.lineup.length,
+    ));
+    // Said separately from the confirmation: the confirmation is good news and
+    // expires quickly, while an unresolved home-or-away has to be dealt with.
+    if (draft.location == null) toast(toasts.sideUnknown());
+    return;
+  }
+
+  if (action === "matchStats") {
+    draft = applyMatchStats(base, result.value);
+    const score = draft.myScore != null && draft.opponentScore != null
+      ? `${draft.myScore}–${draft.opponentScore}`
+      : "placar não lido";
+    toast(toasts.fullTime(score));
+    return;
+  }
+
+  const before = base.players.length;
+  draft = applyPlayers(base, result.value);
+  const added = draft.players.length;
+  if (added === before) {
+    // The screen was read and held nobody new. Saying "registrado" here would
+    // be the one message the user must not trust.
+    toast(toasts.noPlayersRead());
+    return;
+  }
+  toast(toasts.players(draft.players[added - 1]?.name ?? "jogador", added));
+}
+
+/** Turns a failure into the one sentence that tells the user what to change. */
+function failureToast(error: ApiFailure, what: string) {
+  if (error.kind === "auth") return toasts.badToken();
+  if (error.kind === "scope") return toasts.tokenScope();
+  if (error.kind === "network") return toasts.offline(error.message);
+  if (error.kind === "unreadable") return toasts.wrongScreen(what);
+  return toasts.failed(what);
 }
 
 /**
