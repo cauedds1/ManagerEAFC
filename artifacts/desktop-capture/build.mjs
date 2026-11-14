@@ -15,15 +15,16 @@ const root = dirname(fileURLToPath(import.meta.url));
 const out = join(root, "dist", "renderer");
 mkdirSync(out, { recursive: true });
 
-await build({
-  entryPoints: [join(root, "src", "renderer", "settings.ts")],
-  outfile: join(out, "settings.js"),
-  bundle: true,
-  format: "iife",
-  platform: "browser",
-  target: "chrome120",
-  sourcemap: true,
-});
-
-cpSync(join(root, "src", "renderer", "settings.html"), join(out, "settings.html"));
+for (const name of ["settings", "hud"]) {
+  await build({
+    entryPoints: [join(root, "src", "renderer", `${name}.ts`)],
+    outfile: join(out, `${name}.js`),
+    bundle: true,
+    format: "iife",
+    platform: "browser",
+    target: "chrome120",
+    sourcemap: true,
+  });
+  cpSync(join(root, "src", "renderer", `${name}.html`), join(out, `${name}.html`));
+}
 console.log("renderer → dist/renderer");
