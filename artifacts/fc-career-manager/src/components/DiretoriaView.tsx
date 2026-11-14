@@ -68,11 +68,17 @@ const DEMO_MEMBER_ID = "member-mnvr58hs-udxh";
 interface TransferSuggestion {
   name: string;
   position: string;
-  age: number;
+  /** Null for players the database holds no age for — printed as nothing
+   *  rather than as an invented number. */
+  age: number | null;
   currentClub: string;
   nationality: string;
   estimatedFee: string;
   reasoning: string;
+  /** Sent since the suggestions started coming from the player database. */
+  overall?: number;
+  potential?: number;
+  league?: string;
 }
 
 const MOOD_CONFIG: Record<MoodLevel, { label: string; color: string; bg: string; emoji: string }> = {
@@ -2267,8 +2273,22 @@ export function DiretoriaView({ career, seasonId, matches, transfers, squadSize,
                     <div key={i} className="rounded-xl p-4 flex flex-col gap-1.5" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}>
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-white font-bold text-sm">{s.name}</p>
-                          <p className="text-white/40 text-xs">{s.nationality} · {s.age} {t.yearsOld} · {s.currentClub}</p>
+                          <p className="text-white font-bold text-sm">
+                            {s.name}
+                            {s.overall != null && (
+                              <span className="ml-2 text-white/45 font-semibold">{s.overall}</span>
+                            )}
+                          </p>
+                          {/* Each part is dropped when it is missing, so a
+                              player with no age does not read as ", anos". */}
+                          <p className="text-white/40 text-xs">
+                            {[
+                              s.nationality,
+                              s.age != null ? `${s.age} ${t.yearsOld}` : null,
+                              s.currentClub,
+                              s.league,
+                            ].filter(Boolean).join(" · ")}
+                          </p>
                         </div>
                         <span
                           className="text-xs font-bold px-2 py-0.5 rounded-lg flex-shrink-0"
