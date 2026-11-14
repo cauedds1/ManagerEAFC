@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FC Career Hub — Captura</title>
+<style>
+  :root {
+    --bg: #07070c;
+    --panel: rgba(255,255,255,0.025);
+    --border: rgba(255,255,255,0.08);
+    --text: #fff;
+    --muted: rgba(255,255,255,0.45);
+    --faint: rgba(255,255,255,0.28);
+    --accent: #00e676;
+    --danger: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 22px; user-select: none;
+  }
+  h1 { font-size: 17px; font-weight: 800; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 20px; }
+  section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 14px;
+  }
+  h2 {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--faint); margin: 0 0 12px;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=password], select {
+    width: 100%; padding: 9px 11px; border-radius: 9px;
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+    color: var(--text); font-size: 13px; outline: none; font-family: inherit;
+  }
+  input:focus, select:focus { border-color: rgba(0,230,118,0.45); }
+  .field { margin-bottom: 13px; }
+  .field:last-child { margin-bottom: 0; }
+
+  /* Hotkey rows */
+  .key-row {
+    display: grid; grid-template-columns: 1fr auto auto;
+    gap: 10px; align-items: center; padding: 9px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.045);
+  }
+  .key-row:last-of-type { border-bottom: none; }
+  .key-label { font-size: 13px; font-weight: 600; }
+  .key-hint { font-size: 11.5px; color: var(--faint); margin-top: 1px; }
+  .key-btn {
+    min-width: 136px; padding: 7px 12px; border-radius: 9px;
+    background: rgba(0,0,0,0.35); border: 1px solid var(--border);
+    color: var(--text); font-size: 12.5px; font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    cursor: pointer; text-align: center;
+  }
+  .key-btn:hover { border-color: rgba(255,255,255,0.2); }
+  .key-btn.recording {
+    border-color: var(--accent); color: var(--accent);
+    background: rgba(0,230,118,0.09);
+  }
+  .key-btn.conflict { border-color: var(--danger); color: var(--danger); }
+  .key-btn.empty { color: var(--faint); font-style: italic; font-family: inherit; }
+  .clear-btn {
+    width: 28px; height: 28px; border-radius: 7px; cursor: pointer;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--faint); font-size: 15px; line-height: 1;
+  }
+  .clear-btn:hover { color: var(--danger); border-color: rgba(248,113,113,0.4); }
+
+  .note { font-size: 11.5px; margin-top: 10px; line-height: 1.5; }
+  .note.warn { color: var(--warn); }
+  .note.bad { color: var(--danger); }
+  .note.dim { color: var(--faint); }
+
+  .toggle { display: flex; align-items: center; gap: 9px; padding: 7px 0; cursor: pointer; }
+  .toggle input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+  .toggle span { font-size: 13px; }
+
+  footer { display: flex; gap: 9px; align-items: center; margin-top: 18px; }
+  button.primary {
+    padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer;
+    background: var(--accent); color: #042; font-size: 13px; font-weight: 800;
+  }
+  button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.ghost {
+    padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); font-size: 13px; font-weight: 600;
+  }
+  #status { font-size: 12.5px; margin-left: auto; }
+</style>
+</head>
+<body>
+  <h1>Captura de partidas</h1>
+  <p class="sub">Jogue normalmente. Os atalhos funcionam com o jogo em primeiro plano.</p>
+
+  <section>
+    <h2>Conta</h2>
+    <div class="field">
+      <label for="apiBaseUrl">Endereço do site</label>
+      <input type="text" id="apiBaseUrl" spellcheck="false" placeholder="https://fccareerhub.com" />
+    </div>
+    <div class="field">
+      <label for="deviceToken">Chave do dispositivo</label>
+      <input type="password" id="deviceToken" spellcheck="false" placeholder="Gere em Configurações → Dispositivos" />
+    </div>
+    <div class="field">
+      <label for="careerId">Carreira</label>
+      <select id="careerId"><option value="">Conecte-se para listar</option></select>
+    </div>
+    <div class="field">
+      <label for="seasonId">Temporada</label>
+      <select id="seasonId"><option value="">Escolha a carreira primeiro</option></select>
+    </div>
+    <p class="note dim" id="accountNote">A chave fica só neste computador. Ela pode ser revogada no site a qualquer momento.</p>
+  </section>
+
+  <section>
+    <h2>Atalhos</h2>
+    <div id="keys"></div>
+    <p class="note dim">
+      Clique num atalho e pressione a combinação desejada. Esc cancela.
+      Atalhos valem no sistema inteiro, então precisam de ao menos um modificador
+      (Alt, Ctrl, Shift) — exceto teclas de função.
+    </p>
+    <p class="note bad" id="keyProblems" hidden></p>
+  </section>
+
+  <section>
+    <h2>Comportamento</h2>
+    <label class="toggle">
+      <input type="checkbox" id="confirmBeforeRegister" />
+      <span>Mostrar o que foi lido antes de registrar</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="soundOnCapture" />
+      <span>Som ao capturar (o jogo cobre qualquer aviso na tela)</span>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="launchAtLogin" />
+      <span>Abrir junto com o computador</span>
+    </label>
+  </section>
+
+  <footer>
+    <button class="primary" id="save">Salvar</button>
+    <button class="ghost" id="reset">Restaurar padrões</button>
+    <span id="status"></span>
+  </footer>
+
+  <script src="./settings.js"></script>
+</body>
+</html>

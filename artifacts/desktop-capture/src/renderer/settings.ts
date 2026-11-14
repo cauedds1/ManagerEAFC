@@ -1,0 +1,321 @@
+/**
+ * Settings window.
+ *
+ * The part worth care is the shortcut recorder. A user assigning a combination
+ * is pressing keys the page would otherwise act on, so while recording every
+ * key event is swallowed, and what lands is the combination itself rather than
+ * whatever the browser thinks the keystroke means.
+ */
+
+import {
+  CAPTURE_ACTIONS,
+  DEFAULT_CONFIG,
+  DEFAULT_HOTKEYS,
+  checkAccelerator,
+  findConflicts,
+  type AppConfig,
+  type CaptureAction,
+} from "../shared/capture";
+
+declare global {
+  interface Window {
+    capture: {
+      loadConfig(): Promise<AppConfig>;
+      saveConfig(config: AppConfig): Promise<{ ok: boolean; bindings: { action: CaptureAction; state: string; accelerator: string }[] }>;
+      listCareers(apiBaseUrl: string, token: string): Promise<{ id: string; clubName: string }[]>;
+      listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
+      isAvailable(accelerator: string): Promise<boolean>;
+    };
+  }
+}
+
+const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
+  kickoff:     { title: "Abrir partida",      hint: "Na tela de escalação — lê competição, adversário, mando e os 11" },
+  playerStats: { title: "Ler jogador",        hint: "Na tela de desempenho de um jogador — repita para cada um" },
+  matchStats:  { title: "Ler fim de jogo",    hint: "Na tela de estatísticas finais — placar e números da partida" },
+  register:    { title: "Registrar partida",  hint: "Fecha o rascunho e envia" },
+  discard:     { title: "Descartar rascunho", hint: "Joga fora o que foi capturado" },
+  showDraft:   { title: "Ver rascunho",       hint: "Mostra o que já foi lido até agora" },
+};
+
+let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };
+let recording: CaptureAction | null = null;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+// ── Shortcut recorder ────────────────────────────────────────────────────────
+
+/**
+ * Turns a keydown into an Electron accelerator.
+ *
+ * Reads `event.code` rather than `event.key` for letters and digits: `key`
+ * carries the character the modifiers produce, so Alt+2 arrives as "@" on some
+ * layouts and the user would see a shortcut they cannot type back.
+ */
+function acceleratorFrom(e: KeyboardEvent): string | null {
+  const mods: string[] = [];
+  if (e.ctrlKey) mods.push("Control");
+  if (e.altKey) mods.push("Alt");
+  if (e.shiftKey) mods.push("Shift");
+  if (e.metaKey) mods.push("Super");
+
+  const code = e.code;
+  let key: string | null = null;
+
+  if (/^Key[A-Z]$/.test(code)) key = code.slice(3);
+  else if (/^Digit[0-9]$/.test(code)) key = code.slice(5);
+  else if (/^Numpad[0-9]$/.test(code)) key = `num${code.slice(6)}`;
+  else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) key = code;
+  else if (code === "Space") key = "Space";
+  else if (code === "Enter") key = "Return";
+  else if (code === "Tab") key = "Tab";
+  else if (code === "Backspace") key = "Backspace";
+  else if (code === "Delete") key = "Delete";
+  else if (code === "Insert") key = "Insert";
+  else if (code === "Home") key = "Home";
+  else if (code === "End") key = "End";
+  else if (code === "PageUp") key = "PageUp";
+  else if (code === "PageDown") key = "PageDown";
+  else if (code.startsWith("Arrow")) key = code.slice(5);
+
+  // A modifier on its own is not a shortcut yet — the user is still holding
+  // keys down. Returning null keeps the recorder open rather than saving
+  // "Alt" as the binding.
+  if (!key) return null;
+
+  return [...mods, key].join("+");
+}
+
+function stopRecording(): void {
+  recording = null;
+  render();
+}
+
+function onRecordingKeyDown(e: KeyboardEvent): void {
+  if (!recording) return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  if (e.code === "Escape") { stopRecording(); return; }
+
+  const accel = acceleratorFrom(e);
+  if (!accel) return;
+
+  const check = checkAccelerator(accel);
+  if (!check.ok) {
+    // Show why, but stay in recording mode so the user can simply try again
+    // without clicking the button a second time.
+    showKeyProblem(reasonText(check.reason, accel));
+    return;
+  }
+
+  config.hotkeys[recording] = accel;
+  recording = null;
+  showKeyProblem("");
+  render();
+  void warnIfTaken(accel);
+}
+
+function reasonText(reason: string | undefined, accel: string): string {
+  switch (reason) {
+    case "needs-modifier":
+      return `"${accel}" sozinho pegaria a tecla no sistema inteiro — inclusive enquanto você digita. Adicione Alt, Ctrl ou Shift.`;
+    case "modifier-only":
+      return "Segure o modificador e pressione também uma tecla normal.";
+    case "unknown-key":
+      return `Essa tecla não pode ser usada como atalho global.`;
+    default:
+      return "Combinação inválida.";
+  }
+}
+
+/** Warns about a combination another program already owns, before saving. */
+async function warnIfTaken(accel: string): Promise<void> {
+  try {
+    const free = await window.capture.isAvailable(accel);
+    if (!free) {
+      showKeyProblem(`"${accel}" parece já estar em uso por outro programa. Você pode salvar mesmo assim, mas talvez não funcione.`);
+    }
+  } catch { /* the probe is advisory */ }
+}
+
+function showKeyProblem(text: string): void {
+  const el = $<HTMLParagraphElement>("keyProblems");
+  el.textContent = text;
+  el.hidden = !text;
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function render(): void {
+  const conflicts = new Set(findConflicts(config.hotkeys).flat());
+  const host = $<HTMLDivElement>("keys");
+  host.textContent = "";
+
+  for (const action of CAPTURE_ACTIONS) {
+    const accel = config.hotkeys[action] ?? "";
+    const meta = LABELS[action];
+
+    const row = document.createElement("div");
+    row.className = "key-row";
+
+    const left = document.createElement("div");
+    const title = document.createElement("div");
+    title.className = "key-label";
+    title.textContent = meta.title;
+    const hint = document.createElement("div");
+    hint.className = "key-hint";
+    hint.textContent = meta.hint;
+    left.append(title, hint);
+
+    const btn = document.createElement("button");
+    btn.className = "key-btn";
+    if (recording === action) {
+      btn.classList.add("recording");
+      btn.textContent = "Pressione…";
+    } else if (!accel) {
+      btn.classList.add("empty");
+      btn.textContent = "sem atalho";
+    } else {
+      btn.textContent = accel;
+      if (conflicts.has(action)) btn.classList.add("conflict");
+    }
+    btn.addEventListener("click", () => {
+      recording = recording === action ? null : action;
+      showKeyProblem("");
+      render();
+    });
+
+    const clear = document.createElement("button");
+    clear.className = "clear-btn";
+    clear.title = "Remover atalho";
+    clear.textContent = "×";
+    clear.addEventListener("click", () => {
+      config.hotkeys[action] = "";
+      recording = null;
+      render();
+    });
+
+    row.append(left, btn, clear);
+    host.append(row);
+  }
+
+  if (conflicts.size > 0) {
+    showKeyProblem("Duas ações estão com o mesmo atalho. Só uma delas vai funcionar.");
+  }
+
+  $<HTMLButtonElement>("save").disabled = conflicts.size > 0;
+}
+
+function readForm(): void {
+  config.apiBaseUrl = $<HTMLInputElement>("apiBaseUrl").value.trim().replace(/\/+$/, "");
+  config.deviceToken = $<HTMLInputElement>("deviceToken").value.trim();
+  config.careerId = $<HTMLSelectElement>("careerId").value;
+  config.seasonId = $<HTMLSelectElement>("seasonId").value;
+  config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
+  config.soundOnCapture = $<HTMLInputElement>("soundOnCapture").checked;
+  config.launchAtLogin = $<HTMLInputElement>("launchAtLogin").checked;
+}
+
+function writeForm(): void {
+  $<HTMLInputElement>("apiBaseUrl").value = config.apiBaseUrl;
+  $<HTMLInputElement>("deviceToken").value = config.deviceToken;
+  $<HTMLInputElement>("confirmBeforeRegister").checked = config.confirmBeforeRegister;
+  $<HTMLInputElement>("soundOnCapture").checked = config.soundOnCapture;
+  $<HTMLInputElement>("launchAtLogin").checked = config.launchAtLogin;
+  render();
+}
+
+function setStatus(text: string, tone: "ok" | "bad" | "" = ""): void {
+  const el = $<HTMLSpanElement>("status");
+  el.textContent = text;
+  el.style.color = tone === "ok" ? "var(--accent)" : tone === "bad" ? "var(--danger)" : "var(--muted)";
+}
+
+// ── Career and season lists ──────────────────────────────────────────────────
+
+function fillSelect(id: string, items: { value: string; label: string }[], selected: string, placeholder: string): void {
+  const el = $<HTMLSelectElement>(id);
+  el.textContent = "";
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = placeholder;
+  el.append(first);
+  for (const item of items) {
+    const opt = document.createElement("option");
+    opt.value = item.value;
+    opt.textContent = item.label;
+    if (item.value === selected) opt.selected = true;
+    el.append(opt);
+  }
+}
+
+async function refreshCareers(): Promise<void> {
+  readForm();
+  if (!config.apiBaseUrl || !config.deviceToken) return;
+  setStatus("Conectando…");
+  try {
+    const careers = await window.capture.listCareers(config.apiBaseUrl, config.deviceToken);
+    fillSelect("careerId", careers.map((c) => ({ value: c.id, label: c.clubName || c.id })), config.careerId, "Escolha uma carreira");
+    setStatus(careers.length ? "" : "Nenhuma carreira encontrada.", careers.length ? "" : "bad");
+    await refreshSeasons();
+  } catch {
+    setStatus("Não consegui conectar. Verifique o endereço e a chave.", "bad");
+  }
+}
+
+async function refreshSeasons(): Promise<void> {
+  readForm();
+  if (!config.careerId) {
+    fillSelect("seasonId", [], "", "Escolha a carreira primeiro");
+    return;
+  }
+  try {
+    const seasons = await window.capture.listSeasons(config.apiBaseUrl, config.deviceToken, config.careerId);
+    fillSelect("seasonId", seasons.map((s) => ({ value: s.id, label: s.label || s.id })), config.seasonId, "Escolha uma temporada");
+  } catch {
+    setStatus("Não consegui listar as temporadas.", "bad");
+  }
+}
+
+// ── Wiring ───────────────────────────────────────────────────────────────────
+
+async function save(): Promise<void> {
+  readForm();
+  setStatus("Salvando…");
+  const result = await window.capture.saveConfig(config);
+  if (!result.ok) { setStatus("Não foi possível salvar.", "bad"); return; }
+
+  const failed = result.bindings.filter((b) => b.state === "taken" && b.accelerator);
+  if (failed.length > 0) {
+    setStatus("Salvo, mas alguns atalhos não foram aceitos.", "bad");
+    showKeyProblem(
+      `O sistema recusou ${failed.map((f) => `"${f.accelerator}"`).join(", ")} — ` +
+      "provavelmente outro programa já usa essa combinação. Escolha outra.",
+    );
+    return;
+  }
+  showKeyProblem("");
+  setStatus("Salvo.", "ok");
+  setTimeout(() => setStatus(""), 2500);
+}
+
+window.addEventListener("keydown", onRecordingKeyDown, true);
+window.addEventListener("blur", () => { if (recording) stopRecording(); });
+
+$<HTMLButtonElement>("save").addEventListener("click", () => void save());
+$<HTMLButtonElement>("reset").addEventListener("click", () => {
+  config.hotkeys = { ...DEFAULT_HOTKEYS };
+  recording = null;
+  showKeyProblem("");
+  render();
+});
+$<HTMLInputElement>("deviceToken").addEventListener("change", () => void refreshCareers());
+$<HTMLInputElement>("apiBaseUrl").addEventListener("change", () => void refreshCareers());
+$<HTMLSelectElement>("careerId").addEventListener("change", () => void refreshSeasons());
+
+void (async () => {
+  config = await window.capture.loadConfig();
+  writeForm();
+  if (config.deviceToken) void refreshCareers();
+})();

@@ -1,0 +1,20 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { AppConfig } from "../shared/capture";
+
+/**
+ * The only bridge between the settings window and the main process.
+ *
+ * Each call is an explicit, narrow channel rather than a general "invoke
+ * anything" escape hatch, so a compromised renderer cannot reach the file
+ * system or the device token by itself. The token in particular never crosses
+ * back: the window writes it, the main process stores it, and requests are
+ * made there.
+ */
+contextBridge.exposeInMainWorld("capture", {
+  loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
+  saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
+  listCareers: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:careers", apiBaseUrl, token),
+  listSeasons: (apiBaseUrl: string, token: string, careerId: string) =>
+    ipcRenderer.invoke("api:seasons", apiBaseUrl, token, careerId),
+  isAvailable: (accelerator: string): Promise<boolean> => ipcRenderer.invoke("hotkeys:probe", accelerator),
+});
