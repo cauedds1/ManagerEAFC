@@ -119,7 +119,7 @@ const DEVICE_ALLOWED_PREFIXES = [
   "/gamedata",
   "/season-data",
   "/career-data",
-  "/storage/upload",
+  "/storage/uploads",
   "/proxy/image",
   "/health",
 ];

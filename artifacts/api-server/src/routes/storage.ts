@@ -32,13 +32,7 @@ const upload = multer({
   },
 });
 
-router.post("/storage/uploads/request-url", async (req: Request, res: Response) => {
-  // All uploads require a logged-in user — anonymous uploads to the shared R2
-  // bucket are a cost/abuse vector (10MB × unlimited).
-  if (!extractUserIdFromToken(req.headers.authorization)) {
-    res.status(401).json({ error: "Autenticação necessária para upload." });
-    return;
-  }
+router.post("/storage/uploads/request-url", requireAuth, async (req: Request, res: Response) => {
   const parsed = RequestUploadUrlBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Missing or invalid required fields" });
@@ -121,12 +115,7 @@ router.post("/storage/uploads/request-url", async (req: Request, res: Response) 
   }
 });
 
-router.post("/storage/uploads/file", (req: Request, res: Response) => {
-  // Auth BEFORE parsing the multipart body — reject anonymous uploads cheaply.
-  if (!extractUserIdFromToken(req.headers.authorization)) {
-    res.status(401).json({ error: "Autenticação necessária para upload." });
-    return;
-  }
+router.post("/storage/uploads/file", requireAuth, (req: Request, res: Response) => {
   upload.single("file")(req, res, async (err) => {
     if (err) {
       res.status(400).json({ error: err.message ?? "Erro no upload." });
