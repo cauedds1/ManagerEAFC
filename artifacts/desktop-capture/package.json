@@ -7,11 +7,42 @@
   "scripts": {
     "build": "tsc -p tsconfig.main.json && node build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "pnpm build && electron ."
+    "dev": "pnpm build && electron .",
+    "dist:win": "pnpm build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "^34.2.0",
     "typescript": "~5.9.2",
-    "esbuild": "0.27.3"
+    "esbuild": "0.27.3",
+    "electron-builder": "^26.0.12"
+  },
+  "author": "FC Career Hub",
+  "build": {
+    "appId": "com.fccareerhub.capture",
+    "productName": "FC Career Hub Captura",
+    "copyright": "FC Career Hub",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "FCCareerHubCaptura-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "FCCareerHubCaptura-${version}-portable.${ext}"
+    }
   }
 }

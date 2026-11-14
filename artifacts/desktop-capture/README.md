@@ -4,9 +4,26 @@ Captura as telas da partida direto do jogo e registra no FC Career Hub, sem
 você sair do jogo. Mora na bandeja do Windows: não tem janela principal, porque
 qualquer coisa que roube o foco no meio de uma partida é pior que inútil.
 
-## Como rodar agora (sem instalador)
+## Baixar o `.exe`
 
-Ainda não existe `.exe` empacotado. Para testar, rode direto do código:
+Pela aba **Actions** do repositório → *Cliente de captura (Windows)* → **Run
+workflow**. Ao terminar, o artefato `fc-career-hub-captura` traz dois arquivos:
+
+- `FCCareerHubCaptura-Setup-<versão>.exe` — instalador.
+- `FCCareerHubCaptura-<versão>-portable.exe` — roda sem instalar nada.
+
+Uma tag `capture-v*` faz o mesmo build virar uma release com link público.
+
+O executável **não é assinado**. O Windows mostra "O Windows protegeu o seu PC"
+na primeira execução: *Mais informações* → *Executar assim mesmo*. Assinar exige
+um certificado pago, e até ter um esse aviso vai aparecer para todo mundo.
+
+> O instalador e o portátil só podem ser gerados **no Windows** — eles precisam
+> do wine fora dele. Por isso o workflow usa um runner `windows-latest`.
+
+## Como rodar do código (desenvolvimento)
+
+Para mexer no código, rode direto:
 
 ```bash
 # na raiz do repositório

@@ -65,3 +65,6 @@ credentials.json
 artifacts/api-server/public/
 artifacts/fc-career-manager/dist/
 .claude/
+
+# Packaged desktop builds — a single Windows build is ~350MB of Electron.
+artifacts/desktop-capture/release/
