@@ -18,6 +18,42 @@
  * screen, a game, or an API key.
  */
 
+/**
+ * The capture policy, written down because it is a promise to the user and
+ * not merely an optimisation.
+ *
+ * Two stages, and the order is the guarantee:
+ *
+ *   probe  — a narrow strip where these games print the screen title. Hashed
+ *            and read on this machine, then dropped. It never leaves, never
+ *            touches disk, and is too small to hold a view of play.
+ *
+ *   full   — the whole screen, taken ONLY after the probe has already matched
+ *            a title in KNOWN_SCREENS. This is the only image that is ever
+ *            sent anywhere.
+ *
+ * So the program is not watching someone play. It cannot: a frame it does not
+ * recognise is never captured at full size, never stored, and never sent. The
+ * six screens below are the complete list of what can leave the machine, and
+ * adding to that list means editing this file.
+ *
+ * Keeping the two stages separate in the types is deliberate. Capturing the
+ * whole screen every tick and classifying afterwards would be simpler to
+ * write and would quietly break the promise, so the shape of the code makes
+ * the simpler version the wrong-looking one.
+ */
+export interface ProbeRegion {
+  /** Fractions of the screen, so it holds across resolutions. */
+  x: number; y: number; width: number; height: number;
+}
+
+/**
+ * Where the title sits. Both games print it across the upper middle, so the
+ * strip is wide and shallow — enough for "Eventos da partida", far too little
+ * for anything happening on the pitch.
+ */
+export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.12 };
+
 export type WatchedScreen =
   | "kickoff"      // team sheet before kick-off
   | "gamePlan"     // both squads, formation, pitch
@@ -61,9 +97,10 @@ export function classifyScreen(ocrText: string): WatchedScreen | null {
 // ── The reducer ──────────────────────────────────────────────────────────────
 
 export interface Observation {
-  /** What the local pass believes is on screen. */
+  /** What the local pass believes is on screen, read from TITLE_PROBE only. */
   screen: WatchedScreen | null;
-  /** Hash of the captured region, so repeats are recognisable. */
+  /** Hash of the probe strip, so repeats are recognisable. Never the full
+   *  screen: nothing has earned a full capture at this point. */
   contentHash: string;
   /** False while the player is in another window — nothing is captured then. */
   gameFocused: boolean;
@@ -114,6 +151,8 @@ export function initialState(): WatcherState {
 }
 
 export type WatcherAction =
+  /** The only action that authorises a full-screen capture, and it names the
+   *  screen that was recognised to earn it. */
   | { kind: "capture"; screen: WatchedScreen }
   | { kind: "none"; reason: "unfocused" | "unknown-screen" | "settling" | "already-captured" | "budget" };
 
