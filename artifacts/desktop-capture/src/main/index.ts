@@ -14,7 +14,7 @@ import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents,
   draftSummary, draftIsComplete, missingFromDraft,
 } from "../shared/capturePlan";
-import { grabScreen, postJson, postImage, type ApiFailure } from "./capture";
+import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
 import { toast as rawToast, clearToast, hudReachedScreen } from "./overlay";
 import { log, logFilePath } from "./log";
@@ -442,7 +442,7 @@ async function setAutomatic(on: boolean): Promise<void> {
     return;
   }
 
-  const started = await startWatching(async (auto) => { await readScreen(auto); });
+  const started = await startWatching(async (auto) => { await readScreen(auto); }, config.gameWindow);
   config = { ...config, automatic: started };
   saveConfig(config);
   refreshTray();
@@ -475,7 +475,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
   // The overlay is hidden for the grab: its own status card sits over the part
   // of the screen the reader needs, and the previous confirmation would be read
   // as part of this screen.
-  const grab = await withOverlayHidden(() => grabScreen());
+  const grab = await withOverlayHidden(() => grabScreen(config.gameWindow));
   if (!grab) {
     clearToast("cap:reading");
     log("[captura] a tela nao pode ser capturada");
@@ -595,7 +595,7 @@ async function keepScreenshot(): Promise<void> {
     return;
   }
 
-  const grab = await withOverlayHidden(() => grabScreen());
+  const grab = await withOverlayHidden(() => grabScreen(config.gameWindow));
   if (!grab) {
     toast(toasts.grabFailed());
     return;
@@ -693,6 +693,12 @@ ipcMain.handle("config:save", (_e, next: AppConfig) => {
 
 ipcMain.handle("hotkeys:probe", (_e, accelerator: string) => isAvailable(accelerator));
 
+/** The settings window lists what is open so the user picks the game once. */
+ipcMain.handle("windows:list", async () => {
+  const windows = await listWindows();
+  return { windows, suggested: guessGameWindow(windows) };
+});
+
 /**
  * The token stays in the main process. The settings window asks for a list and
  * gets a list; it never holds a credential it could leak through a stray link
@@ -725,7 +731,7 @@ ipcMain.on("overlay:dismiss", () => hidePanel());
 app.whenReady().then(() => {
   log("[inicio] versao", app.getVersion(), "| empacotado:", String(app.isPackaged));
   log("[inicio] configurado:", String(isConfigured(config)),
-    "| jogo:", config.game, "| carreira:", config.careerId || "(vazia)",
+    "| jogo:", config.game, "| janela:", config.gameWindow || "(tela inteira)", "| carreira:", config.careerId || "(vazia)",
     "| temporada:", config.seasonId || "(vazia)", "| clube:", config.clubName || "(vazio)");
   tray = new Tray(trayIcon());
   createHud();

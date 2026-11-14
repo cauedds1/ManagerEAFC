@@ -22,6 +22,7 @@ declare global {
     capture: {
       loadConfig(): Promise<AppConfig>;
       saveConfig(config: AppConfig): Promise<{ ok: boolean; bindings: { action: CaptureAction; state: string; accelerator: string }[] }>;
+      listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }>;
       listCareers(apiBaseUrl: string, token: string): Promise<{ id: string; clubName: string }[]>;
       listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
       isAvailable(accelerator: string): Promise<boolean>;
@@ -232,6 +233,10 @@ function readForm(): void {
   // empty value means "not loaded yet", not "nothing chosen".
   const careerEl = $<HTMLSelectElement>("careerId");
   const seasonEl = $<HTMLSelectElement>("seasonId");
+  const windowEl = $<HTMLSelectElement>("gameWindow");
+  // Only once the list has loaded: an empty select before that means "not
+  // loaded yet", not "the whole screen".
+  if (windowEl.options.length > 1 || windowEl.value) config.gameWindow = windowEl.value;
   const gameEl = $<HTMLSelectElement>("game");
   if (gameEl.value === "pes" || gameEl.value === "eafc") config.game = gameEl.value;
   if (careerEl.value) {
@@ -254,6 +259,7 @@ function writeForm(): void {
   $<HTMLInputElement>("apiBaseUrl").value = config.apiBaseUrl;
   $<HTMLInputElement>("deviceToken").value = config.deviceToken;
   $<HTMLSelectElement>("game").value = config.game;
+  void refreshWindows();
   $<HTMLInputElement>("confirmBeforeRegister").checked = config.confirmBeforeRegister;
   $<HTMLInputElement>("soundOnCapture").checked = config.soundOnCapture;
   $<HTMLInputElement>("launchAtLogin").checked = config.launchAtLogin;
@@ -291,6 +297,28 @@ function fillSelect(
     if (item.value === selected) opt.selected = true;
     el.append(opt);
   }
+}
+
+/**
+ * Lists the windows open right now.
+ *
+ * Titles, not ids: an id changes every time the game restarts, and a setting
+ * that silently stops working after a reboot is worse than no setting.
+ */
+async function refreshWindows(): Promise<void> {
+  try {
+    const { windows, suggested } = await window.capture.listWindows();
+    const chosen = config.gameWindow || suggested;
+    fillSelect(
+      "gameWindow",
+      windows.map((w) => ({ value: w.name, label: w.name })),
+      chosen,
+      "A tela inteira",
+    );
+    // A suggestion is only applied when nothing was chosen before, so it can
+    // never quietly overwrite what the user picked.
+    if (!config.gameWindow && suggested) config.gameWindow = suggested;
+  } catch { /* the list is a convenience; the screen still works */ }
 }
 
 async function refreshCareers(): Promise<void> {
@@ -353,6 +381,7 @@ async function save(): Promise<void> {
 window.addEventListener("keydown", onRecordingKeyDown, true);
 window.addEventListener("blur", () => { if (recording) stopRecording(); });
 
+$<HTMLButtonElement>("refreshWindows").addEventListener("click", () => { void refreshWindows(); });
 $<HTMLButtonElement>("save").addEventListener("click", () => void save());
 $<HTMLButtonElement>("reset").addEventListener("click", () => {
   config.hotkeys = { ...DEFAULT_HOTKEYS };

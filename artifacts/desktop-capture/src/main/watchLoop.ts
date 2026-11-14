@@ -42,6 +42,8 @@ let state: WatcherState = initialState();
 /** True while a capture is in flight, so ticks never overlap. */
 let busy = false;
 let onCapture: ((action: CaptureAction) => Promise<void>) | null = null;
+/** The window the probe looks at; empty means the whole screen. */
+let gameWindow = "";
 
 /**
  * Whether the player is in the game rather than in one of our own windows.
@@ -60,7 +62,7 @@ async function tick(): Promise<void> {
   busy = true;
 
   try {
-    const probe = await probeTitle();
+    const probe = await probeTitle(gameWindow);
     if (!probe) return;
 
     const recognised = classifyScreen(await readText(probe.png));
@@ -106,8 +108,10 @@ export interface WatchStatus {
  */
 export async function startWatching(
   handler: (action: CaptureAction) => Promise<void>,
+  window = "",
 ): Promise<boolean> {
   if (timer) return true;
+  gameWindow = window;
 
   const ocr = await startOcr();
   if (!ocr) return false;

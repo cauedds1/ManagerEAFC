@@ -11,6 +11,9 @@ import type { AppConfig } from "../shared/capture";
  * made there.
  */
 contextBridge.exposeInMainWorld("capture", {
+  listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }> {
+    return ipcRenderer.invoke("windows:list");
+  },
   loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
   saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
   listCareers: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:careers", apiBaseUrl, token),
