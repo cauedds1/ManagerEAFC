@@ -152,6 +152,24 @@ senão a primeira partida de uma instalação nova dependeria de um CDN estar no
 e quando não estivesse o modo automático simplesmente nunca dispararia — sem erro
 nenhum, porque nada foi apertado.
 
+## O PES não tem "Janela sem bordas"
+
+Ele só oferece **Tela cheia** e **Janela** — e em tela cheia o Windows não deixa
+nada ser desenhado por cima. Então para ver o overlay é preciso rodar em janela,
+e aí o jogo não ocupa a tela toda.
+
+Duas coisas ajudam:
+
+1. Nas opções de vídeo do jogo, **escolha a resolução igual à do seu monitor**.
+   A janela fica do tamanho da tela; sobra só a barra de título.
+2. Nas configurações deste programa, em **Janela do jogo**, escolha a janela do
+   jogo. Sem isso a captura pega a **tela inteira** — e o leitor recebe uma
+   imagem que é quase toda área de trabalho, com o jogo num canto.
+
+O segundo ponto não é cosmético. No modo automático a faixa onde o título é
+procurado é uma *fração* do que foi capturado: medida contra a tela, ela cai no
+papel de parede em vez de cair no topo do jogo, e nenhuma tela seria reconhecida.
+
 ## Apertei a tecla e não apareceu nada
 
 Três causas diferentes, com a mesma aparência. Na bandeja, em **Testar o aviso

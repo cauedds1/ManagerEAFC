@@ -2,6 +2,7 @@ import { desktopCapturer, screen } from "electron";
 import { captureSize } from "../shared/capturePlan";
 import { TITLE_PROBE } from "../shared/watcher";
 import { createHash } from "node:crypto";
+import { log } from "./log";
 
 /**
  * Taking the picture and sending it to a reader.
@@ -43,16 +44,95 @@ const JPEG_QUALITY = 90;
  *          what a protected or exclusive-fullscreen surface looks like, and it
  *          is a case to report, not to retry.
  */
-export async function grabScreen(): Promise<Grab | null> {
+export interface WindowChoice {
+  /** The window title, which is how the user recognises it and how it is stored. */
+  name: string;
+  id: string;
+}
+
+/**
+ * Names of the game windows currently open.
+ *
+ * Listed rather than guessed because the title is whatever the build uses: a
+ * patched PES shows its patch's name, not the game's. The user picks once and
+ * it is remembered.
+ */
+export async function listWindows(): Promise<WindowChoice[]> {
+  try {
+    const sources = await desktopCapturer.getSources({
+      types: ["window"],
+      thumbnailSize: { width: 1, height: 1 },
+    });
+    return sources
+      .map((w) => ({ name: w.name.trim(), id: w.id }))
+      .filter((w) => w.name.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+/** Titles that are almost certainly the game, used only to preselect one. */
+const LIKELY_GAME = /\b(pes|efootball|e-?football|winning eleven|fifa|ea\s*(sports\s*)?fc|bmpes)\b/i;
+
+export function guessGameWindow(windows: WindowChoice[]): string {
+  return windows.find((w) => LIKELY_GAME.test(w.name))?.name ?? "";
+}
+
+/**
+ * Finds the chosen game window among what is open now.
+ *
+ * Matched by title rather than by id: ids change every time the game is
+ * restarted, and a setting that stops working after a reboot is worse than no
+ * setting. Case and surrounding whitespace are ignored, and a title that only
+ * contains the stored one still counts — patches append version numbers.
+ */
+async function findWindow(wanted: string): Promise<Electron.DesktopCapturerSource | null> {
+  const needle = wanted.trim().toLowerCase();
+  if (!needle) return null;
+
+  // The thumbnail is requested at the size the caller will use; asking twice
+  // would mean capturing the window twice.
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const size = captureSize(display.size.width, display.size.height, display.scaleFactor);
 
-  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
-  if (sources.length === 0) return null;
+  const sources = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: size });
+  const exact = sources.find((w) => w.name.trim().toLowerCase() === needle);
+  if (exact) return exact;
+  return sources.find((w) => w.name.toLowerCase().includes(needle)) ?? null;
+}
 
-  // display_id is a string on every platform; the Display id is a number.
-  const wanted = String(display.id);
-  const source = sources.find((s) => s.display_id === wanted) ?? sources[0];
+/**
+ * Captures the game, by window when one was chosen and by screen otherwise.
+ *
+ * The window matters more than it looks. PES 2021 has no borderless mode, so a
+ * user who leaves exclusive fullscreen — which they must, for anything to be
+ * drawn over the game — ends up with the game in a window occupying part of
+ * the screen. A full-screen grab then hands the reader a picture that is
+ * mostly desktop, with the thing to be read in a corner of it.
+ *
+ * @returns null when nothing could be captured, which on Windows is what a
+ *          protected surface looks like.
+ */
+async function grabSource(preferWindow: string): Promise<Grab | null> {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const size = captureSize(display.size.width, display.size.height, display.scaleFactor);
+
+  let source: Electron.DesktopCapturerSource | null = null;
+
+  if (preferWindow) {
+    source = await findWindow(preferWindow);
+    // Falling back rather than failing: the game may simply not be open yet,
+    // and a capture of the screen is still better than nothing.
+    if (!source) log("[captura] janela do jogo nao encontrada:", preferWindow, "— usando a tela inteira");
+  }
+
+  if (!source) {
+    const screens = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+    if (screens.length === 0) return null;
+    const wanted = String(display.id);
+    source = screens.find((x) => x.display_id === wanted) ?? screens[0];
+  }
+
   if (!source || source.thumbnail.isEmpty()) return null;
 
   const jpeg = source.thumbnail.toJPEG(JPEG_QUALITY);
@@ -61,6 +141,11 @@ export async function grabScreen(): Promise<Grab | null> {
   const { width, height } = source.thumbnail.getSize();
   return { data: jpeg.toString("base64"), bytes: jpeg, mimeType: "image/jpeg", width, height };
 }
+
+export async function grabScreen(gameWindow = ""): Promise<Grab | null> {
+  return grabSource(gameWindow);
+}
+
 
 export interface Probe {
   /** PNG of the title strip, for the local reader. */
@@ -82,14 +167,31 @@ export interface Probe {
  */
 const PROBE_WIDTH = 1280;
 
-export async function probeTitle(): Promise<Probe | null> {
+export async function probeTitle(gameWindow = ""): Promise<Probe | null> {
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const ratio = display.size.height / Math.max(1, display.size.width);
   const size = { width: PROBE_WIDTH, height: Math.max(1, Math.round(PROBE_WIDTH * ratio)) };
 
-  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
-  if (sources.length === 0) return null;
-  const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
+  let source: Electron.DesktopCapturerSource | null = null;
+
+  // The band is a FRACTION of what is captured, so capturing the screen while
+  // the game sits in a window would measure that fraction against the desktop
+  // and read whatever happens to be a third of the way down it — wallpaper,
+  // another window, anything. The title would never be found.
+  if (gameWindow) {
+    const windows = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: size });
+    const needle = gameWindow.trim().toLowerCase();
+    source = windows.find((w) => w.name.trim().toLowerCase() === needle)
+      ?? windows.find((w) => w.name.toLowerCase().includes(needle))
+      ?? null;
+  }
+
+  if (!source) {
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+    if (sources.length === 0) return null;
+    source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
+  }
+
   if (!source || source.thumbnail.isEmpty()) return null;
 
   const full = source.thumbnail.getSize();

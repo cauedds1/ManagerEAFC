@@ -109,6 +109,17 @@
       </select>
     </div>
     <p class="note dim">As telas de desempenho são diferentes nos dois jogos, então cada um usa um leitor próprio. Escolher errado faz o sistema ler a tela errada sem avisar.</p>
+
+    <div class="field">
+      <label for="gameWindow">Janela do jogo</label>
+      <select id="gameWindow"><option value="">A tela inteira</option></select>
+    </div>
+    <p class="note dim">
+      Se o jogo roda em janela (e não em tela cheia), escolha a janela dele aqui. Capturar a tela
+      inteira entregaria ao leitor uma imagem que é quase toda área de trabalho, com o jogo num canto.
+      Abra o jogo antes e clique em <strong>Atualizar</strong>.
+    </p>
+    <button class="ghost" id="refreshWindows" type="button">Atualizar lista de janelas</button>
   </section>
 
   <section>

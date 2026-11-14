@@ -95,6 +95,15 @@ export interface AppConfig {
    * other's reader does not fail — it returns a plausible, wrong answer.
    */
   game: "pes" | "eafc";
+  /**
+   * Title of the game's window, when the game is not fullscreen.
+   *
+   * PES 2021 has no borderless mode, so a user who leaves exclusive fullscreen
+   * — which they must, for anything to be drawn over the game — ends up with
+   * the game in a window. Capturing the whole screen then hands the reader a
+   * picture that is mostly desktop. Empty means capture the screen.
+   */
+  gameWindow: string;
   /** Where the web app lives, so a self-hosted or staging instance works too. */
   apiBaseUrl: string;
   /** Device token pasted from the website. Never the account password. */
@@ -130,6 +139,7 @@ export interface AppConfig {
 
 export const DEFAULT_CONFIG: AppConfig = {
   game: "pes",
+  gameWindow: "",
   apiBaseUrl: "https://fccareerhub.com",
   deviceToken: "",
   careerId: "",

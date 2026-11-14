@@ -72,6 +72,7 @@ export function loadConfig(): AppConfig {
     // would otherwise pick a reader by falling through, and a wrong reader
     // returns a plausible answer rather than an error.
     game: src.game === "eafc" ? "eafc" : "pes",
+    gameWindow: str(src.gameWindow, ""),
     apiBaseUrl: normalizeBaseUrl(src.apiBaseUrl),
     deviceToken: str(src.deviceToken, ""),
     careerId: str(src.careerId, ""),
