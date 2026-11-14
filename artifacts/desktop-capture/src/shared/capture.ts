@@ -1,0 +1,212 @@
+/**
+ * What the desktop client captures, and in what order.
+ *
+ * Registering a match is not one screenshot. It is a short sequence of screens
+ * the game shows at different moments, each holding a different part of the
+ * record, with a gap of ninety minutes between the first and the rest. So the
+ * client keeps a draft open across that gap and closes it on command.
+ *
+ * Each step maps to one user-assignable shortcut.
+ */
+
+export type CaptureAction =
+  /** Pre-match team sheet: competition, stage, venue, opponent, starting eleven. */
+  | "kickoff"
+  /** One player's performance screen — fired once per player, any number of times. */
+  | "playerStats"
+  /** Full-time team comparison: score, possession, shots, passes, fouls. */
+  | "matchStats"
+  /** Close the draft and register the match. */
+  | "register"
+  /** Throw the draft away without registering. */
+  | "discard"
+  /** Show what has been captured so far. */
+  | "showDraft";
+
+export const CAPTURE_ACTIONS: CaptureAction[] = [
+  "kickoff",
+  "playerStats",
+  "matchStats",
+  "register",
+  "discard",
+  "showDraft",
+];
+
+/**
+ * Default shortcuts.
+ *
+ * Alt combinations rather than bare function keys: F-keys collide with what
+ * games and overlays already claim (F5 quick save, F9 recording, F12 Steam
+ * screenshot), and a shortcut that fights the game is worse than no shortcut.
+ * Every one of these is user-assignable anyway.
+ */
+export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
+  kickoff:     "Alt+1",
+  playerStats: "Alt+2",
+  matchStats:  "Alt+3",
+  register:    "Alt+0",
+  discard:     "Alt+Shift+0",
+  showDraft:   "Alt+9",
+};
+
+export interface AppConfig {
+  /** Where the web app lives, so a self-hosted or staging instance works too. */
+  apiBaseUrl: string;
+  /** Device token pasted from the website. Never the account password. */
+  deviceToken: string;
+  /** Which career and season captures are filed under. */
+  careerId: string;
+  seasonId: string;
+  hotkeys: Record<CaptureAction, string>;
+  /** Ask for confirmation before registering, rather than filing silently. */
+  confirmBeforeRegister: boolean;
+  /** Play a short sound on a successful capture — the game is fullscreen and
+   *  the user cannot see a toast behind it. */
+  soundOnCapture: boolean;
+  /** Start with the operating system. */
+  launchAtLogin: boolean;
+}
+
+export const DEFAULT_CONFIG: AppConfig = {
+  apiBaseUrl: "https://fccareerhub.com",
+  deviceToken: "",
+  careerId: "",
+  seasonId: "",
+  hotkeys: { ...DEFAULT_HOTKEYS },
+  confirmBeforeRegister: true,
+  soundOnCapture: true,
+  launchAtLogin: false,
+};
+
+// ── Accelerator validation ───────────────────────────────────────────────────
+
+/**
+ * Electron accepts an accelerator string but will not tell you whether the
+ * operating system actually granted it — registerGlobalShortcut just returns
+ * false, with no reason. So the string is checked here first, and the caller
+ * can say which half failed: a malformed shortcut, or one another program
+ * already owns.
+ */
+
+const MODIFIERS = new Set(["Alt", "Control", "Ctrl", "Shift", "Super", "Meta", "Cmd", "Command", "CommandOrControl", "CmdOrCtrl", "AltGr"]);
+
+const KEY_PATTERN = new RegExp(
+  "^(" +
+  // letters and digits
+  "[A-Z0-9]" +
+  // function keys
+  "|F([1-9]|1[0-9]|2[0-4])" +
+  // named keys Electron understands
+  "|Space|Tab|Backspace|Delete|Insert|Return|Enter|Up|Down|Left|Right" +
+  "|Home|End|PageUp|PageDown|Escape|Esc|Plus|numadd|numsub|numdec|numdiv|nummult" +
+  "|num[0-9]" +
+  ")$",
+);
+
+export interface AcceleratorCheck {
+  ok: boolean;
+  /** Why it was rejected, for the settings window to show verbatim. */
+  reason?: "empty" | "no-key" | "unknown-key" | "modifier-only" | "needs-modifier";
+}
+
+/**
+ * A bare letter or digit is rejected on purpose. A global shortcut is global:
+ * bound to "K", it would fire while the user types their name into a chat box
+ * in another window. At least one modifier keeps it out of the way. Function
+ * keys are allowed alone, since they carry no text.
+ */
+export function checkAccelerator(accel: string): AcceleratorCheck {
+  const raw = (accel || "").trim();
+  if (!raw) return { ok: false, reason: "empty" };
+
+  const parts = raw.split("+").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return { ok: false, reason: "empty" };
+
+  const key = parts[parts.length - 1];
+  const mods = parts.slice(0, -1);
+
+  if (MODIFIERS.has(key)) return { ok: false, reason: "modifier-only" };
+  if (!KEY_PATTERN.test(key.toUpperCase()) && !KEY_PATTERN.test(key)) {
+    return { ok: false, reason: "unknown-key" };
+  }
+  if (mods.some((m) => !MODIFIERS.has(m))) return { ok: false, reason: "no-key" };
+
+  const isFunctionKey = /^F([1-9]|1[0-9]|2[0-4])$/.test(key);
+  if (mods.length === 0 && !isFunctionKey) return { ok: false, reason: "needs-modifier" };
+
+  return { ok: true };
+}
+
+/** Actions sharing one shortcut, so the settings window can refuse to save. */
+export function findConflicts(hotkeys: Record<CaptureAction, string>): CaptureAction[][] {
+  const byAccel = new Map<string, CaptureAction[]>();
+  for (const action of CAPTURE_ACTIONS) {
+    const accel = (hotkeys[action] || "").trim();
+    if (!accel) continue;
+    const list = byAccel.get(accel) ?? [];
+    list.push(action);
+    byAccel.set(accel, list);
+  }
+  return [...byAccel.values()].filter((group) => group.length > 1);
+}
+
+// ── The draft a capture session builds up ────────────────────────────────────
+
+export interface CapturedPlayer {
+  name: string;
+  rating?: number;
+  detectedTab?: string;
+  fields: { key: string; value: number }[];
+}
+
+export interface MatchDraft {
+  startedAt: number;
+  competition: string;
+  stage: string;
+  /** "casa" | "fora" — resolved server-side from which side the crest is on. */
+  location: string | null;
+  opponent: string;
+  homeTeam: string;
+  awayTeam: string;
+  lineup: { name: string; isGk?: boolean; isCaptain?: boolean }[];
+  players: CapturedPlayer[];
+  myScore: number | null;
+  opponentScore: number | null;
+  matchStats: Record<string, number>;
+  /** Anything the reader could not settle, surfaced before registering. */
+  warnings: string[];
+}
+
+export function emptyDraft(): MatchDraft {
+  return {
+    startedAt: Date.now(),
+    competition: "",
+    stage: "",
+    location: null,
+    opponent: "",
+    homeTeam: "",
+    awayTeam: "",
+    lineup: [],
+    players: [],
+    myScore: null,
+    opponentScore: null,
+    matchStats: {},
+    warnings: [],
+  };
+}
+
+/**
+ * Whether the draft holds enough to register.
+ *
+ * Deliberately permissive about detail and strict about identity: a match with
+ * no player ratings is a thin but honest record, whereas one filed against the
+ * wrong opponent or the wrong venue is wrong data that the user must later
+ * find and repair by hand.
+ */
+export function draftBlockers(draft: MatchDraft): string[] {
+  const blockers: string[] = [];
+  if (!draft.opponent) blockers.push("opponent");
+  if (!draft.location) blockers.push("location");
+  if (draft.myScore == null || draft.opponentScore == null) blockers.push("score");
+  return blockers;
+}

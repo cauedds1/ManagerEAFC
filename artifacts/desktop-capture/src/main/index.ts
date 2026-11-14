@@ -1,0 +1,177 @@
+import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } from "electron";
+import { join } from "node:path";
+import { loadConfig, saveConfig, isConfigured } from "./config";
+import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from "./hotkeys";
+import type { AppConfig, CaptureAction } from "../shared/capture";
+
+/**
+ * Desktop capture client.
+ *
+ * It lives in the tray with no main window: the user is in a fullscreen game,
+ * and anything that steals focus mid-match is worse than useless. Everything
+ * happens through global shortcuts, and the settings window is opened on
+ * demand from the tray.
+ */
+
+let tray: Tray | null = null;
+let settingsWindow: BrowserWindow | null = null;
+let config: AppConfig = loadConfig();
+let bindings: BindingResult[] = [];
+
+// A second copy of the app would register the same shortcuts and race the
+// first for every keypress, so the attempt just surfaces the existing one.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => openSettings());
+}
+
+// ── Settings window ──────────────────────────────────────────────────────────
+
+function openSettings(): void {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+
+  settingsWindow = new BrowserWindow({
+    width: 560,
+    height: 820,
+    show: false,
+    backgroundColor: "#07070c",
+    title: "FC Career Hub — Captura",
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  void settingsWindow.loadFile(join(__dirname, "../renderer/settings.html"));
+  settingsWindow.once("ready-to-show", () => settingsWindow?.show());
+  settingsWindow.on("closed", () => { settingsWindow = null; });
+
+  // Any link in the settings window belongs in the user's browser, not in a
+  // second Electron window with no address bar.
+  settingsWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url);
+    return { action: "deny" };
+  });
+}
+
+// ── Tray ─────────────────────────────────────────────────────────────────────
+
+function trayIcon() {
+  // A 1×1 transparent placeholder keeps the tray working before real art
+  // exists; Electron refuses an empty image and the app would not start.
+  const icon = nativeImage.createFromDataURL(
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  );
+  return icon.isEmpty() ? nativeImage.createEmpty() : icon;
+}
+
+function refreshTray(): void {
+  if (!tray) return;
+
+  const failed = bindings.filter((b) => b.state === "taken" && b.accelerator);
+  const ready = isConfigured(config);
+
+  tray.setToolTip(
+    ready ? "FC Career Hub — pronto para capturar" : "FC Career Hub — falta configurar",
+  );
+
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: ready ? "Pronto para capturar" : "Configure a conta para começar", enabled: false },
+    ...(failed.length
+      ? [{ label: `${failed.length} atalho(s) recusado(s) pelo sistema`, enabled: false }]
+      : []),
+    { type: "separator" },
+    { label: "Configurações…", click: () => openSettings() },
+    { type: "separator" },
+    { label: "Sair", click: () => { releaseHotkeys(); app.quit(); } },
+  ]));
+}
+
+// ── Capture actions ──────────────────────────────────────────────────────────
+
+/**
+ * Where the shortcut handlers land.
+ *
+ * Left deliberately thin for now: the capture pipeline is wired in the next
+ * step, once the reader has been tried against real screenshots. Logging the
+ * action means the shortcut half can be tested on its own — which is the half
+ * that depends on the operating system and cannot be checked any other way.
+ */
+function onAction(action: CaptureAction): void {
+  if (!isConfigured(config)) {
+    openSettings();
+    return;
+  }
+  console.info(`[capture] ${action}`);
+}
+
+function rebind(): void {
+  bindings = applyHotkeys(config.hotkeys, onAction);
+  const failed = bindings.filter((b) => b.state === "taken" && b.accelerator);
+  if (failed.length > 0) {
+    console.warn("[hotkeys] refused by the OS:", failed.map((f) => f.accelerator).join(", "));
+  }
+  refreshTray();
+}
+
+// ── IPC ──────────────────────────────────────────────────────────────────────
+
+ipcMain.handle("config:load", () => config);
+
+ipcMain.handle("config:save", (_e, next: AppConfig) => {
+  config = next;
+  const ok = saveConfig(config);
+  rebind();
+  app.setLoginItemSettings({ openAtLogin: config.launchAtLogin });
+  return { ok, bindings };
+});
+
+ipcMain.handle("hotkeys:probe", (_e, accelerator: string) => isAvailable(accelerator));
+
+/**
+ * The token stays in the main process. The settings window asks for a list and
+ * gets a list; it never holds a credential it could leak through a stray link
+ * or an injected script.
+ */
+async function apiGet<T>(apiBaseUrl: string, token: string, path: string): Promise<T> {
+  const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+ipcMain.handle("api:careers", async (_e, apiBaseUrl: string, token: string) => {
+  const careers = await apiGet<{ id: string; clubName?: string }[]>(apiBaseUrl, token, "/api/careers");
+  return careers.map((c) => ({ id: c.id, clubName: c.clubName ?? "" }));
+});
+
+ipcMain.handle("api:seasons", async (_e, apiBaseUrl: string, token: string, careerId: string) => {
+  const seasons = await apiGet<{ id: string; label?: string }[]>(
+    apiBaseUrl, token, `/api/careers/${encodeURIComponent(careerId)}/seasons`,
+  );
+  return seasons.map((s) => ({ id: s.id, label: s.label ?? "" }));
+});
+
+// ── Lifecycle ────────────────────────────────────────────────────────────────
+
+app.whenReady().then(() => {
+  tray = new Tray(trayIcon());
+  rebind();
+  if (!isConfigured(config)) openSettings();
+});
+
+// Closing the settings window leaves the client running in the tray — quitting
+// is an explicit choice from the tray menu, otherwise the shortcuts would stop
+// working the moment the user tidied their desktop.
+app.on("window-all-closed", (e: Event) => e.preventDefault());
+
+app.on("will-quit", () => releaseHotkeys());

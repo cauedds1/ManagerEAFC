@@ -1,0 +1,17 @@
+{
+  "name": "@workspace/desktop-capture",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Captura partidas direto do jogo e registra no FC Career Hub",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.main.json && node build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "pnpm build && electron ."
+  },
+  "devDependencies": {
+    "electron": "^34.2.0",
+    "typescript": "catalog:",
+    "esbuild": "0.27.3"
+  }
+}
