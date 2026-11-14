@@ -2,6 +2,10 @@ import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } from "ele
 import { join } from "node:path";
 import { loadConfig, saveConfig, isConfigured } from "./config";
 import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from "./hotkeys";
+import {
+  createOverlay, togglePanel, hideOverlay, overlayReachedScreen,
+  followActiveDisplay, destroyOverlay, getMode,
+} from "./overlay";
 import type { AppConfig, CaptureAction } from "../shared/capture";
 
 /**
@@ -110,7 +114,38 @@ function onAction(action: CaptureAction): void {
     openSettings();
     return;
   }
+
+  if (action === "toggleOverlay") {
+    followActiveDisplay();
+    togglePanel();
+    // An always-on-top window cannot be drawn over a game holding the display
+    // exclusively. When the overlay was asked to show and did not reach the
+    // screen, say what to change rather than leaving the user pressing a key
+    // that appears to do nothing.
+    setTimeout(() => {
+      if (getMode() === "panel" && !overlayReachedScreen()) {
+        warnExclusiveFullscreen();
+      }
+    }, 120);
+    return;
+  }
+
   console.info(`[capture] ${action}`);
+}
+
+let warnedFullscreen = false;
+
+/** Said once per run: repeating it every keypress would be its own nuisance. */
+function warnExclusiveFullscreen(): void {
+  if (warnedFullscreen) return;
+  warnedFullscreen = true;
+  console.warn("[overlay] could not draw over the game — exclusive fullscreen?");
+  if (tray) {
+    tray.displayBalloon?.({
+      title: "O app não aparece por cima do jogo",
+      content: "Mude o jogo para 'Janela sem bordas' nas opções de vídeo. Em tela cheia exclusiva o Windows não deixa nada ser desenhado por cima.",
+    });
+  }
 }
 
 function rebind(): void {
@@ -163,8 +198,11 @@ ipcMain.handle("api:seasons", async (_e, apiBaseUrl: string, token: string, care
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
+ipcMain.on("overlay:dismiss", () => hideOverlay());
+
 app.whenReady().then(() => {
   tray = new Tray(trayIcon());
+  createOverlay(config.apiBaseUrl);
   rebind();
   if (!isConfigured(config)) openSettings();
 });
@@ -174,4 +212,4 @@ app.whenReady().then(() => {
 // working the moment the user tidied their desktop.
 app.on("window-all-closed", (e: Event) => e.preventDefault());
 
-app.on("will-quit", () => releaseHotkeys());
+app.on("will-quit", () => { releaseHotkeys(); destroyOverlay(); });

@@ -21,7 +21,9 @@ export type CaptureAction =
   /** Throw the draft away without registering. */
   | "discard"
   /** Show what has been captured so far. */
-  | "showDraft";
+  | "showDraft"
+  /** Open the full app over the game, without minimising it. */
+  | "toggleOverlay";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
@@ -30,6 +32,7 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "register",
   "discard",
   "showDraft",
+  "toggleOverlay",
 ];
 
 /**
@@ -47,6 +50,7 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   register:    "Alt+0",
   discard:     "Alt+Shift+0",
   showDraft:   "Alt+9",
+  toggleOverlay: "Alt+F",
 };
 
 export interface AppConfig {

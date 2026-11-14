@@ -36,6 +36,7 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   register:    { title: "Registrar partida",  hint: "Fecha o rascunho e envia" },
   discard:     { title: "Descartar rascunho", hint: "Joga fora o que foi capturado" },
   showDraft:   { title: "Ver rascunho",       hint: "Mostra o que já foi lido até agora" },
+  toggleOverlay: { title: "Abrir o app por cima", hint: "Notícias, elenco, tabela — sem minimizar o jogo" },
 };
 
 let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };
