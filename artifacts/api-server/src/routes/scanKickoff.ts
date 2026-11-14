@@ -315,4 +315,189 @@ router.post("/scan-kickoff", async (req, res) => {
   }
 });
 
+// ── Game plan screen ─────────────────────────────────────────────────────────
+
+/**
+ * Reads the pre-match "Plano de jogo" screen, which shows both teams' shapes
+ * side by side.
+ *
+ * Richer than the team sheet, and differently structured: the players drawn on
+ * the pitch are the starting eleven, while the list beside each pitch is that
+ * team's bench. Reading the list as the eleven — the obvious mistake, since it
+ * is the tidier of the two — would register a match played by the substitutes.
+ *
+ * Because it also carries the formation and each player's overall, one capture
+ * can set up the squad's shape in the club tab, not just open a match.
+ */
+
+interface SquadEntry { name: string; position: string; overall: number | null }
+interface PitchEntry extends SquadEntry { x: number | null; y: number | null }
+
+function buildGamePlanPrompt(squadNames: string[]): string {
+  const roster = squadNames.length
+    ? `\n═ SQUAD LIST ═
+Names on this screen are frequently CUT OFF to fit their box ("DOUGLAS BA(", "RAFINHA POT",
+"JHONNA", "FABRÍC"). When a truncated name clearly begins one of the squad names below, return the
+EXACT full string from this list. When nothing matches, return what you can read and leave it at
+that — never pick a squad name that merely looks similar.
+${squadNames.map((n) => `  - ${n}`).join("\n")}\n`
+    : "";
+
+  return `You are reading the pre-match "Plano de jogo" (game plan / team management) screen of Pro
+Evolution Soccer / eFootball. TWO teams are shown side by side, each with a club name and crest at
+the top, a coach name under it, a pitch diagram, and a list of players beside that pitch.
+
+For EACH of the two panels, read the following.
+
+═ CLUB ═
+"teamName"   — the club name at the top of the panel.
+"coachName"  — the name printed under the club name. This is the MANAGER, never a player: it must
+               not appear in either player list.
+"formation"  — the shape printed in a corner of the pitch, exactly as shown ("4-2-1-3", "4-1-2-3").
+"teamOverall"— the number in the shield badge on the pitch, if the panel has one; otherwise null.
+
+═ STARTING ELEVEN — the players DRAWN ON THE PITCH ═
+Each is a card placed on the pitch with a face, a position badge, an overall number and a name,
+for example "CA 72 HYURI", "MAT 73 JORGINHO", "GO 74 FABRÍC".
+Return them in "starters", each as:
+  {"name": "...", "position": "CA", "overall": 72, "x": 0.5, "y": 0.15}
+"x" and "y" are the card's position on that pitch as fractions from 0 to 1: x = 0 at the left touch
+line, 1 at the right; y = 0 at the top of the pitch, 1 at the bottom. Estimate them from where the
+card sits. Return null for either when you cannot judge it.
+
+⚠ THE PITCH AND THE LIST HOLD DIFFERENT PLAYERS. The eleven on the pitch are the starters. The list
+beside the pitch is the BENCH — different names entirely. Do not copy one into the other, and do not
+assume a name missing from the pitch belongs there.
+
+═ SUBSTITUTES — the list beside the pitch ═
+Rows of "[POSITION] NAME OVERALL", e.g. "GO VAVÁ 69", "ZC DOUGLAS BA( 71".
+Return them in "substitutes", in printed order, as {"name": "...", "position": "GO", "overall": 69}.
+
+═ OUTPUT ═
+"left" is the panel on the left of the screen, "right" the panel on the right.
+${roster}
+══ RULES ══
+- Only extract what is CLEARLY VISIBLE. Omit anything unreadable rather than guessing.
+- An overall you cannot read is null, not 0.
+- Ignore the button hints at the bottom ("Ajuda", "Confirmar", "Voltar", "Trocar ícone de jog.",
+  "Exibir mapa de calor", "Escalação/Editar posição") and the icon row.
+- Return ONLY a JSON object. No markdown fence, no explanation.
+
+Output format:
+{
+  "left":  {"teamName":"...","coachName":"...","formation":"4-1-2-3","teamOverall":null,
+            "starters":[{"name":"...","position":"GO","overall":63,"x":0.5,"y":0.9}],
+            "substitutes":[{"name":"...","position":"GO","overall":71}]},
+  "right": {"teamName":"...","coachName":"...","formation":"4-2-1-3","teamOverall":64,
+            "starters":[],"substitutes":[]}
+}`;
+}
+
+export function cleanSquadList(raw: unknown, limit: number): SquadEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SquadEntry[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const e = entry as { name?: unknown; position?: unknown; overall?: unknown };
+    const name = String(e.name ?? "").trim();
+    if (!name) continue;
+    // An unreadable overall is unknown, not zero — a 0 would show up in the
+    // club tab as a real rating the user never entered.
+    const ovrNum = e.overall == null ? NaN : Number(e.overall);
+    const overall = isFinite(ovrNum) && ovrNum > 0 && ovrNum <= 99 ? Math.round(ovrNum) : null;
+    out.push({ name, position: String(e.position ?? "").trim().toUpperCase(), overall });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function cleanPitch(raw: unknown): PitchEntry[] {
+  const base = cleanSquadList(raw, 11);
+  if (!Array.isArray(raw)) return [];
+  return base.map((entry, i) => {
+    const src = (raw as Record<string, unknown>[])[i] ?? {};
+    const frac = (v: unknown): number | null => {
+      const n = Number(v);
+      return isFinite(n) && n >= 0 && n <= 1 ? n : null;
+    };
+    return { ...entry, x: frac(src.x), y: frac(src.y) };
+  });
+}
+
+interface GamePlanPanel {
+  teamName: string;
+  coachName: string;
+  formation: string;
+  teamOverall: number | null;
+  starters: PitchEntry[];
+  substitutes: SquadEntry[];
+}
+
+export function cleanPanel(raw: unknown): GamePlanPanel {
+  const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const ovr = Number(src.teamOverall);
+  return {
+    teamName: String(src.teamName ?? "").trim(),
+    coachName: String(src.coachName ?? "").trim(),
+    formation: String(src.formation ?? "").trim(),
+    teamOverall: isFinite(ovr) && ovr > 0 && ovr <= 99 ? Math.round(ovr) : null,
+    starters: cleanPitch(src.starters),
+    substitutes: cleanSquadList(src.substitutes, 20),
+  };
+}
+
+interface ScanGamePlanBody {
+  image: string;
+  mimeType?: string;
+  myClubName?: string;
+  squadNames?: string[];
+}
+
+router.post("/scan-game-plan", async (req, res) => {
+  const { image, mimeType = "image/jpeg", myClubName = "", squadNames = [] } = req.body as ScanGamePlanBody;
+  if (!image) {
+    res.status(400).json({ error: "image is required" });
+    return;
+  }
+
+  try {
+    const { text, provider } = await callVision(
+      image,
+      mimeType,
+      buildGamePlanPrompt(Array.isArray(squadNames) ? squadNames.slice(0, 40) : []),
+    );
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      res.status(422).json({ error: "Could not read the game plan screen", raw: text });
+      return;
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]) as { left?: unknown; right?: unknown };
+    const left = cleanPanel(parsed.left);
+    const right = cleanPanel(parsed.right);
+
+    // Which panel is the user's is decided by the club name, not by the side
+    // it happens to be on: this screen puts the team being managed on either
+    // side depending on the fixture, and guessing from position would quietly
+    // import the opponent's shape into the user's own squad.
+    const side = resolveMySide(myClubName, left.teamName, right.teamName);
+    const mine = side === "home" ? left : side === "away" ? right : null;
+    const theirs = side === "home" ? right : side === "away" ? left : null;
+
+    res.json({
+      provider,
+      mySide: side === "home" ? "left" : side === "away" ? "right" : null,
+      team: mine,
+      opponent: theirs,
+      left,
+      right,
+      ...(mine ? {} : { warning: "club_not_matched" }),
+    });
+  } catch (err) {
+    console.error("[scanGamePlan] failed:", err);
+    res.status(500).json({ error: "Erro ao ler o plano de jogo", details: err instanceof Error ? err.message : String(err) });
+  }
+});
+
 export default router;
