@@ -1,3 +1,5 @@
+import { getCachedClubList, getClubsByLeague } from "@/lib/clubListCache";
+
 /**
  * How many clubs a competition's table holds.
  *
@@ -5,70 +7,42 @@
  * screenshot shows a window onto it, so without an expected size the reader
  * can only say which rows it read, never how many are missing.
  *
- * ── Why these are hints and never rules ──
+ * ── Where the number comes from ──
  *
- * The size that matters is the one in the GAME, not the one in the world.
+ * The club list the app already ships — the same one the career wizard counts
+ * to print "20 clubes" beside the Premier League. Deriving it from there means
+ * the reader and the wizard can never disagree, and that all 109 competitions
+ * are covered rather than the handful somebody thought to write down.
+ *
+ * ── Why it is still only a hint ──
+ *
+ * The size that matters is the one in the GAME, not the one in the catalogue.
  * Ligue 1 has eighteen clubs today and had twenty in PES 2021; a save made in
  * an older title carries that title's structure, and so does a modded league
- * file. Treating the number below as authoritative would mean telling a user
- * their complete table is incomplete, which is worse than saying nothing.
+ * file. Telling a user their complete table is incomplete is worse than saying
+ * nothing, so a capture that disagrees always wins.
  *
- * So: a count here is a starting guess, overridden the moment a real capture
- * disagrees, and absent for every competition whose size moves around —
- * Argentina's top flight, the MLS, knockout cups. Absent is a valid answer and
- * costs only the hint.
- *
- * ── Learning beats listing ──
+ * ── Learning beats both ──
  *
  * Once a user captures a table from first place to last, that count is exact,
- * specific to their game, and self-correcting. learnedSize() is what the app
- * should trust; this table only covers the time before that happens.
+ * specific to their game, and self-correcting. It is preferred over everything
+ * else; the catalogue only covers the time before that happens.
  */
-
-/** Keyed by api-football league id, the same ids LeagueInfo uses. */
-export const LEAGUE_TEAM_COUNT: Record<number, number> = {
-  // England
-  39: 20,  // Premier League
-  40: 24,  // Championship
-  41: 24,  // League One
-  42: 24,  // League Two
-  // Germany
-  78: 18,  // Bundesliga
-  79: 18,  // 2. Bundesliga
-  80: 20,  // 3. Liga
-  // Italy
-  135: 20, // Serie A
-  136: 20, // Serie B
-  // Spain
-  140: 20, // LaLiga
-  // Netherlands
-  88: 18,  // Eredivisie
-  // Portugal
-  94: 18,  // Liga Portugal
-  // Brazil
-  71: 20,  // Série A
-  72: 20,  // Série B
-  75: 20,  // Série C
-  // Scotland
-  179: 12, // Premiership
-  // Belgium
-  144: 16, // Pro League
-};
 
 /**
- * Sizes deliberately left out, so nobody adds them back without reading this.
+ * Clubs the catalogue lists for a competition, or null when it knows none.
  *
- * Each of these moved within the last few seasons, differs between game
- * editions, or is not a league table at all. A wrong hint is worse than none:
- * it makes the app contradict what the user can see on screen.
+ * Zero and null are different answers and are kept apart: an empty result
+ * means the club list has not loaded yet, or this competition has no squad
+ * data, and neither is a statement that the league is empty.
  */
-export const UNLISTED_ON_PURPOSE = [
-  "Ligue 1 and Ligue 2 — twenty until 2023, eighteen since; a PES 2021 save still has twenty",
-  "MLS — grows almost every season",
-  "Argentina, Colombia, Paraguay, Uruguay — format and size change between tournaments",
-  "Série D — sixty-four clubs split into groups, so the table is never one list",
-  "Every cup — the knockout bracket has no table",
-];
+export function catalogueSize(leagueId: number | null | undefined): number | null {
+  if (leagueId == null) return null;
+  const clubs = getCachedClubList();
+  if (!clubs) return null;
+  const n = getClubsByLeague(leagueId, clubs).length;
+  return n > 0 ? n : null;
+}
 
 export interface TableCoverage {
   /** Rows actually read in this capture. */
@@ -107,7 +81,7 @@ export function coverageOf(args: {
     return { read: rowsRead, expected: rowsRead, source: "capture", complete: true, missing: 0 };
   }
 
-  const hint = leagueId != null ? LEAGUE_TEAM_COUNT[leagueId] ?? null : null;
+  const hint = catalogueSize(leagueId);
   const expected = learned ?? hint ?? null;
   const source: TableCoverage["source"] = learned != null ? "learned" : hint != null ? "hint" : "none";
 
