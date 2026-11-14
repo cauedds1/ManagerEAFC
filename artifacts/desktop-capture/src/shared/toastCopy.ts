@@ -313,9 +313,48 @@ export const toasts = {
     hint: "Use os atalhos por enquanto.", channel: "auto", ttl: 11000,
   }),
 
+  /**
+   * The hint names Alt+B rather than a video option.
+   *
+   * It used to say to switch to "Janela sem bordas" in the game's video
+   * settings — advice the PES player cannot follow, because that game offers
+   * only fullscreen and windowed. Pointing at a setting that does not exist is
+   * worse than saying nothing: it reads as the app blaming the user.
+   */
   fullscreenBlocked: (): Toast => ({
     kind: "warn", icon: "▣", title: "O app não aparece por cima",
     detail: "Em tela cheia exclusiva nada pode ser desenhado sobre o jogo.",
-    hint: "Mude para 'Janela sem bordas' nas opções de vídeo.", channel: "overlay", ttl: 11000,
+    hint: "Ponha o jogo em 'Janela' e aperte Alt+B para ele virar tela cheia sem bordas.",
+    channel: "overlay", ttl: 13000,
+  }),
+
+  /**
+   * Says the size, because the one way this goes wrong without failing is a
+   * game whose resolution is smaller than the monitor: the window then fills
+   * the screen with a stretched picture, and the number is the clue.
+   */
+  borderlessDone: (width: number, height: number): Toast => ({
+    kind: "ok", icon: "▢", title: "Jogo sem bordas",
+    detail: `A janela agora ocupa ${width}×${height}.`,
+    hint: "O overlay e os avisos já aparecem por cima.", channel: "borderless", ttl: 9000,
+  }),
+
+  borderlessNoWindow: (): Toast => ({
+    kind: "warn", icon: "▢", title: "Nenhuma janela escolhida",
+    detail: "Escolha a janela do jogo nas configurações.",
+    hint: "Bandeja → Configurações → Janela do jogo.", channel: "borderless", ttl: 11000,
+  }),
+
+  borderlessNotFound: (title: string): Toast => ({
+    kind: "warn", icon: "▢", title: "Não encontrei a janela do jogo",
+    detail: `Nada aberto agora se chama "${title}".`,
+    hint: "Se o jogo está em tela cheia, mude para 'Janela' primeiro.",
+    channel: "borderless", ttl: 11000,
+  }),
+
+  borderlessFailed: (): Toast => ({
+    kind: "error", icon: "×", title: "Não consegui tirar as bordas",
+    detail: "O Windows recusou a mudança na janela.",
+    hint: "O diagnóstico na bandeja tem o motivo.", channel: "borderless", ttl: 11000,
   }),
 };

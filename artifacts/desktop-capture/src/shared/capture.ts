@@ -35,7 +35,15 @@ export type CaptureAction =
   /** Open the season objectives conversation over the game. */
   | "openGoals"
   /** Turn automatic mode on or off without leaving the game. */
-  | "toggleAuto";
+  | "toggleAuto"
+  /**
+   * Take the frame off the game's window and size it to the monitor.
+   *
+   * A shortcut rather than only a button, because the moment it is wanted is
+   * the moment the game has just launched into a window — and reaching a
+   * settings window from there means alt-tabbing out of the thing being fixed.
+   */
+  | "borderless";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
@@ -51,6 +59,7 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "openChats",
   "openGoals",
   "toggleAuto",
+  "borderless",
 ];
 
 /**
@@ -75,6 +84,7 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   openChats:     "Alt+C",
   openGoals:     "Alt+M",
   toggleAuto:    "Alt+A",
+  borderless:    "Alt+B",
 };
 
 /**

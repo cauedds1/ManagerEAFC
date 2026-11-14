@@ -79,6 +79,7 @@ pior que nenhum atalho.
 | `Alt+9` | Mostra o rascunho e o que falta nele |
 | `Alt+S` | Guarda um print na galeria da partida (até 7) |
 | `Alt+A` | Liga e desliga o modo automático |
+| `Alt+B` | Tira a borda da janela do jogo e estica até o monitor |
 | `Alt+F` | Abre o app por cima do jogo |
 | `Alt+N` | Abre o criador de notícias |
 | `Alt+C` | Abre as conversas (diretoria, comissão, transferências) |
@@ -152,23 +153,49 @@ senão a primeira partida de uma instalação nova dependeria de um CDN estar no
 e quando não estivesse o modo automático simplesmente nunca dispararia — sem erro
 nenhum, porque nada foi apertado.
 
-## O PES não tem "Janela sem bordas"
+## O PES não tem "Janela sem bordas" — `Alt+B` resolve
 
-Ele só oferece **Tela cheia** e **Janela** — e em tela cheia o Windows não deixa
-nada ser desenhado por cima. Então para ver o overlay é preciso rodar em janela,
-e aí o jogo não ocupa a tela toda.
+Ele só oferece **Tela cheia** e **Janela**. E em tela cheia exclusiva nada pode
+ser desenhado por cima — não é limitação deste app: o jogo passa a ser dono da
+tela e o gerenciador de janelas do Windows sai do caminho, então não sobra
+ninguém para colocar uma janela acima. O overlay, os avisos e o painel todos
+dependem do gerenciador ainda estar no comando.
 
-Duas coisas ajudam:
+Mas **"janela sem bordas" não é um modo que o jogo precisa oferecer.** É só uma
+janela comum com as bordas removidas, esticada até o monitor. A janela é do
+jogo, e o jogo não precisa saber nem concordar: o estilo de uma janela é
+assunto do Windows, e qualquer programa pode mudá-lo. É o que fazem os
+utilitários de "borderless" que existem por aí.
 
-1. Nas opções de vídeo do jogo, **escolha a resolução igual à do seu monitor**.
-   A janela fica do tamanho da tela; sobra só a barra de título.
-2. Nas configurações deste programa, em **Janela do jogo**, escolha a janela do
-   jogo. Sem isso a captura pega a **tela inteira** — e o leitor recebe uma
-   imagem que é quase toda área de trabalho, com o jogo num canto.
+Então:
 
-O segundo ponto não é cosmético. No modo automático a faixa onde o título é
-procurado é uma *fração* do que foi capturado: medida contra a tela, ela cai no
-papel de parede em vez de cair no topo do jogo, e nenhuma tela seria reconhecida.
+1. No jogo, **opções de vídeo → Janela**, com a **resolução igual à do seu
+   monitor** (se for menor, a imagem é esticada e perde nitidez).
+2. Dentro do jogo, aperte **`Alt+B`**. A borda sai e a janela passa a ocupar o
+   monitor inteiro. Também tem botão nas configurações e item na bandeja.
+3. Nas configurações, em **Janela do jogo**, escolha a janela do jogo — é de lá
+   que o `Alt+B` sabe em quem mexer, e é o que faz a captura pegar o jogo em vez
+   da tela.
+
+Nada é alterado no jogo nem gravado em lugar nenhum: a janela é criada de novo a
+cada vez que o jogo abre, então fechar o jogo desfaz tudo.
+
+O passo 3 não é cosmético. No modo automático a faixa onde o título é procurado
+é uma *fração* do que foi capturado: medida contra a tela, ela cai no papel de
+parede em vez de cair no topo do jogo, e nenhuma tela seria reconhecida.
+
+### Por que não injetar no jogo, como o Steam faz
+
+Desenhar de verdade **sobre** tela cheia exclusiva exige estar dentro da
+renderização do jogo: injetar uma DLL no processo e interceptar o `Present` do
+Direct3D. É assim que o overlay da Steam, o do Discord e o do RivaTuner
+aparecem ali.
+
+Dá para fazer, e não vamos: é um binário nativo por API gráfica (DX11, DX12,
+Vulkan, OpenGL), que roda dentro do processo do jogo, podendo derrubá-lo num
+jogo que ninguém recompila há anos — e é exatamente o padrão que qualquer
+anti-cheat trata como ataque. Tirar a borda de uma janela custa uma chamada e
+não entra no jogo.
 
 ## Apertei a tecla e não apareceu nada
 
@@ -191,9 +218,10 @@ O log não guarda a sua chave de dispositivo.
 
 As janelas do app não são injetadas no jogo: são janelas normais sempre-no-topo
 que o Windows desenha acima dele. Isso funciona com o jogo em **janela sem
-bordas**. Em **tela cheia exclusiva** o Windows não deixa nada ser desenhado por
-cima, e o app avisa quando detecta isso em vez de deixar você apertando uma
-tecla que parece não fazer nada.
+bordas** — que o `Alt+B` produz a partir do modo janela, já que o PES não
+oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
+desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
+apertando uma tecla que parece não fazer nada.
 
 Tomar o foco **não** minimiza um jogo em janela sem bordas: ele continua
 renderizando e só para de receber comandos, o que é o certo enquanto você lê
