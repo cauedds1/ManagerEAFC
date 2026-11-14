@@ -23,7 +23,11 @@ export type CaptureAction =
   /** Show what has been captured so far. */
   | "showDraft"
   /** Open the full app over the game, without minimising it. */
-  | "toggleOverlay";
+  | "toggleOverlay"
+  /** Open the app's news composer, over the game. */
+  | "generateNews"
+  /** Keep the current frame as a picture, attached to this match. */
+  | "screenshot";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
@@ -33,6 +37,8 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "discard",
   "showDraft",
   "toggleOverlay",
+  "generateNews",
+  "screenshot",
 ];
 
 /**
@@ -51,7 +57,18 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   discard:     "Alt+Shift+0",
   showDraft:   "Alt+9",
   toggleOverlay: "Alt+F",
+  generateNews:  "Alt+N",
+  screenshot:    "Alt+S",
 };
+
+/**
+ * Screenshots kept per match.
+ *
+ * Mirrors the server's limit so the client can say a match is full without a
+ * round trip. It is a convenience only: the server enforces it, because a
+ * second device or a retry does not consult this number.
+ */
+export const MAX_SCREENSHOTS_PER_MATCH = 7;
 
 export interface AppConfig {
   /** Where the web app lives, so a self-hosted or staging instance works too. */
@@ -177,6 +194,8 @@ export interface MatchDraft {
   myScore: number | null;
   opponentScore: number | null;
   matchStats: Record<string, number>;
+  /** Pictures kept during this match, newest last. */
+  screenshots: { url: string; takenAt: number }[];
   /** Anything the reader could not settle, surfaced before registering. */
   warnings: string[];
 }
@@ -195,6 +214,7 @@ export function emptyDraft(): MatchDraft {
     myScore: null,
     opponentScore: null,
     matchStats: {},
+    screenshots: [],
     warnings: [],
   };
 }

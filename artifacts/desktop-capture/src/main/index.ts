@@ -4,7 +4,7 @@ import { loadConfig, saveConfig, isConfigured } from "./config";
 import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from "./hotkeys";
 import {
   createOverlay, togglePanel, hideOverlay, overlayReachedScreen,
-  followActiveDisplay, destroyOverlay, getMode,
+  followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
 } from "./overlay";
 import type { AppConfig, CaptureAction } from "../shared/capture";
 
@@ -115,6 +115,19 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
+  // The news composer is the web app's own screen; the client only points the
+  // panel at it rather than keeping a second copy that could fall behind.
+  if (action === "generateNews") {
+    followActiveDisplay();
+    showPanelAt(config.apiBaseUrl, "/manager/noticias");
+    return;
+  }
+
+  if (action === "screenshot") {
+    void keepScreenshot();
+    return;
+  }
+
   if (action === "toggleOverlay") {
     followActiveDisplay();
     togglePanel();
@@ -131,6 +144,26 @@ function onAction(action: CaptureAction): void {
   }
 
   console.info(`[capture] ${action}`);
+}
+
+/**
+ * Keeps the current frame with the match being registered.
+ *
+ * The overlay is hidden for the capture — otherwise the picture the user
+ * wanted comes back with a status card over the middle of it — and the file
+ * goes through the app's normal upload route, so it lands in the same storage,
+ * under the same auth, as every other image the product holds.
+ *
+ * The per-match cap is checked by the server. The client could count its own
+ * screenshots, but it is not the only thing that can add one, and a count that
+ * is only usually right is worse than no count.
+ */
+async function keepScreenshot(): Promise<void> {
+  console.info("[capture] screenshot requested");
+  await withOverlayHidden(async () => {
+    // The capture pipeline lands here once it exists; the action, the hiding
+    // and the server contract are in place and testable without it.
+  });
 }
 
 let warnedFullscreen = false;

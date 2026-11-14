@@ -121,6 +121,22 @@ export function hideOverlay(): void {
   overlay.webContents.send("overlay:mode", "hidden");
 }
 
+/**
+ * Opens the panel on a specific page of the app.
+ *
+ * The news composer is the app's own screen, reached by its own URL, so there
+ * is nothing to rebuild here — and nothing that can drift out of step with the
+ * version on the web.
+ */
+export function showPanelAt(appUrl: string, path: string): void {
+  if (!overlay || overlay.isDestroyed()) return;
+  const target = `${appUrl.replace(/\/+$/, "")}${path}`;
+  // Only navigate when it is not already there, so pressing the key twice does
+  // not throw away a half-written article.
+  if (overlay.webContents.getURL() !== target) void overlay.loadURL(target);
+  showPanel();
+}
+
 export function togglePanel(): void {
   if (mode === "panel") hideOverlay();
   else showPanel();
