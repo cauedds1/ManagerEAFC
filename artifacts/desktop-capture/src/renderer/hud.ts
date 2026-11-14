@@ -234,12 +234,28 @@ export const toasts = {
    * Nothing here assumes a league size: Série C has twenty, the Premier
    * League twenty, a Brazilian state cup far fewer.
    */
-  leagueTable: (competition: string, from: number, to: number, rows: number, partial: boolean): Toast => ({
+  /**
+   * `rows` is how many rows were read; `to` is the highest position printed.
+   * They are not the same number and must not be swapped — positions skip
+   * whenever clubs tie (21, 21, 23), so a twenty-team league with one tie ends
+   * at 19th.
+   *
+   * `missing` comes from the competition's known size when there is one, and
+   * is null when there is not. Saying how many are left is far more use than
+   * a range the user has to subtract in their head, but inventing that number
+   * would be worse than staying quiet.
+   */
+  leagueTable: (
+    competition: string, from: number, to: number, rows: number,
+    complete: boolean, missing: number | null,
+  ): Toast => ({
     kind: "ok", icon: "☰", title: "Tabela registrada",
     detail: competition || "Classificação",
-    hint: partial
-      ? `${from}º ao ${to}º — role para ler o resto`
-      : `${rows} ${rows === 1 ? "time" : "times"}`,
+    hint: complete
+      ? `${rows} ${rows === 1 ? "time" : "times"}`
+      : missing != null && missing > 0
+        ? `${from}º ao ${to}º — faltam ${missing}`
+        : `${from}º ao ${to}º — role para ler o resto`,
     channel: "cap:table",
   }),
 
