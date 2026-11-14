@@ -16,6 +16,8 @@ export type CaptureAction =
   | "playerStats"
   /** Full-time team comparison: score, possession, shots, passes, fouls. */
   | "matchStats"
+  /** The post-match timeline: goals, who assisted them, substitutions. */
+  | "matchEvents"
   /** Close the draft and register the match. */
   | "register"
   /** Throw the draft away without registering. */
@@ -39,6 +41,7 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
   "playerStats",
   "matchStats",
+  "matchEvents",
   "register",
   "discard",
   "showDraft",
@@ -62,6 +65,7 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   kickoff:     "Alt+1",
   playerStats: "Alt+2",
   matchStats:  "Alt+3",
+  matchEvents: "Alt+4",
   register:    "Alt+0",
   discard:     "Alt+Shift+0",
   showDraft:   "Alt+9",
@@ -233,6 +237,12 @@ export interface MatchDraft {
   myScore: number | null;
   opponentScore: number | null;
   matchStats: Record<string, number>;
+  /** Goals by the user's side, with the assist when the screen showed one. */
+  goals: { minute: string; scorer: string; assist: string | null }[];
+  /** Goals conceded, kept so the match holds who scored them. */
+  opponentGoals: { minute: string; scorer: string }[];
+  /** Changes made by the user's side. */
+  substitutions: { minute: string; on: string | null; off: string | null }[];
   /** Pictures kept during this match, newest last. */
   screenshots: { url: string; takenAt: number }[];
   /** Anything the reader could not settle, surfaced before registering. */
@@ -253,6 +263,9 @@ export function emptyDraft(): MatchDraft {
     myScore: null,
     opponentScore: null,
     matchStats: {},
+    goals: [],
+    opponentGoals: [],
+    substitutions: [],
     screenshots: [],
     warnings: [],
   };

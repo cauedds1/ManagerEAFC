@@ -11,8 +11,8 @@ import {
   type AppConfig, type CaptureAction, type MatchDraft,
 } from "../shared/capture";
 import {
-  endpointFor, applyKickoff, applyMatchStats, applyPlayers, draftSummary, draftIsComplete,
-  missingFromDraft,
+  endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents,
+  draftSummary, draftIsComplete, missingFromDraft,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
@@ -224,7 +224,7 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
-  if (action === "kickoff" || action === "matchStats" || action === "playerStats") {
+  if (action === "kickoff" || action === "matchStats" || action === "playerStats" || action === "matchEvents") {
     void readScreen(action);
     return;
   }
@@ -354,6 +354,7 @@ const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
   kickoff: "a escalação",
   matchStats: "o fim de jogo",
   playerStats: "o desempenho",
+  matchEvents: "os eventos da partida",
 };
 
 /**
@@ -412,6 +413,17 @@ async function readScreen(action: CaptureAction): Promise<void> {
     // Said separately from the confirmation: the confirmation is good news and
     // expires quickly, while an unresolved home-or-away has to be dealt with.
     if (draft.location == null) toast(toasts.sideUnknown());
+    return;
+  }
+
+  if (action === "matchEvents") {
+    draft = applyMatchEvents(base, result.value, config.clubName);
+    toast(toasts.matchEvents(
+      draft.goals.length, draft.substitutions.length,
+      draft.myScore != null && draft.opponentScore != null
+        ? `${draft.myScore}–${draft.opponentScore}`
+        : "placar não lido",
+    ));
     return;
   }
 

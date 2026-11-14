@@ -48,11 +48,20 @@ export interface ProbeRegion {
 }
 
 /**
- * Where the title sits. Both games print it across the upper middle, so the
- * strip is wide and shallow — enough for "Eventos da partida", far too little
- * for anything happening on the pitch.
+ * Where the title sits.
+ *
+ * Deep enough to reach the TAB name, not just the screen's own heading. PES's
+ * post-match screen says "Fim de jogo" at the very top and names the tab —
+ * "Eventos da partida" or "Estatísticas da partida" — about a quarter of the
+ * way down, switched with LB/RB. A shallower band read only "Fim de jogo",
+ * which identifies neither, so automatic mode saw an unknown screen and did
+ * nothing on the one that holds the goals.
+ *
+ * Still a band across the top: it takes in the crests, the score and the tab,
+ * and nothing of the pitch. Measured against a real screenshot rather than
+ * guessed — at 0.12 the tab name sat outside it.
  */
-export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.12 };
+export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.33 };
 
 export type WatchedScreen =
   | "kickoff"      // team sheet before kick-off
@@ -98,7 +107,7 @@ export function classifyScreen(ocrText: string): WatchedScreen | null {
  * The screens automatic mode can act on, and which reader each one needs.
  *
  * The watcher recognises more than the client can currently read: the league
- * table and the events timeline have server readers but no handler yet.
+ * table has a server reader but no handler yet.
  * Treating those as unknown rather than as captures keeps the budget for
  * readings that will actually be kept — a capture that is then dropped costs
  * exactly as much as one that is used.
@@ -107,6 +116,7 @@ const HANDLED: Partial<Record<WatchedScreen, string>> = {
   kickoff: "kickoff",
   playerStats: "playerStats",
   matchStats: "matchStats",
+  matchEvents: "matchEvents",
 };
 
 /**
