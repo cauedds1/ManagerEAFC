@@ -33,6 +33,7 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   kickoff:     { title: "Abrir partida",      hint: "Na tela de escalação — lê competição, adversário, mando e os 11" },
   playerStats: { title: "Ler jogador",        hint: "Na tela de desempenho de um jogador — repita para cada um" },
   matchStats:  { title: "Ler fim de jogo",    hint: "Na tela de estatísticas finais — placar e números da partida" },
+  matchEvents: { title: "Ler eventos",        hint: "Na linha do tempo do fim de jogo — gols, assistências e substituições" },
   register:    { title: "Registrar partida",  hint: "Fecha o rascunho e envia" },
   discard:     { title: "Descartar rascunho", hint: "Joga fora o que foi capturado" },
   showDraft:   { title: "Ver rascunho",       hint: "Mostra o que já foi lido até agora" },

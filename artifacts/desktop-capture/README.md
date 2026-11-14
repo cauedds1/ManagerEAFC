@@ -73,6 +73,7 @@ pior que nenhum atalho.
 | `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 |
 | `Alt+2` | Lê o desempenho — repita para cada jogador |
 | `Alt+3` | Lê o fim de jogo: placar e estatísticas |
+| `Alt+4` | Lê os eventos: gols, assistências e substituições |
 | `Alt+0` | Registra a partida |
 | `Alt+Shift+0` | Descarta o rascunho |
 | `Alt+9` | Mostra o rascunho e o que falta nele |
@@ -86,6 +87,18 @@ pior que nenhum atalho.
 Registrar pede confirmação por padrão, e a tecla é o botão: aperte uma vez para
 ver o que vai ser salvo, de novo para salvar. Dá para desligar nas
 configurações.
+
+### A tela de fim de jogo tem duas abas
+
+O topo diz "Fim de jogo" nas duas; o que muda é o nome da aba logo abaixo,
+trocado com LB/RB:
+
+- **Eventos da partida** — a linha do tempo. `Alt+4`.
+- **Estatísticas da partida** — posse, finalizações, passes. `Alt+3`.
+
+Vale ler as duas: a linha do tempo tem quem marcou e quem deu a assistência,
+e a de estatísticas tem os números do time. Nenhuma das duas tem o que a outra
+tem.
 
 ### A tela de desempenho do PES
 

@@ -28,6 +28,7 @@ export function endpointFor(action: CaptureAction, game: Game): string | null {
   switch (action) {
     case "kickoff": return "/api/scan-kickoff";
     case "matchStats": return "/api/scan-match-stats";
+    case "matchEvents": return "/api/scan-match-events";
     case "playerStats":
       return game === "pes" ? "/api/scan-pes-performance" : "/api/player/match-stats/scan";
     default: return null;
@@ -249,6 +250,93 @@ export function applyMatchStats(draft: MatchDraft, read: MatchStatsRead, clubNam
     opponentScore: theirScore ?? draft.opponentScore,
     matchStats: stats,
     warnings: draft.warnings.filter((w) => !w.startsWith("Não deu para saber qual time")),
+  };
+}
+
+export interface EventsRead {
+  homeTeam?: unknown;
+  awayTeam?: unknown;
+  homeScore?: unknown;
+  awayScore?: unknown;
+  goals?: unknown;
+  substitutions?: unknown;
+  warnings?: unknown;
+}
+
+/**
+ * Takes the post-match timeline.
+ *
+ * This screen is where a match stops being a scoreline and becomes a record:
+ * who scored, who set it up, who came off. The reader already pairs the icons
+ * — a lone triangle under a football is an assist, a red and a green together
+ * are a change — and refuses to guess when it cannot tell, which arrives here
+ * as a warning rather than as an event.
+ *
+ * Both sides are on screen, so the user's own has to be picked out. Same rule
+ * as the full-time numbers: if the side cannot be established, nothing is
+ * taken. Recording the opponent's goals as the user's own would be a match
+ * that looks perfectly normal and is entirely wrong.
+ *
+ * Replaces rather than merges: a second read of the same timeline is a
+ * correction of the first, not more events. Appending would double every goal.
+ */
+export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName = ""): MatchDraft {
+  const side = resolveSide(draft.location, clubName, str(read.homeTeam), str(read.awayTeam));
+  if (!side) {
+    return {
+      ...draft,
+      warnings: addWarning(
+        draft.warnings,
+        "Não deu para saber qual time na tela é o seu — os gols e substituições não foram gravados.",
+      ),
+    };
+  }
+
+  const mine: MatchDraft["goals"] = [];
+  const theirs: MatchDraft["opponentGoals"] = [];
+  for (const raw of Array.isArray(read.goals) ? read.goals : []) {
+    const g = raw as { minute?: unknown; side?: unknown; scorer?: unknown; assist?: unknown };
+    const scorer = str(g?.scorer);
+    if (!scorer) continue;
+    const minute = str(g?.minute);
+    if (g?.side === side) {
+      mine.push({ minute, scorer, assist: str(g?.assist) || null });
+    } else {
+      theirs.push({ minute, scorer });
+    }
+  }
+
+  const subs: MatchDraft["substitutions"] = [];
+  for (const raw of Array.isArray(read.substitutions) ? read.substitutions : []) {
+    const sub = raw as { minute?: unknown; side?: unknown; on?: unknown; off?: unknown };
+    if (sub?.side !== side) continue;
+    const on = str(sub?.on) || null;
+    const off = str(sub?.off) || null;
+    if (!on && !off) continue;
+    subs.push({ minute: str(sub?.minute), on, off });
+  }
+
+  const mineFirst = side === "home";
+  const myScore = num(mineFirst ? read.homeScore : read.awayScore);
+  const theirScore = num(mineFirst ? read.awayScore : read.homeScore);
+
+  // The reader's own doubts travel with the data, so the user sees them before
+  // registering rather than finding a goal missing afterwards.
+  const readerWarnings = (Array.isArray(read.warnings) ? read.warnings : [])
+    .map((w) => str(w))
+    .filter(Boolean);
+
+  let warnings = draft.warnings.filter((w) => !w.startsWith("Não deu para saber qual time"));
+  for (const w of readerWarnings) warnings = addWarning(warnings, w);
+
+  return {
+    ...draft,
+    myScore: myScore ?? draft.myScore,
+    opponentScore: theirScore ?? draft.opponentScore,
+    goals: mine,
+    opponentGoals: theirs,
+    substitutions: subs,
+    warnings,
   };
 }
 

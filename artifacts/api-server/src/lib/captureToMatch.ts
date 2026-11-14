@@ -25,6 +25,9 @@ export interface CapturedPlayer {
   fields?: { key: string; value: number }[];
 }
 
+export interface CaptureGoal { minute?: string; scorer?: string; assist?: string | null }
+export interface CaptureSub { minute?: string; on?: string | null; off?: string | null }
+
 export interface CaptureDraft {
   competition?: string;
   stage?: string;
@@ -35,6 +38,9 @@ export interface CaptureDraft {
   lineup?: { name: string }[];
   players?: CapturedPlayer[];
   matchStats?: Record<string, number>;
+  goals?: CaptureGoal[];
+  opponentGoals?: { minute?: string; scorer?: string }[];
+  substitutions?: CaptureSub[];
   startedAt?: number;
 }
 
@@ -159,6 +165,102 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     playerStats[id] = stats;
   });
 
+  // ── The timeline ───────────────────────────────────────────────────────────
+  //
+  // Goals are what turn a scoreline into a record, so they are resolved
+  // against the squad like everyone else: a scorer the squad cannot account
+  // for is reported, not invented, and his goal is simply not attributed.
+  const minuteOf = (raw: unknown): number => {
+    // "90+1" is the ninety-first minute as far as anything here is concerned.
+    const m = String(raw ?? "").match(/\d+/);
+    const n = m ? parseInt(m[0], 10) : NaN;
+    return isFinite(n) ? Math.max(0, Math.min(130, n)) : 0;
+  };
+
+  const ensure = (id: number): Record<string, unknown> => {
+    if (!playerStats[id]) {
+      playerStats[id] = {
+        startedOnBench: !starterIds.includes(id),
+        rating: 6,
+        goals: [],
+        ownGoal: false,
+        missedPenalty: false,
+        injured: false,
+        substituted: false,
+      };
+    }
+    return playerStats[id];
+  };
+
+  const findOne = (name: string): SquadMember | null => {
+    if (!name?.trim()) return null;
+    const r = resolveNames([name], squad);
+    const slot = r.slots[0];
+    return slot?.outcome === "matched" && slot.player ? slot.player : null;
+  };
+
+  let goalId = 0;
+  for (const goal of draft.goals ?? []) {
+    const scorer = findOne(goal.scorer ?? "");
+    if (!scorer) {
+      if (goal.scorer?.trim()) unresolved.push(goal.scorer.trim());
+      continue;
+    }
+    const assister = goal.assist ? findOne(goal.assist) : null;
+    if (goal.assist?.trim() && !assister) unresolved.push(goal.assist.trim());
+
+    const entry: Record<string, unknown> = {
+      id: `g-${now.toString(36)}-${goalId++}`,
+      minute: minuteOf(goal.minute),
+    };
+    if (assister) entry.assistPlayerId = assister.id;
+
+    const stats = ensure(scorer.id);
+    (stats.goals as unknown[]).push(entry);
+    // Kept alongside the entries, because that is what the season's counters
+    // read; the list is what the match screen shows.
+    stats.goalsTotal = (stats.goals as unknown[]).length;
+
+    if (assister) {
+      const a = ensure(assister.id);
+      a.assists = (typeof a.assists === "number" ? a.assists : 0) + 1;
+    }
+  }
+
+  for (const sub of draft.substitutions ?? []) {
+    const off = sub.off ? findOne(sub.off) : null;
+    const on = sub.on ? findOne(sub.on) : null;
+    if (sub.off?.trim() && !off) unresolved.push(sub.off.trim());
+    if (sub.on?.trim() && !on) unresolved.push(sub.on.trim());
+
+    if (off) {
+      const stats = ensure(off.id);
+      stats.substituted = true;
+      stats.substitutedAtMinute = minuteOf(sub.minute);
+      if (on) stats.substitutedInPlayerId = on.id;
+    }
+    if (on) {
+      const stats = ensure(on.id);
+      // He came on, so he did not start — unless the team sheet says he did,
+      // in which case the sheet is the better evidence and is left alone.
+      if (!starterIds.includes(on.id)) {
+        stats.startedOnBench = true;
+        if (!subIds.includes(on.id)) subIds.push(on.id);
+      }
+      if (off) stats.substitutedForPlayerId = off.id;
+    }
+  }
+
+  // Conceded goals are the opponent's players, who are not in this squad, so
+  // the name is kept as printed rather than resolved against anyone.
+  const opponentGoals = (draft.opponentGoals ?? [])
+    .filter((g) => (g.scorer ?? "").trim())
+    .map((g, i) => ({
+      id: `og-${now.toString(36)}-${i}`,
+      minute: minuteOf(g.minute),
+      playerName: (g.scorer ?? "").trim(),
+    }));
+
   const matchStats: Record<string, number> = {};
   for (const [key, value] of Object.entries(draft.matchStats ?? {})) {
     if (!MATCH_STAT_KEYS.has(key)) continue;
@@ -189,6 +291,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       subIds,
       playerStats,
       matchStats,
+      ...(opponentGoals.length > 0 ? { opponentGoals } : {}),
       createdAt: now,
       // Marks where this came from, so the app can tell a captured match from
       // one typed in by hand.
