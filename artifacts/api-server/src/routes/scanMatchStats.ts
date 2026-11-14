@@ -85,10 +85,18 @@ async function callVision(base64Image: string, mimeType: string, prompt: string)
   throw new Error("Nenhum provedor de visão disponível. Configure OPENAI_API_KEY ou GEMINI_API_KEY.");
 }
 
-const PROMPT = `You are reading a post-match statistics screen from the EA FC (FIFA) video game.
+const PROMPT = `You are reading a post-match statistics screen from a football video game
+(EA Sports FC / FIFA, or Pro Evolution Soccer / eFootball).
 The screen shows statistics for two teams side by side:
 - LEFT column = HOME team (left side of the screen)
 - RIGHT column = AWAY team (right side of the screen)
+
+Also read, when they are visible on this screen:
+- "homeTeam" / "awayTeam": the club name printed under or beside each crest, left one first.
+- "homeScore" / "awayScore": the final score, the large number on each side. Omit both keys if no
+  score is shown; never return 0 as a stand-in for "not visible".
+These let the caller confirm which column belongs to which club, so read the side each name and
+number sits on carefully.
 
 Extract ALL visible statistics rows. Common rows (in Portuguese/English/German):
 - Posse de bola / Possession / Ballbesitz → key: possession (integer %, extract the number without %)
@@ -110,6 +118,10 @@ Rules:
 
 Output format (include only rows you can read):
 {
+  "homeTeam": "<club name on the left>",
+  "awayTeam": "<club name on the right>",
+  "homeScore": <number>,
+  "awayScore": <number>,
   "homePossession": <number>,
   "awayPossession": <number>,
   "homeShots": <number>,
@@ -194,7 +206,20 @@ router.post("/scan-match-stats", async (req, res) => {
       }
     }
 
-    res.json({ stats, provider });
+    // Club names and score ride alongside the numbers so the caller can check
+    // which column is its own team rather than assuming the left one is.
+    const teamName = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const score = (v: unknown) => (v != null && !isNaN(Number(v)) ? Math.round(Number(v)) : undefined);
+    const homeScore = score(raw.homeScore);
+    const awayScore = score(raw.awayScore);
+
+    res.json({
+      stats,
+      provider,
+      homeTeam: teamName(raw.homeTeam),
+      awayTeam: teamName(raw.awayTeam),
+      ...(homeScore != null && awayScore != null ? { homeScore, awayScore } : {}),
+    });
   } catch (err) {
     console.error("[scanMatchStats]", err);
     res.status(500).json({ error: err instanceof Error ? err.message : "Scan failed" });
