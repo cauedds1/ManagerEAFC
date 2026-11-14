@@ -1,5 +1,6 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
 import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones, fetchNewsFromDb, notifyNewsChanged } from "@/lib/noticiaStorage";
+import { fetchMatchesFromDb } from "@/lib/matchStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
@@ -110,13 +111,56 @@ export async function syncSeasonFromDb(
     if (data.matches !== undefined) sessionSet(matchesKey(seasonId), data.matches);
     if (data.matches_national !== undefined) hydrateNationalMatches(seasonId, data.matches_national);
   } else {
-  resolveField(
-    seasonId,
-    matchesKey(seasonId),
-    data.matches as unknown[] | undefined,
-    (v) => sessionSet(matchesKey(seasonId), v),
-    "matches",
-  );
+  // Matches now live in their own table, one row per match, so the season log
+  // is read from there. The union with the local copy is what carries back
+  // anything this device still holds that the table never received — and it is
+  // what lets the desktop capture client and an open tab both write without
+  // either one erasing the other.
+  {
+    type MatchLike = { id?: string; createdAt?: number };
+    {
+      // Awaited, like the news merge: callers read getMatches() as soon as the
+      // sync resolves, so returning before the log has landed would hand the
+      // dashboard an empty season and let its backfill run on nothing.
+      const remote = await fetchMatchesFromDb(seasonId);
+      const localMatches = getLocal<MatchLike[]>(matchesKey(seasonId)) ?? [];
+      // No table yet and nothing local: fall back to the legacy blob.
+      const noSource = !remote && localMatches.length === 0;
+      if (noSource && data.matches !== undefined) {
+        resolveField(seasonId, matchesKey(seasonId), data.matches as unknown[] | undefined,
+          (v) => sessionSet(matchesKey(seasonId), v), "matches");
+      }
+
+      const dropped = new Set(remote?.deleted ?? []);
+      const byId = new Map<string, MatchLike>();
+      for (const m of (remote?.matches ?? []) as MatchLike[]) {
+        if (m?.id && !dropped.has(m.id)) byId.set(m.id, m);
+      }
+      let localOnly = 0;
+      for (const m of localMatches) {
+        if (m?.id && !dropped.has(m.id) && !byId.has(m.id)) { byId.set(m.id, m); localOnly++; }
+      }
+      const merged = [...byId.values()].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+
+      // Same refusal the news merge makes: an empty result must never replace
+      // a log that has matches. A failed fetch would otherwise blank the
+      // season until the next reload.
+      const hadMatches = (sessionGet<MatchLike[]>(matchesKey(seasonId))?.length ?? 0) > 0 || localMatches.length > 0;
+      if (!noSource && (merged.length > 0 || !hadMatches)) {
+        sessionSet(matchesKey(seasonId), merged);
+        safeSetJson(matchesKey(seasonId), merged);
+      }
+
+      // This device knows matches the table never received — send them.
+      if (!noSource && localOnly > 0) {
+        void fetch(`/api/matches/${encodeURIComponent(seasonId)}/bulk`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...authHeaders() },
+          body: JSON.stringify({ matches: merged }),
+        }).catch(() => { /* retried on the next sync */ });
+      }
+    }
+  }
 
   // Same freshness guard as club matches: a just-registered national match
   // whose fire-and-forget mirror hasn't landed yet must not be clobbered by

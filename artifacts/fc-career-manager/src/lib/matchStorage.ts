@@ -5,6 +5,7 @@ import { putSeasonData } from "@/lib/apiStorage";
 import { sessionGet, sessionSet, sessionKeys } from "@/lib/sessionStore";
 import { safeSetJson, safeSetJsonWithTs } from "@/lib/safeLocalStorage";
 import { recordMatchInAgg, adjustCareerAgg, removeMatchFromAgg } from "@/lib/careerAggregateStats";
+import { getEffectiveToken } from "@/lib/authToken";
 
 function lsGet<T>(key: string): T | null {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : null; }
@@ -22,6 +23,73 @@ function lsSetFresh(key: string, value: unknown): boolean {
 
 function matchesKey(seasonId: string): string {
   return `fc-career-manager-matches-${seasonId}`;
+}
+
+function getAuthHeader(): Record<string, string> {
+  const token = getEffectiveToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
+ * Server writes, one match at a time.
+ *
+ * The whole-season replace these calls used to make is gone. It could drop a
+ * match the caller had simply never seen, which was already a hazard with one
+ * writer and becomes a certainty with two: the desktop capture client
+ * registers a match the open browser tab knows nothing about, and the tab's
+ * next save would erase it.
+ *
+ * The legacy season_data blob is still mirrored alongside, so a client running
+ * older code keeps working while the table fills up. It is a mirror, not the
+ * record: nothing reads it once the table has rows.
+ */
+async function pushMatch(seasonId: string, match: MatchRecord): Promise<void> {
+  try {
+    await fetch(`/api/matches/${encodeURIComponent(seasonId)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getAuthHeader() },
+      body: JSON.stringify({ match }),
+    });
+  } catch { /* offline — localStorage keeps it until the next save */ }
+}
+
+/** Upserts several matches. Matches absent from `list` are left alone on the
+ *  server; only deleteMatch() takes one out. */
+async function pushMatches(seasonId: string, list: MatchRecord[]): Promise<void> {
+  if (list.length === 0) return;
+  try {
+    await fetch(`/api/matches/${encodeURIComponent(seasonId)}/bulk`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getAuthHeader() },
+      body: JSON.stringify({ matches: list }),
+    });
+  } catch { /* offline */ }
+}
+
+/** The only call that removes a match from the season. The soft delete doubles
+ *  as a synced tombstone, so another device cannot resurrect it. */
+async function deleteMatchRemote(seasonId: string, matchId: string): Promise<void> {
+  try {
+    await fetch(`/api/matches/${encodeURIComponent(seasonId)}/${encodeURIComponent(matchId)}`, {
+      method: "DELETE",
+      headers: { ...getAuthHeader() },
+    });
+  } catch { /* offline */ }
+}
+
+export async function fetchMatchesFromDb(
+  seasonId: string,
+): Promise<{ matches: MatchRecord[]; deleted: string[] } | null> {
+  try {
+    const res = await fetch(`/api/matches/${encodeURIComponent(seasonId)}`, {
+      headers: { ...getAuthHeader() },
+    });
+    if (!res.ok) return null;
+    const json = await res.json() as { matches?: MatchRecord[]; deleted?: string[] };
+    return { matches: json.matches ?? [], deleted: json.deleted ?? [] };
+  } catch {
+    return null;
+  }
 }
 
 export function getMatches(seasonId: string): MatchRecord[] {
@@ -48,7 +116,8 @@ export function addMatch(seasonId: string, match: MatchRecord): void {
   const list = [...knownMatches(seasonId).filter((m) => m.id !== match.id), match];
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
-  void putSeasonData(seasonId, "matches", list);
+  void pushMatch(seasonId, match);
+  void putSeasonData(seasonId, "matches", list); // legacy mirror
   if (match.careerId) {
     recordMatchInAgg(match.careerId, match.myScore, match.opponentScore);
   }
@@ -57,7 +126,8 @@ export function addMatch(seasonId: string, match: MatchRecord): void {
 export async function saveMatches(seasonId: string, list: MatchRecord[]): Promise<void> {
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
-  await putSeasonData(seasonId, "matches", list);
+  await pushMatches(seasonId, list);
+  await putSeasonData(seasonId, "matches", list); // legacy mirror
 }
 
 export function updateMatch(seasonId: string, updated: MatchRecord): void {
@@ -66,7 +136,8 @@ export function updateMatch(seasonId: string, updated: MatchRecord): void {
   const list = existing.map((m) => m.id === updated.id ? updated : m);
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
-  void putSeasonData(seasonId, "matches", list);
+  void pushMatch(seasonId, updated);
+  void putSeasonData(seasonId, "matches", list); // legacy mirror
   if (updated.careerId && old) {
     adjustCareerAgg(updated.careerId, old.myScore, old.opponentScore, updated.myScore, updated.opponentScore);
   }
@@ -293,7 +364,8 @@ export function deleteMatch(seasonId: string, matchId: string): void {
   const list = existing.filter((m) => m.id !== matchId);
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
-  void putSeasonData(seasonId, "matches", list);
+  void deleteMatchRemote(seasonId, matchId);
+  void putSeasonData(seasonId, "matches", list); // legacy mirror
 
   if (match.careerId) removeMatchFromAgg(match.careerId, match.myScore, match.opponentScore);
 
