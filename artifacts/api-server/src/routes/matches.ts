@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db, seasonDataTable, careersTable, seasonsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
+import { buildMatch, missingForMatch, type CaptureDraft } from "../lib/captureToMatch";
+import type { SquadMember } from "../lib/squadMatch";
 
 /**
  * Manager-mode match storage, one row per match.
@@ -223,6 +225,110 @@ router.delete("/matches/:seasonId/:matchId", requireAuth, async (req: AuthReques
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: "Erro ao excluir partida", details: String(err) });
+  }
+});
+
+/**
+ * Registers a match the capture client read off the screen.
+ *
+ * This is the step the client cannot take on its own. It has NAMES — read from
+ * a team sheet and a performance screen — and a match in this product is
+ * player ids. The squad lives here, so the resolution happens here; asking the
+ * user to open the web app before a captured match counted would defeat the
+ * point of capturing it.
+ *
+ * Nothing is forced through. A draft missing the things a match cannot do
+ * without is refused with a list of them, and names the squad cannot account
+ * for come back in the response rather than being quietly dropped — the client
+ * says so on screen, while the user is still at the keyboard.
+ */
+router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequest, res) => {
+  const seasonId = String(req.params.seasonId);
+  const { draft, clubId } = req.body as { draft?: CaptureDraft; clubId?: number };
+
+  if (!draft || typeof draft !== "object") {
+    res.status(400).json({ error: "draft é obrigatório" });
+    return;
+  }
+
+  const missing = missingForMatch(draft);
+  if (missing.length > 0) {
+    res.status(422).json({
+      error: `Faltam dados da partida: ${missing.join(", ")}`,
+      code: "DRAFT_INCOMPLETE",
+      missing,
+    });
+    return;
+  }
+
+  try {
+    if (!await ownsSeason(seasonId, req.user!.id)) {
+      res.status(403).json({ error: "Acesso negado" });
+      return;
+    }
+
+    const [season] = await db
+      .select({ label: seasonsTable.label, careerId: seasonsTable.careerId })
+      .from(seasonsTable)
+      .where(eq(seasonsTable.id, seasonId));
+    if (!season) {
+      res.status(404).json({ error: "Temporada não encontrada" });
+      return;
+    }
+
+    // The club comes from the career rather than the request when the caller
+    // did not send one: a client that guessed the wrong team would resolve the
+    // eleven against somebody else's squad.
+    let teamId = typeof clubId === "number" && clubId > 0 ? clubId : 0;
+    if (!teamId) {
+      const [career] = await db
+        .select({ clubId: careersTable.clubId })
+        .from(careersTable)
+        .where(eq(careersTable.id, season.careerId));
+      teamId = Number(career?.clubId ?? 0);
+    }
+
+    const squadRows = await db.execute<{ player_id: number; name: string; position: string }>(sql`
+      SELECT "player_id", "name", "position"
+        FROM "squad_players"
+       WHERE "team_id" = ${teamId}
+    `);
+    const squad: SquadMember[] = squadRows.rows.map((r) => ({
+      id: Number(r.player_id),
+      name: r.name,
+      position: r.position,
+    }));
+
+    if (squad.length === 0) {
+      // Without a squad every name is unresolved, and the match would be
+      // stored as an empty eleven. Better to say why.
+      res.status(409).json({
+        error: "O elenco deste clube ainda não foi carregado no servidor",
+        code: "SQUAD_EMPTY",
+      });
+      return;
+    }
+
+    const built = buildMatch({
+      draft,
+      squad,
+      careerId: season.careerId,
+      season: season.label,
+    });
+
+    // Same guard the other writers use: the legacy blob has to be imported
+    // before anything is added, or this match would be lost when it is.
+    await importLegacyBlob(seasonId);
+    await upsertMatch(seasonId, built.match as IncomingMatch);
+
+    res.json({
+      ok: true,
+      matchId: built.match.id,
+      matchedCount: built.matchedCount,
+      unresolved: built.unresolved,
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao registrar a partida", details: String(err) });
   }
 });
 

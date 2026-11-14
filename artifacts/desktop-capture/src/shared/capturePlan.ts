@@ -315,15 +315,21 @@ function addWarning(warnings: string[], message: string): string[] {
  * because they are about to register and want to know whether they can — "11
  * jogadores, 2 telas" does not answer that, and "falta o placar" does.
  */
-export function draftSummary(draft: MatchDraft | null): string {
-  if (!draft) return "Nenhuma partida em andamento.";
-
+export function missingFromDraft(draft: MatchDraft | null): string[] {
+  if (!draft) return ["tudo"];
   const missing: string[] = [];
   if (!draft.competition) missing.push("competição");
   if (!draft.opponent) missing.push("adversário");
   if (draft.location == null) missing.push("mando de campo");
   if (draft.myScore == null || draft.opponentScore == null) missing.push("placar");
   if (draft.lineup.length === 0) missing.push("escalação");
+  return missing;
+}
+
+export function draftSummary(draft: MatchDraft | null): string {
+  if (!draft) return "Nenhuma partida em andamento.";
+
+  const missing = missingFromDraft(draft);
 
   const score = draft.myScore != null && draft.opponentScore != null
     ? ` ${draft.myScore}–${draft.opponentScore}`
