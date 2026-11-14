@@ -649,6 +649,30 @@ async function ensurePlayerModeTables() {
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_match_media_match" ON "match_media" ("season_id", "match_id")`);
 
+    // Credentials for the desktop capture client. Only the SHA-256 of each
+    // token is kept: the plaintext is shown to the user once, at creation, and
+    // a dump of this table hands out nothing.
+    //
+    // Revoked rows are kept rather than deleted, so a token that leaked can
+    // never be re-issued by a later insert and the user can still see that the
+    // device existed.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "device_tokens" (
+        "id" text PRIMARY KEY,
+        "user_id" integer NOT NULL,
+        "token_hash" text NOT NULL,
+        "label" text NOT NULL DEFAULT '',
+        "hint" text NOT NULL DEFAULT '',
+        "created_at" bigint NOT NULL,
+        "last_used_at" bigint,
+        "revoked_at" bigint
+      )
+    `);
+    // Unique on the hash: the lookup per request is a single indexed read, and
+    // two rows could never share a hash anyway without a collision.
+    await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "idx_device_tokens_hash" ON "device_tokens" ("token_hash")`);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_device_tokens_user" ON "device_tokens" ("user_id")`);
+
     // Read-only career sharing: an unguessable token per career. Revoked rows
     // are kept so a leaked link can never be recycled by a later share.
     await db.execute(sql`

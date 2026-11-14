@@ -30,6 +30,7 @@ import { RivaisView } from "./RivaisView";
 import { getUserPlan, getPlanLimits, getPlanLabel, getPlanColor, type Plan } from "@/lib/userPlan";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { ManageSubscriptionModal } from "@/components/ManageSubscriptionModal";
+import { DeviceTokensPanel } from "./DeviceTokensPanel";
 
 interface SettingsPageProps {
   onReloadClubs: () => void;
@@ -965,6 +966,10 @@ export function SettingsPage({ onReloadClubs, careerId, seasonId, onDeleteCareer
   const sectionPortais = (
     <div className="space-y-5">
       <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePortalFileChange} />
+
+      {/* The capture client's key. First here because it is the one thing on
+          this page that unlocks something the user cannot otherwise do. */}
+      <DeviceTokensPanel />
       <input ref={customPhotoInputRef} type="file" accept="image/*" className="hidden" onChange={handleCustomPortalPhotoChange} />
 
       {/* Portais Personalizados */}
