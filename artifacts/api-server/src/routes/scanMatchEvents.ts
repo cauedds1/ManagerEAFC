@@ -109,22 +109,32 @@ Each minute marker (a circle such as "15'", "62'", "90+1'") carries one or more 
 printed to the LEFT of the column belongs to the LEFT club; to the RIGHT, the RIGHT club. This is
 the only thing that says whose event it is.
 
-There are FOUR icons and telling them apart is the whole job:
+Only two icon shapes appear: a FOOTBALL and a TRIANGLE. Work out what each one means by WHERE it
+sits, not by what colour it looks — colour is unreliable over a bright pitch, and the structure is
+not.
 
-  ⚽ FOOTBALL  → a GOAL. The name beside it is the scorer.         type: "goal"
-  🔺 BLUE/CYAN TRIANGLE pointing UP → an ASSIST on the goal
-     directly above it, at the same minute. NOT a substitution.    type: "assist"
-  🟢 GREEN TRIANGLE pointing UP   → a substitution, player COMING ON.  type: "subOn"
-  🔻 RED TRIANGLE pointing DOWN   → a substitution, player GOING OFF.  type: "subOff"
+STEP 1 — find the footballs. A football marks a GOAL and the name beside it is the scorer.
+         type: "goal"
 
-⚠ The assist marker and both substitution markers are all triangles. Separate them by COLOUR and by
-what surrounds them:
-  - A BLUE triangle under a football in the same minute is an ASSIST. Always.
-  - GREEN and RED triangles come as a PAIR in the same minute — someone on, someone off — and never
-    accompany a goal.
-If a triangle's colour is genuinely unreadable, use type "unknown" and return the name anyway. A
-substitution invented from an assist loses the assist and adds a change that never happened, so
-guessing is the worst available answer.
+STEP 2 — read each triangle by its surroundings:
+
+  (a) A triangle on the line DIRECTLY BELOW a football, same minute, same side
+      → ASSIST on that goal.                                        type: "assist"
+      One goal takes at most one assist.
+
+  (b) TWO triangles together at the same minute and side, with NO football
+      → a SUBSTITUTION. The one pointing UP is the player coming on, the one
+        pointing DOWN is the player going off. Colour confirms this when it is
+        readable (green up, red down), but DIRECTION decides.
+                                            types: "subOn" and "subOff"
+
+That is the whole grammar. A goal is followed by its assist; a substitution is a pair on its own.
+A lone triangle beside a goal is an assist, never half a substitution, and a pair of triangles with
+no goal is a substitution, never two assists.
+
+If a triangle genuinely fits neither shape — a single one with no goal above it and no partner
+beside it — return type "unknown" with the name. Guessing between an assist and a substitution is
+the worst available answer: it loses the assist AND invents a change that never happened.
 
 Return every event in "events", top to bottom, as:
   {"minute": "15", "side": "home", "type": "goal", "player": "SILVINHO"}
@@ -201,6 +211,62 @@ export function cleanEvents(raw: unknown): MatchEvent[] {
     if (out.length >= 40) break;
   }
   return out;
+}
+
+/**
+ * Applies the screen's own grammar to triangles the reader classified wrongly.
+ *
+ * A substitution is a PAIR by definition — someone on, someone off. So a lone
+ * arrow with no partner, sitting at the same minute and side as a goal that
+ * has no assist, is not half a substitution: it is the assist, read as the
+ * wrong kind of triangle. The same holds for an arrow the reader could not
+ * classify at all.
+ *
+ * This is not guessing. The structure says what it is, and the structure is
+ * more reliable than the colour, which is what the reader was judging — a
+ * translucent icon over a bright pitch is exactly the thing a vision model
+ * gets wrong. Every reclassification is reported so the user can see it
+ * happened rather than finding a changed record later.
+ */
+export function repairLoneArrows(events: MatchEvent[]): { events: MatchEvent[]; repaired: string[] } {
+  const key = (e: MatchEvent) => `${e.side}|${e.minute}`;
+
+  const goalsAt = new Map<string, number>();
+  const assistsAt = new Map<string, number>();
+  const onAt = new Map<string, number>();
+  const offAt = new Map<string, number>();
+  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+
+  for (const e of events) {
+    const k = key(e);
+    if (e.type === "goal") bump(goalsAt, k);
+    else if (e.type === "assist") bump(assistsAt, k);
+    else if (e.type === "subOn") bump(onAt, k);
+    else if (e.type === "subOff") bump(offAt, k);
+  }
+
+  const repaired: string[] = [];
+  const out = events.map((e) => {
+    if (e.type !== "subOn" && e.type !== "subOff" && e.type !== "unknown") return e;
+
+    const k = key(e);
+    const on = onAt.get(k) ?? 0;
+    const off = offAt.get(k) ?? 0;
+    // A matched pair is a real substitution; leave it alone.
+    if (e.type !== "unknown" && on > 0 && off > 0) return e;
+
+    const goals = goalsAt.get(k) ?? 0;
+    const assists = assistsAt.get(k) ?? 0;
+    if (goals === 0 || assists >= goals) return e;
+
+    bump(assistsAt, k);
+    if (e.type === "subOn") onAt.set(k, on - 1);
+    if (e.type === "subOff") offAt.set(k, off - 1);
+    repaired.push(`${e.player} (${e.minute}') lido como ${e.type}, corrigido para assistência — seta sozinha ao lado de um gol`);
+    return { ...e, type: "assist" as EventType };
+  });
+
+  return { events: out, repaired };
 }
 
 /**
@@ -330,7 +396,7 @@ router.post("/scan-match-events", async (req, res) => {
       return isFinite(n) && n >= 0 ? Math.round(n) : null;
     };
 
-    const events = cleanEvents(parsed.events);
+    const { events, repaired } = repairLoneArrows(cleanEvents(parsed.events));
     const goals = pairGoals(events);
     const substitutions = pairSubstitutions(events);
     const homeScore = num(parsed.homeScore);
@@ -348,6 +414,7 @@ router.post("/scan-match-events", async (req, res) => {
       goals,
       substitutions,
       warnings: [
+        ...repaired,
         ...(scoreProblem ? [scoreProblem] : []),
         ...(unreadable.length
           ? [`${unreadable.length} evento(s) com ícone ilegível: ${unreadable.map((e) => e.player).join(", ")}`]
