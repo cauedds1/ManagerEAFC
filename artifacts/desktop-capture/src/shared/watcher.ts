@@ -1,0 +1,211 @@
+/**
+ * Automatic screen watching.
+ *
+ * Watching the screen and acting on what appears is the point of this mode:
+ * the user plays, and the match registers itself. The constraint that shapes
+ * every decision below is cost. A vision call per frame would be about 5,400
+ * calls in a ninety-minute match, so the loop spends nothing until it is
+ * confident, and the deciding is done locally:
+ *
+ *   1. capture a small strip of the screen and hash it  — microseconds, free
+ *   2. nothing changed? stop here                        — the usual case
+ *   3. changed? OCR that strip locally                   — milliseconds, free
+ *   4. is it a screen we care about?                     — a string comparison
+ *   5. only now, a vision call                           — the only cost
+ *
+ * This module is steps 2 to 4 and the decision in step 5: a pure reducer over
+ * observations, so the part that has to be right can be tested without a
+ * screen, a game, or an API key.
+ */
+
+export type WatchedScreen =
+  | "kickoff"      // team sheet before kick-off
+  | "gamePlan"     // both squads, formation, pitch
+  | "playerStats"  // one player's record — changes as the user cycles through
+  | "matchEvents"  // the post-match timeline
+  | "matchStats"   // full-time team comparison
+  | "leagueTable"; // standings
+
+/**
+ * Screen titles as printed, matched against locally read text.
+ *
+ * Matching on the title rather than on a picture of the whole screen keeps
+ * this working when a stadium, a kit or a scoreline changes — all of which
+ * change the pixels without changing which screen it is.
+ */
+const TITLES: { screen: WatchedScreen; patterns: string[] }[] = [
+  { screen: "matchEvents",  patterns: ["eventos da partida", "match events", "eventos del partido"] },
+  { screen: "playerStats",  patterns: ["registro individual de jogo", "individual match record", "desempenho individual"] },
+  { screen: "leagueTable",  patterns: ["classificacao", "classificação", "standings", "clasificacion", "tabelle"] },
+  { screen: "gamePlan",     patterns: ["plano de jogo", "game plan", "plan de juego"] },
+  { screen: "matchStats",   patterns: ["estatisticas da partida", "estatísticas da partida", "match stats", "match statistics"] },
+  { screen: "kickoff",      patterns: ["escalacao", "escalação", "line-up", "lineup", "alineacion"] },
+];
+
+function fold(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Which known screen the locally read text belongs to, if any. */
+export function classifyScreen(ocrText: string): WatchedScreen | null {
+  const text = fold(ocrText);
+  if (!text) return null;
+  for (const { screen, patterns } of TITLES) {
+    for (const p of patterns) {
+      if (text.includes(fold(p))) return screen;
+    }
+  }
+  return null;
+}
+
+// ── The reducer ──────────────────────────────────────────────────────────────
+
+export interface Observation {
+  /** What the local pass believes is on screen. */
+  screen: WatchedScreen | null;
+  /** Hash of the captured region, so repeats are recognisable. */
+  contentHash: string;
+  /** False while the player is in another window — nothing is captured then. */
+  gameFocused: boolean;
+}
+
+export interface WatcherState {
+  /** The screen currently believed to be up, once it has settled. */
+  settled: WatchedScreen | null;
+  /** The candidate being confirmed, and how many frames have agreed so far. */
+  pendingScreen: WatchedScreen | null;
+  pendingHash: string;
+  agreeCount: number;
+  /** Hashes already captured, so one screen is never paid for twice. */
+  capturedHashes: string[];
+  /** Vision calls spent since the budget was last reset. */
+  spent: number;
+}
+
+export interface WatcherConfig {
+  /**
+   * Frames that must agree before acting. The screen is mid-transition for a
+   * moment after it appears, and a capture taken then is half-drawn: the
+   * reader sees a panel sliding in and returns nonsense.
+   */
+  stableFrames: number;
+  /**
+   * Hard ceiling on vision calls. A watcher that misfires in a loop would
+   * otherwise spend money for as long as the game is open, and these
+   * endpoints are not even behind authentication yet.
+   */
+  maxSpend: number;
+}
+
+export const DEFAULT_WATCHER_CONFIG: WatcherConfig = {
+  stableFrames: 2,
+  maxSpend: 40,
+};
+
+export function initialState(): WatcherState {
+  return {
+    settled: null,
+    pendingScreen: null,
+    pendingHash: "",
+    agreeCount: 0,
+    capturedHashes: [],
+    spent: 0,
+  };
+}
+
+export type WatcherAction =
+  | { kind: "capture"; screen: WatchedScreen }
+  | { kind: "none"; reason: "unfocused" | "unknown-screen" | "settling" | "already-captured" | "budget" };
+
+/**
+ * Screens worth capturing more than once, because one capture does not hold
+ * the whole thing.
+ *
+ * The player record changes as the user steps through the squad — each player
+ * is a different record. The league table scrolls, and a capture shows a
+ * window onto it: the reader reports which rows it saw precisely so the client
+ * can merge several, which only works if several are taken.
+ *
+ * Every other screen says everything it has in one go, so a second capture of
+ * it would be the same data at full price.
+ */
+const REPEATS_WITHIN_SCREEN = new Set<WatchedScreen>(["playerStats", "leagueTable"]);
+
+/** Most recent hashes are enough to recognise a repeat, and the list stays
+ *  bounded — a long session on the player screen would grow it without end. */
+const HASH_MEMORY = 60;
+
+export function step(
+  state: WatcherState,
+  obs: Observation,
+  config: WatcherConfig = DEFAULT_WATCHER_CONFIG,
+): { state: WatcherState; action: WatcherAction } {
+  // The player is somewhere else entirely. Forget what was settled, so
+  // returning to a screen counts as arriving at it afresh.
+  if (!obs.gameFocused) {
+    return {
+      state: { ...state, settled: null, pendingScreen: null, pendingHash: "", agreeCount: 0 },
+      action: { kind: "none", reason: "unfocused" },
+    };
+  }
+
+  if (obs.screen === null) {
+    return {
+      state: { ...state, settled: null, pendingScreen: null, pendingHash: "", agreeCount: 0 },
+      action: { kind: "none", reason: "unknown-screen" },
+    };
+  }
+
+  // A different screen, or different content on a screen that can hold more
+  // than one record, restarts the count.
+  const sameCandidate =
+    state.pendingScreen === obs.screen &&
+    (REPEATS_WITHIN_SCREEN.has(obs.screen) ? state.pendingHash === obs.contentHash : true);
+
+  const agreeCount = sameCandidate ? state.agreeCount + 1 : 1;
+  const next: WatcherState = {
+    ...state,
+    pendingScreen: obs.screen,
+    pendingHash: obs.contentHash,
+    agreeCount,
+  };
+
+  if (agreeCount < config.stableFrames) {
+    return { state: next, action: { kind: "none", reason: "settling" } };
+  }
+
+  // Settled. Decide whether this is worth paying for.
+  const alreadyHave = state.capturedHashes.includes(obs.contentHash);
+  const sameScreenAsBefore = state.settled === obs.screen;
+  const skip = alreadyHave || (sameScreenAsBefore && !REPEATS_WITHIN_SCREEN.has(obs.screen));
+
+  if (skip) {
+    return {
+      state: { ...next, settled: obs.screen },
+      action: { kind: "none", reason: "already-captured" },
+    };
+  }
+
+  if (state.spent >= config.maxSpend) {
+    return {
+      state: { ...next, settled: obs.screen },
+      action: { kind: "none", reason: "budget" },
+    };
+  }
+
+  return {
+    state: {
+      ...next,
+      settled: obs.screen,
+      spent: state.spent + 1,
+      capturedHashes: [...state.capturedHashes, obs.contentHash].slice(-HASH_MEMORY),
+    },
+    action: { kind: "capture", screen: obs.screen },
+  };
+}
+
+/** Called when a new match begins, so the next one starts with a full budget
+ *  and no memory of the last one's screens. */
+export function resetForNewMatch(state: WatcherState): WatcherState {
+  return { ...initialState(), spent: 0 };
+}
