@@ -60,6 +60,8 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
         "/diretoria/meeting",
         "/diretoria/check-triggers",
         "/diretoria/suggest-transfer",
+        "/diretoria/transfer-chat",
+        "/diretoria/season-goals",
         "/generate-projeto",
       ];
       const isAiRoute = aiPaths.some((p) => req.path === p || req.path.startsWith(p + "?"));

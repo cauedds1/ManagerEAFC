@@ -6834,6 +6834,8 @@ export const DIRETORIA: Record<Lang, Record<string, string>> = {
     planLimitTooltip: "Limite do plano: {n} membros",
     freeUpgradeTooltip: "Disponível no plano Pro",
     membersCount: "{n}/{max} membros",
+    goalsEntryTitle: "Metas da temporada",
+    goalsEntrySubtitle: "Definir com a comissão técnica",
     // Active meeting row
     meetingInProgress: "Em andamento",
     // History nav button
@@ -6977,6 +6979,8 @@ export const DIRETORIA: Record<Lang, Record<string, string>> = {
     planLimitTooltip: "Plan limit: {n} members",
     freeUpgradeTooltip: "Available on Pro plan",
     membersCount: "{n}/{max} members",
+    goalsEntryTitle: "Season objectives",
+    goalsEntrySubtitle: "Set them with your coaching staff",
     // Active meeting row
     meetingInProgress: "In progress",
     // History nav button
@@ -7114,6 +7118,8 @@ export const DIRETORIA: Record<Lang, Record<string, string>> = {
     planLimitTooltip: "Planlimit: {n} Mitglieder",
     freeUpgradeTooltip: "Verfügbar im Pro-Plan",
     membersCount: "{n}/{max} Mitglieder",
+    goalsEntryTitle: "Saisonziele",
+    goalsEntrySubtitle: "Mit dem Trainerstab festlegen",
     meetingInProgress: "In Bearbeitung",
     closedMeetingsHeading: "Abgeschlossene Meetings",
     meetingSingular: "Meeting",
@@ -7233,6 +7239,8 @@ export const DIRETORIA: Record<Lang, Record<string, string>> = {
     planLimitTooltip: "Límite del plan: {n} miembros",
     freeUpgradeTooltip: "Disponible en el plan Pro",
     membersCount: "{n}/{max} miembros",
+    goalsEntryTitle: "Objetivos de la temporada",
+    goalsEntrySubtitle: "Fijarlos con el cuerpo técnico",
     meetingInProgress: "En curso",
     closedMeetingsHeading: "Reuniones cerradas",
     meetingSingular: "reunión",
