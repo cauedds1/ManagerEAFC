@@ -551,15 +551,25 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         hiddenAtRef.current = Date.now();
       } else if (document.visibilityState === "visible") {
         const away = Date.now() - hiddenAtRef.current;
-        if (hiddenAtRef.current > 0 && away > 60_000 && onSyncData) {
+        if (hiddenAtRef.current > 0 && away > 60_000) {
           hiddenAtRef.current = 0;
-          void onSyncData();
+          if (onSyncData) void onSyncData();
+          // The season's own log too, not just the career list. The desktop
+          // capture client writes matches straight to the server while this
+          // tab sits in the background, and coming back from the game is
+          // exactly when the user looks for them — before this, they only
+          // appeared after a reload or a season switch.
+          if (activeSeasonId) {
+            void syncSeasonFromDb(activeSeasonId)
+              .then(() => setMatches(getMatches(activeSeasonId)))
+              .catch(() => { /* the next sync tries again */ });
+          }
         }
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [onSyncData]);
+  }, [onSyncData, activeSeasonId]);
 
   const handleSync = useCallback(async () => {
     if (isSyncing || !onSyncData) return;
