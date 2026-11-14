@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } from "electron";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { loadConfig, saveConfig, isConfigured } from "./config";
 import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from "./hotkeys";
 import {
@@ -16,7 +16,8 @@ import {
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
-import { toast, clearToast } from "./overlay";
+import { toast as rawToast, clearToast, hudReachedScreen } from "./overlay";
+import { log, logFilePath } from "./log";
 import { toasts } from "../shared/toastCopy";
 
 /**
@@ -134,10 +135,63 @@ function refreshTray(): void {
       click: () => { void setAutomatic(!isWatching()); },
     },
     { type: "separator" },
+    { label: "Testar o aviso na tela", click: () => testOverlay() },
+    { label: "Abrir a pasta de diagnóstico", click: () => { void shell.openPath(dirname(logFilePath())); } },
+    { type: "separator" },
     { label: "Configurações…", click: () => openSettings() },
     { type: "separator" },
     { label: "Sair", click: () => { releaseHotkeys(); app.quit(); } },
   ]));
+}
+
+/**
+ * Shows a message, and makes sure it is actually seen.
+ *
+ * The heads-up display is an ordinary always-on-top window. A game holding the
+ * display exclusively means the window manager has no say and the card is
+ * drawn nowhere — the user presses a key and gets silence, which is
+ * indistinguishable from the shortcut not working at all.
+ *
+ * So every message is checked, and when the display did not reach the screen
+ * the tray balloon carries it instead. That is a Windows notification: it is
+ * not drawn over the game, so the game cannot suppress it.
+ */
+function toast(payload: { title?: string; detail?: string; hint?: string }): void {
+  const seen = rawToast(payload);
+  log("[toast]", payload.title ?? "", seen ? "(na tela)" : "(NAO apareceu)");
+  if (seen) return;
+
+  warnExclusiveFullscreen();
+  tray?.displayBalloon?.({
+    title: payload.title ?? "FC Career Hub",
+    content: [payload.detail, payload.hint].filter(Boolean).join(" — ") || "Captura registrada.",
+  });
+}
+
+/**
+ * Raises a test card and says, through the tray, whether it appeared.
+ *
+ * The one question a user cannot answer alone: "I pressed the key and saw
+ * nothing" has three completely different causes — the shortcut never fired,
+ * the capture failed, or the card was drawn behind a game that owns the
+ * screen. Run from the tray with the game minimised, this separates the last
+ * one from the other two in about a second.
+ */
+function testOverlay(): void {
+  const reached = rawToast({
+    kind: "info", icon: "◉", title: "Teste do aviso na tela",
+    detail: "Se você está lendo isto, o aviso funciona.",
+    hint: "Com o jogo aberto, ele só aparece em 'Janela sem bordas'.",
+    channel: "test", ttl: 7000,
+  });
+  log("[teste] aviso na tela:", reached ? "apareceu" : "NAO apareceu");
+
+  tray?.displayBalloon?.({
+    title: reached ? "O aviso apareceu" : "O aviso NÃO apareceu",
+    content: reached
+      ? "Se ele não aparece durante o jogo, mude o jogo para 'Janela sem bordas'."
+      : "Algo está impedindo o aviso mesmo fora do jogo. Mande o diagnóstico pelo menu da bandeja.",
+  });
 }
 
 // ── Capture actions ──────────────────────────────────────────────────────────
@@ -151,7 +205,13 @@ function refreshTray(): void {
  * that depends on the operating system and cannot be checked any other way.
  */
 function onAction(action: CaptureAction): void {
+  log("[acao]", action);
+
   if (!isConfigured(config)) {
+    // Said out loud as well as opening the window. With the game in
+    // fullscreen the settings open BEHIND it, so on its own this looked
+    // exactly like the shortcut doing nothing.
+    toast(toasts.notConfigured());
     openSettings();
     return;
   }
@@ -418,9 +478,11 @@ async function readScreen(action: CaptureAction): Promise<void> {
   const grab = await withOverlayHidden(() => grabScreen());
   if (!grab) {
     clearToast("cap:reading");
+    log("[captura] a tela nao pode ser capturada");
     toast(toasts.grabFailed());
     return;
   }
+  log("[captura]", what, `${grab.width}x${grab.height}`, `${Math.round(grab.bytes.length / 1024)}kb`);
 
   const result = await postJson<Record<string, unknown>>({
     baseUrl: config.apiBaseUrl,
@@ -439,9 +501,11 @@ async function readScreen(action: CaptureAction): Promise<void> {
   clearToast("cap:reading");
 
   if (!result.ok) {
+    log("[leitura] falhou:", result.error.kind, String(result.error.status ?? ""), result.error.message);
     toast(failureToast(result.error, what));
     return;
   }
+  log("[leitura] ok:", what);
 
   const base = draft ?? emptyDraft();
   if (action === "kickoff") {
@@ -599,9 +663,18 @@ function warnExclusiveFullscreen(): void {
 
 function rebind(): void {
   bindings = applyHotkeys(config.hotkeys, onAction);
+  const ok = bindings.filter((b) => b.state === "ok").map((b) => b.accelerator);
   const failed = bindings.filter((b) => b.state === "taken" && b.accelerator);
+
+  log("[atalhos] registrados:", ok.join(", ") || "(nenhum)");
   if (failed.length > 0) {
-    console.warn("[hotkeys] refused by the OS:", failed.map((f) => f.accelerator).join(", "));
+    // Another program owns the combination. The key then does nothing at all,
+    // which looks exactly like the app being broken.
+    log("[atalhos] RECUSADOS pelo sistema:", failed.map((f) => f.accelerator).join(", "));
+    tray?.displayBalloon?.({
+      title: "Alguns atalhos não funcionam",
+      content: `${failed.map((f) => f.accelerator).join(", ")} já pertencem a outro programa. Troque em Configurações.`,
+    });
   }
   refreshTray();
 }
@@ -650,6 +723,10 @@ ipcMain.handle("api:seasons", async (_e, apiBaseUrl: string, token: string, care
 ipcMain.on("overlay:dismiss", () => hidePanel());
 
 app.whenReady().then(() => {
+  log("[inicio] versao", app.getVersion(), "| empacotado:", String(app.isPackaged));
+  log("[inicio] configurado:", String(isConfigured(config)),
+    "| jogo:", config.game, "| carreira:", config.careerId || "(vazia)",
+    "| temporada:", config.seasonId || "(vazia)", "| clube:", config.clubName || "(vazio)");
   tray = new Tray(trayIcon());
   createHud();
   createPanel(config.apiBaseUrl);
