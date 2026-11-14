@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useContext } from "react";
+import { ScanLab } from "./ScanLab";
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 // ─── i18n ────────────────────────────────────────────────────────────────────
@@ -112,7 +113,7 @@ const TR = {
     logout: "Sair",
     tabOverview: "Visão Geral", tabUsers: "Usuários", tabBugReports: "Bug Reports",
     tabCareerRecovery: "Recuperar Carreira", tabNotifications: "Notificações",
-    tabCommunity: "Comunidade", tabReferrals: "Convites", tabSofifa: "SoFIFA", tabFinancial: "Financeiro",
+    tabCommunity: "Comunidade", tabReferrals: "Convites", tabSofifa: "SoFIFA", tabFinancial: "Financeiro", tabScanLab: "Scan Lab",
     communityTitle: "Comunidade — Denúncias", nothingHere: "Nada aqui.", hide: "Ocultar", reject: "Rejeitar",
     reason: "Motivo:",
   },
@@ -223,7 +224,7 @@ const TR = {
     logout: "Sign out",
     tabOverview: "Overview", tabUsers: "Users", tabBugReports: "Bug Reports",
     tabCareerRecovery: "Career Recovery", tabNotifications: "Notifications",
-    tabCommunity: "Community", tabReferrals: "Referrals", tabSofifa: "SoFIFA", tabFinancial: "Financial",
+    tabCommunity: "Community", tabReferrals: "Referrals", tabSofifa: "SoFIFA", tabFinancial: "Financial", tabScanLab: "Scan Lab",
     communityTitle: "Community — Reports", nothingHere: "Nothing here.", hide: "Hide", reject: "Reject",
     reason: "Reason:",
   },
@@ -297,7 +298,7 @@ async function apiFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports" | "sofifa" | "financeiro";
+type Tab = "overview" | "users" | "bug-reports" | "career-recovery" | "notifications" | "referrals" | "community-reports" | "sofifa" | "financeiro" | "scan-lab";
 
 interface CommunityReport {
   id: number;
@@ -3131,6 +3132,16 @@ function FinanceiroTab() {
 
 const TABS: { id: Tab; labelKey: TKeys; icon: React.ReactNode }[] = [
   {
+    id: "scan-lab",
+    labelKey: "tabScanLab",
+    icon: (
+      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    ),
+  },
+  {
     id: "overview",
     labelKey: "tabOverview",
     icon: (
@@ -3431,6 +3442,7 @@ function AdminAppContent({
 
         {/* Main content */}
         <main className="flex-1 overflow-y-auto p-6 pb-24 md:pb-6">
+          {tab === "scan-lab" && <ScanLab />}
           {tab === "overview" && <OverviewTab />}
           {tab === "users" && <UsersTab />}
           {tab === "bug-reports" && <BugReportsTab />}
