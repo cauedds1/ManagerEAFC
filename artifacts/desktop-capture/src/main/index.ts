@@ -6,12 +6,15 @@ import {
   createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
 } from "./overlay";
-import { emptyDraft, type AppConfig, type CaptureAction, type MatchDraft } from "../shared/capture";
+import {
+  emptyDraft, MAX_SCREENSHOTS_PER_MATCH,
+  type AppConfig, type CaptureAction, type MatchDraft,
+} from "../shared/capture";
 import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, draftSummary, draftIsComplete,
   missingFromDraft,
 } from "../shared/capturePlan";
-import { grabScreen, postJson, type ApiFailure } from "./capture";
+import { grabScreen, postJson, postImage, type ApiFailure } from "./capture";
 import { toast, clearToast } from "./overlay";
 import { toasts } from "../shared/toastCopy";
 
@@ -281,6 +284,12 @@ async function registerMatch(): Promise<void> {
     return;
   }
 
+  const shots = draft.screenshots;
+  if (shots.length > 0) {
+    const failed = await attachScreenshots(result.value.matchId, shots);
+    if (failed > 0) toast(toasts.screenshotsLost(failed));
+  }
+
   const unresolved = result.value.unresolved ?? [];
   if (unresolved.length > 0) {
     toast(toasts.registeredWithGaps(summary, unresolved));
@@ -397,16 +406,68 @@ function failureToast(error: ApiFailure, what: string) {
  * goes through the app's normal upload route, so it lands in the same storage,
  * under the same auth, as every other image the product holds.
  *
- * The per-match cap is checked by the server. The client could count its own
- * screenshots, but it is not the only thing that can add one, and a count that
- * is only usually right is worse than no count.
+ * The picture is held in the draft and attached when the match is registered,
+ * because a match has no id until then. The cap is checked here so the user
+ * is told before the upload is paid for; the server enforces it again, since
+ * this is not the only thing that can add one.
  */
 async function keepScreenshot(): Promise<void> {
-  console.info("[capture] screenshot requested");
-  await withOverlayHidden(async () => {
-    // The capture pipeline lands here once it exists; the action, the hiding
-    // and the server contract are in place and testable without it.
+  if (!draft) {
+    toast(toasts.nothingToRegister());
+    return;
+  }
+  if (draft.screenshots.length >= MAX_SCREENSHOTS_PER_MATCH) {
+    toast(toasts.screenshotFull(MAX_SCREENSHOTS_PER_MATCH));
+    return;
+  }
+
+  const grab = await withOverlayHidden(() => grabScreen());
+  if (!grab) {
+    toast(toasts.grabFailed());
+    return;
+  }
+
+  const result = await postImage({
+    baseUrl: config.apiBaseUrl,
+    token: config.deviceToken,
+    path: "/api/storage/uploads/file?folder=momentos",
+    jpeg: grab.bytes,
   });
+
+  if (!result.ok) {
+    toast(failureToast(result.error, "o print"));
+    return;
+  }
+
+  // Re-checked after the upload: the draft can have been registered or thrown
+  // away while the request was in flight.
+  if (!draft) return;
+  draft = {
+    ...draft,
+    screenshots: [...draft.screenshots, { url: result.value.url, takenAt: Date.now() }],
+  };
+  toast(toasts.screenshot(draft.screenshots.length, MAX_SCREENSHOTS_PER_MATCH));
+}
+
+/**
+ * Attaches the match's pictures once it has an id.
+ *
+ * Failures are counted, not thrown: the match itself is already saved, and
+ * losing it over a picture would be the wrong trade. The user is told how many
+ * did not make it.
+ */
+async function attachScreenshots(matchId: string, shots: { url: string; takenAt: number }[]): Promise<number> {
+  let failed = 0;
+  for (const shot of shots) {
+    const res = await postJson({
+      baseUrl: config.apiBaseUrl,
+      token: config.deviceToken,
+      path: `/api/matches/${encodeURIComponent(config.seasonId)}/${encodeURIComponent(matchId)}/media`,
+      body: { url: shot.url, takenAt: shot.takenAt },
+    });
+    if (!res.ok) failed++;
+  }
+  return failed;
 }
 
 let warnedFullscreen = false;

@@ -13,6 +13,8 @@ import { captureSize } from "../shared/capturePlan";
 export interface Grab {
   /** Base64 JPEG, no data: prefix — the readers take the bare payload. */
   data: string;
+  /** The same frame as bytes, for the upload route, which takes a file. */
+  bytes: Buffer;
   mimeType: string;
   width: number;
   height: number;
@@ -55,7 +57,7 @@ export async function grabScreen(): Promise<Grab | null> {
   if (jpeg.length === 0) return null;
 
   const { width, height } = source.thumbnail.getSize();
-  return { data: jpeg.toString("base64"), mimeType: "image/jpeg", width, height };
+  return { data: jpeg.toString("base64"), bytes: jpeg, mimeType: "image/jpeg", width, height };
 }
 
 // ── Talking to the API ───────────────────────────────────────────────────────
@@ -77,6 +79,65 @@ export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: ApiFailu
 
 /** How long a reader is given. A vision call is slow; a hung one is worse. */
 const TIMEOUT_MS = 45_000;
+
+/**
+ * Uploads a captured frame as a file.
+ *
+ * Multipart rather than base64 in JSON: the same picture costs a third more
+ * encoded, and the upload route already takes a file. Node's own FormData and
+ * Blob carry it, so there is no dependency here for one request.
+ */
+export async function postImage(args: {
+  baseUrl: string;
+  token: string;
+  path: string;
+  jpeg: Buffer;
+  filename?: string;
+}): Promise<ApiResult<{ url: string; key?: string }>> {
+  const { baseUrl, token, path, jpeg } = args;
+  const url = `${baseUrl.replace(/\/+$/, "")}${path}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  try {
+    const form = new FormData();
+    // Copied into a plain Uint8Array: a Node Buffer can sit on a
+    // SharedArrayBuffer, which a Blob part will not accept.
+    form.append("file", new Blob([new Uint8Array(jpeg)], { type: "image/jpeg" }), args.filename ?? "captura.jpg");
+
+    const res = await fetch(url, {
+      method: "POST",
+      // No Content-Type: fetch sets it with the multipart boundary, and
+      // setting it by hand produces a body the server cannot parse.
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+      signal: controller.signal,
+    });
+
+    if (res.ok) return { ok: true, value: (await res.json()) as { url: string; key?: string } };
+
+    const kind: ApiFailure["kind"] =
+      res.status === 401 ? "auth" : res.status === 403 ? "scope" : "server";
+    let message = `HTTP ${res.status}`;
+    try {
+      const parsed = await res.json() as { error?: unknown };
+      if (typeof parsed?.error === "string") message = parsed.error;
+    } catch { /* a non-JSON error body is still an error */ }
+    return { ok: false, error: { kind, status: res.status, message } };
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === "AbortError";
+    return {
+      ok: false,
+      error: {
+        kind: "network", status: null,
+        message: aborted ? "O envio demorou demais e foi cancelado." : "Sem conexão com o servidor.",
+      },
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function postJson<T>(args: {
   baseUrl: string;

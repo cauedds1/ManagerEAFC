@@ -268,6 +268,12 @@ export const toasts = {
     channel: "cap:saved", ttl: 12000,
   }),
 
+  /** Said after the match is already saved, so it is a warning, not a failure. */
+  screenshotsLost: (n: number): Toast => ({
+    kind: "warn", icon: "📸", title: `${n} ${n === 1 ? "print não foi anexado" : "prints não foram anexados"}`,
+    hint: "A partida foi registrada normalmente.", channel: "shot", ttl: 9000,
+  }),
+
   squadMissing: (): Toast => ({
     kind: "error", icon: "×", title: "O elenco não está no servidor",
     detail: "Sem ele não dá para saber quem é quem.",
