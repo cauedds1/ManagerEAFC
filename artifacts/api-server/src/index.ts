@@ -630,6 +630,25 @@ async function ensurePlayerModeTables() {
     `);
     await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_season_matches_season" ON "season_matches" ("season_id")`);
 
+    // Screenshots a player kept during a match. Separate from the match row on
+    // purpose: a match's JSON is rewritten whenever anything about it changes,
+    // and two writers over one blob is the shape that has already cost this
+    // project data once.
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "match_media" (
+        "season_id" text NOT NULL,
+        "match_id" text NOT NULL,
+        "id" text NOT NULL,
+        "url" text NOT NULL,
+        "storage_key" text,
+        "caption" text,
+        "taken_at" bigint,
+        "created_at" bigint NOT NULL,
+        PRIMARY KEY ("season_id", "id")
+      )
+    `);
+    await db.execute(sql`CREATE INDEX IF NOT EXISTS "idx_match_media_match" ON "match_media" ("season_id", "match_id")`);
+
     // Read-only career sharing: an unguessable token per career. Revoked rows
     // are kept so a leaked link can never be recycled by a later share.
     await db.execute(sql`
