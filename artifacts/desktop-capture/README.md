@@ -128,6 +128,16 @@ rasa no topo, lida como texto. Um gol, um replay, um ângulo de câmera e o camp
 em si estão fora dela — e seriam ilegíveis dentro dela. A tela cheia nem chega a
 ser capturada antes de um título bater.
 
+Quando o rascunho fica completo, ele **registra sozinho** — mas não na hora. A
+tela de fim de jogo tem duas abas e o registro individual tem outra, então o
+placar chega enquanto você ainda vai ler os gols. Registrar ali gravaria uma
+partida sem eles e mandaria cada tela seguinte para um rascunho novo e vazio.
+
+Então completar só **arma** o registro, e qualquer leitura nova empurra ele para
+frente. Vinte segundos sem nenhuma leitura e ele entende que você seguiu adiante,
+e grava. A confirmação do `Alt+0` não se aplica aqui — o modo automático existe
+justamente para não precisar apertar nada.
+
 Três travas, para o modo automático não virar uma torneira aberta:
 
 - Uma tela precisa aparecer igual em **duas olhadas seguidas** antes de valer.

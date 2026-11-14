@@ -19,6 +19,7 @@ import { RegistrarPartidaModal } from "./RegistrarPartidaModal";
 import { isRival } from "@/lib/rivalsStorage";
 import { getPosts } from "@/lib/noticiaStorage";
 import type { NewsPost } from "@/types/noticias";
+import { MatchGallery } from "./MatchGallery";
 
 /**
  * Photos are keyed by api-sports player id, so any positive id has a derivable
@@ -2471,6 +2472,9 @@ export function MatchDetailPage({
 
         </div>
       </div>
+
+      {/* ── Pictures kept during the match, from the capture client ── */}
+      {seasonId && <MatchGallery seasonId={seasonId} matchId={match.id} />}
 
       {/* ── Linked news section ── */}
       {linkedPosts.length > 0 && (

@@ -204,6 +204,7 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "discard") {
+    cancelAutoRegister();
     draft = null;
     toast(toasts.discarded());
     return;
@@ -244,6 +245,39 @@ let armedAt = 0;
 const ARM_WINDOW_MS = 8000;
 
 /**
+ * Automatic mode's own trigger for registering.
+ *
+ * It cannot register the moment the draft looks complete. In PES the full-time
+ * screen has two tabs and the player records sit behind a third, so the score
+ * arrives while the user is still about to read the goals — registering there
+ * would file a match without them and send every later screen into a new,
+ * empty draft.
+ *
+ * So completeness only ARMS it, and any further reading pushes it back. When
+ * the readings stop, the user has moved on and the match is as complete as it
+ * is going to get.
+ */
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
+const SETTLE_MS = 20_000;
+
+function cancelAutoRegister(): void {
+  if (settleTimer) clearTimeout(settleTimer);
+  settleTimer = null;
+}
+
+/** Re-armed after every reading, so the countdown starts from the last one. */
+function scheduleAutoRegister(): void {
+  if (!isWatching()) return;
+  cancelAutoRegister();
+  if (!draftIsComplete(draft)) return;
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
+    if (!isWatching() || !draftIsComplete(draft)) return;
+    void registerMatch({ auto: true });
+  }, SETTLE_MS);
+}
+
+/**
  * Sends the draft to be registered.
  *
  * The client does not resolve names to players: the squad lives on the server,
@@ -251,20 +285,25 @@ const ARM_WINDOW_MS = 8000;
  * reported here, while the user is still at the keyboard and can remember what
  * the screen actually said.
  */
-async function registerMatch(): Promise<void> {
+async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
+  cancelAutoRegister();
+
   if (!draft) {
-    toast(toasts.nothingToRegister());
+    if (!opts.auto) toast(toasts.nothingToRegister());
     return;
   }
 
   const missing = missingFromDraft(draft);
   if (missing.length > 0) {
-    toast(toasts.draftIncomplete(missing));
+    if (!opts.auto) toast(toasts.draftIncomplete(missing));
     return;
   }
 
   const summary = draftSummary(draft);
-  if (config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
+  // The confirmation is for the key. Automatic mode exists precisely so that
+  // nothing has to be pressed, and a confirmation nobody is there to give
+  // would simply stop the match being registered at all.
+  if (!opts.auto && config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
     armedAt = Date.now();
     toast(toasts.confirmRegister(summary));
     return;
@@ -328,6 +367,7 @@ async function setAutomatic(on: boolean): Promise<void> {
   if (on === isWatching()) return;
 
   if (!on) {
+    cancelAutoRegister();
     await stopWatching();
     config = { ...config, automatic: false };
     saveConfig(config);
@@ -413,11 +453,13 @@ async function readScreen(action: CaptureAction): Promise<void> {
     // Said separately from the confirmation: the confirmation is good news and
     // expires quickly, while an unresolved home-or-away has to be dealt with.
     if (draft.location == null) toast(toasts.sideUnknown());
+    scheduleAutoRegister();
     return;
   }
 
   if (action === "matchEvents") {
     draft = applyMatchEvents(base, result.value, config.clubName);
+    scheduleAutoRegister();
     toast(toasts.matchEvents(
       draft.goals.length, draft.substitutions.length,
       draft.myScore != null && draft.opponentScore != null
@@ -429,6 +471,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
 
   if (action === "matchStats") {
     draft = applyMatchStats(base, result.value, config.clubName);
+    scheduleAutoRegister();
     const score = draft.myScore != null && draft.opponentScore != null
       ? `${draft.myScore}–${draft.opponentScore}`
       : "placar não lido";
@@ -437,6 +480,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
   }
 
   draft = applyPlayers(base, result.value);
+  scheduleAutoRegister();
 
   // Reported from what the reply actually carried, not from the list growing.
   // In PES the second capture of the screen adds no new NAMES — every rating
@@ -513,6 +557,8 @@ async function keepScreenshot(): Promise<void> {
     screenshots: [...draft.screenshots, { url: result.value.url, takenAt: Date.now() }],
   };
   toast(toasts.screenshot(draft.screenshots.length, MAX_SCREENSHOTS_PER_MATCH));
+  // Still working on this match: push the automatic countdown back.
+  scheduleAutoRegister();
 }
 
 /**
