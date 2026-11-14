@@ -43,6 +43,18 @@
     },
     "portable": {
       "artifactName": "FCCareerHubCaptura-${version}-portable.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "tessdata",
+        "to": "tessdata"
+      }
+    ],
+    "asarUnpack": [
+      "**/node_modules/tesseract.js/**"
+    ]
+  },
+  "dependencies": {
+    "tesseract.js": "^7.0.0"
   }
 }

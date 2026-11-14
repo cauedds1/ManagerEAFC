@@ -68,30 +68,52 @@ Todos configuráveis. Combinações com Alt em vez de teclas de função soltas:
 F5, F9 e F12 já são de outros programas, e um atalho que briga com o jogo é
 pior que nenhum atalho.
 
-| Tecla | O que faz | Estado |
-|---|---|---|
-| `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 | funciona |
-| `Alt+2` | Lê o desempenho dos jogadores | funciona |
-| `Alt+3` | Lê o fim de jogo: placar e números | funciona |
-| `Alt+9` | Mostra o rascunho e o que falta nele | funciona |
-| `Alt+Shift+0` | Descarta o rascunho | funciona |
-| `Alt+F` | Abre o app por cima do jogo | funciona |
-| `Alt+N` | Abre o criador de notícias | funciona |
-| `Alt+C` | Abre as conversas (diretoria, comissão, transferências) | funciona |
-| `Alt+M` | Abre as metas da temporada | funciona |
-| `Alt+0` | Registra a partida | **ainda não** |
-| `Alt+S` | Guarda um print na galeria da partida | **ainda não** |
+| Tecla | O que faz |
+|---|---|
+| `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 |
+| `Alt+2` | Lê o desempenho dos jogadores |
+| `Alt+3` | Lê o fim de jogo: placar e estatísticas |
+| `Alt+0` | Registra a partida |
+| `Alt+Shift+0` | Descarta o rascunho |
+| `Alt+9` | Mostra o rascunho e o que falta nele |
+| `Alt+S` | Guarda um print na galeria da partida (até 7) |
+| `Alt+A` | Liga e desliga o modo automático |
+| `Alt+F` | Abre o app por cima do jogo |
+| `Alt+N` | Abre o criador de notícias |
+| `Alt+C` | Abre as conversas (diretoria, comissão, transferências) |
+| `Alt+M` | Abre as metas da temporada |
 
-### Por que o `Alt+0` ainda não registra
+Registrar pede confirmação por padrão, e a tecla é o botão: aperte uma vez para
+ver o que vai ser salvo, de novo para salvar. Dá para desligar nas
+configurações.
 
-O rascunho guarda **nomes** de jogador, lidos da tela. Uma partida neste produto
-guarda **IDs numéricos** (`starterIds`, `playerStats`). Resolver nome → ID exige
-o elenco e o casador de nomes, que vivem no webapp junto com a tela que pergunta
-quando um nome é ambíguo.
+## Modo automático
 
-Então o caminho é o rascunho ser entregue ao webapp para você confirmar lá, não
-o EXE adivinhar IDs. Até essa tela existir, o atalho diz isso em vez de parecer
-que salvou algo.
+Ligado nas configurações ou com `Alt+A`, a partida se registra sozinha.
+
+A cada segundo e meio o programa olha **só a faixa do alto da tela**, onde os
+dois jogos escrevem o nome da tela, e lê esse texto **no seu computador** — não
+sai nada pela rede. Só quando reconhece uma tela conhecida é que uma captura de
+verdade é enviada.
+
+Isso não é uma promessa sobre o uso, é como foi construído: a sonda é uma tira
+rasa no topo, lida como texto. Um gol, um replay, um ângulo de câmera e o campo
+em si estão fora dela — e seriam ilegíveis dentro dela. A tela cheia nem chega a
+ser capturada antes de um título bater.
+
+Três travas, para o modo automático não virar uma torneira aberta:
+
+- Uma tela precisa aparecer igual em **duas olhadas seguidas** antes de valer.
+  Logo que aparece ela ainda está deslizando, e uma captura aí sai pela metade.
+- Uma tela **já capturada não é capturada de novo**. As exceções são o registro
+  individual e a tabela, que mudam de conteúdo sem mudar de tela.
+- Existe um **teto de chamadas por partida**. Se algo disparar em loop, ele para.
+
+O reconhecimento de texto roda localmente com dados de idioma (português e
+inglês) que vão **dentro do instalador**. Não há download na primeira execução:
+senão a primeira partida de uma instalação nova dependeria de um CDN estar no ar,
+e quando não estivesse o modo automático simplesmente nunca dispararia — sem erro
+nenhum, porque nada foi apertado.
 
 ## O overlay precisa de "Janela sem bordas"
 

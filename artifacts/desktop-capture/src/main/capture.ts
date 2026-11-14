@@ -1,5 +1,7 @@
 import { desktopCapturer, screen } from "electron";
 import { captureSize } from "../shared/capturePlan";
+import { TITLE_PROBE } from "../shared/watcher";
+import { createHash } from "node:crypto";
 
 /**
  * Taking the picture and sending it to a reader.
@@ -58,6 +60,54 @@ export async function grabScreen(): Promise<Grab | null> {
 
   const { width, height } = source.thumbnail.getSize();
   return { data: jpeg.toString("base64"), bytes: jpeg, mimeType: "image/jpeg", width, height };
+}
+
+export interface Probe {
+  /** PNG of the title strip, for the local reader. */
+  png: Buffer;
+  /** A hash of the same strip, so a screen already dealt with is recognisable. */
+  hash: string;
+}
+
+/**
+ * The cheap look used by automatic mode.
+ *
+ * Deliberately not a screenshot. The grab is asked for at a fraction of the
+ * display's size and then cropped to the strip where both games print the
+ * screen's title — enough to read "Eventos da partida", far too little to see
+ * anything happening on the pitch. Nothing here leaves the machine.
+ *
+ * It runs on a timer, so it has to stay cheap: a full-resolution grab every
+ * couple of seconds would cost more than the captures it is deciding about.
+ */
+const PROBE_WIDTH = 1280;
+
+export async function probeTitle(): Promise<Probe | null> {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const ratio = display.size.height / Math.max(1, display.size.width);
+  const size = { width: PROBE_WIDTH, height: Math.max(1, Math.round(PROBE_WIDTH * ratio)) };
+
+  const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+  if (sources.length === 0) return null;
+  const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0];
+  if (!source || source.thumbnail.isEmpty()) return null;
+
+  const full = source.thumbnail.getSize();
+  const strip = source.thumbnail.crop({
+    x: Math.round(full.width * TITLE_PROBE.x),
+    y: Math.round(full.height * TITLE_PROBE.y),
+    width: Math.max(1, Math.round(full.width * TITLE_PROBE.width)),
+    height: Math.max(1, Math.round(full.height * TITLE_PROBE.height)),
+  });
+  if (strip.isEmpty()) return null;
+
+  // Hashed from a small, fixed-size version of the strip rather than the strip
+  // itself: a clock ticking in the corner of a menu would otherwise make every
+  // frame look new, and the watcher would re-capture the same screen forever.
+  const small = strip.resize({ width: 64, height: 8, quality: "good" });
+  const hash = createHash("sha1").update(small.toBitmap()).digest("hex");
+
+  return { png: strip.toPNG(), hash };
 }
 
 // ── Talking to the API ───────────────────────────────────────────────────────

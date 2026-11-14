@@ -41,6 +41,7 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   screenshot:    { title: "Guardar print",         hint: "Salva o momento na galeria da partida (até 7)" },
   openChats:     { title: "Abrir conversas",       hint: "Diretoria, comissão técnica e gestor de transferências" },
   openGoals:     { title: "Abrir metas",           hint: "Define as metas da temporada com a comissão técnica" },
+  toggleAuto:    { title: "Modo automático",       hint: "Liga e desliga o registro automático sem sair do jogo" },
 };
 
 let config: AppConfig = { ...DEFAULT_CONFIG, hotkeys: { ...DEFAULT_HOTKEYS } };
@@ -245,6 +246,7 @@ function readForm(): void {
   config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
   config.soundOnCapture = $<HTMLInputElement>("soundOnCapture").checked;
   config.launchAtLogin = $<HTMLInputElement>("launchAtLogin").checked;
+  config.automatic = $<HTMLInputElement>("automatic").checked;
 }
 
 function writeForm(): void {
@@ -254,6 +256,7 @@ function writeForm(): void {
   $<HTMLInputElement>("confirmBeforeRegister").checked = config.confirmBeforeRegister;
   $<HTMLInputElement>("soundOnCapture").checked = config.soundOnCapture;
   $<HTMLInputElement>("launchAtLogin").checked = config.launchAtLogin;
+  $<HTMLInputElement>("automatic").checked = config.automatic;
   render();
 }
 
