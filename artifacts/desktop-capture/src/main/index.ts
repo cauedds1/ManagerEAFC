@@ -15,6 +15,7 @@ import {
   missingFromDraft,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, type ApiFailure } from "./capture";
+import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
 import { toast, clearToast } from "./overlay";
 import { toasts } from "../shared/toastCopy";
 
@@ -126,6 +127,13 @@ function refreshTray(): void {
       ? [{ label: `${failed.length} atalho(s) recusado(s) pelo sistema`, enabled: false }]
       : []),
     { type: "separator" },
+    {
+      label: isWatching() ? "Modo automático: ligado" : "Modo automático: desligado",
+      type: "checkbox",
+      checked: isWatching(),
+      click: () => { void setAutomatic(!isWatching()); },
+    },
+    { type: "separator" },
     { label: "Configurações…", click: () => openSettings() },
     { type: "separator" },
     { label: "Sair", click: () => { releaseHotkeys(); app.quit(); } },
@@ -208,6 +216,11 @@ function onAction(action: CaptureAction): void {
 
   if (action === "register") {
     void registerMatch();
+    return;
+  }
+
+  if (action === "toggleAuto") {
+    void setAutomatic(!isWatching());
     return;
   }
 
@@ -300,6 +313,40 @@ async function registerMatch(): Promise<void> {
   // Cleared only on success: a draft thrown away after a failed send is a
   // match the user has to play again to recover.
   draft = null;
+  // The next match starts with a full budget and no memory of these screens.
+  matchFinished();
+}
+
+/**
+ * Turns automatic mode on or off, and says which it is.
+ *
+ * Called from the shortcut, the tray and at start-up, so the saved setting and
+ * what is actually running cannot drift apart: the loop's own state is the
+ * source of truth, and the config follows it.
+ */
+async function setAutomatic(on: boolean): Promise<void> {
+  if (on === isWatching()) return;
+
+  if (!on) {
+    await stopWatching();
+    config = { ...config, automatic: false };
+    saveConfig(config);
+    refreshTray();
+    toast(toasts.autoOff());
+    return;
+  }
+
+  if (!isConfigured(config)) {
+    toast(toasts.notConfigured());
+    openSettings();
+    return;
+  }
+
+  const started = await startWatching(async (auto) => { await readScreen(auto); });
+  config = { ...config, automatic: started };
+  saveConfig(config);
+  refreshTray();
+  toast(started ? toasts.autoOn() : toasts.autoFailed());
 }
 
 /** What each reader's screen is called, for the messages. */
@@ -543,6 +590,9 @@ app.whenReady().then(() => {
   createPanel(config.apiBaseUrl);
   rebind();
   if (!isConfigured(config)) openSettings();
+  // Restored rather than assumed: a saved "on" only takes effect if the local
+  // reader actually starts, and setAutomatic reports either way.
+  if (config.automatic) void setAutomatic(true);
 });
 
 // Closing the settings window leaves the client running in the tray — quitting
@@ -557,4 +607,4 @@ app.whenReady().then(() => {
 // to prevent.
 app.on("window-all-closed", () => { /* stay in the tray */ });
 
-app.on("will-quit", () => { releaseHotkeys(); destroyOverlay(); });
+app.on("will-quit", () => { releaseHotkeys(); destroyOverlay(); void stopWatching(); });

@@ -461,6 +461,10 @@ importers:
         version: 4.21.0
 
   artifacts/desktop-capture:
+    dependencies:
+      tesseract.js:
+        specifier: ^7.0.0
+        version: 7.0.0
     devDependencies:
       electron:
         specifier: ^34.2.0

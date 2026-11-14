@@ -31,7 +31,9 @@ export type CaptureAction =
   /** Open the boardroom over the game: the staff and the transfer director. */
   | "openChats"
   /** Open the season objectives conversation over the game. */
-  | "openGoals";
+  | "openGoals"
+  /** Turn automatic mode on or off without leaving the game. */
+  | "toggleAuto";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
   "kickoff",
@@ -45,6 +47,7 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "screenshot",
   "openChats",
   "openGoals",
+  "toggleAuto",
 ];
 
 /**
@@ -67,6 +70,7 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   screenshot:    "Alt+S",
   openChats:     "Alt+C",
   openGoals:     "Alt+M",
+  toggleAuto:    "Alt+A",
 };
 
 /**
@@ -110,6 +114,14 @@ export interface AppConfig {
   soundOnCapture: boolean;
   /** Start with the operating system. */
   launchAtLogin: boolean;
+  /**
+   * Record the match without being asked.
+   *
+   * Off by default: it reads the top of the screen on a timer and spends on
+   * recognised screens, and that is a thing a user should switch on knowingly
+   * rather than discover.
+   */
+  automatic: boolean;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -123,6 +135,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   confirmBeforeRegister: true,
   soundOnCapture: true,
   launchAtLogin: false,
+  automatic: false,
 };
 
 // ── Accelerator validation ───────────────────────────────────────────────────

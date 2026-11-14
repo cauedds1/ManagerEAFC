@@ -81,6 +81,7 @@ export function loadConfig(): AppConfig {
     confirmBeforeRegister: bool(src.confirmBeforeRegister, DEFAULT_CONFIG.confirmBeforeRegister),
     soundOnCapture: bool(src.soundOnCapture, DEFAULT_CONFIG.soundOnCapture),
     launchAtLogin: bool(src.launchAtLogin, DEFAULT_CONFIG.launchAtLogin),
+    automatic: bool(src.automatic, DEFAULT_CONFIG.automatic),
   };
 }
 

@@ -280,6 +280,26 @@ export const toasts = {
     hint: "Abra o clube no site uma vez e tente de novo.", channel: "cap:saved", ttl: 11000,
   }),
 
+  // ── Automatic mode ─────────────────────────────────────────────────────────
+
+  autoOn: (): Toast => ({
+    kind: "ok", icon: "◉", title: "Modo automático ligado",
+    detail: "As telas conhecidas serão registradas sozinhas.",
+    hint: "Alt+A desliga.", channel: "auto", ttl: 5000,
+  }),
+
+  autoOff: (): Toast => ({
+    kind: "info", icon: "○", title: "Modo automático desligado",
+    hint: "Os atalhos continuam funcionando.", channel: "auto",
+  }),
+
+  /** The local reader is the whole point; without it the loop sees nothing. */
+  autoFailed: (): Toast => ({
+    kind: "error", icon: "×", title: "Não consegui ligar o modo automático",
+    detail: "O leitor de texto local não iniciou.",
+    hint: "Use os atalhos por enquanto.", channel: "auto", ttl: 11000,
+  }),
+
   fullscreenBlocked: (): Toast => ({
     kind: "warn", icon: "▣", title: "O app não aparece por cima",
     detail: "Em tela cheia exclusiva nada pode ser desenhado sobre o jogo.",

@@ -94,6 +94,32 @@ export function classifyScreen(ocrText: string): WatchedScreen | null {
   return null;
 }
 
+/**
+ * The screens automatic mode can act on, and which reader each one needs.
+ *
+ * The watcher recognises more than the client can currently read: the league
+ * table and the events timeline have server readers but no handler yet.
+ * Treating those as unknown rather than as captures keeps the budget for
+ * readings that will actually be kept — a capture that is then dropped costs
+ * exactly as much as one that is used.
+ */
+const HANDLED: Partial<Record<WatchedScreen, string>> = {
+  kickoff: "kickoff",
+  playerStats: "playerStats",
+  matchStats: "matchStats",
+};
+
+/**
+ * Which capture action a recognised screen should fire.
+ *
+ * @returns null for a screen nothing can be done with yet, which the caller
+ *          passes to the reducer as "no screen at all".
+ */
+export function actionForScreen(screen: WatchedScreen | null): string | null {
+  if (!screen) return null;
+  return HANDLED[screen] ?? null;
+}
+
 // ── The reducer ──────────────────────────────────────────────────────────────
 
 export interface Observation {
