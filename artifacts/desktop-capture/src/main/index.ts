@@ -9,6 +9,7 @@ import {
 import { emptyDraft, type AppConfig, type CaptureAction, type MatchDraft } from "../shared/capture";
 import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, draftSummary, draftIsComplete,
+  missingFromDraft,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, type ApiFailure } from "./capture";
 import { toast, clearToast } from "./overlay";
@@ -203,12 +204,7 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "register") {
-    // The draft holds names, and a match in this product holds player ids.
-    // Resolving one to the other needs the squad and the name matcher, which
-    // live in the web app — so registering hands the draft over there rather
-    // than guessing ids here. Until that screen exists, say so plainly instead
-    // of appearing to save something.
-    toast(toasts.registerNotReady(draftSummary(draft)));
+    void registerMatch();
     return;
   }
 
@@ -218,6 +214,83 @@ function onAction(action: CaptureAction): void {
   }
 
   console.info(`[capture] ${action}`);
+}
+
+/**
+ * When the register key was last pressed while a confirmation was pending.
+ *
+ * The display is click-through, so a confirmation cannot be a button — the key
+ * itself is the button. One press shows what is about to be saved, a second
+ * within the window saves it. The window exists so a stray press minutes later
+ * does not count as agreement.
+ */
+let armedAt = 0;
+const ARM_WINDOW_MS = 8000;
+
+/**
+ * Sends the draft to be registered.
+ *
+ * The client does not resolve names to players: the squad lives on the server,
+ * so the server does it and says which names it could not place. Those are
+ * reported here, while the user is still at the keyboard and can remember what
+ * the screen actually said.
+ */
+async function registerMatch(): Promise<void> {
+  if (!draft) {
+    toast(toasts.nothingToRegister());
+    return;
+  }
+
+  const missing = missingFromDraft(draft);
+  if (missing.length > 0) {
+    toast(toasts.draftIncomplete(missing));
+    return;
+  }
+
+  const summary = draftSummary(draft);
+  if (config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
+    armedAt = Date.now();
+    toast(toasts.confirmRegister(summary));
+    return;
+  }
+  armedAt = 0;
+
+  if (!config.seasonId) {
+    toast(toasts.notConfigured());
+    openSettings();
+    return;
+  }
+
+  toast(toasts.registering());
+
+  const result = await postJson<{ matchId: string; matchedCount: number; unresolved: string[] }>({
+    baseUrl: config.apiBaseUrl,
+    token: config.deviceToken,
+    path: `/api/matches/${encodeURIComponent(config.seasonId)}/from-capture`,
+    body: { draft },
+  });
+
+  clearToast("cap:saving");
+
+  if (!result.ok) {
+    if (result.error.status === 409) { toast(toasts.squadMissing()); return; }
+    // 422 here is the server listing what the draft still lacks — a different
+    // thing from a reader failing to understand a picture.
+    if (result.error.status === 422) { toast(toasts.draftIncomplete([result.error.message])); return; }
+    toast(failureToast(result.error, "a partida"));
+    return;
+  }
+
+  const unresolved = result.value.unresolved ?? [];
+  if (unresolved.length > 0) {
+    toast(toasts.registeredWithGaps(summary, unresolved));
+  } else {
+    toast(toasts.registered(summary));
+  }
+
+  // Cleared only on success: a draft thrown away after a failed send is a
+  // match the user has to play again to recover.
+  draft = null;
 }
 
 /** What each reader's screen is called, for the messages. */

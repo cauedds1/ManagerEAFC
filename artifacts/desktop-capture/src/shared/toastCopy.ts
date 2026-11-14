@@ -118,10 +118,6 @@ export const toasts = {
     kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime",
   }),
 
-  registered: (summary: string): Toast => ({
-    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "cap:saved",
-  }),
-
   screenshot: (used: number, limit: number): Toast => ({
     kind: "ok", icon: "📸", title: "Print guardado",
     count: `${used}/${limit}`, channel: "shot",
@@ -224,20 +220,58 @@ export const toasts = {
     kind: "info", icon: "🗑", title: "Rascunho descartado", channel: "draft",
   }),
 
+  // ── Registering ────────────────────────────────────────────────────────────
+
+  registering: (): Toast => ({
+    kind: "busy", icon: "◴", title: "Registrando a partida…", channel: "cap:saving", ttl: 0,
+  }),
+
+  nothingToRegister: (): Toast => ({
+    kind: "warn", icon: "?", title: "Nenhuma partida em andamento",
+    hint: "Comece lendo a tela de escalação.", channel: "cap:saved",
+  }),
+
+  /** Names what is missing, because that is the only actionable part. */
+  draftIncomplete: (missing: string[]): Toast => ({
+    kind: "warn", icon: "!", title: "Ainda falta ler alguma coisa",
+    detail: `Falta ${missing.join(", ")}.`,
+    hint: "Alt+9 mostra o rascunho.", channel: "cap:saved", ttl: 9000,
+  }),
+
   /**
-   * Registering is not wired yet, and this says so.
+   * Armed, waiting for a second press.
    *
-   * The draft holds player NAMES; a match in this product holds player ids.
-   * Resolving one to the other needs the squad and the name matcher, which live
-   * in the web app — so this must hand the draft over there rather than guess
-   * ids here. Until that screen exists, a message that looked like a save would
-   * be the worst thing on this list.
+   * The display is click-through, so a confirmation cannot be a button. The
+   * key itself is the button: press once to see what is about to be saved,
+   * again to save it.
    */
-  registerNotReady: (summary: string): Toast => ({
-    kind: "warn", icon: "!", title: "Registro ainda não está pronto",
+  confirmRegister: (summary: string): Toast => ({
+    kind: "info", icon: "⏎", title: "Aperte de novo para registrar",
+    detail: summary, channel: "cap:saved", ttl: 8000,
+  }),
+
+  registered: (summary: string): Toast => ({
+    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "cap:saved",
+  }),
+
+  /**
+   * Saved, but not everyone was recognised.
+   *
+   * Said as a warning rather than folded into the success line: these players
+   * are simply absent from the match, and the user is the only one who can
+   * put them back.
+   */
+  registeredWithGaps: (summary: string, unresolved: string[]): Toast => ({
+    kind: "warn", icon: "!", title: "Partida registrada com falhas",
     detail: summary,
-    hint: "A leitura das telas já funciona; o envio da partida é o próximo passo.",
-    channel: "cap:saved", ttl: 9000,
+    hint: `Sem reconhecer: ${unresolved.slice(0, 4).join(", ")}${unresolved.length > 4 ? "…" : ""}`,
+    channel: "cap:saved", ttl: 12000,
+  }),
+
+  squadMissing: (): Toast => ({
+    kind: "error", icon: "×", title: "O elenco não está no servidor",
+    detail: "Sem ele não dá para saber quem é quem.",
+    hint: "Abra o clube no site uma vez e tente de novo.", channel: "cap:saved", ttl: 11000,
   }),
 
   fullscreenBlocked: (): Toast => ({
