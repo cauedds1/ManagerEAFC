@@ -42,11 +42,18 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # The whole workspace, because the lockfile covers all of it and a
-      # filtered install still has to read it. The capture client itself has no
-      # workspace dependencies.
+      # Filtered to this package: the capture client has no workspace
+      # dependencies, and a full install here spends a minute building things
+      # no Windows build needs (tesseract, protobuf, native msgpackr).
+      #
+      # strict-dep-builds=false because pnpm turns "a dependency has an install
+      # script that was not run" into a hard error under CI, and Electron's is
+      # exactly that — deliberately skipped, since electron-builder downloads
+      # its own runtime when packaging. Declaring it in the workspace's
+      # ignoredBuiltDependencies does NOT suppress it while onlyBuiltDependencies
+      # is set, which was checked rather than assumed.
       - name: Instalar dependências
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --filter @workspace/desktop-capture... --frozen-lockfile --config.strict-dep-builds=false
 
       - name: Conferir tipos
         run: pnpm --filter @workspace/desktop-capture typecheck
