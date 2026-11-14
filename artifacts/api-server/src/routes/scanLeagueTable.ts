@@ -105,7 +105,7 @@ Empty string if none is visible.
 Return every row visible in "rows", top to bottom, each as:
 {
   "position": 16,
-  "club": "FIGUEIRENSE",
+  "club": "<nome do clube como impresso>",
   "points": 3,
   "wins": 1,
   "draws": 0,

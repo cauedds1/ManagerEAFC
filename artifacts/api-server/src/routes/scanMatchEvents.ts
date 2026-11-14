@@ -137,7 +137,7 @@ beside it — return type "unknown" with the name. Guessing between an assist an
 the worst available answer: it loses the assist AND invents a change that never happened.
 
 Return every event in "events", top to bottom, as:
-  {"minute": "15", "side": "home", "type": "goal", "player": "SILVINHO"}
+  {"minute": "<minuto>", "side": "home", "type": "goal", "player": "<nome como impresso>"}
 "minute" is the text in the circle WITHOUT the apostrophe, keeping stoppage time as printed:
 "15" stays "15", "90+1" stays "90+1".
 "side" is "home" for the left column, "away" for the right.
@@ -153,11 +153,11 @@ ${roster}
 
 Output:
 {
-  "homeTeam": "FIGUEIRENSE", "awayTeam": "AVAÍ",
+  "homeTeam": "<clube da esquerda>", "awayTeam": "<clube da direita>",
   "homeScore": 2, "awayScore": 1,
   "events": [
-    {"minute": "15", "side": "home", "type": "goal", "player": "SILVINHO"},
-    {"minute": "15", "side": "home", "type": "assist", "player": "EMERSON GALEGO"}
+    {"minute": "15", "side": "home", "type": "goal", "player": "<scorer>"},
+    {"minute": "15", "side": "home", "type": "assist", "player": "<assister>"}
   ]
 }`;
 }

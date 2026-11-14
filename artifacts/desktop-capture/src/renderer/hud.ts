@@ -225,10 +225,21 @@ export const toasts = {
     channel: "cap:events",
   }),
 
-  leagueTable: (competition: string, from: number, to: number, partial: boolean): Toast => ({
+  /**
+   * `rows` is how many rows were actually read; `to` is the highest position
+   * printed. They are not the same number and must not be swapped. Positions
+   * skip whenever clubs tie — 21, 21, 23 — so a twenty-team league with one
+   * tie ends at 19 and would have been announced as having nineteen teams.
+   *
+   * Nothing here assumes a league size: Série C has twenty, the Premier
+   * League twenty, a Brazilian state cup far fewer.
+   */
+  leagueTable: (competition: string, from: number, to: number, rows: number, partial: boolean): Toast => ({
     kind: "ok", icon: "☰", title: "Tabela registrada",
     detail: competition || "Classificação",
-    hint: partial ? `${from}º ao ${to}º — role para ler o resto` : `${to} times`,
+    hint: partial
+      ? `${from}º ao ${to}º — role para ler o resto`
+      : `${rows} ${rows === 1 ? "time" : "times"}`,
     channel: "cap:table",
   }),
 

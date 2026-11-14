@@ -193,7 +193,7 @@ ${roster}
 
 Output format:
 {
-  "teamName": "FIGUEIRENSE",
+  "teamName": "<clube no topo do painel>",
   "pageLabel": "1/2",
   "ratings": [{"name": "...", "position": "GO", "rating": 5.7}],
   "selectedPlayer": "...",
