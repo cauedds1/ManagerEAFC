@@ -71,7 +71,7 @@ pior que nenhum atalho.
 | Tecla | O que faz |
 |---|---|
 | `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 |
-| `Alt+2` | Lê o desempenho dos jogadores |
+| `Alt+2` | Lê o desempenho — repita para cada jogador |
 | `Alt+3` | Lê o fim de jogo: placar e estatísticas |
 | `Alt+0` | Registra a partida |
 | `Alt+Shift+0` | Descarta o rascunho |
@@ -86,6 +86,20 @@ pior que nenhum atalho.
 Registrar pede confirmação por padrão, e a tecla é o botão: aperte uma vez para
 ver o que vai ser salvo, de novo para salvar. Dá para desligar nas
 configurações.
+
+### A tela de desempenho do PES
+
+Ela tem dois lados. À esquerda, a **lista de notas de todo mundo** daquela
+página (o jogo pagina em 1/2 e 2/2). À direita, o **detalhe de um jogador só** —
+o que está destacado na lista.
+
+Então uma captura resolve todas as notas da página, e o detalhe vem um jogador
+por vez. Aperte `Alt+2` em cada jogador que você quiser detalhar: as notas
+apenas se reassentam, e o detalhe novo é anexado a quem estava destacado.
+
+Se o leitor não conseguir dizer qual linha está destacada, ele **descarta aquele
+detalhe** em vez de anexá-lo a um palpite. Os números de um jogador arquivados
+no nome de outro é o tipo de erro que ninguém volta para conferir.
 
 ## Modo automático
 

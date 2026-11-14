@@ -29,16 +29,22 @@ export function endpointFor(action: CaptureAction, game: Game): string | null {
     case "kickoff": return "/api/scan-kickoff";
     case "matchStats": return "/api/scan-match-stats";
     case "playerStats":
-      return game === "pes" ? "/api/scan-pes-performance" : "/api/scan-player-match-stats";
+      return game === "pes" ? "/api/scan-pes-performance" : "/api/player/match-stats/scan";
     default: return null;
   }
 }
 
-/** Whether one press of this key can be repeated to add more to the draft. */
-export function isRepeatable(action: CaptureAction, game: Game): boolean {
-  // In PES the single performance screen holds everyone, so pressing again
-  // re-reads the same screen rather than adding a player.
-  return action === "playerStats" && game === "eafc";
+/**
+ * Whether pressing this key again adds something new.
+ *
+ * True for the performance screen in BOTH games, for different reasons. EA FC
+ * shows one player per screen. PES shows every rating at once, but the detailed
+ * stat line belongs to the one highlighted row — so stepping through the squad
+ * and capturing again is how the rest of the detail arrives, and the ratings
+ * simply re-settle on top of themselves.
+ */
+export function isRepeatable(action: CaptureAction, _game: Game): boolean {
+  return action === "playerStats";
 }
 
 // ── How big a grab should be ─────────────────────────────────────────────────
@@ -247,49 +253,99 @@ export function applyMatchStats(draft: MatchDraft, read: MatchStatsRead, clubNam
 }
 
 export interface PlayersRead {
-  players?: unknown;
+  // ── PES: one screen, two panels ──
+  /** Every player on the page, with position and match rating. */
+  ratings?: unknown;
+  /** The one row that was highlighted, whose detail is in `stats`. */
+  selectedPlayer?: unknown;
+  /** The highlighted player's full stat line. */
+  stats?: unknown;
+  // ── EA FC: one player per screen ──
+  playerName?: unknown;
+  rating?: unknown;
+}
+
+/** An object of numbers, as the readers send stat lines, into draft fields. */
+function fieldsFrom(raw: unknown): { key: string; value: number }[] {
+  if (!raw || typeof raw !== "object") return [];
+  const out: { key: string; value: number }[] = [];
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const n = num(value);
+    if (key && n != null) out.push({ key, value: n });
+  }
+  return out;
 }
 
 /**
- * Adds the players a performance screen reported.
+ * Takes what a performance screen said.
  *
- * Matched by name, so re-reading a screen updates those players instead of
- * listing them twice — which is what pressing the key again in EA FC, or
- * re-reading the same PES screen after a misread, actually means.
+ * The two games show this completely differently, and the readers answer in
+ * kind.
+ *
+ * PES puts the whole squad's ratings in a list on the left and ONE player's
+ * full stat line on the right — the player highlighted in that list. So a
+ * single capture settles every rating, and the detail arrives one player at a
+ * time as the user steps through them. Pressing the key again is not a repeat:
+ * it is the next player.
+ *
+ * EA FC gives one player per screen, name and all.
+ *
+ * The rule that matters in both: a stat line is only ever filed against a name
+ * the screen actually gave. PES omits `selectedPlayer` when it cannot tell
+ * which row is highlighted, and that stat line is then dropped rather than
+ * attached to a guess — one player's numbers against the wrong man is the kind
+ * of error nobody goes back and checks.
  */
 export function applyPlayers(draft: MatchDraft, read: PlayersRead): MatchDraft {
-  if (!Array.isArray(read.players)) return draft;
-
   const byName = new Map(draft.players.map((p) => [p.name.toLowerCase(), p]));
 
-  for (const raw of read.players) {
-    const o = raw as { name?: unknown; rating?: unknown; detectedTab?: unknown; fields?: unknown };
-    const name = str(o?.name);
-    if (!name) continue;
-
-    const fields = Array.isArray(o?.fields)
-      ? (o.fields as unknown[])
-        .map((f) => {
-          const fo = f as { key?: unknown; value?: unknown };
-          const value = num(fo?.value);
-          return value == null ? null : { key: str(fo?.key), value };
-        })
-        .filter((f): f is { key: string; value: number } => f != null && f.key.length > 0)
-      : [];
-
-    const existing = byName.get(name.toLowerCase());
-    const merged: CapturedPlayer = {
+  const upsert = (name: string, patch: { rating?: number | null; fields?: { key: string; value: number }[] }) => {
+    const key = name.toLowerCase();
+    const existing = byName.get(key);
+    byName.set(key, {
       name,
-      rating: num(o?.rating) ?? existing?.rating,
-      detectedTab: str(o?.detectedTab) || existing?.detectedTab,
-      // Later fields win, earlier ones survive: a second screen of the same
-      // player usually carries a different tab's numbers.
-      fields: mergeFields(existing?.fields ?? [], fields),
-    };
-    byName.set(name.toLowerCase(), merged);
+      rating: patch.rating ?? existing?.rating,
+      detectedTab: existing?.detectedTab,
+      fields: mergeFields(existing?.fields ?? [], patch.fields ?? []),
+    });
+  };
+
+  // PES: the ratings list. Every row, every time — cheap and self-correcting.
+  if (Array.isArray(read.ratings)) {
+    for (const row of read.ratings) {
+      const r = row as { name?: unknown; rating?: unknown };
+      const name = str(r?.name);
+      if (!name) continue;
+      upsert(name, { rating: num(r?.rating) });
+    }
   }
 
-  return { ...draft, players: [...byName.values()] };
+  // PES: the highlighted player's detail.
+  const selected = str(read.selectedPlayer);
+  const detail = fieldsFrom(read.stats);
+  if (selected) {
+    upsert(selected, { fields: detail });
+  }
+
+  // EA FC: one named player per screen.
+  const named = str(read.playerName);
+  if (named) {
+    upsert(named, { rating: num(read.rating), fields: detail });
+  }
+
+  const players = [...byName.values()];
+
+  // A stat line with nobody to attach it to. The reader already refuses to
+  // guess; this says so where the user can see it.
+  const orphaned = detail.length > 0 && !selected && !named;
+
+  return {
+    ...draft,
+    players,
+    warnings: orphaned
+      ? addWarning(draft.warnings, "Não deu para saber de quem era a tela de desempenho — os números dela foram descartados.")
+      : draft.warnings,
+  };
 }
 
 function mergeFields(

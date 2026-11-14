@@ -69,9 +69,22 @@ export const toasts = {
     channel: "cap:gamePlan",
   }),
 
-  players: (name: string, done: number): Toast => ({
-    kind: "ok", icon: "👤", title: "Jogador registrado", detail: name,
-    count: String(done), channel: "cap:players",
+  /**
+   * What a performance screen gave.
+   *
+   * Two different things arrive together in PES: every rating on the page, and
+   * the detail of the one highlighted player. Saying only "jogador registrado"
+   * hides which of the two happened, and the user is stepping through a squad
+   * — they need to know the detail landed on the man they were looking at.
+   */
+  players: (detailFor: string, ratingsRead: number, total: number): Toast => ({
+    kind: "ok", icon: "👤",
+    title: detailFor ? `Desempenho de ${detailFor}` : "Notas registradas",
+    detail: ratingsRead > 0
+      ? `${ratingsRead} ${ratingsRead === 1 ? "nota lida" : "notas lidas"}`
+      : undefined,
+    count: String(total),
+    channel: "cap:players",
   }),
 
   matchEvents: (goals: number, subs: number, score: string): Toast => ({

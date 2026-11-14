@@ -115,6 +115,9 @@ const DEVICE_ALLOWED_PREFIXES = [
   "/squad",
   "/clubs",
   "/players",
+  // EA FC's per-player reader sits here rather than under /scan-, and
+  // "/players" does not cover it: the boundary rule stops at "/player".
+  "/player/match-stats",
   "/leagues",
   "/gamedata",
   "/season-data",
