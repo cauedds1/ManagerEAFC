@@ -1,52 +1,59 @@
-import { BrowserWindow, screen, globalShortcut } from "electron";
+import { BrowserWindow, screen } from "electron";
 import { join } from "node:path";
 
 /**
- * In-game overlay.
+ * The two windows that float over the game.
  *
- * A note on what this is NOT. A true injected overlay — the kind Steam and
- * Discord draw inside the game — hooks the graphics API from inside the game's
- * own process. EA FC ships kernel-level anti-cheat, and code injected into it
- * is indistinguishable from a cheat: likely blocked, and plausibly a ban. No
- * feature is worth getting users banned from the game the product exists to
- * track. So nothing here injects, hooks, or reads the game's memory.
+ * They are separate because they need opposite behaviour, and one window
+ * cannot be both. The HUD must never take focus or swallow a click; the panel
+ * exists to be clicked. Earlier these shared a window, which meant the HUD was
+ * never actually shown — the window was always displaying the web app.
  *
- * What it is instead: an ordinary always-on-top window, drawn over the game by
- * the window manager. That works with the game in borderless windowed mode,
- * which is how most people run it anyway. In exclusive fullscreen the window
- * manager has no say, and the game will flicker or minimise when the overlay
- * appears — so that case is detected and the user is told, rather than left
- * wondering why their game keeps dropping out.
+ * Keeping them apart also keeps a remote origin away from a local page: the
+ * panel renders the live site, the HUD is ours, and neither can reach the
+ * other's contents.
  *
- * Two modes, because they need opposite behaviour:
+ * ── A note on what "over the game" means ──
  *
- *   hud   — click-through and never focused. Shows what a capture read, and
- *           disappears. Input goes straight to the game; the player does not
- *           notice it is there.
+ * Neither window is injected into the game. They are ordinary always-on-top
+ * windows that the window manager draws above it, which works while the game
+ * runs borderless windowed. In exclusive fullscreen the window manager has no
+ * say and the game will flicker or drop out; that case is detected and the
+ * user is told what to change.
  *
- *   panel — focused and interactive, holding the full web app. The game keeps
- *           rendering behind it but stops receiving input, which is correct:
- *           the user is reading, not playing.
+ * Taking focus does NOT minimise a borderless game: it keeps rendering and
+ * simply stops receiving input, which is correct while someone is reading
+ * their news. A game that pauses itself on focus loss is doing that on its
+ * own, and nothing here can prevent it.
  */
 
 export type OverlayMode = "hidden" | "hud" | "panel";
 
-let overlay: BrowserWindow | null = null;
+let hudWindow: BrowserWindow | null = null;
+let panelWindow: BrowserWindow | null = null;
 let mode: OverlayMode = "hidden";
+let baseUrl = "";
 
 function displayBounds() {
-  // The display the cursor is on, which is the one the game is almost
-  // certainly running on in a multi-monitor setup.
+  // The display the cursor is on — in a multi-monitor setup, the one the game
+  // is almost certainly running on.
   return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
 }
 
-export function createOverlay(appUrl: string): BrowserWindow {
-  if (overlay && !overlay.isDestroyed()) return overlay;
+// ── HUD ──────────────────────────────────────────────────────────────────────
 
-  const bounds = displayBounds();
+/**
+ * Full-screen, transparent, click-through and never focusable.
+ *
+ * `focusable: false` is set at construction rather than toggled: a window that
+ * can take focus for even a frame can steal a keystroke from the game, and
+ * this one has no reason to ever hold one.
+ */
+export function createHud(): BrowserWindow {
+  if (hudWindow && !hudWindow.isDestroyed()) return hudWindow;
 
-  overlay = new BrowserWindow({
-    ...bounds,
+  hudWindow = new BrowserWindow({
+    ...displayBounds(),
     frame: false,
     transparent: true,
     resizable: false,
@@ -55,151 +62,182 @@ export function createOverlay(appUrl: string): BrowserWindow {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    // Shown explicitly once it has loaded, so the first frame is never a
-    // transparent rectangle flashing over the game.
-    show: false,
-    // Taking focus on creation would pull the player out of a match they are
-    // in the middle of.
     focusable: false,
     hasShadow: false,
+    show: false,
     webPreferences: {
-      preload: join(__dirname, "overlayPreload.js"),
+      preload: join(__dirname, "hudPreload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      // The panel loads the live web app, so this window renders a remote
-      // origin. It gets no Node access and no shared session with anything
-      // else in the client.
       sandbox: true,
+    },
+  });
+
+  hudWindow.setAlwaysOnTop(true, "screen-saver");
+  hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  hudWindow.setIgnoreMouseEvents(true, { forward: true });
+
+  void hudWindow.loadFile(join(__dirname, "../renderer/hud.html"));
+  hudWindow.once("ready-to-show", () => hudWindow?.showInactive());
+  hudWindow.on("closed", () => { hudWindow = null; });
+
+  return hudWindow;
+}
+
+/** Pushes a toast to the display, raising it if it is not up yet. */
+export function toast(payload: unknown): void {
+  const hud = createHud();
+  if (!hud.isVisible()) hud.showInactive();
+  hud.webContents.send("overlay:toast", payload);
+}
+
+// ── Panel ────────────────────────────────────────────────────────────────────
+
+/**
+ * The web app over the game: news, squad, table — whatever the user wants to
+ * do without alt-tabbing.
+ *
+ * Deliberately not full-screen. A panel covering the whole display hides the
+ * match completely and feels like leaving the game, which is the thing this
+ * is meant to avoid. It takes a tall centred column and the pitch stays
+ * visible around it.
+ */
+export function createPanel(appUrl: string): BrowserWindow {
+  baseUrl = appUrl.replace(/\/+$/, "");
+  if (panelWindow && !panelWindow.isDestroyed()) return panelWindow;
+
+  const b = displayBounds();
+  const width = Math.min(1100, Math.round(b.width * 0.62));
+  const height = Math.round(b.height * 0.86);
+
+  panelWindow = new BrowserWindow({
+    x: b.x + Math.round((b.width - width) / 2),
+    y: b.y + Math.round((b.height - height) / 2),
+    width,
+    height,
+    frame: false,
+    resizable: true,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    backgroundColor: "#07070c",
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, "panelPreload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      // Its own session, so the site's cookies here never mix with anything
+      // else the client holds.
       partition: "persist:overlay",
     },
   });
 
-  // "screen-saver" is the highest level Electron offers, and the only one that
-  // reliably sits above a borderless game window on Windows.
-  overlay.setAlwaysOnTop(true, "screen-saver");
-  overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  panelWindow.setAlwaysOnTop(true, "screen-saver");
+  panelWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  void overlay.loadURL(appUrl);
-  overlay.on("closed", () => { overlay = null; mode = "hidden"; });
+  void panelWindow.loadURL(baseUrl);
+  panelWindow.on("closed", () => {
+    panelWindow = null;
+    if (mode === "panel") mode = "hidden";
+  });
 
-  return overlay;
+  // Escape closes it, because a frameless window has no close button and the
+  // user's hands are already on the keyboard.
+  panelWindow.webContents.on("before-input-event", (_e, input) => {
+    if (input.type === "keyDown" && input.key === "Escape") hidePanel();
+  });
+
+  return panelWindow;
 }
 
-/**
- * Click-through: the mouse reaches the game, not the overlay.
- *
- * `forward` keeps move events coming to the renderer so the HUD can still
- * react to where the cursor is, without ever swallowing a click.
- */
-function setClickThrough(on: boolean): void {
-  if (!overlay || overlay.isDestroyed()) return;
-  overlay.setIgnoreMouseEvents(on, { forward: true });
-  overlay.setFocusable(!on);
-}
-
-export function showHud(): void {
-  if (!overlay || overlay.isDestroyed()) return;
-  mode = "hud";
-  setClickThrough(true);
-  overlay.showInactive(); // never steals focus from the game
-  overlay.webContents.send("overlay:mode", "hud");
-}
-
-export function showPanel(): void {
-  if (!overlay || overlay.isDestroyed()) return;
+export function showPanel(appUrl?: string): void {
+  const panel = createPanel(appUrl ?? baseUrl);
   mode = "panel";
-  setClickThrough(false);
-  overlay.show();
-  overlay.focus();
-  overlay.webContents.send("overlay:mode", "panel");
+  panel.show();
+  panel.focus();
 }
 
-export function hideOverlay(): void {
-  if (!overlay || overlay.isDestroyed()) return;
-  mode = "hidden";
-  overlay.hide();
-  overlay.webContents.send("overlay:mode", "hidden");
-}
-
-/**
- * Opens the panel on a specific page of the app.
- *
- * The news composer is the app's own screen, reached by its own URL, so there
- * is nothing to rebuild here — and nothing that can drift out of step with the
- * version on the web.
- */
+/** Opens the panel on a specific page — the news composer, the squad, a match. */
 export function showPanelAt(appUrl: string, path: string): void {
-  if (!overlay || overlay.isDestroyed()) return;
-  const target = `${appUrl.replace(/\/+$/, "")}${path}`;
-  // Only navigate when it is not already there, so pressing the key twice does
+  const panel = createPanel(appUrl);
+  const target = `${baseUrl}${path}`;
+  // Only navigate when it is not already there: pressing the key twice must
   // not throw away a half-written article.
-  if (overlay.webContents.getURL() !== target) void overlay.loadURL(target);
+  if (panel.webContents.getURL() !== target) void panel.loadURL(target);
   showPanel();
 }
 
-export function togglePanel(): void {
-  if (mode === "panel") hideOverlay();
-  else showPanel();
+export function hidePanel(): void {
+  if (panelWindow && !panelWindow.isDestroyed()) panelWindow.hide();
+  mode = hudWindow?.isVisible() ? "hud" : "hidden";
+}
+
+export function togglePanel(appUrl?: string): void {
+  if (mode === "panel") hidePanel();
+  else showPanel(appUrl);
 }
 
 export function getMode(): OverlayMode {
   return mode;
 }
 
+/** Whether the panel actually reached the screen. A window that was told to
+ *  show and did not means something holds the display exclusively. */
+export function panelReachedScreen(): boolean {
+  return Boolean(panelWindow && !panelWindow.isDestroyed() && panelWindow.isVisible());
+}
+
+// ── Captures ─────────────────────────────────────────────────────────────────
+
 /**
- * Hides the overlay for the duration of a screen capture.
+ * Hides both windows for the duration of a capture.
  *
- * Without this the capture includes the overlay itself — the HUD sits over the
- * exact part of the screen the reader needs, and a confirmation toast from the
- * previous capture would be read as part of the next one.
+ * Without this the screenshot contains the overlay: the HUD sits over the part
+ * of the screen a reader needs, and a confirmation from the previous capture
+ * would be read as part of the next one.
  *
- * The delay is a compositor frame, not a guess at how long anything takes: a
- * window that has been told to hide is still on screen until the next frame is
- * composited.
+ * The wait is one compositor frame, not a guess at how long anything takes — a
+ * window told to hide is still on screen until the next frame is composited.
  */
 export async function withOverlayHidden<T>(capture: () => Promise<T>): Promise<T> {
-  const wasVisible = overlay && !overlay.isDestroyed() && overlay.isVisible();
-  const previous = mode;
+  const hudWasUp = Boolean(hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible());
+  const panelWasUp = panelReachedScreen();
 
-  if (wasVisible) {
-    overlay!.hide();
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  if (hudWasUp) hudWindow!.hide();
+  if (panelWasUp) panelWindow!.hide();
+  if (hudWasUp || panelWasUp) await new Promise((r) => setTimeout(r, 50));
 
   try {
     return await capture();
   } finally {
-    if (wasVisible) {
-      if (previous === "panel") showPanel();
-      else showHud();
-    }
+    if (hudWasUp) hudWindow!.showInactive();
+    // The panel is restored without focus: the user pressed a capture key, so
+    // they are looking at the game, and pulling focus back would interrupt it.
+    if (panelWasUp) panelWindow!.showInactive();
   }
 }
 
-/**
- * Whether the game is in exclusive fullscreen, where an always-on-top window
- * cannot be drawn over it.
- *
- * There is no direct way to ask, so this infers it: when the overlay is told
- * to show and does not end up visible, something is holding the display
- * exclusively. The caller turns that into one clear instruction — switch the
- * game to borderless windowed — instead of leaving the user with an overlay
- * that silently does nothing.
- */
-export function overlayReachedScreen(): boolean {
-  return Boolean(overlay && !overlay.isDestroyed() && overlay.isVisible());
-}
-
-/** Keeps the overlay on the display the player is actually using. */
+/** Keeps both windows on the display the player is using. */
 export function followActiveDisplay(): void {
-  if (!overlay || overlay.isDestroyed()) return;
-  const bounds = displayBounds();
-  overlay.setBounds(bounds);
+  const b = displayBounds();
+  if (hudWindow && !hudWindow.isDestroyed()) hudWindow.setBounds(b);
+  if (panelWindow && !panelWindow.isDestroyed()) {
+    const width = Math.min(1100, Math.round(b.width * 0.62));
+    const height = Math.round(b.height * 0.86);
+    panelWindow.setBounds({
+      x: b.x + Math.round((b.width - width) / 2),
+      y: b.y + Math.round((b.height - height) / 2),
+      width, height,
+    });
+  }
 }
 
 export function destroyOverlay(): void {
-  globalShortcut.unregisterAll();
-  if (overlay && !overlay.isDestroyed()) overlay.destroy();
-  overlay = null;
+  if (hudWindow && !hudWindow.isDestroyed()) hudWindow.destroy();
+  if (panelWindow && !panelWindow.isDestroyed()) panelWindow.destroy();
+  hudWindow = null;
+  panelWindow = null;
   mode = "hidden";
 }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { loadConfig, saveConfig, isConfigured } from "./config";
 import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from "./hotkeys";
 import {
-  createOverlay, togglePanel, hideOverlay, overlayReachedScreen,
+  createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
 } from "./overlay";
 import type { AppConfig, CaptureAction } from "../shared/capture";
@@ -130,13 +130,13 @@ function onAction(action: CaptureAction): void {
 
   if (action === "toggleOverlay") {
     followActiveDisplay();
-    togglePanel();
+    togglePanel(config.apiBaseUrl);
     // An always-on-top window cannot be drawn over a game holding the display
     // exclusively. When the overlay was asked to show and did not reach the
     // screen, say what to change rather than leaving the user pressing a key
     // that appears to do nothing.
     setTimeout(() => {
-      if (getMode() === "panel" && !overlayReachedScreen()) {
+      if (getMode() === "panel" && !panelReachedScreen()) {
         warnExclusiveFullscreen();
       }
     }, 120);
@@ -231,11 +231,12 @@ ipcMain.handle("api:seasons", async (_e, apiBaseUrl: string, token: string, care
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
-ipcMain.on("overlay:dismiss", () => hideOverlay());
+ipcMain.on("overlay:dismiss", () => hidePanel());
 
 app.whenReady().then(() => {
   tray = new Tray(trayIcon());
-  createOverlay(config.apiBaseUrl);
+  createHud();
+  createPanel(config.apiBaseUrl);
   rebind();
   if (!isConfigured(config)) openSettings();
 });
