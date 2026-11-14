@@ -132,26 +132,117 @@ export function applyKickoff(draft: MatchDraft, read: KickoffRead): MatchDraft {
 }
 
 export interface MatchStatsRead {
-  myScore?: unknown;
-  opponentScore?: unknown;
   stats?: unknown;
+  homeTeam?: unknown;
+  awayTeam?: unknown;
+  homeScore?: unknown;
+  awayScore?: unknown;
 }
 
-/** Fills in the score and the end-of-match numbers. */
-export function applyMatchStats(draft: MatchDraft, read: MatchStatsRead): MatchDraft {
-  const stats: Record<string, number> = { ...draft.matchStats };
-  if (read.stats && typeof read.stats === "object") {
-    for (const [key, value] of Object.entries(read.stats as Record<string, unknown>)) {
-      const n = num(value);
-      if (n != null) stats[key] = n;
-    }
+/** Which side of the screen is the user's club. */
+export type Side = "home" | "away";
+
+function fold(s: string): string {
+  return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * Works out which column belongs to the user.
+ *
+ * The reader returns the screen as it is laid out — home on the left, away on
+ * the right — and says nothing about whose it is. Getting this wrong does not
+ * fail: it records the opponent's possession, shots and score as the user's,
+ * which looks entirely plausible in the season summary.
+ *
+ * The kick-off screen already settled it, so that answer is preferred. Falling
+ * back to the club's name covers a full-time screen captured on its own.
+ *
+ * @returns null when neither says. Nothing is recorded in that case.
+ */
+export function resolveSide(
+  location: string | null,
+  clubName: string,
+  homeTeam: string,
+  awayTeam: string,
+): Side | null {
+  if (location === "casa") return "home";
+  if (location === "fora") return "away";
+
+  const club = fold(clubName);
+  if (!club) return null;
+  const home = fold(homeTeam);
+  const away = fold(awayTeam);
+
+  const hits = (a: string, b: string) =>
+    a.length >= 3 && b.length >= 3 && (a.includes(b) || b.includes(a));
+
+  const isHome = hits(home, club);
+  const isAway = hits(away, club);
+  // Both sides matching means the comparison told us nothing — two clubs with
+  // a shared word in their names, which is common.
+  if (isHome && !isAway) return "home";
+  if (isAway && !isHome) return "away";
+  return null;
+}
+
+/** Reader key -> the pair of fields a match record keeps. */
+const STAT_FIELDS: { read: string; mine: string; theirs: string }[] = [
+  { read: "Shots", mine: "myShots", theirs: "opponentShots" },
+  { read: "ShotsOnTarget", mine: "myShotsOnTarget", theirs: "opponentShotsOnTarget" },
+  { read: "PassAttempts", mine: "myPassAttempts", theirs: "opponentPassAttempts" },
+  { read: "PassAccuracy", mine: "myPassAccuracy", theirs: "opponentPassAccuracy" },
+  { read: "Duels", mine: "myDuels", theirs: "opponentDuels" },
+  { read: "Corners", mine: "myCorners", theirs: "opponentCorners" },
+  { read: "Fouls", mine: "myFouls", theirs: "opponentFouls" },
+  { read: "Offsides", mine: "myOffsides", theirs: "opponentOffsides" },
+];
+
+/**
+ * Fills in the score and the end-of-match numbers.
+ *
+ * The reader speaks in home and away; a match record speaks in mine and
+ * theirs. Everything here is that translation, and it is skipped entirely when
+ * the side could not be established — half a match with the right numbers is
+ * recoverable, a full one with the columns swapped is not.
+ */
+export function applyMatchStats(draft: MatchDraft, read: MatchStatsRead, clubName = ""): MatchDraft {
+  const side = resolveSide(draft.location, clubName, str(read.homeTeam), str(read.awayTeam));
+
+  if (!side) {
+    return {
+      ...draft,
+      warnings: addWarning(
+        draft.warnings,
+        "Não deu para saber qual time na tela é o seu — o placar e as estatísticas não foram gravados.",
+      ),
+    };
   }
+
+  const mineFirst = side === "home";
+  const raw = (read.stats && typeof read.stats === "object" ? read.stats : {}) as Record<string, unknown>;
+  const pick = (key: string) => num(raw[`${mineFirst ? "home" : "away"}${key}`]);
+  const other = (key: string) => num(raw[`${mineFirst ? "away" : "home"}${key}`]);
+
+  const stats: Record<string, number> = { ...draft.matchStats };
+  for (const { read: key, mine, theirs } of STAT_FIELDS) {
+    const a = pick(key);
+    const b = other(key);
+    if (a != null) stats[mine] = a;
+    if (b != null) stats[theirs] = b;
+  }
+  // Possession is one number in a match record — the user's share.
+  const possession = pick("Possession");
+  if (possession != null) stats.possessionPct = possession;
+
+  const myScore = num(mineFirst ? read.homeScore : read.awayScore);
+  const theirScore = num(mineFirst ? read.awayScore : read.homeScore);
 
   return {
     ...draft,
-    myScore: num(read.myScore) ?? draft.myScore,
-    opponentScore: num(read.opponentScore) ?? draft.opponentScore,
+    myScore: myScore ?? draft.myScore,
+    opponentScore: theirScore ?? draft.opponentScore,
     matchStats: stats,
+    warnings: draft.warnings.filter((w) => !w.startsWith("Não deu para saber qual time")),
   };
 }
 

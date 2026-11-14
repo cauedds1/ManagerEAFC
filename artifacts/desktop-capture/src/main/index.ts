@@ -287,7 +287,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
   }
 
   if (action === "matchStats") {
-    draft = applyMatchStats(base, result.value);
+    draft = applyMatchStats(base, result.value, config.clubName);
     const score = draft.myScore != null && draft.opponentScore != null
       ? `${draft.myScore}–${draft.opponentScore}`
       : "placar não lido";
