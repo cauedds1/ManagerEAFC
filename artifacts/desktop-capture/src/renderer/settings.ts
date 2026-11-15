@@ -17,13 +17,17 @@ import {
   type CaptureAction,
 } from "../shared/capture";
 
+import { checkKey, describeConnect, showConnectButton, type ConnectOutcome } from "../shared/connectPlan";
+
 declare global {
   interface Window {
     capture: {
       loadConfig(): Promise<AppConfig>;
       saveConfig(config: AppConfig): Promise<{ ok: boolean; bindings: { action: CaptureAction; state: string; accelerator: string }[] }>;
       listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }>;
-      listCareers(apiBaseUrl: string, token: string): Promise<{ id: string; clubName: string }[]>;
+      connect(apiBaseUrl: string, token: string): Promise<
+        { ok: true; careers: { id: string; clubName: string }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
+      >;
       listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
       isAvailable(accelerator: string): Promise<boolean>;
       makeBorderless(title: string): Promise<{ ok: boolean; reason?: string; width?: number; height?: number }>;
@@ -326,23 +330,75 @@ async function refreshWindows(): Promise<void> {
   } catch { /* the list is a convenience; the screen still works */ }
 }
 
-async function refreshCareers(): Promise<void> {
+/**
+ * Shows an outcome under the key field.
+ *
+ * Under the field, not only in the footer: the footer is off the bottom of a
+ * long window, and an outcome nobody can see is the same as no outcome.
+ */
+function setConnectStatus(tone: "ok" | "bad" | "warn" | "", text: string): void {
+  const el = $<HTMLParagraphElement>("connectStatus");
+  el.textContent = text;
+  el.className = tone;
+  el.hidden = !text;
+}
+
+/**
+ * Connects to the account — only when the user says so.
+ *
+ * It used to run when the key field lost focus, which a person who has just
+ * pasted a key has no reason to know about, so a good key looked like it did
+ * nothing. `silent` is for the one automatic case that is not a surprise: the
+ * window opening with a key already saved.
+ */
+async function connect(opts: { silent?: boolean } = {}): Promise<void> {
   readForm();
-  if (!config.apiBaseUrl || !config.deviceToken) return;
-  setStatus("Conectando…");
+  const button = $<HTMLButtonElement>("connect");
+
+  const check = checkKey($<HTMLInputElement>("deviceToken").value);
+  if (!check.ok) {
+    setConnectStatus("bad", check.message);
+    return;
+  }
+  if (!config.apiBaseUrl) {
+    setConnectStatus("bad", "Preencha o endereço do site.");
+    return;
+  }
+  // What goes to the server is the cleaned key, and the field is brought to
+  // match: otherwise the next Save would store the pasted newline.
+  config.deviceToken = check.key;
+  $<HTMLInputElement>("deviceToken").value = check.key;
+
+  button.disabled = true;
+  button.textContent = "Conectando…";
+  setConnectStatus("", "");
   try {
-    const careers = await window.capture.listCareers(config.apiBaseUrl, config.deviceToken);
-    fillSelect(
-      "careerId",
-      careers.map((c) => ({ value: c.id, label: c.clubName || c.id, clubName: c.clubName })),
-      desiredCareerId,
-      "Escolha uma carreira",
-    );
-    config.careerId = $<HTMLSelectElement>("careerId").value;
-    setStatus(careers.length ? "" : "Nenhuma carreira encontrada.", careers.length ? "" : "bad");
-    await refreshSeasons();
-  } catch {
-    setStatus("Não consegui conectar. Verifique o endereço e a chave.", "bad");
+    const result = await window.capture.connect(config.apiBaseUrl, config.deviceToken);
+    const outcome: ConnectOutcome = result.ok
+      ? { ok: true, careers: result.careers.length }
+      : { ok: false, status: result.status, kind: result.kind };
+    const msg = describeConnect(outcome);
+
+    if (result.ok) {
+      fillSelect(
+        "careerId",
+        result.careers.map((c) => ({ value: c.id, label: c.clubName || c.id, clubName: c.clubName })),
+        desiredCareerId,
+        "Escolha uma carreira",
+      );
+      config.careerId = $<HTMLSelectElement>("careerId").value;
+      await refreshSeasons();
+    } else {
+      // A failed connection leaves the lists as they were — not emptied, since
+      // the saved choice would then be lost on the next Save.
+    }
+    // A silent attempt (the window opening with a key already saved) stays
+    // quiet when it works, and speaks when it does not.
+    if (!(opts.silent && msg.tone === "ok")) setConnectStatus(msg.tone, msg.text);
+    else setConnectStatus("ok", msg.text);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Conectar";
   }
 }
 
@@ -357,7 +413,7 @@ async function refreshSeasons(): Promise<void> {
     fillSelect("seasonId", seasons.map((s) => ({ value: s.id, label: s.label || s.id })), desiredSeasonId, "Escolha uma temporada");
     config.seasonId = $<HTMLSelectElement>("seasonId").value;
   } catch {
-    setStatus("Não consegui listar as temporadas.", "bad");
+    setConnectStatus("bad", "Conectou, mas não consegui listar as temporadas. Tente de novo.");
   }
 }
 
@@ -427,8 +483,24 @@ $<HTMLButtonElement>("reset").addEventListener("click", () => {
   showKeyProblem("");
   render();
 });
-$<HTMLInputElement>("deviceToken").addEventListener("change", () => void refreshCareers());
-$<HTMLInputElement>("apiBaseUrl").addEventListener("change", () => void refreshCareers());
+const keyEl = $<HTMLInputElement>("deviceToken");
+const connectEl = $<HTMLButtonElement>("connect");
+
+// The button exists once there is a key to connect with, and not before.
+const syncConnectButton = (): void => { connectEl.hidden = !showConnectButton(keyEl.value); };
+keyEl.addEventListener("input", () => {
+  syncConnectButton();
+  // The old result described the old key.
+  setConnectStatus("", "");
+});
+keyEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); void connect(); }
+});
+connectEl.addEventListener("click", () => void connect());
+// A changed address means the last result no longer applies; say what to do.
+$<HTMLInputElement>("apiBaseUrl").addEventListener("input", () => {
+  if (showConnectButton(keyEl.value)) setConnectStatus("warn", "Endereço alterado — clique em Conectar.");
+});
 $<HTMLSelectElement>("careerId").addEventListener("change", () => void refreshSeasons());
 
 void (async () => {
@@ -436,5 +508,6 @@ void (async () => {
   desiredCareerId = config.careerId;
   desiredSeasonId = config.seasonId;
   writeForm();
-  if (config.deviceToken) void refreshCareers();
+  syncConnectButton();
+  if (config.deviceToken) void connect({ silent: true });
 })();

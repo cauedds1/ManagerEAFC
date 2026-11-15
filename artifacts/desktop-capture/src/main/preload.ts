@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld("capture", {
   testSounds: (volume: number): Promise<void> => ipcRenderer.invoke("sound:test", volume),
   loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
   saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
-  listCareers: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:careers", apiBaseUrl, token),
+  connect: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:connect", apiBaseUrl, token),
   listSeasons: (apiBaseUrl: string, token: string, careerId: string) =>
     ipcRenderer.invoke("api:seasons", apiBaseUrl, token, careerId),
   isAvailable: (accelerator: string): Promise<boolean> => ipcRenderer.invoke("hotkeys:probe", accelerator),
