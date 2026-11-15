@@ -88,7 +88,7 @@ async function callVision(base64Image: string, mimeType: string, prompt: string)
 
 // ── Prompt ───────────────────────────────────────────────────────────────────
 
-function buildPrompt(squadNames: string[]): string {
+export function buildPrompt(squadNames: string[]): string {
   const roster = squadNames.length
     ? `\n═ SQUAD LIST ═
 When a name clearly refers to one of these, return the EXACT string from the list; otherwise return
@@ -113,20 +113,43 @@ Only two icon shapes appear: a FOOTBALL and a TRIANGLE. Work out what each one m
 sits, not by what colour it looks — colour is unreliable over a bright pitch, and the structure is
 not.
 
+GROUPS — every minute circle starts a NEW group of rows. Number the circles from the top, 1, 2,
+3…, and give each event the number of the circle it belongs to ("group"). The same minute CAN appear
+in two different circles: a goal and a substitution in the same minute are drawn under two separate
+circles, one beneath the other. They are two groups.
+Everything below is decided INSIDE a group. A triangle under a different circle is never the
+assist of a football in another one, even at the same minute and even if it is the very next row.
+
 STEP 1 — find the footballs. A football marks a GOAL and the name beside it is the scorer.
          type: "goal"
+         COUNT THEM AGAINST THE SCOREBOARD: if it says 2 for the left club there are two footballs on
+         the left. Do not stop at "Intervalo" / "Half time" — that is a divider, not the end, and the
+         events continue below it. Look for the second one before you answer.
 
 STEP 2 — read each triangle by its surroundings:
 
-  (a) A triangle on the line DIRECTLY BELOW a football, same minute, same side
+  (a) A triangle on the line DIRECTLY BELOW a football, in the SAME GROUP (same circle), same side
       → ASSIST on that goal.                                        type: "assist"
-      One goal takes at most one assist.
+      One goal takes at most one assist. A goal with nothing under it in its own circle has NO
+      assist, and that is common.
 
-  (b) TWO triangles together at the same minute and side, with NO football
+  (b) TWO triangles together in the same group and side, with NO football in that group
       → a SUBSTITUTION. The one pointing UP is the player coming on, the one
         pointing DOWN is the player going off. Colour confirms this when it is
         readable (green up, red down), but DIRECTION decides.
                                             types: "subOn" and "subOff"
+
+A worked example of one real screen, left club (the right club had no events):
+
+    circle 1 — 25'   ⚽ YTALO          ▲(blue) IAGO DIAS       → goal YTALO + assist IAGO DIAS
+    "Intervalo"                                                → a divider; return nothing for it
+    circle 2 — 77'   ⚽ KEKÉ                                   → goal KEKÉ, NO assist
+    circle 3 — 77'   ▲(green) ERICK CRISPIM  ▼(red) GABRIEL TERRA
+                                                               → substitution: ERICK on, GABRIEL off
+    scoreboard 2 – 0                                           → both footballs found, as it must be
+
+Circle 3 sits directly under circle 2 and shows the same minute. Its triangles are a substitution —
+they are NOT the assist of KEKÉ's goal, because they belong to a different circle.
 
 That is the whole grammar. A goal is followed by its assist; a substitution is a pair on its own.
 A lone triangle beside a goal is an assist, never half a substitution, and a pair of triangles with
@@ -137,7 +160,7 @@ beside it — return type "unknown" with the name. Guessing between an assist an
 the worst available answer: it loses the assist AND invents a change that never happened.
 
 Return every event in "events", top to bottom, as:
-  {"minute": "<minuto>", "side": "home", "type": "goal", "player": "<nome como impresso>"}
+  {"group": 1, "minute": "<minuto>", "side": "home", "type": "goal", "player": "<nome como impresso>"}
 "minute" is the text in the circle WITHOUT the apostrophe, keeping stoppage time as printed:
 "15" stays "15", "90+1" stays "90+1".
 "side" is "home" for the left column, "away" for the right.
@@ -156,8 +179,8 @@ Output:
   "homeTeam": "<clube da esquerda>", "awayTeam": "<clube da direita>",
   "homeScore": 2, "awayScore": 1,
   "events": [
-    {"minute": "15", "side": "home", "type": "goal", "player": "<scorer>"},
-    {"minute": "15", "side": "home", "type": "assist", "player": "<assister>"}
+    {"group": 1, "minute": "15", "side": "home", "type": "goal", "player": "<scorer>"},
+    {"group": 1, "minute": "15", "side": "home", "type": "assist", "player": "<assister>"}
   ]
 }`;
 }
@@ -172,6 +195,15 @@ export interface MatchEvent {
   side: EventSide;
   type: EventType;
   player: string;
+  /**
+   * Which minute circle it sits under, counted from the top. Optional: a reader
+   * that does not report it falls back to pairing by minute and side.
+   *
+   * Two circles can show the same minute — a goal and a substitution in the same
+   * minute are drawn one under the other — and minute-and-side alone cannot tell
+   * those apart, which is how a substitution gets read as a goal's assist.
+   */
+  group?: number;
 }
 
 export interface GoalWithAssist {
@@ -202,15 +234,25 @@ export function cleanEvents(raw: unknown): MatchEvent[] {
     const minute = String(e.minute ?? "").trim().replace(/'/g, "");
     const type = String(e.type ?? "") as EventType;
     if (!player || !minute || !TYPES.has(type)) continue;
+    const g = Number(e.group);
     out.push({
       minute,
       side: e.side === "away" ? "away" : "home",
       type,
       player,
+      ...(Number.isInteger(g) && g > 0 ? { group: g } : {}),
     });
     if (out.length >= 40) break;
   }
   return out;
+}
+
+/**
+ * What makes two events "together": the same side, the same minute AND — when
+ * the reader reported it — the same circle. See `MatchEvent.group`.
+ */
+function pairKey(e: MatchEvent): string {
+  return `${e.side}|${e.minute}|${e.group ?? ""}`;
 }
 
 /**
@@ -229,7 +271,7 @@ export function cleanEvents(raw: unknown): MatchEvent[] {
  * happened rather than finding a changed record later.
  */
 export function repairLoneArrows(events: MatchEvent[]): { events: MatchEvent[]; repaired: string[] } {
-  const key = (e: MatchEvent) => `${e.side}|${e.minute}`;
+  const key = pairKey;
 
   const goalsAt = new Map<string, number>();
   const assistsAt = new Map<string, number>();
@@ -282,7 +324,7 @@ export function pairGoals(events: MatchEvent[]): GoalWithAssist[] {
   const goals: GoalWithAssist[] = [];
   const pending = new Map<string, string[]>();
 
-  const key = (e: MatchEvent) => `${e.side}|${e.minute}`;
+  const key = pairKey;
   for (const e of events) {
     if (e.type !== "assist") continue;
     const list = pending.get(key(e)) ?? [];
@@ -317,7 +359,7 @@ export function pairSubstitutions(events: MatchEvent[]): Substitution[] {
 
   for (const e of events) {
     if (e.type !== "subOn" && e.type !== "subOff") continue;
-    const k = `${e.side}|${e.minute}`;
+    const k = pairKey(e);
     const slot = byKey.get(k) ?? { on: [], off: [] };
     (e.type === "subOn" ? slot.on : slot.off).push(e.player);
     byKey.set(k, slot);
@@ -358,6 +400,185 @@ export function checkScore(
   return `placar ${homeScore}x${awayScore} não bate com os gols na linha do tempo (${home}x${away}) — pode haver gol contra, pênaltis ou evento cortado`;
 }
 
+// ── The scoreboard as referee ────────────────────────────────────────────────
+
+export type VisionFn = (
+  base64Image: string, mimeType: string, prompt: string,
+) => Promise<{ text: string; provider: string }>;
+
+/** Goals the scoreboard says a side scored that the list does not account for. */
+export function missingGoals(
+  goals: GoalWithAssist[], homeScore: number | null, awayScore: number | null,
+): { side: EventSide; missing: number; found: number }[] {
+  if (homeScore == null || awayScore == null) return [];
+  const out: { side: EventSide; missing: number; found: number }[] = [];
+  for (const [side, score] of [["home", homeScore], ["away", awayScore]] as const) {
+    const found = goals.filter((g) => g.side === side).length;
+    if (found < score) out.push({ side, missing: score - found, found });
+  }
+  return out;
+}
+
+/**
+ * A second, narrower look, asked only when the first came up short.
+ *
+ * The scoreboard is two large digits and is almost always right; a goal is one
+ * row of small text among many, and a reader can drop one — by stopping at the
+ * half-time divider, or by reading it as something else. When the list holds
+ * fewer goals than the scoreboard says, the disagreement is a question the
+ * reader can answer better the second time, because this time it is told
+ * exactly what to look for.
+ *
+ * It is told, as plainly, that finding nothing is an acceptable answer. A
+ * reader asked to find a goal that is not there will find one, and an invented
+ * scorer filed as fact is worse than a missing one the user is warned about.
+ */
+export function buildRecountPrompt(
+  side: EventSide, club: string, missing: number, already: GoalWithAssist[],
+): string {
+  const col = side === "home" ? "LEFT" : "RIGHT";
+  const have = already.length
+    ? already.map((g) => `${g.scorer} (${g.minute}')`).join(", ")
+    : "none";
+  return `This is the post-match "Eventos da partida" timeline from Pro Evolution Soccer / eFootball.
+
+The scoreboard says the ${col} club${club ? ` (${club})` : ""} scored ${already.length + missing}, but only
+${already.length} goal(s) were found so far on that side: ${have}.
+Find the ${missing} missing goal(s) for the ${col} club ONLY.
+
+A goal is a FOOTBALL icon beside a name, under a minute circle, in the ${col} column. The events keep
+going BELOW a divider such as "Intervalo" or "Half time" — look there too. A triangle is never a goal.
+Two circles can show the same minute (for example a goal, then a substitution under its own circle).
+
+Return ONLY a JSON object, no markdown fence:
+{"goals": [{"group": 2, "minute": "77", "player": "<name as printed>"}]}
+
+If you cannot clearly see another football in the ${col} column, return {"goals": []}. Do NOT invent
+one to make the numbers agree.`;
+}
+
+export function parseRecount(text: string, side: EventSide): MatchEvent[] {
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return [];
+  try {
+    const parsed = JSON.parse(m[0]) as { goals?: unknown };
+    return cleanEvents(
+      (Array.isArray(parsed.goals) ? parsed.goals : []).map((g) => ({ ...(g as object), side, type: "goal" })),
+    );
+  } catch {
+    return [];
+  }
+}
+
+const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Takes only what is NEW, and only as many as are missing.
+ *
+ * A goal already on the list (same minute, same player) is the first reading
+ * being repeated, not a find. And the count is capped at what the scoreboard
+ * says is missing: a second look that returns three goals for a gap of one has
+ * told us it is guessing.
+ */
+export function mergeRecount(
+  events: MatchEvent[], extra: MatchEvent[], missing: number,
+): { events: MatchEvent[]; added: MatchEvent[] } {
+  const have = new Set(events.filter((e) => e.type === "goal").map((e) => `${e.minute}|${norm(e.player)}`));
+  const added: MatchEvent[] = [];
+  for (const e of extra) {
+    if (added.length >= missing) break;
+    if (have.has(`${e.minute}|${norm(e.player)}`)) continue;
+    added.push(e);
+  }
+  return { events: [...events, ...added], added };
+}
+
+export interface EventsReading {
+  provider: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  events: MatchEvent[];
+  goals: GoalWithAssist[];
+  substitutions: Substitution[];
+  warnings: string[];
+}
+
+const toNum = (v: unknown): number | null => {
+  if (v == null) return null;
+  const n = Number(v);
+  return isFinite(n) && n >= 0 ? Math.round(n) : null;
+};
+
+/**
+ * The whole read, with the vision call passed in so the logic around it can be
+ * checked without one.
+ */
+export async function readEvents(
+  image: string, mimeType: string, squadNames: string[], vision: VisionFn = callVision,
+): Promise<EventsReading | { unreadable: string }> {
+  const first = await vision(image, mimeType, buildPrompt(squadNames));
+  const jsonMatch = first.text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return { unreadable: first.text };
+
+  const parsed = JSON.parse(jsonMatch[0]) as {
+    homeTeam?: string; awayTeam?: string; homeScore?: unknown; awayScore?: unknown; events?: unknown;
+  };
+  const homeScore = toNum(parsed.homeScore);
+  const awayScore = toNum(parsed.awayScore);
+  const homeTeam = String(parsed.homeTeam ?? "").trim();
+  const awayTeam = String(parsed.awayTeam ?? "").trim();
+
+  const cleaned = cleanEvents(parsed.events);
+  // What the reader actually returned, before anything here touched it. When a
+  // goal goes missing this is the one thing that says whether the reader never
+  // saw it or something downstream lost it.
+  console.info("[scanEvents] lido:", first.provider, `${homeScore}-${awayScore}`,
+    JSON.stringify(cleaned.map((e) => `${e.group ?? "?"}:${e.minute}:${e.side}:${e.type}:${e.player}`)));
+
+  let { events, repaired } = repairLoneArrows(cleaned);
+  const found: string[] = [];
+
+  // The scoreboard as referee: one narrower look per side that came up short.
+  for (const gap of missingGoals(pairGoals(events), homeScore, awayScore)) {
+    try {
+      const club = gap.side === "home" ? homeTeam : awayTeam;
+      const second = await vision(
+        image, mimeType,
+        buildRecountPrompt(gap.side, club, gap.missing, pairGoals(events).filter((g) => g.side === gap.side)),
+      );
+      const merged = mergeRecount(events, parseRecount(second.text, gap.side), gap.missing);
+      events = merged.events;
+      for (const a of merged.added) found.push(`${a.player} (${a.minute}')`);
+      console.info("[scanEvents] segunda leitura:", gap.side, `faltavam ${gap.missing}`,
+        `achou ${merged.added.length}`, JSON.stringify(merged.added.map((a) => `${a.minute}:${a.player}`)));
+    } catch (err) {
+      // The second look is a help, not a requirement: the first reading stands.
+      console.warn("[scanEvents] segunda leitura falhou:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  const goals = pairGoals(events);
+  const substitutions = pairSubstitutions(events);
+  const scoreProblem = checkScore(goals, homeScore, awayScore);
+  const unreadable = events.filter((e) => e.type === "unknown");
+
+  return {
+    provider: first.provider,
+    homeTeam, awayTeam, homeScore, awayScore,
+    events, goals, substitutions,
+    warnings: [
+      ...repaired,
+      ...found.map((f) => `Gol de ${f} achado numa segunda leitura — confira.`),
+      ...(scoreProblem ? [scoreProblem] : []),
+      ...(unreadable.length
+        ? [`${unreadable.length} evento(s) com ícone ilegível: ${unreadable.map((e) => e.player).join(", ")}`]
+        : []),
+    ],
+  };
+}
+
 interface ScanEventsBody {
   image: string;
   mimeType?: string;
@@ -372,55 +593,14 @@ router.post("/scan-match-events", async (req, res) => {
   }
 
   try {
-    const { text, provider } = await callVision(
-      image,
-      mimeType,
-      buildPrompt(Array.isArray(squadNames) ? squadNames.slice(0, 40) : []),
+    const result = await readEvents(
+      image, mimeType, Array.isArray(squadNames) ? squadNames.slice(0, 40) : [],
     );
-
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      res.status(422).json({ error: "Could not read the timeline", raw: text });
+    if ("unreadable" in result) {
+      res.status(422).json({ error: "Could not read the timeline", raw: result.unreadable });
       return;
     }
-
-    const parsed = JSON.parse(jsonMatch[0]) as {
-      homeTeam?: string; awayTeam?: string;
-      homeScore?: unknown; awayScore?: unknown;
-      events?: unknown;
-    };
-
-    const num = (v: unknown): number | null => {
-      if (v == null) return null;
-      const n = Number(v);
-      return isFinite(n) && n >= 0 ? Math.round(n) : null;
-    };
-
-    const { events, repaired } = repairLoneArrows(cleanEvents(parsed.events));
-    const goals = pairGoals(events);
-    const substitutions = pairSubstitutions(events);
-    const homeScore = num(parsed.homeScore);
-    const awayScore = num(parsed.awayScore);
-    const scoreProblem = checkScore(goals, homeScore, awayScore);
-    const unreadable = events.filter((e) => e.type === "unknown");
-
-    res.json({
-      provider,
-      homeTeam: String(parsed.homeTeam ?? "").trim(),
-      awayTeam: String(parsed.awayTeam ?? "").trim(),
-      homeScore,
-      awayScore,
-      events,
-      goals,
-      substitutions,
-      warnings: [
-        ...repaired,
-        ...(scoreProblem ? [scoreProblem] : []),
-        ...(unreadable.length
-          ? [`${unreadable.length} evento(s) com ícone ilegível: ${unreadable.map((e) => e.player).join(", ")}`]
-          : []),
-      ],
-    });
+    res.json(result);
   } catch (err) {
     console.error("[scanEvents] failed:", err);
     res.status(500).json({ error: "Erro ao ler os eventos", details: err instanceof Error ? err.message : String(err) });

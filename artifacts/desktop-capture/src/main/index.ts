@@ -739,6 +739,11 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
   }
 
   if (action === "matchEvents") {
+    // What the reader said, written down before anything here shapes it. When a
+    // goal is missing from a match, this line is what says whether the reader
+    // never saw it or something afterwards lost it — and without it the only
+    // evidence is the user's memory of the screen.
+    logEventsReading(result.value);
     draft = applyMatchEvents(base, result.value, config.clubName);
     scheduleAutoRegister();
     toast(toasts.matchEvents(
@@ -804,6 +809,18 @@ async function explainSeasonDenied(): Promise<void> {
     // Could not even ask. The generic refusal below is still true.
   }
   toast(toasts.accessDenied());
+}
+
+/** One line per reading of the events screen, for the log. */
+function logEventsReading(value: Record<string, unknown>): void {
+  const list = (v: unknown): string => (Array.isArray(v) ? v : [])
+    .map((e) => {
+      const x = e as { group?: number; minute?: string; side?: string; type?: string; player?: string };
+      return `${x.group ?? "?"}:${x.minute ?? "?"}:${x.side ?? "?"}:${x.type ?? "?"}:${x.player ?? "?"}`;
+    }).join(" | ");
+  const warnings = (Array.isArray(value.warnings) ? value.warnings : []).join(" || ");
+  log("[eventos] placar", `${String(value.homeScore ?? "?")}-${String(value.awayScore ?? "?")}`,
+    "| lido:", list(value.events) || "(nada)", warnings ? `| avisos: ${warnings}` : "");
 }
 
 /** Turns a failure into the one sentence that tells the user what to change. */
