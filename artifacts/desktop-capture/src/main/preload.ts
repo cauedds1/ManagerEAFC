@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("capture", {
   loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
   saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
   connect: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:connect", apiBaseUrl, token),
+  applyAccount: (patch: Record<string, string>): Promise<{ ok: boolean }> => ipcRenderer.invoke("account:apply", patch),
   listSeasons: (apiBaseUrl: string, token: string, careerId: string) =>
     ipcRenderer.invoke("api:seasons", apiBaseUrl, token, careerId),
   isAvailable: (accelerator: string): Promise<boolean> => ipcRenderer.invoke("hotkeys:probe", accelerator),

@@ -218,9 +218,22 @@ export const toasts = {
     hint: "Abra a tela certa e tente de novo.", channel: "cap:failed",
   }),
 
-  badToken: (): Toast => ({
-    kind: "error", icon: "×", title: "Chave do dispositivo inválida",
-    hint: "Gere outra nas configurações da carreira, no site.", channel: "setup", ttl: 11000,
+  /**
+   * The server refused the key, and says which kind of refusal.
+   *
+   * The ending of the key the program holds is named, because a user with
+   * several keys — most of them revoked, as the site's list showed — cannot
+   * tell which one the program is using, and the cure differs: a revoked key
+   * needs replacing, while one that is simply not saved needs saving. The
+   * steps are spelled out because the card appears over a game and the place
+   * to fix it is not on screen.
+   */
+  badToken: (code?: string, tail = ""): Toast => ({
+    kind: "error", icon: "×",
+    title: code === "DEVICE_REVOKED" ? "Esta chave foi revogada" : "Chave do dispositivo não reconhecida",
+    detail: tail ? `O programa está usando a chave ${tail}.` : undefined,
+    hint: "Gere outra no site. Depois, na bandeja → Configurações, cole e clique em Conectar.",
+    channel: "setup", ttl: 16000,
   }),
 
   /** Only for a refusal the server NAMED as the key's: see `ApiFailure.code`. */

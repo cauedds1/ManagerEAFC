@@ -10,6 +10,7 @@ import {
 import { queryScreenMode } from "./fullscreen";
 import { ensureOverlaySession, currentOverlaySession, forgetOverlaySession } from "./overlaySession";
 import { panelTarget, isSiteOrigin, DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
+import { keyTail } from "../shared/connectPlan";
 import {
   emptyDraft, MAX_SCREENSHOTS_PER_MATCH,
   type AppConfig, type CaptureAction, type MatchDraft,
@@ -825,7 +826,7 @@ function logEventsReading(value: Record<string, unknown>): void {
 
 /** Turns a failure into the one sentence that tells the user what to change. */
 function failureToast(error: ApiFailure, what: string) {
-  if (error.kind === "auth") return toasts.badToken();
+  if (error.kind === "auth") return toasts.badToken(error.code, keyTail(config.deviceToken));
   // A 403 is not one thing. Only a refusal the server NAMED as the key's means
   // "generate another key"; anything else used to say so too, and sent a user
   // to replace a key that had nothing wrong with it.
@@ -960,6 +961,41 @@ ipcMain.on("overlay:identity", (event) => {
   event.returnValue = isSiteOrigin(frameUrl, config.apiBaseUrl) ? currentOverlaySession() : null;
 });
 
+/**
+ * Puts the account part of the settings to work AT ONCE, without a Save.
+ *
+ * Connecting used to test the key in the field while the program went on using
+ * the one saved before — and Save is the last thing in a long window, so a user
+ * could paste a good key, see "Conectado", and keep getting "invalid" from the
+ * program because the old, revoked key was still the one in use.
+ *
+ * Only the account fields, and only these: the rest of the form (shortcuts,
+ * sounds) still waits for Save, because applying those half-edited would
+ * re-bind the user's keys mid-typing.
+ */
+const ACCOUNT_FIELDS = ["apiBaseUrl", "deviceToken", "careerId", "seasonId", "clubName"] as const;
+type AccountPatch = Partial<Pick<AppConfig, typeof ACCOUNT_FIELDS[number]>>;
+
+ipcMain.handle("account:apply", (_e, raw: AccountPatch) => {
+  const patch: AccountPatch = {};
+  for (const k of ACCOUNT_FIELDS) {
+    const v = (raw as Record<string, unknown> | null)?.[k];
+    if (typeof v === "string") patch[k] = k === "apiBaseUrl" ? v.trim().replace(/\/+$/, "") : v.trim();
+  }
+  const identityChanged =
+    (patch.apiBaseUrl !== undefined && patch.apiBaseUrl !== config.apiBaseUrl) ||
+    (patch.deviceToken !== undefined && patch.deviceToken !== config.deviceToken) ||
+    (patch.careerId !== undefined && patch.careerId !== config.careerId);
+  if (identityChanged) { forgetOverlaySession(); invalidatePanel(); }
+  config = { ...config, ...patch };
+  setWatchedClub(config.clubName ?? "");
+  const ok = saveConfig(config);
+  log("[conta] aplicada:", Object.keys(patch).join(","), ok ? "(salva)" : "(NAO salvou)",
+    "| chave em uso:", keyTail(config.deviceToken) || "(nenhuma)");
+  refreshTray();
+  return { ok };
+});
+
 ipcMain.handle("config:save", (_e, next: AppConfig) => {
   // The page on screen belongs to the previous account or career, so the next
   // open has to start over. Only when one of those actually changed: saving
@@ -1091,7 +1127,8 @@ app.whenReady().then(() => {
   log("[inicio] versao", app.getVersion(), "| empacotado:", String(app.isPackaged));
   log("[inicio] configurado:", String(isConfigured(config)),
     "| jogo:", config.game, "| janela:", config.gameWindow || "(tela inteira)", "| carreira:", config.careerId || "(vazia)",
-    "| temporada:", config.seasonId || "(vazia)", "| clube:", config.clubName || "(vazio)");
+    "| temporada:", config.seasonId || "(vazia)", "| clube:", config.clubName || "(vazio)",
+    "| chave em uso:", keyTail(config.deviceToken) || "(nenhuma)");
   tray = new Tray(trayIcon());
   createHud();
   createPanel(config.apiBaseUrl);

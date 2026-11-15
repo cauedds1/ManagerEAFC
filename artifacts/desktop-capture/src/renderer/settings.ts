@@ -17,7 +17,7 @@ import {
   type CaptureAction,
 } from "../shared/capture";
 
-import { checkKey, describeConnect, showConnectButton, type ConnectOutcome } from "../shared/connectPlan";
+import { checkKey, describeConnect, showConnectButton, keyTail, type ConnectOutcome } from "../shared/connectPlan";
 
 declare global {
   interface Window {
@@ -25,6 +25,7 @@ declare global {
       loadConfig(): Promise<AppConfig>;
       saveConfig(config: AppConfig): Promise<{ ok: boolean; bindings: { action: CaptureAction; state: string; accelerator: string }[] }>;
       listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }>;
+      applyAccount(patch: Record<string, string>): Promise<{ ok: boolean }>;
       connect(apiBaseUrl: string, token: string): Promise<
         { ok: true; careers: { id: string; clubName: string }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
       >;
@@ -375,11 +376,16 @@ async function connect(opts: { silent?: boolean } = {}): Promise<void> {
   try {
     const result = await window.capture.connect(config.apiBaseUrl, config.deviceToken);
     const outcome: ConnectOutcome = result.ok
-      ? { ok: true, careers: result.careers.length }
+      ? { ok: true, careers: result.careers.length, tail: keyTail(config.deviceToken) }
       : { ok: false, status: result.status, kind: result.kind };
     const msg = describeConnect(outcome);
 
     if (result.ok) {
+      // Put to work at once, before anything else can go wrong. This was the
+      // gap: the key was tested here and then left unsaved, while the program
+      // went on using the old one — so "Conectado" sat on screen over a
+      // program that was still refused.
+      await window.capture.applyAccount({ apiBaseUrl: config.apiBaseUrl, deviceToken: config.deviceToken });
       fillSelect(
         "careerId",
         result.careers.map((c) => ({ value: c.id, label: c.clubName || c.id, clubName: c.clubName })),
@@ -388,6 +394,7 @@ async function connect(opts: { silent?: boolean } = {}): Promise<void> {
       );
       config.careerId = $<HTMLSelectElement>("careerId").value;
       await refreshSeasons();
+      await applySelection();
     } else {
       // A failed connection leaves the lists as they were — not emptied, since
       // the saved choice would then be lost on the next Save.
@@ -400,6 +407,18 @@ async function connect(opts: { silent?: boolean } = {}): Promise<void> {
     button.disabled = false;
     button.textContent = "Conectar";
   }
+}
+
+/** The career and season currently chosen, put to work at once. */
+async function applySelection(): Promise<void> {
+  readForm();
+  // What the selects SHOW, not what the form remembered. When the saved season
+  // is no longer on the list the select reads "Escolha uma temporada", and
+  // sending the remembered id would leave the program on a season the user can
+  // see is not chosen — and fail at the end of the next match.
+  const careerId = $<HTMLSelectElement>("careerId").value;
+  const seasonId = $<HTMLSelectElement>("seasonId").value;
+  await window.capture.applyAccount({ careerId, seasonId, clubName: careerId ? (config.clubName ?? "") : "" });
 }
 
 async function refreshSeasons(): Promise<void> {
@@ -501,7 +520,11 @@ connectEl.addEventListener("click", () => void connect());
 $<HTMLInputElement>("apiBaseUrl").addEventListener("input", () => {
   if (showConnectButton(keyEl.value)) setConnectStatus("warn", "Endereço alterado — clique em Conectar.");
 });
-$<HTMLSelectElement>("careerId").addEventListener("change", () => void refreshSeasons());
+$<HTMLSelectElement>("careerId").addEventListener("change", () => void (async () => {
+  await refreshSeasons();
+  await applySelection();
+})());
+$<HTMLSelectElement>("seasonId").addEventListener("change", () => void applySelection());
 
 void (async () => {
   config = await window.capture.loadConfig();
