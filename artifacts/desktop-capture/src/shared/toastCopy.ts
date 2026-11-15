@@ -40,6 +40,19 @@ export interface Toast {
  * lida" alone leaves the user wondering whether it got the right match, and
  * checking means leaving the game.
  */
+/**
+ * As many warnings as fit on a card, and a count for the rest.
+ *
+ * A card is read in a glance between matches, so three is the limit — but the
+ * number of the others is kept, because "e mais 2" is the difference between
+ * a note and something worth opening the draft for.
+ */
+function firstWarnings(warnings: string[], max = 3): string {
+  const shown = warnings.slice(0, max).join(" ");
+  const rest = warnings.length - max;
+  return rest > 0 ? `${shown} (e mais ${rest})` : shown;
+}
+
 export const toasts = {
   /**
    * One channel per KIND of screen, not one for capturing in general.
@@ -224,9 +237,19 @@ export const toasts = {
 
   // ── The draft ──────────────────────────────────────────────────────────────
 
-  draft: (summary: string, complete: boolean): Toast => ({
-    kind: complete ? "ok" : "info", icon: complete ? "✓" : "◷",
-    title: "Rascunho da partida", detail: summary, channel: "draft", ttl: 6000,
+  /**
+   * A warning outranks "pronto para registrar".
+   *
+   * The draft has collected warnings since this client was written and nothing
+   * ever showed them, so a draft missing a goal looked exactly like a complete
+   * one. If anything is off, the card says that instead of a tick.
+   */
+  draft: (summary: string, complete: boolean, warnings: string[] = []): Toast => ({
+    kind: warnings.length > 0 ? "warn" : complete ? "ok" : "info",
+    icon: warnings.length > 0 ? "!" : complete ? "✓" : "◷",
+    title: "Rascunho da partida", detail: summary,
+    ...(warnings.length > 0 ? { hint: firstWarnings(warnings) } : {}),
+    channel: "draft", ttl: warnings.length > 0 ? 13000 : 6000,
   }),
 
   discarded: (): Toast => ({
@@ -258,13 +281,29 @@ export const toasts = {
    * key itself is the button: press once to see what is about to be saved,
    * again to save it.
    */
-  confirmRegister: (summary: string): Toast => ({
-    kind: "info", icon: "⏎", title: "Aperte de novo para registrar",
-    detail: summary, channel: "cap:saved", ttl: 8000,
+  /**
+   * The last moment anything can be fixed, so the doubts belong here.
+   *
+   * This is the one card the user reads before the match becomes a row in the
+   * database. A gap shown afterwards is a correction to make by hand; the same
+   * gap shown here is one more capture.
+   */
+  confirmRegister: (summary: string, warnings: string[] = []): Toast => ({
+    kind: warnings.length > 0 ? "warn" : "info",
+    icon: warnings.length > 0 ? "!" : "⏎",
+    title: "Aperte de novo para registrar", detail: summary,
+    ...(warnings.length > 0 ? { hint: firstWarnings(warnings) } : {}),
+    channel: "cap:saved", ttl: warnings.length > 0 ? 15000 : 8000,
   }),
 
-  registered: (summary: string): Toast => ({
-    kind: "ok", icon: "🏁", title: "Partida registrada", detail: summary, channel: "cap:saved",
+  registered: (summary: string, warnings: string[] = []): Toast => ({
+    kind: warnings.length > 0 ? "warn" : "ok",
+    icon: warnings.length > 0 ? "!" : "🏁",
+    title: warnings.length > 0 ? "Partida registrada, com ressalvas" : "Partida registrada",
+    detail: summary,
+    ...(warnings.length > 0 ? { hint: firstWarnings(warnings) } : {}),
+    channel: "cap:saved",
+    ...(warnings.length > 0 ? { ttl: 15000 } : {}),
   }),
 
   /**

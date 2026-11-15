@@ -253,13 +253,21 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
 
   // Conceded goals are the opponent's players, who are not in this squad, so
   // the name is kept as printed rather than resolved against anyone.
-  const opponentGoals = (draft.opponentGoals ?? [])
-    .filter((g) => (g.scorer ?? "").trim())
-    .map((g, i) => ({
+  //
+  // A goal with no readable name is kept too. It used to be filtered out, which
+  // meant a 2–0 could be filed with one conceded goal listed and nothing saying
+  // why. The name was never the point: `playerName` is optional on this entry
+  // and the match page already falls back to the opponent's own name, so the
+  // event survives with everything it is actually needed for — that it
+  // happened, and when.
+  const opponentGoals = (draft.opponentGoals ?? []).map((g, i) => {
+    const name = (g.scorer ?? "").trim();
+    return {
       id: `og-${now.toString(36)}-${i}`,
       minute: minuteOf(g.minute),
-      playerName: (g.scorer ?? "").trim(),
-    }));
+      ...(name ? { playerName: name } : {}),
+    };
+  });
 
   const matchStats: Record<string, number> = {};
   for (const [key, value] of Object.entries(draft.matchStats ?? {})) {
