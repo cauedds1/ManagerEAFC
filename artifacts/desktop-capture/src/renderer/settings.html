@@ -81,7 +81,15 @@
   .toggle input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
   .toggle span { font-size: 13px; }
 
-  footer { display: flex; gap: 9px; align-items: center; margin-top: 18px; }
+  /* Pinned to the bottom of the window, always in view. It used to sit after the
+     last section, off the bottom of a long window — and Save and its result were
+     there, so a user could change a setting and never see the button that kept it. */
+  footer {
+    display: flex; gap: 9px; align-items: center;
+    position: sticky; bottom: -22px; margin: 18px -22px -22px; padding: 12px 22px;
+    background: linear-gradient(to top, var(--bg) 70%, transparent);
+    border-top: 1px solid var(--border); z-index: 5;
+  }
   button.primary {
     padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer;
     background: var(--accent); color: #042; font-size: 13px; font-weight: 800;
@@ -168,7 +176,7 @@
       <label for="seasonId">Temporada</label>
       <select id="seasonId"><option value="">Escolha a carreira primeiro</option></select>
     </div>
-    <p class="note dim" id="accountNote">A chave fica só neste computador. Ela pode ser revogada no site a qualquer momento.</p>
+    <p class="note dim" id="accountNote">As mudanças desta seção valem na hora — não precisa salvar. A chave fica só neste computador e pode ser revogada no site a qualquer momento.</p>
   </section>
 
   <section>

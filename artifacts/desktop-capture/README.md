@@ -385,6 +385,29 @@ algo que quem acabou de colar uma chave não tem motivo para saber — e uma
 falha aparecia na barra de baixo, que numa janela longa fica fora da tela. Dava
 para colar uma chave perfeita e não ver nada.
 
+**Conectar já deixa o programa usando a chave nova — não precisa salvar.** Isto
+era um buraco: o botão testava a chave **do campo**, enquanto o programa seguia
+usando a que estava **salva**, e *Salvar* é a última coisa de uma janela longa. Dava
+para colar uma chave boa, ver *"Conectado"* e continuar recebendo *"chave
+inválida"* ao registrar, porque a chave antiga — revogada — ainda era a que
+estava em uso. Agora, ao conectar, a **conta** (endereço e chave) é aplicada na
+hora; escolher **carreira** ou **temporada** também. O resto da janela
+(atalhos, sons) continua esperando o *Salvar*, porque aplicar atalhos pela
+metade os re-registraria enquanto você digita. O botão *Salvar* agora fica
+**fixo na parte de baixo da janela**, sempre à vista.
+
+A mensagem diz **qual chave** o programa está usando, pelos quatro últimos
+caracteres — *"Conectado — 3 carreiras encontradas. Chave …89mY em uso."* — e o
+cartão vermelho de chave recusada diz a mesma coisa: *"O programa está usando a
+chave …89mY."* Quem gerou várias chaves, e o site mostra várias *Revogadas*,
+não consegue saber qual delas o programa tem; comparar o final nos dois lados
+transforma o palpite em conferência. Quatro caracteres de uma chave aleatória
+de 40 não identificam nada dela, e é só isso que vai para o log.
+
+O cartão distingue **revogada** de **não reconhecida** pelo código que o
+servidor devolve, e diz os passos, porque o lugar de corrigir não está na tela:
+*gere outra no site; na bandeja → Configurações, cole e clique em Conectar.*
+
 Cada resultado tem uma frase que diz o que mudar:
 
 | Situação | O que aparece |

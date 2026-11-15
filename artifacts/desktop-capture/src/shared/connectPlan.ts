@@ -57,8 +57,21 @@ export function checkKey(raw: string): KeyCheck {
   return { ok: true, key };
 }
 
+/**
+ * The last characters of a key, to tell two of them apart.
+ *
+ * A user who has generated several keys cannot tell from the program which one
+ * it holds, and the site lists them by their ending. Showing the same ending
+ * on both sides turns "is it the right key?" from a guess into a comparison.
+ * Four characters of a 40-character random key identify nothing about it.
+ */
+export function keyTail(key: string): string {
+  const k = String(key ?? "").trim();
+  return k.length >= 8 ? `…${k.slice(-4)}` : "";
+}
+
 export type ConnectOutcome =
-  | { ok: true; careers: number }
+  | { ok: true; careers: number; tail?: string }
   | { ok: false; status: number | null; kind: "network" | "timeout" | "http" };
 
 export interface ConnectMessage {
@@ -69,9 +82,13 @@ export interface ConnectMessage {
 /** One plain sentence per outcome, naming what to change. */
 export function describeConnect(o: ConnectOutcome): ConnectMessage {
   if (o.ok) {
+    // "Já está valendo" is the point. Connecting used to test the key in the
+    // field while the program kept using the one saved earlier, so a revoked
+    // key stayed in use after a good one had been pasted and "connected".
+    const using = o.tail ? ` Chave ${o.tail} em uso.` : " Já está valendo.";
     return o.careers > 0
-      ? { tone: "ok", text: `Conectado — ${o.careers} ${o.careers === 1 ? "carreira encontrada" : "carreiras encontradas"}.` }
-      : { tone: "warn", text: "Conectado, mas esta conta não tem nenhuma carreira ainda. Crie uma no site." };
+      ? { tone: "ok", text: `Conectado — ${o.careers} ${o.careers === 1 ? "carreira encontrada" : "carreiras encontradas"}.${using}` }
+      : { tone: "warn", text: `Conectado, mas esta conta não tem nenhuma carreira ainda. Crie uma no site.${using}` };
   }
   if (o.kind === "timeout") {
     return { tone: "bad", text: "O servidor demorou demais. Confira a internet e o endereço do site." };
