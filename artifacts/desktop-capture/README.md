@@ -376,6 +376,28 @@ oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
 desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
 apertando uma tecla que parece não fazer nada.
 
+### Quando o overlay não aparece: o que mandar
+
+Duas informações resolvem a maior parte dos casos, e o programa agora as dá:
+
+- **A versão.** É o primeiro item do menu da bandeja (*"FC Career Hub 0.6.5"*).
+  Um instalador bloqueado pelo navegador, ou nunca executado, deixa você na
+  versão anterior sem nenhuma pista visível — e as correções só valem na versão
+  em que entraram.
+- **O `capture.log`** (bandeja → *Abrir a pasta de diagnóstico*). A cada minuto,
+  no máximo, quando um aviso é mostrado, ele ganha uma linha assim:
+
+  `[overlay] aviso "Modo automático ligado" | windows: estado=3 (exclusive) | hud: visivel=true topo=true minimizada=false foco=false 1920x1080@0,0 | painel: nao existe | tela: 1920x1080@0,0 escala=1`
+
+  O `estado` é o que o Windows diz sobre a tela naquele instante (3 = jogo em
+  tela cheia exclusiva; 2 = janela em tela cheia, que **não** é problema). O
+  resto diz se as janelas do programa se acham no topo.
+
+O programa **só registra isso, não decide nada a partir disso**. Ele chegou a ter
+uma regra do tipo "tela cheia exclusiva ⇒ avisar e não abrir o painel", e ela foi
+retirada: o overlay foi fotografado funcionando por cima de um jogo que o usuário
+chama de tela cheia, então essa conclusão não é algo que o programa possa supor.
+
 ### Depois do Alt+Tab
 
 "Sempre no topo" não é um posto permanente, é uma faixa: toda janela que pede

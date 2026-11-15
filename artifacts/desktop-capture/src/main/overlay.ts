@@ -166,6 +166,26 @@ export function setStatus(pill: unknown): void {
   hud.webContents.send("overlay:status", pill);
 }
 
+/**
+ * What the overlay's windows look like to the system, as one line for the log.
+ *
+ * "Visible" is not the same as "seen": Electron reports a window visible
+ * whether or not a game is covering it. What can be written down is whether the
+ * window believes it is on top, where it thinks it is, and whether it has
+ * focus — which is what is needed to compare against what the user actually
+ * sees on screen.
+ */
+export function overlayDebug(): string {
+  const d = (w: BrowserWindow | null): string => {
+    if (!w || w.isDestroyed()) return "nao existe";
+    const b = w.getBounds();
+    return `visivel=${w.isVisible()} topo=${w.isAlwaysOnTop()} minimizada=${w.isMinimized()} foco=${w.isFocused()} ${b.width}x${b.height}@${b.x},${b.y}`;
+  };
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const ds = display.bounds;
+  return `hud: ${d(hudWindow)} | painel: ${d(panelWindow)} | tela: ${ds.width}x${ds.height}@${ds.x},${ds.y} escala=${display.scaleFactor}`;
+}
+
 /** Whether the heads-up display is currently on screen at all. */
 export function hudReachedScreen(): boolean {
   return Boolean(hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible());

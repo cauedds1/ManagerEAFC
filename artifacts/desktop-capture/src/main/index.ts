@@ -5,8 +5,9 @@ import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from ".
 import {
   createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
-  invalidatePanel, playSound, setStatus,
+  invalidatePanel, playSound, setStatus, overlayDebug,
 } from "./overlay";
+import { queryScreenMode } from "./fullscreen";
 import { ensureOverlaySession, currentOverlaySession, forgetOverlaySession } from "./overlaySession";
 import { panelTarget, isSiteOrigin, DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
 import {
@@ -130,6 +131,11 @@ function refreshTray(): void {
   );
 
   tray.setContextMenu(Menu.buildFromTemplate([
+    // The version, first. Which build is running is the first question in any
+    // report, and a downloaded installer that was blocked or never run leaves
+    // the user on the previous one without any way to tell.
+    { label: `FC Career Hub ${app.getVersion()}`, enabled: false },
+    { type: "separator" },
     { label: ready ? "Pronto para capturar" : "Configure a conta para começar", enabled: false },
     ...(failed.length
       ? [{ label: `${failed.length} atalho(s) recusado(s) pelo sistema`, enabled: false }]
@@ -175,6 +181,8 @@ function refreshTray(): void {
 function toast(payload: Toast): void {
   const seen = rawToast(payload);
   log("[toast]", payload.title ?? "", seen ? "(na tela)" : "(NAO apareceu)");
+  // Written down, never acted on. See `logOverlayState`.
+  void logOverlayState(`aviso "${payload.title ?? ""}"`);
 
   // Played whether or not the card reached the screen — and that is the point.
   // In exclusive fullscreen the card goes nowhere, and the ear is then the only
@@ -188,6 +196,30 @@ function toast(payload: Toast): void {
     title: payload.title ?? "FC Career Hub",
     content: [payload.detail, payload.hint].filter(Boolean).join(" — ") || "Captura registrada.",
   });
+}
+
+/**
+ * Writes down what Windows says about the screen, and how the overlay's own
+ * windows see themselves.
+ *
+ * Diagnostic only. The program cannot know by itself why an overlay is not
+ * showing — "visible" is true whether or not a game is covering it — and a
+ * conclusion drawn from this number was tried and removed, because on the
+ * machine it was written for the overlay was photographed working over a game
+ * the user calls fullscreen. So the facts go in the log, to be set beside what
+ * the user sees, and nothing here changes what the program does.
+ *
+ * Asked from toasts rather than from opening the panel: a toast does not take
+ * focus, so the game is still in the foreground when Windows is asked, and
+ * that is the thing the answer is about. Throttled, because it starts a shell.
+ */
+let lastOverlayLogAt = 0;
+async function logOverlayState(reason: string): Promise<void> {
+  const now = Date.now();
+  if (now - lastOverlayLogAt < 60_000) return;
+  lastOverlayLogAt = now;
+  const r = await queryScreenMode();
+  log("[overlay]", reason, "| windows: estado=" + String(r.state ?? "?"), `(${r.mode})`, "|", overlayDebug());
 }
 
 /** Plays a cue at the user's volume, unless they turned sounds off. */
