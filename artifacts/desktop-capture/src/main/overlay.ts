@@ -1,5 +1,6 @@
-import { BrowserWindow, screen } from "electron";
+import { app, BrowserWindow, screen } from "electron";
 import { join } from "node:path";
+import { DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
 
 /**
  * The two windows that float over the game.
@@ -33,6 +34,18 @@ let hudWindow: BrowserWindow | null = null;
 let panelWindow: BrowserWindow | null = null;
 let mode: OverlayMode = "hidden";
 let baseUrl = "";
+/**
+ * The address the panel was last told to open.
+ *
+ * Compared against this rather than against the page's live URL: the app
+ * rewrites its own address as the user moves between tabs, so the live URL
+ * almost never equals what was requested — and "not equal" used to mean
+ * reloading, which threw away a half-written article on a second keypress.
+ */
+let loadedTarget = "";
+/** Set while quitting, so closing the panel's window is allowed to end it. */
+let quitting = false;
+app.on("before-quit", () => { quitting = true; });
 
 function displayBounds() {
   // The display the cursor is on — in a multi-monitor setup, the one the game
@@ -141,9 +154,14 @@ export function createPanel(appUrl: string): BrowserWindow {
     y: b.y + Math.round((b.height - height) / 2),
     width,
     height,
-    frame: false,
+    // A native frame, so the user has the buttons they expect. A frameless
+    // window had nothing to click and only Escape to dismiss it, which is
+    // how "I cannot minimise this" came about.
+    frame: true,
+    title: "FC Career Hub",
+    autoHideMenuBar: true,
     resizable: true,
-    minimizable: false,
+    minimizable: true,
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
@@ -163,11 +181,29 @@ export function createPanel(appUrl: string): BrowserWindow {
   panelWindow.setAlwaysOnTop(true, "screen-saver");
   panelWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  void panelWindow.loadURL(baseUrl);
+  panelWindow.setMenu(null);
+
+  // Minimise and close both mean "get out of my way", and for a window that
+  // keeps its state — a draft, a conversation — hiding is the right answer to
+  // both. A real minimise on a window with no taskbar entry would also strand
+  // it: nothing on screen would bring it back.
+  // The minimise event cannot be cancelled, so the window is allowed to
+  // minimise and is hidden on the way out; showing it again restores it first.
+  panelWindow.on("minimize", () => hidePanel());
+  panelWindow.on("close", (e: Electron.Event) => {
+    if (quitting) return;
+    e.preventDefault();
+    hidePanel();
+  });
   panelWindow.on("closed", () => {
     panelWindow = null;
+    loadedTarget = "";
     if (mode === "panel") mode = "hidden";
   });
+
+  // Nothing is loaded here. The first show decides what to load, because that
+  // is the moment the login and the career are known — loading the site at
+  // startup opened it signed out, on the landing page.
 
   // Escape closes it, because a frameless window has no close button and the
   // user's hands are already on the keyboard.
@@ -181,28 +217,47 @@ export function createPanel(appUrl: string): BrowserWindow {
 export function showPanel(appUrl?: string): void {
   const panel = createPanel(appUrl ?? baseUrl);
   mode = "panel";
+  if (panel.isMinimized()) panel.restore();
   panel.show();
   panel.focus();
 }
 
-/** Opens the panel on a specific page — the news composer, the squad, a match. */
-export function showPanelAt(appUrl: string, path: string): void {
+/**
+ * Opens the panel on an address built by the caller.
+ *
+ * The caller builds it (see `panelTarget`) because only it knows the career.
+ * Navigates only when the request CHANGED: pressing the key twice must not
+ * throw away a half-written article.
+ */
+export function showPanelAt(appUrl: string, target: string): void {
   const panel = createPanel(appUrl);
-  const target = `${baseUrl}${path}`;
-  // Only navigate when it is not already there: pressing the key twice must
-  // not throw away a half-written article.
-  if (panel.webContents.getURL() !== target) void panel.loadURL(target);
+  if (loadedTarget !== target) {
+    loadedTarget = target;
+    void panel.loadURL(target);
+  }
   showPanel();
 }
+
+/**
+ * Forgets what was loaded, so the next show reloads from scratch.
+ *
+ * Called when the account, key or career changes: the page still on screen
+ * belongs to the old one.
+ */
+export function invalidatePanel(): void {
+  loadedTarget = "";
+}
+
+export { DEFAULT_PANEL_PATH };
 
 export function hidePanel(): void {
   if (panelWindow && !panelWindow.isDestroyed()) panelWindow.hide();
   mode = hudWindow?.isVisible() ? "hud" : "hidden";
 }
 
-export function togglePanel(appUrl?: string): void {
+export function togglePanel(appUrl: string, target: string): void {
   if (mode === "panel") hidePanel();
-  else showPanel(appUrl);
+  else showPanelAt(appUrl, target);
 }
 
 export function getMode(): OverlayMode {

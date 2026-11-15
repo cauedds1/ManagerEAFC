@@ -48,7 +48,7 @@ const COPY = {
     confirmRevoke: "Revogar este PC? O programa vai parar de registrar partidas até você gerar outra chave.",
     limit: "Você já tem 5 PCs ativos. Revogue um para gerar outra chave.",
     failed: "Não deu para completar. Tente de novo.",
-    scope: "A chave só dá acesso a registrar partidas e ler as suas carreiras. Ela não consegue mudar sua senha, seu plano, nem publicar nada.",
+    scope: "A chave registra partidas e abre o site dentro do jogo, já logado, na sua carreira. Ela não consegue mudar sua senha, seu plano, gerenciar chaves nem publicar na comunidade — e revogá-la encerra tudo na hora.",
   },
   en: {
     title: "Capture client (PC)",
@@ -71,7 +71,7 @@ const COPY = {
     confirmRevoke: "Revoke this PC? The app will stop recording matches until you create another key.",
     limit: "You already have 5 active PCs. Revoke one to create another key.",
     failed: "That did not go through. Try again.",
-    scope: "The key can only record matches and read your careers. It cannot change your password or your plan, and it cannot post anything.",
+    scope: "The key records matches and opens the site inside the game, already signed in, on your career. It cannot change your password or your plan, manage keys or post to the community — and revoking it ends everything at once.",
   },
   es: {
     title: "Programa de captura (PC)",
@@ -94,7 +94,7 @@ const COPY = {
     confirmRevoke: "¿Revocar este PC? El programa dejará de registrar partidos hasta que crees otra clave.",
     limit: "Ya tienes 5 PCs activos. Revoca uno para crear otra clave.",
     failed: "No se pudo completar. Inténtalo de nuevo.",
-    scope: "La clave solo permite registrar partidos y leer tus carreras. No puede cambiar tu contraseña ni tu plan, ni publicar nada.",
+    scope: "La clave registra partidos y abre el sitio dentro del juego, ya con sesión iniciada, en tu carrera. No puede cambiar tu contraseña ni tu plan, gestionar claves ni publicar en la comunidad — y revocarla lo termina todo al instante.",
   },
   de: {
     title: "Aufnahmeprogramm (PC)",
@@ -117,7 +117,7 @@ const COPY = {
     confirmRevoke: "Diesen PC widerrufen? Das Programm nimmt keine Spiele mehr auf, bis du einen neuen Schlüssel erstellst.",
     limit: "Du hast schon 5 aktive PCs. Widerrufe einen, um einen neuen Schlüssel zu erstellen.",
     failed: "Das hat nicht funktioniert. Versuch es noch einmal.",
-    scope: "Der Schlüssel kann nur Spiele aufnehmen und deine Karrieren lesen. Er kann weder dein Passwort noch deinen Tarif ändern und nichts veröffentlichen.",
+    scope: "Der Schlüssel nimmt Spiele auf und öffnet die Seite im Spiel, bereits angemeldet, in deiner Karriere. Er kann weder dein Passwort noch deinen Tarif ändern, Schlüssel verwalten oder in der Community posten — und das Widerrufen beendet alles sofort.",
   },
 } as const;
 

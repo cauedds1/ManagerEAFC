@@ -4,7 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import crypto from "crypto";
 import { db, usersTable, careersTable, referralsTable, bugReportsTable } from "@workspace/db";
 import { eq, isNull } from "drizzle-orm";
-import { requireAuth, signToken, signDemoToken, type AuthRequest } from "../middleware/auth";
+import { requireAuth, signToken, signDemoToken, signOverlayToken, type AuthRequest } from "../middleware/auth";
 import { getUncachableStripeClient } from "../lib/stripeClient";
 import type Stripe from "stripe";
 import {
@@ -158,6 +158,39 @@ router.get("/auth/me", requireAuth, async (req: AuthRequest, res) => {
   } catch (err) {
     console.error("GET /auth/me error:", err);
     return res.json({ user: req.user });
+  }
+});
+
+/**
+ * Opens the overlay already signed in.
+ *
+ * Only a device key may call this: a browser session has no need of it, and a
+ * session minted here must not be able to mint another (the middleware blocks
+ * this path for overlay sessions). The key was already validated and its reach
+ * checked before this runs, so what is left is to hand back a login for the
+ * account it belongs to — short-lived, and tied to the key so that revoking the
+ * key ends the session with it.
+ */
+router.post("/auth/overlay-session", requireAuth, async (req: AuthRequest, res) => {
+  if (!req.device || !req.deviceTokenId) {
+    return res.status(403).json({ error: "Só o programa de captura pode abrir esta sessão", code: "DEVICE_ONLY" });
+  }
+  try {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
+    if (!user) return res.status(404).json({ error: "Usuário não encontrado" });
+
+    const token = signOverlayToken(
+      { id: user.id, email: user.email, name: user.name, plan: user.plan },
+      req.deviceTokenId,
+    );
+    return res.json({
+      token,
+      expiresInSeconds: 12 * 60 * 60,
+      user: { id: user.id, email: user.email, name: user.name, plan: user.plan, playerPlan: user.playerPlan ?? "free", lang: user.lang ?? "pt" },
+    });
+  } catch (err) {
+    console.error("POST /auth/overlay-session error:", err);
+    return res.status(500).json({ error: "Erro interno do servidor" });
   }
 });
 

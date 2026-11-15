@@ -59,8 +59,35 @@ nada.
 4. **Carreira e temporada** — a lista carrega sozinha depois da chave.
 
 A chave fica só neste computador, num arquivo JSON. Ela não consegue mudar sua
-senha, seu plano, nem publicar nada — e pode ser revogada no site a qualquer
-momento.
+senha, seu plano, gerenciar outras chaves nem publicar na comunidade — e pode ser
+revogada no site a qualquer momento.
+
+### O overlay já abre logado, na sua carreira
+
+Você não digita login dentro do jogo. Ao abrir o overlay, o programa troca a
+chave por uma sessão **de 12 horas** da mesma conta, e o site abre direto na
+**carreira escolhida nas configurações** — não na lista de carreiras.
+
+Essa sessão não é uma senha disfarçada:
+
+- **Fica presa à chave.** Cada pedido confere se a chave ainda existe; revogar no
+  site derruba a sessão do overlay junto, em vez de deixá-la viva por horas.
+- **Só vai para o site.** O login é entregue apenas à página do endereço
+  configurado. Um link seguido de dentro do overlay para outro site não recebe
+  nada.
+- **Não sai do computador por outro caminho.** Fica na memória do programa, nunca
+  em disco.
+- **Tem as mesmas travas da chave** onde importa: cobrança, administração,
+  gerenciar chaves e escrever na comunidade respondem 403 para essa sessão.
+
+Trocou de conta, de chave, de endereço ou de carreira nas configurações? O
+overlay recomeça do zero na próxima abertura.
+
+### Fechar o overlay
+
+A janela tem barra de título: **minimizar**, **fechar** e `Esc` escondem o
+overlay sem perder o que estava aberto — uma notícia pela metade continua lá. A
+mesma tecla (`Alt+F`) que abriu também fecha.
 
 ## Atalhos
 
