@@ -2,7 +2,7 @@ import { BrowserWindow } from "electron";
 import { probeTitle } from "./capture";
 import { readText, startOcr, stopOcr } from "./ocr";
 import {
-  classifyScreen, initialState, step, resetForNewMatch, actionForScreen,
+  classifyScreen, initialState, step, resetForNewMatch, actionForScreen, releaseScreen,
   DEFAULT_WATCHER_CONFIG,
   type WatchedScreen, type WatcherState,
 } from "../shared/watcher";
@@ -64,6 +64,8 @@ let busy = false;
 let onCapture: ((action: CaptureAction) => Promise<void>) | null = null;
 /** The window the probe looks at; empty means the whole screen. */
 let gameWindow = "";
+/** The user's club, which the team sheet is recognised by. */
+let clubName = "";
 /**
  * When a look last produced an image at all.
  *
@@ -104,7 +106,7 @@ async function tick(): Promise<void> {
       // which for a menu is never. An empty strip is cheap to read again.
       if (text.trim()) { lastHash = probe.hash; lastText = text; } else { lastHash = ""; lastText = ""; }
     }
-    const recognised = classifyScreen(text);
+    const recognised = classifyScreen(text, { clubName });
     // Narrowed to what this client can act on before the reducer sees it, so
     // the budget is never spent on a reading that would be thrown away.
     const screen: WatchedScreen | null =
@@ -177,9 +179,11 @@ export interface WatchStatus {
 export async function startWatching(
   handler: (action: CaptureAction) => Promise<void>,
   window = "",
+  club = "",
 ): Promise<boolean> {
   if (running) return true;
   gameWindow = window;
+  clubName = club;
 
   const ocr = await startOcr();
   if (!ocr) return false;
@@ -216,6 +220,21 @@ export function isWatching(): boolean {
 
 export function watchStatus(): WatchStatus {
   return { running, lastProbeAt, intervalMs, spent: state.spent, limit: DEFAULT_WATCHER_CONFIG.maxSpend };
+}
+
+/** The club can change in the settings while the loop is running. */
+export function setWatchedClub(club: string): void {
+  clubName = club;
+}
+
+/**
+ * A read the loop paid for failed; let that screen be tried once more.
+ * Only the screens the loop itself recognises have a name here.
+ */
+export function retryScreen(screen: string): void {
+  if (screen === "kickoff" || screen === "playerStats" || screen === "matchStats" || screen === "matchEvents") {
+    state = releaseScreen(state, screen);
+  }
 }
 
 /** Called once a match is registered, so the next one starts fresh. */
