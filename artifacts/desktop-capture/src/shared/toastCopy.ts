@@ -11,6 +11,8 @@
  * match, and checking means leaving the game.
  */
 
+import type { SoundCue } from "./soundCues";
+
 export type ToastKind = "ok" | "warn" | "error" | "info" | "busy";
 
 export interface Toast {
@@ -28,6 +30,12 @@ export interface Toast {
   channel?: string;
   /** Milliseconds. 0 keeps it until something replaces or clears it. */
   ttl?: number;
+  /**
+   * The sound this card makes. Absent means "by kind" (see `soundFor`): errors
+   * and warnings are always audible, everything else silent. `null` forces
+   * silence on a card that would otherwise make one.
+   */
+  sound?: SoundCue | null;
 }
 
 
@@ -62,8 +70,14 @@ export const toasts = {
    * came last. The kick-off card has to survive long enough to be read even
    * if the table is captured straight after it.
    */
-  reading: (what: string): Toast => ({
-    kind: "busy", icon: "◴", title: `Lendo ${what}…`, channel: "cap:reading", ttl: 0,
+  reading: (what: string, auto = false): Toast => ({
+    kind: "busy", icon: "◴",
+    // Automatic mode says so. A card that appears with nobody having pressed a
+    // key is either the feature working or something misfiring, and the user
+    // cannot tell which unless it names itself.
+    title: auto ? `Tela reconhecida — lendo ${what}…` : `Lendo ${what}…`,
+    ...(auto ? { hint: "Modo automático" } : {}),
+    channel: "cap:reading", ttl: 0, sound: "started",
   }),
 
   /** Names the fixture, because "lida" alone does not say whether it got the
@@ -72,14 +86,14 @@ export const toasts = {
     kind: "ok", icon: "⚽", title: "Início de partida registrado",
     detail: `${home} × ${away}`,
     hint: `${venue === "casa" ? "Em casa" : "Fora de casa"} · ${players} jogadores lidos`,
-    channel: "cap:kickoff",
+    channel: "cap:kickoff", sound: "done",
   }),
 
   gamePlan: (club: string, formation: string, starters: number): Toast => ({
     kind: "ok", icon: "▦", title: "Escalação registrada",
     detail: `${club} · ${formation}`,
     hint: `${starters} titulares`,
-    channel: "cap:gamePlan",
+    channel: "cap:gamePlan", sound: "done",
   }),
 
   /**
@@ -97,13 +111,13 @@ export const toasts = {
       ? `${ratingsRead} ${ratingsRead === 1 ? "nota lida" : "notas lidas"}`
       : undefined,
     count: String(total),
-    channel: "cap:players",
+    channel: "cap:players", sound: "done",
   }),
 
   matchEvents: (goals: number, subs: number, score: string): Toast => ({
     kind: "ok", icon: "⚡", title: "Eventos registrados", detail: score,
     hint: `${goals} ${goals === 1 ? "gol" : "gols"} · ${subs} ${subs === 1 ? "substituição" : "substituições"}`,
-    channel: "cap:events",
+    channel: "cap:events", sound: "done",
   }),
 
   /**
@@ -137,16 +151,16 @@ export const toasts = {
       : missing != null && missing > 0
         ? `${from}º ao ${to}º — faltam ${missing}`
         : `${from}º ao ${to}º — role para ler o resto`,
-    channel: "cap:table",
+    channel: "cap:table", sound: "done",
   }),
 
   fullTime: (score: string): Toast => ({
-    kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime",
+    kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime", sound: "done",
   }),
 
   screenshot: (used: number, limit: number): Toast => ({
     kind: "ok", icon: "📸", title: "Print guardado",
-    count: `${used}/${limit}`, channel: "shot",
+    count: `${used}/${limit}`, channel: "shot", sound: "done",
   }),
 
   screenshotFull: (limit: number): Toast => ({
@@ -296,14 +310,36 @@ export const toasts = {
     channel: "cap:saved", ttl: warnings.length > 0 ? 15000 : 8000,
   }),
 
-  registered: (summary: string, warnings: string[] = []): Toast => ({
+  registered: (summary: string, warnings: string[] = [], auto = false): Toast => ({
     kind: warnings.length > 0 ? "warn" : "ok",
     icon: warnings.length > 0 ? "!" : "🏁",
     title: warnings.length > 0 ? "Partida registrada, com ressalvas" : "Partida registrada",
     detail: summary,
-    ...(warnings.length > 0 ? { hint: firstWarnings(warnings) } : {}),
+    // What the user most needs from automatic mode is proof that it worked, so
+    // the card says it was the automatic one — and the warnings, if any, stay.
+    ...(warnings.length > 0
+      ? { hint: firstWarnings(warnings) }
+      : auto ? { hint: "Registrada automaticamente" } : {}),
     channel: "cap:saved",
-    ...(warnings.length > 0 ? { ttl: 15000 } : {}),
+    ...(warnings.length > 0 ? { ttl: 15000 } : auto ? { ttl: 9000 } : {}),
+    // The flourish is for a match saved clean. With ressalvas the "warn" pair
+    // plays instead, so the ear says "saved, but look".
+    sound: warnings.length > 0 ? "warn" : "registered",
+  }),
+
+  /**
+   * Automatic mode has a complete draft and is waiting to see if more screens
+   * follow before it files the match.
+   *
+   * Said out loud because the wait is otherwise indistinguishable from nothing
+   * happening: the full-time screen arrives while the goals are still to be
+   * read, and twenty quiet seconds is what tells the client the user moved on.
+   */
+  autoArmed: (summary: string, seconds: number): Toast => ({
+    kind: "info", icon: "⏳", title: "Rascunho completo",
+    detail: summary,
+    hint: `Registro automático em ${seconds}s se nada mais for lido.`,
+    channel: "auto:armed", ttl: 7000, sound: null,
   }),
 
   /**
@@ -337,12 +373,12 @@ export const toasts = {
   autoOn: (): Toast => ({
     kind: "ok", icon: "◉", title: "Modo automático ligado",
     detail: "As telas conhecidas serão registradas sozinhas.",
-    hint: "Alt+A desliga.", channel: "auto", ttl: 5000,
+    hint: "Alt+A desliga.", channel: "auto", ttl: 5000, sound: "autoOn",
   }),
 
   autoOff: (): Toast => ({
     kind: "info", icon: "○", title: "Modo automático desligado",
-    hint: "Os atalhos continuam funcionando.", channel: "auto",
+    hint: "Os atalhos continuam funcionando.", channel: "auto", sound: "autoOff",
   }),
 
   /** The local reader is the whole point; without it the loop sees nothing. */

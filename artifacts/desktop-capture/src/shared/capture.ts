@@ -132,9 +132,14 @@ export interface AppConfig {
   hotkeys: Record<CaptureAction, string>;
   /** Ask for confirmation before registering, rather than filing silently. */
   confirmBeforeRegister: boolean;
-  /** Play a short sound on a successful capture — the game is fullscreen and
-   *  the user cannot see a toast behind it. */
+  /**
+   * Play a sound when a capture starts, finishes or fails — the game is often
+   * fullscreen and the user cannot see a toast behind it, which makes the ear
+   * the one channel that always works.
+   */
   soundOnCapture: boolean;
+  /** 0–100. Games differ wildly in loudness, so this is the user's to set. */
+  soundVolume: number;
   /** Start with the operating system. */
   launchAtLogin: boolean;
   /**
@@ -158,6 +163,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   hotkeys: { ...DEFAULT_HOTKEYS },
   confirmBeforeRegister: true,
   soundOnCapture: true,
+  soundVolume: 60,
   launchAtLogin: false,
   automatic: false,
 };

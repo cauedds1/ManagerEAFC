@@ -22,4 +22,12 @@ contextBridge.exposeInMainWorld("hud", {
   onClear(handler: (channel: string) => void): void {
     ipcRenderer.on("overlay:clear", (_e, channel: string) => handler(channel));
   },
+  /** A cue to play. The window plays it; it never decides to. */
+  onSound(handler: (payload: unknown) => void): void {
+    ipcRenderer.on("overlay:sound", (_e, payload: unknown) => handler(payload));
+  },
+  /** The automatic-mode indicator, or null to remove it. */
+  onStatus(handler: (payload: unknown) => void): void {
+    ipcRenderer.on("overlay:status", (_e, payload: unknown) => handler(payload));
+  },
 });

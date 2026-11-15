@@ -44,6 +44,14 @@ let busy = false;
 let onCapture: ((action: CaptureAction) => Promise<void>) | null = null;
 /** The window the probe looks at; empty means the whole screen. */
 let gameWindow = "";
+/**
+ * When a look last produced an image at all.
+ *
+ * The proof of life. A loop that runs but cannot capture anything looks
+ * identical from outside to one that is watching a quiet game, and the user
+ * would only find out when the match failed to register.
+ */
+let lastProbeAt: number | null = null;
 
 /**
  * Whether the player is in the game rather than in one of our own windows.
@@ -64,6 +72,7 @@ async function tick(): Promise<void> {
   try {
     const probe = await probeTitle(gameWindow);
     if (!probe) return;
+    lastProbeAt = Date.now();
 
     const recognised = classifyScreen(await readText(probe.png));
     // Narrowed to what this client can act on before the reducer sees it, so
@@ -94,6 +103,7 @@ async function tick(): Promise<void> {
 
 export interface WatchStatus {
   running: boolean;
+  lastProbeAt: number | null;
   /** Vision calls spent on this match so far, against the ceiling. */
   spent: number;
   limit: number;
@@ -118,6 +128,7 @@ export async function startWatching(
 
   onCapture = handler;
   state = initialState();
+  lastProbeAt = null;
   timer = setInterval(() => { void tick(); }, TICK_MS);
   return true;
 }
@@ -137,7 +148,7 @@ export function isWatching(): boolean {
 }
 
 export function watchStatus(): WatchStatus {
-  return { running: timer != null, spent: state.spent, limit: DEFAULT_WATCHER_CONFIG.maxSpend };
+  return { running: timer != null, lastProbeAt, spent: state.spent, limit: DEFAULT_WATCHER_CONFIG.maxSpend };
 }
 
 /** Called once a match is registered, so the next one starts fresh. */

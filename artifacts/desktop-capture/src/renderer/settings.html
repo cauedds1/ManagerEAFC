@@ -171,8 +171,13 @@
     </label>
     <label class="toggle">
       <input type="checkbox" id="soundOnCapture" />
-      <span>Som ao capturar (o jogo cobre qualquer aviso na tela)</span>
+      <span>Sons de início, conclusão e falha (o jogo cobre qualquer aviso na tela)</span>
     </label>
+    <div class="field">
+      <label for="soundVolume">Volume dos sons</label>
+      <input type="range" id="soundVolume" min="0" max="100" step="5" />
+    </div>
+    <button class="ghost" id="testSounds" type="button">Testar os sons</button>
     <label class="toggle">
       <input type="checkbox" id="launchAtLogin" />
       <span>Abrir junto com o computador</span>

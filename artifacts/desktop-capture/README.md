@@ -166,6 +166,43 @@ frente. Vinte segundos sem nenhuma leitura e ele entende que você seguiu adiant
 e grava. A confirmação do `Alt+0` não se aplica aqui — o modo automático existe
 justamente para não precisar apertar nada.
 
+### Como saber que está funcionando
+
+O modo automático é quieto por natureza: nada acontece até uma tela conhecida
+aparecer. Isso faz "funcionando" e "morreu" parecerem iguais. Por isso ele prova
+que está vivo, de três jeitos:
+
+- **Um indicador no canto inferior esquerdo** (o aviso fica à direita). Mostra o
+  estado e a última coisa que fez: *"Automático: vigiando · 2 leituras · última:
+  o fim de jogo há 40s"*. O ponto pulsa — um ponto parado parece igual vivo ou
+  morto, um que respira não. Fica **vermelho** (*"sem ver o jogo"*) quando o
+  programa para de conseguir capturar a janela, e **amarelo** quando a última
+  leitura falhou. Atualiza por relógio, não só quando lê algo: lê-se pouco por
+  partida, e um indicador que só mudasse nesses momentos ficaria parado quase o
+  jogo todo.
+- **Avisos que dizem que foi o automático.** *"Tela reconhecida — lendo o fim de
+  jogo…"* quando ele começa uma leitura sozinho, *"Rascunho completo — registro
+  automático em 20s se nada mais for lido"* quando arma o registro, e
+  *"Registrada automaticamente"* quando grava.
+- **Sons.** O jogo costuma cobrir o aviso na tela — em tela cheia exclusiva nada
+  é desenhado por cima — e o ouvido é o único canal que sempre funciona. Eles
+  diferem no *formato*, não só na altura, para distinguir sem olhar:
+
+| Som | Quando |
+|---|---|
+| um toque curto e suave | uma leitura começou |
+| duas notas subindo | uma leitura terminou |
+| quatro notas subindo | a partida foi registrada |
+| dois toques iguais | funcionou, mas tem algo para conferir |
+| duas notas graves descendo, mais "ásperas" | falhou — você precisa agir |
+| três notas subindo / duas descendo | modo automático ligado / desligado |
+
+Os sons tocam **mesmo quando o aviso não chega à tela**, e só dependem da janela
+de avisos existir — ela não precisa estar visível. O volume é ajustável nas
+configurações, e **Testar os sons** (nas configurações ou na bandeja) toca todos
+em sequência: bom para conferir o volume contra o do jogo, e para saber se o
+áudio sai do dispositivo certo.
+
 Três travas, para o modo automático não virar uma torneira aberta:
 
 - Uma tela precisa aparecer igual em **duas olhadas seguidas** antes de valer.

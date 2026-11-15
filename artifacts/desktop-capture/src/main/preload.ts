@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("capture", {
   makeBorderless(title: string): Promise<{ ok: boolean; reason?: string; width?: number; height?: number }> {
     return ipcRenderer.invoke("windows:borderless", title);
   },
+  testSounds: (volume: number): Promise<void> => ipcRenderer.invoke("sound:test", volume),
   loadConfig: (): Promise<AppConfig> => ipcRenderer.invoke("config:load"),
   saveConfig: (config: AppConfig) => ipcRenderer.invoke("config:save", config),
   listCareers: (apiBaseUrl: string, token: string) => ipcRenderer.invoke("api:careers", apiBaseUrl, token),
