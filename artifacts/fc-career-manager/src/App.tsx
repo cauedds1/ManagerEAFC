@@ -402,6 +402,17 @@ export default function App() {
     ? PLAYER_SLUG_TO_TAB[bootIsNatSeg(bootSegsRef.current[1]) ? (bootSegsRef.current[2] ?? "") : (bootSegsRef.current[1] ?? "")]
     : undefined;
   const [view, setView] = useState<AppView>("init");
+  // ?career=<id>: the desktop overlay opens the app already on the career the
+  // user selected there, instead of on the career picker. Read once at boot and
+  // spent on the first resolve, so it can never pull the user back into a
+  // career after they deliberately left it for the picker.
+  const bootCareerIdRef = useRef<string | null>(
+    (() => { try { return new URLSearchParams(window.location.search).get("career"); } catch { return null; } })(),
+  );
+  // Set the moment careers arrive — a state value would not be visible yet to
+  // the resolve that runs in the same tick.
+  const loadedCareersRef = useRef<Career[]>([]);
+  const enterCareerRef = useRef<(career: Career) => void>(() => {});
   // Browser/PWA back past the dashboard's first tab lands on /carreiras —
   // leave the dashboard the same way the in-app back button does. The ref is
   // (re)assigned every render further down, once the handlers exist.
@@ -476,6 +487,18 @@ export default function App() {
   }, []);
 
   const resolveViewAfterClubs = useCallback((_hasCareers: boolean) => {
+    const wantedCareerId = bootCareerIdRef.current;
+    if (wantedCareerId) {
+      bootCareerIdRef.current = null;
+      const wanted = loadedCareersRef.current.find((c) => String(c.id) === wantedCareerId);
+      // An id that matches nothing (a deleted career, a stale setting) falls
+      // through to the normal landing rather than to an empty screen.
+      if (wanted) {
+        enterCareerRef.current(wanted);
+        return;
+      }
+    }
+
     // Restore Player Mode across reloads: entering Player Mode sets this flag,
     // so on refresh we must re-enter it instead of falling back to the manager
     // career selection. Skipped entirely while the mode is gated "coming soon"
@@ -600,6 +623,7 @@ export default function App() {
     if (user.lang) applyLangFromServer(user.lang);
     setAuthUser(user);
     const fetched = await fetchCareersFromApi();
+    loadedCareersRef.current = fetched;
     setCareers(fetched);
     void refreshPlayerCareers();
     const hasCareers = fetched.length > 0;
@@ -964,6 +988,7 @@ export default function App() {
     }
 
     fetchCareersFromApi().then((fetchedCareers) => {
+      loadedCareersRef.current = fetchedCareers;
       setCareers(fetchedCareers);
       void refreshPlayerCareers();
       const hasCareers = fetchedCareers.length > 0;
@@ -1053,6 +1078,8 @@ export default function App() {
     }
     setView("dashboard");
   }, []);
+
+  useEffect(() => { enterCareerRef.current = (career) => { void enterCareer(career); }; }, [enterCareer]);
 
   const handleWizardComplete = useCallback(
     async (newCareer: Career) => {

@@ -128,6 +128,17 @@ const DEVICE_ALLOWED_PREFIXES = [
 ];
 
 /**
+ * Paths allowed EXACTLY, with no sub-paths.
+ *
+ * The one exception to "nothing under /auth": how the desktop client opens the
+ * site's overlay already signed in. Exact rather than a prefix, so /auth/login
+ * and everything else stay out of reach and a sub-path can never be added to
+ * this route by accident. See OVERLAY_SESSION_BLOCKED for what the session it
+ * hands back may not do.
+ */
+const DEVICE_EXACT_PATHS = new Set(["/auth/overlay-session"]);
+
+/**
  * Whether a device token may call this path.
  *
  * Matching is on a path boundary, so "/careers" allows "/careers" and
@@ -140,6 +151,8 @@ export function isPathAllowedForDevice(path: string): boolean {
   // Query strings never reach req.path in Express, but a caller passing a raw
   // URL would otherwise smuggle one past the boundary check below.
   const clean = path.split(/[?#]/)[0];
+
+  if (DEVICE_EXACT_PATHS.has(clean)) return true;
 
   for (const prefix of DEVICE_ALLOWED_PREFIXES) {
     if (!clean.startsWith(prefix)) continue;
@@ -158,4 +171,32 @@ export function cleanLabel(label: unknown): string {
   if (typeof label !== "string") return "Meu PC";
   const clean = label.replace(/[\r\n\t]+/g, " ").trim().slice(0, 40);
   return clean.length > 0 ? clean : "Meu PC";
+}
+
+/**
+ * What a session minted for the overlay may NOT reach.
+ *
+ * The overlay shows the whole site, so the session it is given is a real
+ * login — but one that came from a credential sitting on a gaming PC, not from
+ * a password typed into a browser. The promise made to the user when they
+ * generate a device key is that it cannot cancel their plan, mint another key
+ * or publish publicly as them, and handing the overlay a full session must not
+ * quietly break that promise.
+ *
+ * So the session is full for reading and for the user's own career, and shut
+ * for the three things that leave the account: billing, device management, and
+ * writing to the community. (There is no change-password route to block:
+ * passwords change only through an emailed code.)
+ */
+const OVERLAY_SESSION_BLOCKED = ["/stripe", "/lemon", "/admin", "/device-tokens", "/auth/overlay-session"];
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+export function isBlockedForOverlaySession(path: string, method: string): boolean {
+  if (typeof path !== "string") return true;
+  const clean = path.split(/[?#]/)[0];
+  const onBoundary = (prefix: string) =>
+    clean === prefix || clean.startsWith(prefix + "/") || clean.startsWith(prefix + "-");
+  if (OVERLAY_SESSION_BLOCKED.some(onBoundary)) return true;
+  if (onBoundary("/community") && WRITE_METHODS.has(method.toUpperCase())) return true;
+  return false;
 }

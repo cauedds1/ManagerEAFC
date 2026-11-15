@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { db, usersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
-import { isDeviceToken, hashDeviceToken, hashesMatch, isPathAllowedForDevice } from "../lib/deviceToken";
+import { isDeviceToken, hashDeviceToken, hashesMatch, isPathAllowedForDevice, isBlockedForOverlaySession } from "../lib/deviceToken";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "fc-career-dev-secret-change-in-production";
 
@@ -20,6 +20,8 @@ export interface AuthRequest extends Request {
   /** True when the caller is the desktop capture client, not a browser. */
   device?: boolean;
   deviceTokenId?: string;
+  /** True for a session the desktop client minted for its overlay. */
+  overlaySession?: boolean;
 }
 
 /**
@@ -96,6 +98,50 @@ function authenticateDevice(req: AuthRequest, res: Response, next: NextFunction,
     });
 }
 
+/**
+ * A session the desktop client minted for the overlay.
+ *
+ * It is a JWT, so on its own it would outlive the device key that produced it:
+ * revoking a lost key would leave a session behind for hours. Every request
+ * therefore re-checks that the key it came from is still live, which is one
+ * indexed lookup — the price of keeping revocation meaning what the user
+ * thinks it means.
+ */
+function authenticateOverlaySession(
+  req: AuthRequest, res: Response, next: NextFunction,
+  payload: AuthUser & { dev: string },
+): void {
+  if (isBlockedForOverlaySession(req.path, req.method)) {
+    res.status(403).json({
+      error: "Esta sessão do overlay não pode fazer isso. Use o site no navegador.",
+      code: "OVERLAY_SCOPE",
+    });
+    return;
+  }
+
+  type Row = { revoked_at: string | number | null; email: string; name: string; plan: string | null };
+  db.execute<Row>(sql`
+    SELECT d."revoked_at", u."email", u."name", u."plan"
+      FROM "device_tokens" d
+      JOIN "users" u ON u."id" = d."user_id"
+     WHERE d."id" = ${payload.dev} AND d."user_id" = ${payload.id}
+     LIMIT 1
+  `)
+    .then((result) => {
+      const row = result.rows[0];
+      if (!row || row.revoked_at != null) {
+        res.status(401).json({ error: "Este dispositivo foi revogado", code: "DEVICE_REVOKED" });
+        return;
+      }
+      req.user = { id: payload.id, email: row.email, name: row.name, plan: row.plan ?? "free" };
+      req.overlaySession = true;
+      next();
+    })
+    .catch(() => {
+      res.status(503).json({ error: "Não foi possível validar o dispositivo agora", code: "DEVICE_UNAVAILABLE" });
+    });
+}
+
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header?.startsWith("Bearer ")) {
@@ -113,11 +159,16 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     return;
   }
 
-  let payload: AuthUser & { iat?: number; exp?: number; impersonated?: boolean; demo?: boolean };
+  let payload: AuthUser & { iat?: number; exp?: number; impersonated?: boolean; demo?: boolean; dev?: string };
   try {
-    payload = jwt.verify(token, JWT_SECRET) as AuthUser & { iat?: number; exp?: number; impersonated?: boolean; demo?: boolean };
+    payload = jwt.verify(token, JWT_SECRET) as AuthUser & { iat?: number; exp?: number; impersonated?: boolean; demo?: boolean; dev?: string };
   } catch {
     res.status(401).json({ error: "Token inválido ou expirado" });
+    return;
+  }
+
+  if (typeof payload.dev === "string") {
+    authenticateOverlaySession(req, res, next, payload as AuthUser & { dev: string });
     return;
   }
 
@@ -182,6 +233,11 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
 
 export function signToken(user: AuthUser, extra?: Record<string, unknown>): string {
   return jwt.sign({ ...user, ...extra }, JWT_SECRET, { expiresIn: "30d" });
+}
+
+/** Twelve hours: a long session of play, not a standing credential. */
+export function signOverlayToken(user: AuthUser, deviceTokenId: string): string {
+  return jwt.sign({ ...user, dev: deviceTokenId }, JWT_SECRET, { expiresIn: "12h" });
 }
 
 export function signDemoToken(user: AuthUser): string {

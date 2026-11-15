@@ -5,7 +5,10 @@ import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from ".
 import {
   createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
+  invalidatePanel,
 } from "./overlay";
+import { ensureOverlaySession, currentOverlaySession, forgetOverlaySession } from "./overlaySession";
+import { panelTarget, isSiteOrigin, DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
 import {
   emptyDraft, MAX_SCREENSHOTS_PER_MATCH,
   type AppConfig, type CaptureAction, type MatchDraft,
@@ -249,14 +252,7 @@ function onAction(action: CaptureAction): void {
 
   const page = PAGES[action];
   if (page) {
-    followActiveDisplay();
-    showPanelAt(config.apiBaseUrl, page);
-    // A panel told to show and left behind the game means something holds the
-    // display exclusively — the same check the overlay toggle makes, for the
-    // same reason: a key that appears to do nothing is the worst outcome.
-    setTimeout(() => {
-      if (getMode() === "panel" && !panelReachedScreen()) warnExclusiveFullscreen();
-    }, 120);
+    void openPanel(page, false);
     return;
   }
 
@@ -266,17 +262,7 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "toggleOverlay") {
-    followActiveDisplay();
-    togglePanel(config.apiBaseUrl);
-    // An always-on-top window cannot be drawn over a game holding the display
-    // exclusively. When the overlay was asked to show and did not reach the
-    // screen, say what to change rather than leaving the user pressing a key
-    // that appears to do nothing.
-    setTimeout(() => {
-      if (getMode() === "panel" && !panelReachedScreen()) {
-        warnExclusiveFullscreen();
-      }
-    }, 120);
+    void openPanel(DEFAULT_PANEL_PATH, true);
     return;
   }
 
@@ -468,6 +454,41 @@ async function setAutomatic(on: boolean): Promise<void> {
   saveConfig(config);
   refreshTray();
   toast(started ? toasts.autoOn() : toasts.autoFailed());
+}
+
+/**
+ * Opens the site over the game, signed in and on the selected career.
+ *
+ * Hiding never waits for the network: a user pressing the key to get rid of
+ * the overlay is in the middle of a match.
+ *
+ * Opening does wait — briefly, and only when a login has to be minted — because
+ * the login must exist before the page loads: the app decides between the
+ * career picker and the sign-in screen at boot, from what is in storage.
+ * When the login cannot be had, the overlay still opens, on the site's own
+ * sign-in, which is exactly what it did before.
+ */
+async function openPanel(path: string, toggle: boolean): Promise<void> {
+  if (toggle && getMode() === "panel") {
+    hidePanel();
+    return;
+  }
+
+  const before = currentOverlaySession()?.token;
+  await ensureOverlaySession(config);
+  // A new login means the page on screen holds the old one.
+  if (currentOverlaySession()?.token !== before) invalidatePanel();
+
+  followActiveDisplay();
+  const target = panelTarget(config.apiBaseUrl, path, config.careerId);
+  if (toggle) togglePanel(config.apiBaseUrl, target);
+  else showPanelAt(config.apiBaseUrl, target);
+
+  // A panel told to show and left behind the game means something holds the
+  // display exclusively. A key that appears to do nothing is the worst outcome.
+  setTimeout(() => {
+    if (getMode() === "panel" && !panelReachedScreen()) warnExclusiveFullscreen();
+  }, 120);
 }
 
 /**
@@ -737,7 +758,28 @@ function rebind(): void {
 
 ipcMain.handle("config:load", () => config);
 
+/**
+ * Hands the panel its login, synchronously, to the site and nobody else.
+ *
+ * `sendSync` because the preload has to finish before the page's first line
+ * runs. The frame's own address is checked here, in the main process — a
+ * check made by the page itself would be asking the thing being guarded.
+ */
+ipcMain.on("overlay:identity", (event) => {
+  const frameUrl = event.senderFrame?.url ?? "";
+  event.returnValue = isSiteOrigin(frameUrl, config.apiBaseUrl) ? currentOverlaySession() : null;
+});
+
 ipcMain.handle("config:save", (_e, next: AppConfig) => {
+  // The page on screen belongs to the previous account or career, so the next
+  // open has to start over. Only when one of those actually changed: saving
+  // the settings to change a shortcut must not reload the panel and take a
+  // half-written article with it.
+  const identityChanged =
+    next.apiBaseUrl !== config.apiBaseUrl ||
+    next.deviceToken !== config.deviceToken ||
+    next.careerId !== config.careerId;
+  if (identityChanged) { forgetOverlaySession(); invalidatePanel(); }
   config = next;
   const ok = saveConfig(config);
   rebind();
