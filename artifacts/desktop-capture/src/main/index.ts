@@ -12,7 +12,7 @@ import {
 } from "../shared/capture";
 import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents,
-  draftSummary, draftIsComplete, missingFromDraft,
+  draftSummary, draftIsComplete, missingFromDraft, draftWarnings,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
@@ -288,7 +288,7 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "showDraft") {
-    toast(toasts.draft(draftSummary(draft), draftIsComplete(draft)));
+    toast(toasts.draft(draftSummary(draft), draftIsComplete(draft), draftWarnings(draft)));
     return;
   }
 
@@ -377,12 +377,16 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   }
 
   const summary = draftSummary(draft);
+  // Everything the reader was unsure about, plus a goal list that disagrees
+  // with the scoreline. Carried from here to every card below: this is the
+  // last point at which another capture could still fix it.
+  const warnings = draftWarnings(draft);
   // The confirmation is for the key. Automatic mode exists precisely so that
   // nothing has to be pressed, and a confirmation nobody is there to give
   // would simply stop the match being registered at all.
   if (!opts.auto && config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
     armedAt = Date.now();
-    toast(toasts.confirmRegister(summary));
+    toast(toasts.confirmRegister(summary, warnings));
     return;
   }
   armedAt = 0;
@@ -423,7 +427,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   if (unresolved.length > 0) {
     toast(toasts.registeredWithGaps(summary, unresolved));
   } else {
-    toast(toasts.registered(summary));
+    toast(toasts.registered(summary, warnings));
   }
 
   // Cleared only on success: a draft thrown away after a failed send is a

@@ -295,11 +295,11 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
   const mine: MatchDraft["goals"] = [];
   const theirs: MatchDraft["opponentGoals"] = [];
   let sideless = 0;
+  let unnamedMine = 0;
 
   for (const raw of Array.isArray(read.goals) ? read.goals : []) {
     const g = raw as { minute?: unknown; side?: unknown; scorer?: unknown; assist?: unknown };
     const scorer = str(g?.scorer);
-    if (!scorer) continue;
     const minute = str(g?.minute);
 
     // The column a goal sits in is the only thing that says whose it is, so a
@@ -311,11 +311,24 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     }
 
     if (g.side === side) {
-      // The user's own: scorer and whoever set it up.
+      // The user's own: scorer and whoever set it up. A goal whose scorer
+      // could not be read cannot be attributed to anybody in the squad, so it
+      // is counted and reported rather than kept as an entry belonging to
+      // no one — but it is never dropped in silence.
+      if (!scorer) {
+        unnamedMine++;
+        continue;
+      }
       mine.push({ minute, scorer, assist: str(g?.assist) || null });
     } else {
       // Conceded: the scorer only. Who assisted an opponent's goal is not
       // something this product keeps, and the match record has no room for it.
+      //
+      // Kept even with no name. A conceded goal is an event of the match, not
+      // a fact about a player this career will ever hold, and the scoreline
+      // already says it happened. Dropping it for an unreadable name left the
+      // record showing 2–0 with one goal listed — a disagreement with itself
+      // that nothing pointed out.
       theirs.push({ minute, scorer });
     }
   }
@@ -351,6 +364,12 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
       `${sideless} gol(s) sem lado identificável na tela — não foram gravados.`,
     );
   }
+  if (unnamedMine > 0) {
+    warnings = addWarning(
+      warnings,
+      `${unnamedMine} gol(s) do seu time sem nome legível — o placar está certo, mas o autor não foi atribuído.`,
+    );
+  }
 
   return {
     ...draft,
@@ -361,6 +380,59 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     substitutions: subs,
     warnings,
   };
+}
+
+/**
+ * Whether the list of goals agrees with the scoreline.
+ *
+ * The scoreline and the timeline are read from different screens, so they can
+ * disagree — and when they do, the scoreline is the one that is almost always
+ * right: it is two large digits, while a goal is a row of small text that an
+ * unreadable name, a missing side or a row the reader never saw can all cost.
+ *
+ * Nothing used to compare them. A match registered 2–0 with one goal on the
+ * list looked completely normal on the match page, and the only way to notice
+ * was to remember the game. This is the check that makes the gap say so, and
+ * it catches every cause rather than the one that happened to come up.
+ *
+ * Deliberately one-sided: more goals listed than the scoreline allows is also
+ * reported, because that means a goal was read twice or filed to the wrong
+ * side, which is the same disagreement from the other end.
+ */
+export function goalCountWarnings(draft: MatchDraft | null): string[] {
+  if (!draft) return [];
+  const out: string[] = [];
+
+  const check = (score: number | null | undefined, listed: number, whose: string): void => {
+    if (score == null) return;
+    if (listed === score) return;
+    out.push(
+      listed < score
+        ? `O placar diz ${score} gol(s) ${whose}, mas só ${listed} apareceu(ram) na linha do tempo.`
+        : `A linha do tempo tem ${listed} gol(s) ${whose} e o placar diz ${score}.`,
+    );
+  };
+
+  check(draft.myScore, (draft.goals ?? []).length, "seu(s)");
+  check(draft.opponentScore, (draft.opponentGoals ?? []).length, "do adversário");
+  return out;
+}
+
+/**
+ * Everything the user should see before the match is filed.
+ *
+ * The draft collected warnings from the moment this client existed and nothing
+ * ever read them, so each one was written carefully and thrown away. This is
+ * the single place that gathers them, including the ones derived rather than
+ * stored.
+ */
+export function draftWarnings(draft: MatchDraft | null): string[] {
+  if (!draft) return [];
+  const out = [...draft.warnings];
+  for (const w of goalCountWarnings(draft)) {
+    if (!out.includes(w)) out.push(w);
+  }
+  return out;
 }
 
 export interface PlayersRead {
