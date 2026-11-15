@@ -43,6 +43,7 @@ let baseUrl = "";
  * reloading, which threw away a half-written article on a second keypress.
  */
 let loadedTarget = "";
+let keepTimer: ReturnType<typeof setInterval> | null = null;
 /** Set while quitting, so closing the panel's window is allowed to end it. */
 let quitting = false;
 app.on("before-quit", () => { quitting = true; });
@@ -94,6 +95,7 @@ export function createHud(): BrowserWindow {
   });
 
   hudWindow.setAlwaysOnTop(true, "screen-saver");
+  keepOnTop();
   hudWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
 
@@ -118,6 +120,31 @@ export function toast(payload: unknown): boolean {
   if (!hud.isVisible()) hud.showInactive();
   hud.webContents.send("overlay:toast", payload);
   return hud.isVisible();
+}
+
+/**
+ * Keeps the overlay above the game after the game takes the foreground back.
+ *
+ * "Always on top" is not a permanent rank, it is a band: every window that asks
+ * for it sits in the same one, and inside the band the order is whoever
+ * asserted it last. A game that re-pins itself when Alt+Tab returns to it —
+ * most borderless ones do — climbs above windows that asked only once, at
+ * startup. That is exactly what Alt+Tab looks like: the overlay worked until
+ * the game was left and came back, and then it was underneath.
+ *
+ * So it is asked again, once a second, while a window is on screen. Neither
+ * call activates anything: the HUD must never take a keystroke from the game,
+ * and a window raised without activation cannot.
+ */
+function raise(win: BrowserWindow | null): void {
+  if (!win || win.isDestroyed() || !win.isVisible()) return;
+  win.setAlwaysOnTop(true, "screen-saver");
+  win.moveTop();
+}
+
+function keepOnTop(): void {
+  if (keepTimer) return;
+  keepTimer = setInterval(() => { raise(hudWindow); raise(panelWindow); }, 1000);
 }
 
 /**
@@ -245,6 +272,7 @@ export function showPanel(appUrl?: string): void {
   mode = "panel";
   if (panel.isMinimized()) panel.restore();
   panel.show();
+  panel.moveTop();
   panel.focus();
 }
 
@@ -342,6 +370,8 @@ export function followActiveDisplay(): void {
 }
 
 export function destroyOverlay(): void {
+  if (keepTimer) clearInterval(keepTimer);
+  keepTimer = null;
   if (hudWindow && !hudWindow.isDestroyed()) hudWindow.destroy();
   if (panelWindow && !panelWindow.isDestroyed()) panelWindow.destroy();
   hudWindow = null;

@@ -93,6 +93,25 @@ const TITLES: { screen: WatchedScreen; patterns: string[] }[] = [
   { screen: "kickoff",      patterns: ["escalacao", "escalação", "line-up", "lineup", "alineacion"] },
 ];
 
+/**
+ * Screens recognised by SEVERAL phrases together rather than by a title.
+ *
+ * The full-time statistics panel prints no tab name at all — only the heading
+ * "Fim de jogo" over a table whose row labels never change: "Posse de bola",
+ * "Chutes", "Passes". A title pattern for it ("estatísticas da partida") never
+ * matched anything on the real screen, which went unnoticed because nothing
+ * had ever run the reader against it. "Fim de jogo" alone is on both tabs, and
+ * "Posse de bola" alone could be the in-match pause screen, so it takes both:
+ * the end of the match, showing its numbers.
+ *
+ * Measured on the real screen, Portuguese only. The English pair is a guess at
+ * the game's own wording and has never been seen.
+ */
+const COMBOS: { screen: WatchedScreen; all: string[] }[] = [
+  { screen: "matchStats", all: ["fim de jogo", "posse de bola"] },
+  { screen: "matchStats", all: ["full time", "possession"] },
+];
+
 function fold(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 }
@@ -164,6 +183,9 @@ export function classifyScreen(ocrText: string, ctx: ClassifyContext = {}): Watc
     for (const p of patterns) {
       if (text.includes(fold(p))) return screen;
     }
+  }
+  for (const { screen, all } of COMBOS) {
+    if (all.every((p) => text.includes(fold(p)))) return screen;
   }
   return looksLikeTeamSheet(text, ctx.clubName) ? "kickoff" : null;
 }

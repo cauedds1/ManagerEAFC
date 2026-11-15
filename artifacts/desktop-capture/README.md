@@ -203,6 +203,34 @@ configurações, e **Testar os sons** (nas configurações ou na bandeja) toca t
 em sequência: bom para conferir o volume contra o do jogo, e para saber se o
 áudio sai do dispositivo certo.
 
+### O que foi verificado com telas reais, e o que não foi
+
+O leitor local foi rodado sobre capturas reais do PES 2021 (as que vieram nesta
+conversa), tal como o programa corta e lê a faixa do topo:
+
+| Tela | Exemplos | Resultado |
+|---|---|---|
+| Pré-partida (escalação) | 2, de times e competições diferentes | reconhecida |
+| Registro individual de jogo | 6 | reconhecida |
+| Eventos da partida | 2 | reconhecida |
+| Plano de jogo | 1 | reconhecida (o cliente ainda não a trata) |
+| **Estatísticas do fim de jogo** | 1 | reconhecida **só depois** de corrigida — veja abaixo |
+| Classificação (tabela) | 2 | **não** reconhecida; o cliente ainda não trata essa tela |
+
+**A tela de estatísticas do fim de jogo não tem nome de aba.** O topo dela é só
+o cabeçalho *"Fim de jogo"* e a tabela abaixo, cujos rótulos nunca mudam:
+*Posse de bola, Chutes, Faltas…* O padrão de título que eu usava para ela
+(*"estatísticas da partida"*) **nunca bateu com a tela real**, e ninguém
+percebeu porque nada tinha rodado o leitor sobre ela. Agora ela é reconhecida
+pelo cabeçalho **mais** o rótulo "Posse de bola". Só o cabeçalho aparece também
+na aba de eventos, e só o rótulo poderia ser a tela de estatísticas de dentro da
+partida; juntos, são o fim do jogo mostrando seus números.
+
+**Não verificado:** EA FC, qualquer outro idioma e qualquer outra edição do PES.
+Os títulos em inglês e espanhol são o meu palpite do texto do jogo e **nunca
+foram vistos**. Se uma tela não for reconhecida, nada acontece e nenhum erro
+aparece — mande um print e ele entra.
+
 ### A tela de pré-jogo não tem título
 
 É a tela da escalação com as abas *Uniforme · Estádio · Início · Plano de jogo*.
@@ -347,6 +375,18 @@ bordas** — que o `Alt+B` produz a partir do modo janela, já que o PES não
 oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
 desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
 apertando uma tecla que parece não fazer nada.
+
+### Depois do Alt+Tab
+
+"Sempre no topo" não é um posto permanente, é uma faixa: toda janela que pede
+isso fica nela, e dentro dela manda quem afirmou por último. Um jogo que se fixa
+de novo ao voltar do Alt+Tab — a maioria dos que rodam sem bordas faz isso —
+sobe acima de janelas que pediram uma vez só, ao abrir. É exatamente o sintoma:
+o overlay funcionava até você sair do jogo e voltar, e depois ficava por baixo.
+
+Por isso as janelas do programa reafirmam a posição **a cada segundo** enquanto
+estão na tela, sem ativar nada: o painel de avisos nunca pode tirar uma tecla do
+jogo.
 
 Tomar o foco **não** minimiza um jogo em janela sem bordas: ele continua
 renderizando e só para de receber comandos, o que é o certo enquanto você lê
