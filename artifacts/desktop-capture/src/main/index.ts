@@ -584,7 +584,7 @@ function pushPill(): void {
   setStatus(pillFor({
     now: Date.now(), running: w.running, lastProbeAt: w.lastProbeAt,
     lastRead: autoStats.lastRead, reads: autoStats.reads, failures: autoStats.failures,
-    spent: w.spent, limit: w.limit,
+    spent: w.spent, limit: w.limit, intervalMs: w.intervalMs,
   }));
 }
 

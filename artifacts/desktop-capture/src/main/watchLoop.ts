@@ -7,6 +7,8 @@ import {
   type WatchedScreen, type WatcherState,
 } from "../shared/watcher";
 import type { CaptureAction } from "../shared/capture";
+import { BASE_MS, nextInterval, smoothCost } from "../shared/pacing";
+import { log } from "./log";
 
 /**
  * Automatic mode.
@@ -34,10 +36,28 @@ import type { CaptureAction } from "../shared/capture";
  * decides.
  */
 
-/** How often the strip is looked at. */
-const TICK_MS = 1500;
-
-let timer: ReturnType<typeof setInterval> | null = null;
+/**
+ * The loop is a chain of timeouts, not an interval: how long to wait after a
+ * look depends on what that look cost, which is only known once it is over.
+ */
+let timer: ReturnType<typeof setTimeout> | null = null;
+let running = false;
+/** Where the pacing stands, shown on the indicator and written to the log. */
+let intervalMs = BASE_MS;
+let avgCostMs: number | null = null;
+let idleLooks = 0;
+let lastRecognisedAt: number | null = null;
+let looks = 0;
+/**
+ * The last strip read, and what it said.
+ *
+ * A menu does not change between looks, so reading it again is pure waste —
+ * and the reader is the expensive half of a look. The same picture gets the
+ * same answer, so the answer is reused. Gameplay never repeats a strip, so this
+ * costs it nothing and saves the whole read on every static menu.
+ */
+let lastHash = "";
+let lastText = "";
 let state: WatcherState = initialState();
 /** True while a capture is in flight, so ticks never overlap. */
 let busy = false;
@@ -68,13 +88,23 @@ function gameHasFocus(): boolean {
 async function tick(): Promise<void> {
   if (busy || !onCapture) return;
   busy = true;
+  const began = Date.now();
 
   try {
     const probe = await probeTitle(gameWindow);
     if (!probe) return;
     lastProbeAt = Date.now();
 
-    const recognised = classifyScreen(await readText(probe.png));
+    let text = lastText;
+    if (probe.hash !== lastHash) {
+      text = await readText(probe.png);
+      // Remembered only when something was read. An empty answer is also what
+      // a reader that failed, or had not warmed up yet, returns — and caching
+      // that would pin a static menu as "unknown" until its picture changed,
+      // which for a menu is never. An empty strip is cheap to read again.
+      if (text.trim()) { lastHash = probe.hash; lastText = text; } else { lastHash = ""; lastText = ""; }
+    }
+    const recognised = classifyScreen(text);
     // Narrowed to what this client can act on before the reducer sees it, so
     // the budget is never spent on a reading that would be thrown away.
     const screen: WatchedScreen | null =
@@ -88,6 +118,8 @@ async function tick(): Promise<void> {
 
     state = result.state;
 
+    if (recognised) { idleLooks = 0; lastRecognisedAt = Date.now(); } else { idleLooks++; }
+
     if (result.action.kind === "capture") {
       const action = actionForScreen(result.action.screen);
       if (action) await onCapture(action as CaptureAction);
@@ -98,12 +130,38 @@ async function tick(): Promise<void> {
     console.error("[watch] tick falhou:", err);
   } finally {
     busy = false;
+    // The capture the loop may have just paid for is the loop's own work, but
+    // not part of what a LOOK costs, so it is left out of the average: counting
+    // a two-second upload would slow the looking down for no reason.
+    const cost = Date.now() - began;
+    avgCostMs = smoothCost(avgCostMs, Math.min(cost, 4000));
+    looks++;
+    // Every so often, in the log: when a user reports the mouse stuttering,
+    // the number that matters is what a look costs on THEIR machine, and
+    // nothing else can say.
+    if (looks % 20 === 0) {
+      log("[watch] custo medio por olhada:", `${Math.round(avgCostMs)}ms`, "| intervalo:", `${intervalMs}ms`);
+    }
   }
+}
+
+function schedule(): void {
+  if (!running) return;
+  intervalMs = nextInterval({
+    costMs: avgCostMs ?? 0,
+    idleLooks,
+    sinceRecognisedMs: lastRecognisedAt == null ? null : Date.now() - lastRecognisedAt,
+  });
+  timer = setTimeout(() => {
+    void tick().finally(schedule);
+  }, intervalMs);
 }
 
 export interface WatchStatus {
   running: boolean;
   lastProbeAt: number | null;
+  /** How long the loop currently waits between looks. */
+  intervalMs: number;
   /** Vision calls spent on this match so far, against the ceiling. */
   spent: number;
   limit: number;
@@ -120,7 +178,7 @@ export async function startWatching(
   handler: (action: CaptureAction) => Promise<void>,
   window = "",
 ): Promise<boolean> {
-  if (timer) return true;
+  if (running) return true;
   gameWindow = window;
 
   const ocr = await startOcr();
@@ -129,12 +187,21 @@ export async function startWatching(
   onCapture = handler;
   state = initialState();
   lastProbeAt = null;
-  timer = setInterval(() => { void tick(); }, TICK_MS);
+  avgCostMs = null;
+  idleLooks = 0;
+  lastRecognisedAt = null;
+  looks = 0;
+  lastHash = "";
+  lastText = "";
+  intervalMs = BASE_MS;
+  running = true;
+  schedule();
   return true;
 }
 
 export async function stopWatching(): Promise<void> {
-  if (timer) clearInterval(timer);
+  running = false;
+  if (timer) clearTimeout(timer);
   timer = null;
   onCapture = null;
   state = initialState();
@@ -144,11 +211,11 @@ export async function stopWatching(): Promise<void> {
 }
 
 export function isWatching(): boolean {
-  return timer != null;
+  return running;
 }
 
 export function watchStatus(): WatchStatus {
-  return { running: timer != null, lastProbeAt, spent: state.spent, limit: DEFAULT_WATCHER_CONFIG.maxSpend };
+  return { running, lastProbeAt, intervalMs, spent: state.spent, limit: DEFAULT_WATCHER_CONFIG.maxSpend };
 }
 
 /** Called once a match is registered, so the next one starts fresh. */
