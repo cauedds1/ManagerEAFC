@@ -203,6 +203,38 @@ configurações, e **Testar os sons** (nas configurações ou na bandeja) toca t
 em sequência: bom para conferir o volume contra o do jogo, e para saber se o
 áudio sai do dispositivo certo.
 
+### A tela de pré-jogo não tem título
+
+É a tela da escalação com as abas *Uniforme · Estádio · Início · Plano de jogo*.
+O topo dela são dois brasões e um anel de texto curvo — nada que diga o que ela
+é — e os nomes das abas ficam no **rodapé**, onde o leitor local não consegue
+extrair mais de uma por vez (testado numa foto da tela real: uma aba por
+tentativa).
+
+O que ele lê bem é o que é grande. Então esta tela é reconhecida por **dois
+sinais juntos**: o **nome do seu clube** (o da carreira selecionada) e a marca de
+**goleiro** que abre cada lista — `(GO)` em português, `(GK)` em inglês. Só o
+clube casaria com qualquer tela que o imprima; só a marca, com qualquer
+escalação. Juntos, são esta.
+
+Para isso a faixa lida no topo ficou mais funda (de 33% para 46% da imagem),
+descendo até a marca de goleiro. Testado na foto real: lê *"AMAZONAS
+FIGUEIRENSE"* e *"AXEL LOPES (GO)"* / *"FABRÍCIO SANTANA (GO)"*.
+
+Consequências a saber:
+
+- **Precisa de uma carreira selecionada** nas configurações, porque o nome do
+  clube vem dela. Sem isso esta tela não é reconhecida sozinha — `Alt+1` continua
+  funcionando.
+- **Uma captura por tela por partida.** Um reconhecedor que acerta quase sempre
+  mas falha de vez em quando, junto de um fundo animado, recapturaria a mesma
+  escalação cada vez que voltasse, gastando o limite de chamadas.
+- **Uma segunda chance** se a leitura falhar (rede, quadro pela metade), e só
+  uma — um leitor que falha sempre não pode ser chamado a cada poucos segundos.
+- **Um engano do reconhecimento é silencioso.** Se o programa achar que viu a
+  tela e o leitor responder que não era, isso vai para o log e nada mais: nem
+  som de erro, nem aviso. O som de erro precisa continuar querendo dizer algo.
+
 ### O mouse travando
 
 Cada olhada pede ao Windows uma imagem da tela e a lê como texto. Em algumas

@@ -18,7 +18,7 @@ import {
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
-import { startWatching, stopWatching, isWatching, matchFinished, watchStatus } from "./watchLoop";
+import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen } from "./watchLoop";
 import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
 import { pillFor } from "../shared/autoPill";
 import type { Toast } from "../shared/toastCopy";
@@ -471,7 +471,11 @@ async function setAutomatic(on: boolean): Promise<void> {
     return;
   }
 
-  const started = await startWatching(async (auto) => { await readScreen(auto, { auto: true }); }, config.gameWindow);
+  const started = await startWatching(
+    async (auto) => { await readScreen(auto, { auto: true }); },
+    config.gameWindow,
+    config.clubName ?? "",
+  );
   config = { ...config, automatic: started };
   saveConfig(config);
   refreshTray();
@@ -638,7 +642,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
   if (!grab) {
     clearToast("cap:reading");
     log("[captura] a tela nao pode ser capturada");
-    if (opts.auto) noteAutoRead(what, false);
+    if (opts.auto) { retryScreen(action); noteAutoRead(what, false); }
     toast(toasts.grabFailed());
     return;
   }
@@ -662,7 +666,19 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
 
   if (!result.ok) {
     log("[leitura] falhou:", result.error.kind, String(result.error.status ?? ""), result.error.message);
-    if (opts.auto) noteAutoRead(what, false);
+    if (opts.auto) {
+      // Whatever happened, the screen gets one more try this match: a failed
+      // read must not mark it as done.
+      retryScreen(action);
+      // "That is not this screen" is the loop's own misjudgement, not a fault
+      // the user can act on. Sounding the error cue for it would teach them to
+      // ignore the cue that means something — so it is logged and nothing else.
+      if (result.error.kind === "unreadable") {
+        log("[auto] a tela reconhecida nao era", what, "— ignorada em silencio");
+        return;
+      }
+      noteAutoRead(what, false);
+    }
     toast(failureToast(result.error, what));
     return;
   }
@@ -869,6 +885,7 @@ ipcMain.handle("config:save", (_e, next: AppConfig) => {
     next.careerId !== config.careerId;
   if (identityChanged) { forgetOverlaySession(); invalidatePanel(); }
   config = next;
+  setWatchedClub(config.clubName ?? "");
   const ok = saveConfig(config);
   rebind();
   app.setLoginItemSettings({ openAtLogin: config.launchAtLogin });

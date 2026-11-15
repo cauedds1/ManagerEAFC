@@ -60,8 +60,14 @@ export interface ProbeRegion {
  * Still a band across the top: it takes in the crests, the score and the tab,
  * and nothing of the pitch. Measured against a real screenshot rather than
  * guessed — at 0.12 the tab name sat outside it.
+ *
+ * Deeper again, to 0.46, for the pre-match screen — the one screen with NO
+ * title. Its top is two crests and a curved ring of text; what identifies it
+ * is the two club names printed just under 0.33 and the goalkeepers' "(GO)"
+ * tags starting at the top of the lineups. Measured on a photo of the real
+ * screen, where this depth reads both names and both tags.
  */
-export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.33 };
+export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.46 };
 
 export type WatchedScreen =
   | "kickoff"      // team sheet before kick-off
@@ -91,16 +97,60 @@ function fold(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 }
 
+export interface ClassifyContext {
+  /** The user's club, as the career names it. Needed to recognise the team sheet. */
+  clubName?: string;
+}
+
+/**
+ * The club's most telling word, folded: the longest token, since "FC",
+ * "Clube" and "de" are in half the names in the game.
+ */
+function clubKey(clubName: string | undefined): string {
+  const tokens = fold(clubName ?? "").split(/[^a-z0-9]+/).filter((t) => t.length >= 4);
+  tokens.sort((a, b) => b.length - a.length);
+  return tokens[0] ?? "";
+}
+
+/**
+ * Goalkeeper tag on a lineup line: "(GO)" in Portuguese, "(GK)" in English.
+ *
+ * The opening bracket is not required — the reader turns "(" into "Í" and "|"
+ * often enough, as it did on the real screen — and the zero stands in for the
+ * letter O, which it confuses constantly.
+ */
+const KEEPER_TAG = /g[o0k]\s*[)\]]/;
+
+/**
+ * The pre-match team sheet has no title.
+ *
+ * Its top is two crests and a ring of curved text; the screen's name appears
+ * only as a row of tabs along the BOTTOM, which the reader cannot recover
+ * reliably (tried: one tab per attempt, on the real screen). What it does read
+ * cleanly is what is big — the two club names — and the goalkeepers' tags that
+ * start each lineup.
+ *
+ * Two independent signals, both required: the user's own club, and a keeper
+ * tag. The club alone would match every screen that prints it; the tag alone,
+ * any lineup. Together they are this screen.
+ */
+function looksLikeTeamSheet(text: string, clubName: string | undefined): boolean {
+  const key = clubKey(clubName);
+  if (!key) return false;
+  return text.includes(key) && KEEPER_TAG.test(text);
+}
+
 /** Which known screen the locally read text belongs to, if any. */
-export function classifyScreen(ocrText: string): WatchedScreen | null {
+export function classifyScreen(ocrText: string, ctx: ClassifyContext = {}): WatchedScreen | null {
   const text = fold(ocrText);
   if (!text) return null;
+  // A title always wins: a screen that names itself is not guessed at.
   for (const { screen, patterns } of TITLES) {
     for (const p of patterns) {
       if (text.includes(fold(p))) return screen;
     }
   }
-  return null;
+  return looksLikeTeamSheet(text, ctx.clubName) ? "kickoff" : null;
 }
 
 /**
@@ -151,6 +201,17 @@ export interface WatcherState {
   agreeCount: number;
   /** Hashes already captured, so one screen is never paid for twice. */
   capturedHashes: string[];
+  /**
+   * Single-shot screens already captured this match.
+   *
+   * The hash alone is not enough: a menu with an animated background changes
+   * its picture every look, and a recogniser that is right most of the time
+   * and misses now and then would re-capture the same screen each time it came
+   * back, spending the whole budget on one team sheet.
+   */
+  capturedScreens: WatchedScreen[];
+  /** Screens given their one retry after a failed read. */
+  retried: WatchedScreen[];
   /** Vision calls spent since the budget was last reset. */
   spent: number;
 }
@@ -182,6 +243,8 @@ export function initialState(): WatcherState {
     pendingHash: "",
     agreeCount: 0,
     capturedHashes: [],
+    capturedScreens: [],
+    retried: [],
     spent: 0,
   };
 }
@@ -250,9 +313,11 @@ export function step(
   }
 
   // Settled. Decide whether this is worth paying for.
+  const repeats = REPEATS_WITHIN_SCREEN.has(obs.screen);
   const alreadyHave = state.capturedHashes.includes(obs.contentHash);
   const sameScreenAsBefore = state.settled === obs.screen;
-  const skip = alreadyHave || (sameScreenAsBefore && !REPEATS_WITHIN_SCREEN.has(obs.screen));
+  const doneThisMatch = !repeats && state.capturedScreens.includes(obs.screen);
+  const skip = alreadyHave || doneThisMatch || (sameScreenAsBefore && !repeats);
 
   if (skip) {
     return {
@@ -274,8 +339,33 @@ export function step(
       settled: obs.screen,
       spent: state.spent + 1,
       capturedHashes: [...state.capturedHashes, obs.contentHash].slice(-HASH_MEMORY),
+      capturedScreens: repeats || state.capturedScreens.includes(obs.screen)
+        ? state.capturedScreens
+        : [...state.capturedScreens, obs.screen],
     },
     action: { kind: "capture", screen: obs.screen },
+  };
+}
+
+/**
+ * Gives a screen whose read FAILED one more attempt.
+ *
+ * Without this, a read that failed — the network dropped, or the reader looked
+ * at a half-drawn frame — would mark the screen as captured all the same, and
+ * the one screen holding the lineup would never be tried again this match.
+ *
+ * Once only. A reader that keeps failing on a screen would otherwise be called
+ * again every few seconds for as long as the screen stayed up.
+ */
+export function releaseScreen(state: WatcherState, screen: WatchedScreen): WatcherState {
+  if (state.retried.includes(screen)) return state;
+  return {
+    ...state,
+    settled: state.settled === screen ? null : state.settled,
+    pendingScreen: state.pendingScreen === screen ? null : state.pendingScreen,
+    agreeCount: state.pendingScreen === screen ? 0 : state.agreeCount,
+    capturedScreens: state.capturedScreens.filter((x) => x !== screen),
+    retried: [...state.retried, screen],
   };
 }
 
