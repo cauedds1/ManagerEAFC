@@ -211,11 +211,15 @@ O topo dela são dois brasões e um anel de texto curvo — nada que diga o que 
 extrair mais de uma por vez (testado numa foto da tela real: uma aba por
 tentativa).
 
-O que ele lê bem é o que é grande. Então esta tela é reconhecida por **dois
-sinais juntos**: o **nome do seu clube** (o da carreira selecionada) e a marca de
-**goleiro** que abre cada lista — `(GO)` em português, `(GK)` em inglês. Só o
-clube casaria com qualquer tela que o imprima; só a marca, com qualquer
-escalação. Juntos, são esta.
+O que ele lê bem é o que é grande. Esta tela é a única que mostra **as duas
+escalações lado a lado**, e cada lista abre com a marca de **goleiro** — `(GO)`
+em português, `(GK)` em inglês. Então **duas marcas** na faixa do topo são duas
+escalações: é o *layout* da tela, não quem está jogando. Vale para qualquer par
+de times, em qualquer competição, **sem configurar nada**.
+
+Se o leitor só pegar uma das duas marcas, o **nome do clube da carreira
+selecionada** serve de segunda via: o clube mais uma marca ainda é esta tela;
+o clube sozinho não é (ele aparece impresso em muitas).
 
 Para isso a faixa lida no topo ficou mais funda (de 33% para 46% da imagem),
 descendo até a marca de goleiro. Testado na foto real: lê *"AMAZONAS
@@ -223,9 +227,8 @@ FIGUEIRENSE"* e *"AXEL LOPES (GO)"* / *"FABRÍCIO SANTANA (GO)"*.
 
 Consequências a saber:
 
-- **Precisa de uma carreira selecionada** nas configurações, porque o nome do
-  clube vem dela. Sem isso esta tela não é reconhecida sozinha — `Alt+1` continua
-  funcionando.
+- **Não precisa de carreira selecionada** para ser reconhecida: duas marcas de
+  goleiro bastam. A carreira só ajuda no caso de uma marca ter passado.
 - **Uma captura por tela por partida.** Um reconhecedor que acerta quase sempre
   mas falha de vez em quando, junto de um fundo animado, recapturaria a mesma
   escalação cada vez que voltasse, gastando o limite de chamadas.

@@ -119,7 +119,12 @@ function clubKey(clubName: string | undefined): string {
  * often enough, as it did on the real screen — and the zero stands in for the
  * letter O, which it confuses constantly.
  */
-const KEEPER_TAG = /g[o0k]\s*[)\]]/;
+const KEEPER_TAG = /g[o0k]\s*[)\]]/g;
+
+/** How many keeper tags the text carries. */
+function keeperTags(text: string): number {
+  return (text.match(KEEPER_TAG) ?? []).length;
+}
 
 /**
  * The pre-match team sheet has no title.
@@ -130,14 +135,24 @@ const KEEPER_TAG = /g[o0k]\s*[)\]]/;
  * cleanly is what is big — the two club names — and the goalkeepers' tags that
  * start each lineup.
  *
- * Two independent signals, both required: the user's own club, and a keeper
- * tag. The club alone would match every screen that prints it; the tag alone,
- * any lineup. Together they are this screen.
+ * It is recognised by its LAYOUT, not by who is playing: this is the one
+ * screen that shows both lineups side by side, and each lineup opens with a
+ * keeper tag, so two tags in the strip are two lineups. That holds for any
+ * pair of teams in any competition, with nothing configured.
+ *
+ * Why two and not one: a single "(GO)" is on any screen that lists a squad,
+ * and a read of "go)" is an easy thing for the reader to invent out of noise.
+ * Two lineups at once is the shape of this screen.
+ *
+ * The user's own club is kept as a second way in, for when the reader only
+ * catches one of the two tags: the club's name plus one tag is still this
+ * screen, and the club alone is not (it is printed on many).
  */
 function looksLikeTeamSheet(text: string, clubName: string | undefined): boolean {
+  const tags = keeperTags(text);
+  if (tags >= 2) return true;
   const key = clubKey(clubName);
-  if (!key) return false;
-  return text.includes(key) && KEEPER_TAG.test(text);
+  return tags >= 1 && key !== "" && text.includes(key);
 }
 
 /** Which known screen the locally read text belongs to, if any. */
