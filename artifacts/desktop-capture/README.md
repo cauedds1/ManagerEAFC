@@ -376,6 +376,45 @@ oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
 desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
 apertando uma tecla que parece não fazer nada.
 
+### Gols que faltam na linha do tempo
+
+O placar são dois números grandes e quase sempre certos; um gol é uma linha de
+texto pequena no meio de várias, e o leitor pode perder uma. Por isso, quando a
+lista tem **menos gols do que o placar**, o programa não só avisa: ele **pergunta
+de novo, de forma estreita**, ao leitor — *"o placar diz que o time da esquerda
+fez 2, mas só achei 1 (Ytalo, 25'). Ache o que falta."*
+
+- **Só quando discordam.** Uma segunda chamada por lado que ficou curto, e nenhuma
+  se a lista bate com o placar.
+- **Achar nada é uma resposta aceita.** O leitor é instruído a devolver lista
+  vazia em vez de inventar um gol para fechar a conta, e um nome inventado
+  gravado como fato é pior que um gol faltando com aviso.
+- **Só entra o que é novo, e no máximo o que falta.** Um gol que já estava na
+  lista (mesmo minuto e jogador) é a primeira leitura se repetindo, e três gols
+  para um buraco de um é sinal de que está chutando.
+- **O que foi achado numa segunda leitura aparece no cartão:** *"Gol de KEKÉ (77')
+  achado numa segunda leitura — confira."*
+
+**Dois "77'" na mesma tela.** Quando há um gol e uma troca no mesmo minuto, o jogo
+os desenha sob **dois círculos de minuto separados**, um embaixo do outro. A
+regra antiga — *"triângulo logo abaixo de uma bola, no mesmo minuto, é
+assistência"* — se aplicava literalmente à troca, e o leitor era empurrado a lê-la
+como assistência do gol. Agora cada círculo é um grupo (`group`), a assistência
+tem de estar **no mesmo círculo** da bola, e o prompt traz esta tela como exemplo
+resolvido.
+
+**O que ficou no log.** Cada leitura da tela de eventos escreve uma linha:
+
+`[eventos] placar 2-0 | lido: 1:25:home:goal:YTALO | 1:25:home:assist:IAGO DIAS | 2:77:home:goal:KEKÉ | … | avisos: …`
+
+É o que o leitor devolveu *antes* de qualquer coisa aqui mexer. Quando falta um
+gol, esta linha diz se o leitor nunca o viu ou se algo depois o perdeu — e sem
+ela a única evidência é a lembrança da tela.
+
+**Não verificado:** isto foi testado com um leitor *simulado*, reproduzindo a sua
+tela. Não há acesso ao modelo de visão de verdade neste ambiente, então não se
+sabe se a segunda pergunta de fato acha o gol que a primeira perdeu.
+
 ### Quando o registro é recusado (cartão vermelho)
 
 Um 403 do servidor não é uma coisa só, e o programa antigo tratava todos como
