@@ -346,6 +346,19 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     subs.push({ minute: str(sub?.minute), on, off });
   }
 
+  // Cards, for the user's own side only — the other club's are on the same
+  // screen and are not kept.
+  const cards: MatchDraft["cards"] = [];
+  const cardsRead = (read as { cards?: unknown }).cards;
+  for (const raw of Array.isArray(cardsRead) ? cardsRead : []) {
+    const c = raw as { minute?: unknown; side?: unknown; player?: unknown; kind?: unknown };
+    if (c?.side !== side) continue;
+    const player = str(c?.player);
+    const kind = c?.kind;
+    if (!player || (kind !== "yellow" && kind !== "secondYellow" && kind !== "red")) continue;
+    cards.push({ minute: str(c?.minute), player, kind });
+  }
+
   const mineFirst = side === "home";
   const myScore = num(mineFirst ? read.homeScore : read.awayScore);
   const theirScore = num(mineFirst ? read.awayScore : read.homeScore);
@@ -381,6 +394,7 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     goals: mine,
     opponentGoals: theirs,
     substitutions: subs,
+    cards,
     warnings,
   };
 }
@@ -567,6 +581,38 @@ export function missingFromDraft(draft: MatchDraft | null): string[] {
   if (draft.myScore == null || draft.opponentScore == null) missing.push("placar");
   if (draft.lineup.length === 0) missing.push("escalação");
   return missing;
+}
+
+/**
+ * Who scored, in one or two lines, for the card shown before the match is filed.
+ *
+ * The scoreline on that card said "0–2" and nothing else, so a wrong scorer —
+ * a substitute read as a goal, say — went into the record unseen and was only
+ * found afterwards on the match page. Names and minutes are the one thing the
+ * user can check against the screen they just looked at, so they go where the
+ * last decision is made.
+ */
+export function goalsSummary(draft: MatchDraft | null): string {
+  if (!draft) return "";
+  const fmt = (g: { scorer?: string; minute?: string }): string => {
+    const who = (g.scorer ?? "").trim() || "?";
+    const m = (g.minute ?? "").trim();
+    return m ? `${who} ${m}'` : who;
+  };
+  const lines: string[] = [];
+  const mine = (draft.goals ?? []).map(fmt);
+  const theirs = (draft.opponentGoals ?? []).map(fmt);
+  if (mine.length > 0) lines.push(`Seus gols: ${mine.join(" · ")}`);
+  if (theirs.length > 0) lines.push(`Gols do adversário: ${theirs.join(" · ")}`);
+  return lines.join("\n");
+}
+
+/** Cards for the confirmation card, in the user's own words for them. */
+export function cardsSummary(draft: MatchDraft | null): string {
+  const cards = draft?.cards ?? [];
+  if (cards.length === 0) return "";
+  const word = { yellow: "amarelo", secondYellow: "2º amarelo", red: "vermelho" } as const;
+  return `Cartões: ${cards.map((c) => `${c.player} ${word[c.kind]}${c.minute ? ` ${c.minute}'` : ""}`).join(" · ")}`;
 }
 
 export function draftSummary(draft: MatchDraft | null): string {

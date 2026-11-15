@@ -269,6 +269,11 @@ export interface MatchDraft {
   opponentGoals: { minute: string; scorer: string }[];
   /** Changes made by the user's side. */
   substitutions: { minute: string; on: string | null; off: string | null }[];
+  /**
+   * Cards shown to the user's side. The opponent's are not kept: for the other
+   * club the record holds the scorer of each goal and nothing else.
+   */
+  cards: { minute: string; player: string; kind: "yellow" | "secondYellow" | "red" }[];
   /** Pictures kept during this match, newest last. */
   screenshots: { url: string; takenAt: number }[];
   /** Anything the reader could not settle, surfaced before registering. */
@@ -292,6 +297,7 @@ export function emptyDraft(): MatchDraft {
     goals: [],
     opponentGoals: [],
     substitutions: [],
+    cards: [],
     screenshots: [],
     warnings: [],
   };

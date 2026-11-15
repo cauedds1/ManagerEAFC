@@ -7,6 +7,7 @@ import type { SquadPlayer } from "@/lib/squadCache";
 import { getAllCachedPlayers, refreshPlayerCache, prefetchLeagueSquadsInBackground, injectPlayersIntoCache, nameKey } from "@/lib/squadCache";
 import { useIsPWA } from "@/hooks/usePWA";
 import { saveDraftToServer, deleteDraftFromServer, loadDraftFromServer } from "@/lib/matchDraftSync";
+import { recoverStarterIds, realStarterIds } from "@/lib/matchStarters";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
 import { TeamStatsScanner } from "./TeamStatsScanner";
 import { BatchStatScanner } from "./BatchStatScanner";
@@ -1683,6 +1684,9 @@ export function RegistrarPartidaModal({
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const isEditMode = editMatch != null;
+  // The starters of the match being edited — rebuilt from the players' own
+  // stats if a previous save wiped the list. See `recoverStarterIds`.
+  const editStarters = useMemo(() => (editMatch ? recoverStarterIds(editMatch) : []), [editMatch]);
   const [saving, setSaving] = useState(false);
   const [pickerMode, setPickerMode] = useState<"starter" | "sub" | null>(null);
   const editFormation = editMatch?.formation && isFormationKey(editMatch.formation)
@@ -1706,6 +1710,13 @@ export function RegistrarPartidaModal({
   const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
     syncCustomFormations(careerId);
     if (editFormation) return editFormation;
+    // Editing a match that has no formation of its own — one registered from the
+    // capture — uses the club's, and NEVER an unrelated saved draft of a new
+    // match, which is what this fell through to before.
+    if (isEditMode) {
+      const club = getFormation(careerId);
+      return club && isFormationKey(club) ? club : DEFAULT_FORMATION;
+    }
     const saved = loadSavedDraft(careerId, seasonId, draftScope);
     const savedFormation = saved?.formation;
     if (savedFormation && isFormationKey(savedFormation)) return savedFormation;
@@ -1713,12 +1724,19 @@ export function RegistrarPartidaModal({
     return clubFormation && isFormationKey(clubFormation) ? clubFormation : DEFAULT_FORMATION;
   });
   const [pitchSlots, setPitchSlots] = useState<(number | null)[]>(() => {
-    if (editFormation && editMatch && editMatch.starterIds.length > 0) {
-      const ids = editMatch.starterIds;
+    // Every edit takes this branch — not only a match that has a formation. A
+    // captured match has none, the pitch used to open EMPTY, and saving wrote
+    // that emptiness back over the starters.
+    if (isEditMode && editMatch) {
+      const ids = editStarters;
+      if (realStarterIds(ids).length === 0) return Array(11).fill(null);
       if (ids.some((id) => id === 0) || ids.length === 11) {
         return ids.map((id) => (id === 0 ? null : id));
       }
-      const formation = editFormation;
+      const formation = editFormation ?? (() => {
+        const club = getFormation(careerId);
+        return club && isFormationKey(club) ? club : DEFAULT_FORMATION;
+      })();
       const overridden = applyOverridesToPlayers(allPlayers, overrides);
       const starters = ids
         .map((id) => overridden.find((p) => p.id === id))
@@ -1799,7 +1817,7 @@ export function RegistrarPartidaModal({
         myScore: editMatch.myScore,
         opponentScore: editMatch.opponentScore,
         tablePosition: editMatch.tablePositionBefore != null ? String(editMatch.tablePositionBefore) : "",
-        starterIds: editMatch.starterIds,
+        starterIds: editStarters,
         subIds: editMatch.subIds,
         playerStats: editMatch.playerStats,
         motmPlayerId: editMatch.motmPlayerId ?? null,
@@ -2488,9 +2506,15 @@ export function RegistrarPartidaModal({
   const handleConfirm = useCallback(() => {
     if (!canSave || saving) return;
     setSaving(true);
-    const finalStarterIds = lineupMode === "campinho"
+    const fromPitch = lineupMode === "campinho"
       ? pitchSlots.map((id) => id ?? 0)
       : draft.starterIds;
+    // Never write an empty pitch over a lineup that exists. If the pitch came up
+    // empty on an edit of a match that has starters, something failed to load
+    // them — and the record's own list is the better answer than eleven zeros.
+    const finalStarterIds = isEditMode && realStarterIds(fromPitch).length === 0 && realStarterIds(editStarters).length > 0
+      ? editStarters
+      : fromPitch;
     const denseStarterIds = finalStarterIds.filter((id) => id !== 0);
     // Always persist a formation snapshot (issue #1) so the match report
     // shows the exact formation used at registration time and is immutable.

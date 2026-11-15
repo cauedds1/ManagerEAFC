@@ -17,7 +17,7 @@ import {
 } from "../shared/capture";
 import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents,
-  draftSummary, draftIsComplete, missingFromDraft, draftWarnings,
+  draftSummary, draftIsComplete, missingFromDraft, draftWarnings, goalsSummary, cardsSummary,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
 import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen } from "./watchLoop";
@@ -324,7 +324,7 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "showDraft") {
-    toast(toasts.draft(draftSummary(draft), draftIsComplete(draft), draftWarnings(draft)));
+    toast(toasts.draft(withGoals(draftSummary(draft), draft), draftIsComplete(draft), draftWarnings(draft)));
     return;
   }
 
@@ -425,7 +425,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   // would simply stop the match being registered at all.
   if (!opts.auto && config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
     armedAt = Date.now();
-    toast(toasts.confirmRegister(summary, warnings));
+    toast(toasts.confirmRegister(withGoals(summary, draft), warnings));
     return;
   }
   armedAt = 0;
@@ -810,6 +810,12 @@ async function explainSeasonDenied(): Promise<void> {
     // Could not even ask. The generic refusal below is still true.
   }
   toast(toasts.accessDenied());
+}
+
+/** The summary with who scored under it, when anyone did. */
+function withGoals(summary: string, d: MatchDraft | null): string {
+  const extra = [goalsSummary(d), cardsSummary(d)].filter(Boolean).join("\n");
+  return extra ? `${summary}\n${extra}` : summary;
 }
 
 /** One line per reading of the events screen, for the log. */

@@ -27,6 +27,7 @@ export interface CapturedPlayer {
 
 export interface CaptureGoal { minute?: string; scorer?: string; assist?: string | null }
 export interface CaptureSub { minute?: string; on?: string | null; off?: string | null }
+export interface CaptureCard { minute?: string; player?: string; kind?: "yellow" | "secondYellow" | "red" }
 
 export interface CaptureDraft {
   competition?: string;
@@ -41,6 +42,8 @@ export interface CaptureDraft {
   goals?: CaptureGoal[];
   opponentGoals?: { minute?: string; scorer?: string }[];
   substitutions?: CaptureSub[];
+  /** Cards shown to the USER'S side. The other side's are never kept. */
+  cards?: CaptureCard[];
   startedAt?: number;
 }
 
@@ -248,6 +251,31 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
         if (!subIds.includes(on.id)) subIds.push(on.id);
       }
       if (off) stats.substitutedForPlayerId = off.id;
+    }
+  }
+
+  // Cards, in the convention the rest of the app uses: a second yellow is
+  // `yellowCard` + `yellowCard2` + the `redCard` it brings, with the red taking
+  // the second yellow's minute; a straight red is `redCard` with its own.
+  for (const card of draft.cards ?? []) {
+    const player = findOne(card.player ?? "");
+    if (!player) {
+      if (card.player?.trim()) unresolved.push(card.player.trim());
+      continue;
+    }
+    const stats = ensure(player.id);
+    const minute = minuteOf(card.minute);
+    if (card.kind === "yellow") {
+      stats.yellowCard = true;
+      stats.yellowCardMinute = minute;
+    } else if (card.kind === "secondYellow") {
+      stats.yellowCard = true;
+      stats.yellowCard2 = true;
+      stats.yellowCard2Minute = minute;
+      stats.redCard = true;
+    } else if (card.kind === "red") {
+      stats.redCard = true;
+      stats.redCardMinute = minute;
     }
   }
 
