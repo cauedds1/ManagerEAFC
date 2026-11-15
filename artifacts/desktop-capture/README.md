@@ -146,7 +146,7 @@ no nome de outro é o tipo de erro que ninguém volta para conferir.
 
 Ligado nas configurações ou com `Alt+A`, a partida se registra sozinha.
 
-A cada segundo e meio o programa olha **só a faixa do alto da tela**, onde os
+A cada poucos segundos o programa olha **só a faixa do alto da tela**, onde os
 dois jogos escrevem o nome da tela, e lê esse texto **no seu computador** — não
 sai nada pela rede. Só quando reconhece uma tela conhecida é que uma captura de
 verdade é enviada.
@@ -202,6 +202,32 @@ de avisos existir — ela não precisa estar visível. O volume é ajustável na
 configurações, e **Testar os sons** (nas configurações ou na bandeja) toca todos
 em sequência: bom para conferir o volume contra o do jogo, e para saber se o
 áudio sai do dispositivo certo.
+
+### O mouse travando
+
+Cada olhada pede ao Windows uma imagem da tela e a lê como texto. Em algumas
+máquinas isso basta para o cursor dar um engasgo a cada ciclo, e um intervalo
+fixo não serve para todo mundo: o custo depende do computador, de quantas
+janelas estão abertas e do jogo. Por isso o programa **mede o que as próprias
+olhadas custam e se limita a uma fração pequena do tempo**:
+
+- O ritmo normal é de uma olhada a cada **2,5 s** (era 1,5 s).
+- Uma olhada cara se espaça sozinha: o intervalo é ao menos **8 vezes** o custo
+  dela. Uma que leve 600 ms passa a rodar a cada ~5 s.
+- Sem nenhuma tela conhecida por um tempo, ele **desacelera aos poucos**, até
+  5 s. Logo que reconhece uma, volta ao normal por 30 s — os menus vêm em
+  sequência.
+- A mesma imagem não é lida duas vezes: um menu parado reaproveita a resposta.
+- Se ficar pesado, o indicador mostra o ritmo, e o `capture.log` ganha uma linha
+  a cada 20 olhadas com o **custo médio**: *"custo medio por olhada: 410ms |
+  intervalo: 3280ms"*. Se o mouse ainda travar, esse número é o que precisa vir
+  junto do relato.
+
+**O que isto não resolve:** com a **janela do jogo escolhida**, o Windows monta
+a imagem de *todas* as janelas abertas para o programa achar a certa. Quanto mais
+janelas (navegador com muitas abas, Discord, etc.), mais cara cada olhada. Fechar
+o que não precisa ajuda, e deixar a janela do jogo **sem bordas e do tamanho do
+monitor** (`Alt+B`) não muda esse custo, mas deixa o ritmo mais fácil de medir.
 
 Três travas, para o modo automático não virar uma torneira aberta:
 

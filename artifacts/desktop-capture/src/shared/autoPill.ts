@@ -22,6 +22,8 @@ export interface PillInput {
   failures: number;
   spent: number;
   limit: number;
+  /** How long the loop currently waits between looks. */
+  intervalMs?: number;
 }
 
 export type PillTone = "live" | "blind" | "warn" | "off";
@@ -35,10 +37,16 @@ export interface Pill {
 }
 
 /**
- * The probe runs every second and a half. Four seconds of silence is two
- * missed looks — enough that it is not a hiccup, early enough to say so.
+ * Silence long enough to be two missed looks. It scales with the pacing: the
+ * loop now waits anywhere from two and a half to fifteen seconds between looks,
+ * and a fixed four seconds would turn the indicator red on a perfectly healthy
+ * loop that was simply taking its time.
  */
 export const BLIND_AFTER_MS = 4000;
+
+export function blindAfter(intervalMs: number | undefined): number {
+  return Math.max(BLIND_AFTER_MS, Math.round((intervalMs ?? 0) * 2.5));
+}
 
 export function pillFor(i: PillInput): Pill {
   if (!i.running) return { tone: "off", title: "Automático desligado", detail: "" };
@@ -47,7 +55,7 @@ export function pillFor(i: PillInput): Pill {
   // game window was closed or renamed, and the loop would otherwise sit there
   // looking healthy while seeing nothing.
   const lastSeen = i.lastProbeAt;
-  if (lastSeen == null || i.now - lastSeen > BLIND_AFTER_MS) {
+  if (lastSeen == null || i.now - lastSeen > blindAfter(i.intervalMs)) {
     return {
       tone: "blind",
       title: "Automático: sem ver o jogo",
