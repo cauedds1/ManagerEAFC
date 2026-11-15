@@ -1,6 +1,7 @@
 import { app } from "electron";
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
+import { normalizeVolume } from "../shared/soundCues";
 import {
   DEFAULT_CONFIG,
   DEFAULT_HOTKEYS,
@@ -81,6 +82,7 @@ export function loadConfig(): AppConfig {
     hotkeys: readHotkeys(src.hotkeys),
     confirmBeforeRegister: bool(src.confirmBeforeRegister, DEFAULT_CONFIG.confirmBeforeRegister),
     soundOnCapture: bool(src.soundOnCapture, DEFAULT_CONFIG.soundOnCapture),
+    soundVolume: normalizeVolume(src.soundVolume),
     launchAtLogin: bool(src.launchAtLogin, DEFAULT_CONFIG.launchAtLogin),
     automatic: bool(src.automatic, DEFAULT_CONFIG.automatic),
   };

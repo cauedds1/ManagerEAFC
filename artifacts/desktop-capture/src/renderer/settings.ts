@@ -27,6 +27,7 @@ declare global {
       listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
       isAvailable(accelerator: string): Promise<boolean>;
       makeBorderless(title: string): Promise<{ ok: boolean; reason?: string; width?: number; height?: number }>;
+      testSounds(volume: number): Promise<void>;
     };
   }
 }
@@ -253,6 +254,7 @@ function readForm(): void {
   if (seasonEl.value) { config.seasonId = seasonEl.value; desiredSeasonId = seasonEl.value; }
   config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
   config.soundOnCapture = $<HTMLInputElement>("soundOnCapture").checked;
+  config.soundVolume = Number($<HTMLInputElement>("soundVolume").value);
   config.launchAtLogin = $<HTMLInputElement>("launchAtLogin").checked;
   config.automatic = $<HTMLInputElement>("automatic").checked;
 }
@@ -264,6 +266,7 @@ function writeForm(): void {
   void refreshWindows();
   $<HTMLInputElement>("confirmBeforeRegister").checked = config.confirmBeforeRegister;
   $<HTMLInputElement>("soundOnCapture").checked = config.soundOnCapture;
+  $<HTMLInputElement>("soundVolume").value = String(config.soundVolume);
   $<HTMLInputElement>("launchAtLogin").checked = config.launchAtLogin;
   $<HTMLInputElement>("automatic").checked = config.automatic;
   render();
@@ -384,6 +387,13 @@ window.addEventListener("keydown", onRecordingKeyDown, true);
 window.addEventListener("blur", () => { if (recording) stopRecording(); });
 
 $<HTMLButtonElement>("refreshWindows").addEventListener("click", () => { void refreshWindows(); });
+
+// Plays at the slider's CURRENT value, before anything is saved: the whole point
+// of dragging a volume control is to hear it, and having to save between each
+// try would make that unusable.
+$<HTMLButtonElement>("testSounds").addEventListener("click", () => {
+  void window.capture.testSounds(Number($<HTMLInputElement>("soundVolume").value));
+});
 
 /**
  * Said here as well as on the heads-up display.

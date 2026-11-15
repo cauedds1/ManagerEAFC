@@ -5,7 +5,7 @@ import { applyHotkeys, isAvailable, releaseHotkeys, type BindingResult } from ".
 import {
   createHud, createPanel, togglePanel, hidePanel, panelReachedScreen,
   followActiveDisplay, destroyOverlay, getMode, showPanelAt, withOverlayHidden,
-  invalidatePanel,
+  invalidatePanel, playSound, setStatus,
 } from "./overlay";
 import { ensureOverlaySession, currentOverlaySession, forgetOverlaySession } from "./overlaySession";
 import { panelTarget, isSiteOrigin, DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
@@ -18,7 +18,10 @@ import {
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
-import { startWatching, stopWatching, isWatching, matchFinished } from "./watchLoop";
+import { startWatching, stopWatching, isWatching, matchFinished, watchStatus } from "./watchLoop";
+import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
+import { pillFor } from "../shared/autoPill";
+import type { Toast } from "../shared/toastCopy";
 import { makeBorderless } from "./borderless";
 import { toast as rawToast, clearToast, hudReachedScreen } from "./overlay";
 import { log, logFilePath } from "./log";
@@ -148,6 +151,7 @@ function refreshTray(): void {
       click: () => { void goBorderless(); },
     },
     { label: "Testar o aviso na tela", click: () => testOverlay() },
+    { label: "Testar os sons", click: () => { void playAllCues(config.soundVolume); } },
     { label: "Abrir a pasta de diagnóstico", click: () => { void shell.openPath(dirname(logFilePath())); } },
     { type: "separator" },
     { label: "Configurações…", click: () => openSettings() },
@@ -168,9 +172,15 @@ function refreshTray(): void {
  * the tray balloon carries it instead. That is a Windows notification: it is
  * not drawn over the game, so the game cannot suppress it.
  */
-function toast(payload: { title?: string; detail?: string; hint?: string }): void {
+function toast(payload: Toast): void {
   const seen = rawToast(payload);
   log("[toast]", payload.title ?? "", seen ? "(na tela)" : "(NAO apareceu)");
+
+  // Played whether or not the card reached the screen — and that is the point.
+  // In exclusive fullscreen the card goes nowhere, and the ear is then the only
+  // channel that still works.
+  cue(soundFor(payload));
+
   if (seen) return;
 
   warnExclusiveFullscreen();
@@ -178,6 +188,12 @@ function toast(payload: { title?: string; detail?: string; hint?: string }): voi
     title: payload.title ?? "FC Career Hub",
     content: [payload.detail, payload.hint].filter(Boolean).join(" — ") || "Captura registrada.",
   });
+}
+
+/** Plays a cue at the user's volume, unless they turned sounds off. */
+function cue(which: SoundCue | null): void {
+  if (!which || !config.soundOnCapture) return;
+  playSound(which, config.soundVolume);
 }
 
 /**
@@ -269,6 +285,7 @@ function onAction(action: CaptureAction): void {
   if (action === "discard") {
     cancelAutoRegister();
     draft = null;
+    resetAutoStats();
     toast(toasts.discarded());
     return;
   }
@@ -333,6 +350,9 @@ function scheduleAutoRegister(): void {
   if (!isWatching()) return;
   cancelAutoRegister();
   if (!draftIsComplete(draft)) return;
+  // Said out loud: the wait is otherwise indistinguishable from nothing
+  // happening, and it is the one moment the user could still add a screen.
+  toast(toasts.autoArmed(draftSummary(draft), Math.round(SETTLE_MS / 1000)));
   settleTimer = setTimeout(() => {
     settleTimer = null;
     if (!isWatching() || !draftIsComplete(draft)) return;
@@ -413,7 +433,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   if (unresolved.length > 0) {
     toast(toasts.registeredWithGaps(summary, unresolved));
   } else {
-    toast(toasts.registered(summary, warnings));
+    toast(toasts.registered(summary, warnings, Boolean(opts.auto)));
   }
 
   // Cleared only on success: a draft thrown away after a failed send is a
@@ -421,6 +441,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   draft = null;
   // The next match starts with a full budget and no memory of these screens.
   matchFinished();
+  resetAutoStats();
 }
 
 /**
@@ -436,6 +457,7 @@ async function setAutomatic(on: boolean): Promise<void> {
   if (!on) {
     cancelAutoRegister();
     await stopWatching();
+    stopPill();
     config = { ...config, automatic: false };
     saveConfig(config);
     refreshTray();
@@ -449,10 +471,11 @@ async function setAutomatic(on: boolean): Promise<void> {
     return;
   }
 
-  const started = await startWatching(async (auto) => { await readScreen(auto); }, config.gameWindow);
+  const started = await startWatching(async (auto) => { await readScreen(auto, { auto: true }); }, config.gameWindow);
   config = { ...config, automatic: started };
   saveConfig(config);
   refreshTray();
+  if (started) { resetAutoStats(); startPill(); }
   toast(started ? toasts.autoOn() : toasts.autoFailed());
 }
 
@@ -524,6 +547,67 @@ async function goBorderless(): Promise<void> {
   toast(toasts.borderlessFailed());
 }
 
+// ── Automatic mode: proof that it is working ───────────────────────────────
+
+/**
+ * What automatic mode has done since the match began.
+ *
+ * Reset when the match is registered or thrown away, so the indicator counts
+ * THIS match and not every match since the program started.
+ */
+let autoStats: { reads: number; failures: number; lastRead: { what: string; at: number; ok: boolean } | null } =
+  { reads: 0, failures: 0, lastRead: null };
+let pillTimer: ReturnType<typeof setInterval> | null = null;
+
+function noteAutoRead(what: string, ok: boolean): void {
+  if (ok) autoStats.reads++; else autoStats.failures++;
+  autoStats.lastRead = { what, at: Date.now(), ok };
+  pushPill();
+}
+
+/** A read that came back with nothing usable counts as the failure it is. */
+function demoteAutoRead(): void {
+  if (autoStats.reads > 0) autoStats.reads--;
+  autoStats.failures++;
+  if (autoStats.lastRead) autoStats.lastRead = { ...autoStats.lastRead, ok: false };
+  pushPill();
+}
+
+function resetAutoStats(): void {
+  autoStats = { reads: 0, failures: 0, lastRead: null };
+  pushPill();
+}
+
+function pushPill(): void {
+  if (!isWatching()) return;
+  const w = watchStatus();
+  setStatus(pillFor({
+    now: Date.now(), running: w.running, lastProbeAt: w.lastProbeAt,
+    lastRead: autoStats.lastRead, reads: autoStats.reads, failures: autoStats.failures,
+    spent: w.spent, limit: w.limit,
+  }));
+}
+
+/**
+ * Refreshes the indicator on a clock, not only when something is read.
+ *
+ * Reads are rare — a few per match — so an indicator updated only by them would
+ * sit frozen for most of the game, which looks exactly like a dead one. The
+ * clock is what lets "há 40s" tick, and what turns the pill red when the
+ * loop stops seeing the game.
+ */
+function startPill(): void {
+  if (pillTimer) return;
+  pushPill();
+  pillTimer = setInterval(pushPill, 2000);
+}
+
+function stopPill(): void {
+  if (pillTimer) clearInterval(pillTimer);
+  pillTimer = null;
+  setStatus(null);
+}
+
 /** What each reader's screen is called, for the messages. */
 const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
   kickoff: "a escalação",
@@ -540,12 +624,12 @@ const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
  * screen was recorded when it was not, and that is only discovered when the
  * match is registered wrong.
  */
-async function readScreen(action: CaptureAction): Promise<void> {
+async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}): Promise<void> {
   const what = SCREEN_NAME[action] ?? "a tela";
   const path = endpointFor(action, config.game);
   if (!path) return;
 
-  toast(toasts.reading(what));
+  toast(toasts.reading(what, Boolean(opts.auto)));
 
   // The overlay is hidden for the grab: its own status card sits over the part
   // of the screen the reader needs, and the previous confirmation would be read
@@ -554,6 +638,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
   if (!grab) {
     clearToast("cap:reading");
     log("[captura] a tela nao pode ser capturada");
+    if (opts.auto) noteAutoRead(what, false);
     toast(toasts.grabFailed());
     return;
   }
@@ -577,10 +662,12 @@ async function readScreen(action: CaptureAction): Promise<void> {
 
   if (!result.ok) {
     log("[leitura] falhou:", result.error.kind, String(result.error.status ?? ""), result.error.message);
+    if (opts.auto) noteAutoRead(what, false);
     toast(failureToast(result.error, what));
     return;
   }
   log("[leitura] ok:", what);
+  if (opts.auto) noteAutoRead(what, true);
 
   const base = draft ?? emptyDraft();
   if (action === "kickoff") {
@@ -632,6 +719,7 @@ async function readScreen(action: CaptureAction): Promise<void> {
   if (ratingsRead === 0 && !detailFor) {
     // Nothing usable came back. Saying "registrado" here would be the one
     // message the user must not trust.
+    if (opts.auto) demoteAutoRead();
     toast(toasts.noPlayersRead());
     return;
   }
@@ -788,6 +876,26 @@ ipcMain.handle("config:save", (_e, next: AppConfig) => {
 });
 
 ipcMain.handle("hotkeys:probe", (_e, accelerator: string) => isAvailable(accelerator));
+
+/**
+ * Plays every cue in turn, at the volume given — not the saved one, so a
+ * slider can be tried before it is committed.
+ *
+ * Spaced by each cue's own length plus a breath, so they are heard as separate
+ * sounds. Played even if sounds are switched off in the settings: the user
+ * pressing "Testar" is asking to hear them.
+ */
+ipcMain.handle("sound:test", async (_e, volume: number) => {
+  await playAllCues(normalizeVolume(volume));
+});
+
+async function playAllCues(volume: number): Promise<void> {
+  const order: SoundCue[] = ["started", "done", "registered", "warn", "failed", "autoOn", "autoOff"];
+  for (const c of order) {
+    playSound(c, volume);
+    await new Promise((r) => setTimeout(r, cueDuration(c) + 350));
+  }
+}
 
 /** The settings window lists what is open so the user picks the game once. */
 ipcMain.handle("windows:list", async () => {

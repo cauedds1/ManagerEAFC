@@ -83,6 +83,13 @@ export function createHud(): BrowserWindow {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // Sound has to work with nobody having clicked this window — it is
+      // click-through and never focused — and while it is not on screen, which
+      // is when the sound matters most: in exclusive fullscreen the display
+      // cannot be drawn over the game, and a throttled hidden window would take
+      // the one channel that still works down with it.
+      autoplayPolicy: "no-user-gesture-required",
+      backgroundThrottling: false,
     },
   });
 
@@ -111,6 +118,25 @@ export function toast(payload: unknown): boolean {
   if (!hud.isVisible()) hud.showInactive();
   hud.webContents.send("overlay:toast", payload);
   return hud.isVisible();
+}
+
+/**
+ * Plays a cue through the display's window.
+ *
+ * Deliberately does NOT raise the window: a sound has no business making the
+ * display visible, and it must work when the window is hidden.
+ */
+export function playSound(cue: string, volume: number): void {
+  const hud = createHud();
+  hud.webContents.send("overlay:sound", { cue, volume });
+}
+
+/** Pushes the automatic-mode indicator; null removes it. */
+export function setStatus(pill: unknown): void {
+  const hud = createHud();
+  // The pill is drawn, so it needs the window up — unlike a sound.
+  if (pill && !hud.isVisible()) hud.showInactive();
+  hud.webContents.send("overlay:status", pill);
 }
 
 /** Whether the heads-up display is currently on screen at all. */
