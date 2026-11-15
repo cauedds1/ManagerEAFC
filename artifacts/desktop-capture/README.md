@@ -101,7 +101,7 @@ pior que nenhum atalho.
 | `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 |
 | `Alt+2` | Lê o desempenho — repita para cada jogador |
 | `Alt+3` | Lê o fim de jogo: placar e estatísticas |
-| `Alt+4` | Lê os eventos: gols, assistências e substituições |
+| `Alt+4` | Lê os eventos: gols, assistências, substituições e cartões (só do seu time; do outro, só o autor do gol) |
 | `Alt+0` | Registra a partida |
 | `Alt+Shift+0` | Descarta o rascunho |
 | `Alt+9` | Mostra o rascunho e o que falta nele |
@@ -466,6 +466,25 @@ resolvido.
 É o que o leitor devolveu *antes* de qualquer coisa aqui mexer. Quando falta um
 gol, esta linha diz se o leitor nunca o viu ou se algo depois o perdeu — e sem
 ela a única evidência é a lembrança da tela.
+
+**Quem entra na partida (regra de time).** Do **outro time** só entra o **autor do
+gol** — sem assistência, sem substituição, sem cartão. Do **seu time** entram
+gols, assistências, substituições e **cartões** (amarelo, 2º amarelo, vermelho).
+Se o lado do seu clube não puder ser estabelecido, nenhum cartão é lançado a
+ninguém.
+
+**Gol que não pode ser gol.** Um nome que aparece como gol mas cujo minuto não
+combina com a tela (por exemplo, um jogador que só aparece numa substituição) é
+descartado ou marcado com aviso. Os artilheiros e cartões lidos aparecem no cartão
+de confirmação **antes** de salvar, para conferir de relance.
+
+**Editar a escalação.** Ao abrir "Editar" numa partida salva, a escalação volta
+com a formação e os titulares. Em partidas já salvas sem titulares, eles são
+recuperados dos jogadores com desempenho que começaram em campo; salve uma vez
+para fixar.
+
+**Cartões: não verificado.** Os ícones de cartão nunca foram vistos numa tela real
+— falta uma captura da tela de eventos com um cartão para confirmar a leitura.
 
 **Não verificado:** isto foi testado com um leitor *simulado*, reproduzindo a sua
 tela. Não há acesso ao modelo de visão de verdade neste ambiente, então não se

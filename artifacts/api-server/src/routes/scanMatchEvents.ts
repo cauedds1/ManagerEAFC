@@ -109,9 +109,9 @@ Each minute marker (a circle such as "15'", "62'", "90+1'") carries one or more 
 printed to the LEFT of the column belongs to the LEFT club; to the RIGHT, the RIGHT club. This is
 the only thing that says whose event it is.
 
-Only two icon shapes appear: a FOOTBALL and a TRIANGLE. Work out what each one means by WHERE it
-sits, not by what colour it looks — colour is unreliable over a bright pitch, and the structure is
-not.
+Three kinds of icon appear: a FOOTBALL, a TRIANGLE and a CARD. Work out what a football or a
+triangle means by WHERE it sits, not by what colour it looks — colour is unreliable over a bright
+pitch, and the structure is not. A card is the exception: its colour IS its meaning.
 
 GROUPS — every minute circle starts a NEW group of rows. Number the circles from the top, 1, 2,
 3…, and give each event the number of the circle it belongs to ("group"). The same minute CAN appear
@@ -155,6 +155,15 @@ That is the whole grammar. A goal is followed by its assist; a substitution is a
 A lone triangle beside a goal is an assist, never half a substitution, and a pair of triangles with
 no goal is a substitution, never two assists.
 
+STEP 3 — a CARD is a small upright RECTANGLE beside a name. It is not a triangle and not a ball.
+         A yellow rectangle                                        → type "yellow"
+         A red rectangle                                           → type "red"
+         A rectangle half yellow and half red, or a second yellow
+         shown for a player who already has one                    → type "secondYellow"
+         A card never changes what a triangle or a football means, and it is its own row. Most
+         matches have no cards at all: if you cannot clearly see a rectangle, return none. Do NOT
+         invent one.
+
 If a triangle genuinely fits neither shape — a single one with no goal above it and no partner
 beside it — return type "unknown" with the name. Guessing between an assist and a substitution is
 the worst available answer: it loses the assist AND invents a change that never happened.
@@ -180,14 +189,15 @@ Output:
   "homeScore": 2, "awayScore": 1,
   "events": [
     {"group": 1, "minute": "15", "side": "home", "type": "goal", "player": "<scorer>"},
-    {"group": 1, "minute": "15", "side": "home", "type": "assist", "player": "<assister>"}
+    {"group": 1, "minute": "15", "side": "home", "type": "assist", "player": "<assister>"},
+    {"group": 4, "minute": "33", "side": "home", "type": "yellow", "player": "<booked player>"}
   ]
 }`;
 }
 
 // ── Parsing ──────────────────────────────────────────────────────────────────
 
-export type EventType = "goal" | "assist" | "subOn" | "subOff" | "unknown";
+export type EventType = "goal" | "assist" | "subOn" | "subOff" | "yellow" | "secondYellow" | "red" | "unknown";
 export type EventSide = "home" | "away";
 
 export interface MatchEvent {
@@ -220,7 +230,7 @@ export interface Substitution {
   off: string | null;
 }
 
-const TYPES = new Set<EventType>(["goal", "assist", "subOn", "subOff", "unknown"]);
+const TYPES = new Set<EventType>(["goal", "assist", "subOn", "subOff", "yellow", "secondYellow", "red", "unknown"]);
 
 export function cleanEvents(raw: unknown): MatchEvent[] {
   if (!Array.isArray(raw)) return [];
@@ -344,6 +354,41 @@ export function pairGoals(events: MatchEvent[]): GoalWithAssist[] {
     pending.set(key(e), list);
   }
   return goals;
+}
+
+export interface CardEvent {
+  minute: string;
+  side: EventSide;
+  player: string;
+  kind: "yellow" | "secondYellow" | "red";
+}
+
+/**
+ * The cards, with a second yellow told from a first.
+ *
+ * A reader that returns two "yellow" rows for the same player has described a
+ * second yellow — which is a sending-off, and the match record keeps it as one
+ * (second yellow, and the red it brings). Counted here, in the order printed,
+ * rather than trusting the reader to have named it: the same name twice is the
+ * structure, and the structure is more reliable than the label.
+ */
+export function pairCards(events: MatchEvent[]): CardEvent[] {
+  const yellows = new Map<string, number>();
+  const out: CardEvent[] = [];
+  for (const e of events) {
+    if (e.type !== "yellow" && e.type !== "secondYellow" && e.type !== "red") continue;
+    const who = `${e.side}|${norm(e.player)}`;
+    let kind: CardEvent["kind"] = e.type;
+    if (e.type === "yellow") {
+      const seen = yellows.get(who) ?? 0;
+      yellows.set(who, seen + 1);
+      if (seen >= 1) kind = "secondYellow";
+    } else if (e.type === "secondYellow") {
+      yellows.set(who, Math.max(2, (yellows.get(who) ?? 0) + 1));
+    }
+    out.push({ minute: e.minute, side: e.side, player: e.player, kind });
+  }
+  return out;
 }
 
 /**
@@ -470,6 +515,43 @@ export function parseRecount(text: string, side: EventSide): MatchEvent[] {
   }
 }
 
+/** "77" → 77, "90+1" → 91: stoppage time counts as minutes after the 90th. */
+export function minuteValue(m: string): number {
+  const parts = String(m ?? "").match(/\d+/g);
+  if (!parts) return NaN;
+  return parts.length > 1 ? Number(parts[0]) + Number(parts[1]) : Number(parts[0]);
+}
+
+/**
+ * Why a goal cannot be what it claims to be, from the rest of the timeline.
+ *
+ * A player cannot score before he comes on, nor after he goes off, and he is
+ * not the scorer of the goal he is credited with assisting. A name that shows
+ * up as a substitute at the very minute it is offered as a scorer is the
+ * signature of a substitution row read as a goal: the football icon and the
+ * triangles are drawn one beneath the other, and the second look is told to
+ * find a goal, which makes it look for one.
+ *
+ * Returns the reason in words, or null when nothing contradicts it.
+ */
+export function goalContradiction(others: MatchEvent[], goal: MatchEvent): string | null {
+  const when = minuteValue(goal.minute);
+  for (const e of others) {
+    if (e === goal || e.side !== goal.side || norm(e.player) !== norm(goal.player)) continue;
+    const at = minuteValue(e.minute);
+    if (e.type === "subOn" && Number.isFinite(when) && Number.isFinite(at) && when <= at) {
+      return `aparece entrando em campo aos ${e.minute}'`;
+    }
+    if (e.type === "subOff" && Number.isFinite(when) && Number.isFinite(at) && when >= at) {
+      return `aparece saindo de campo aos ${e.minute}'`;
+    }
+    if (e.type === "assist" && e.minute === goal.minute) {
+      return `aparece como autor da assistência no mesmo minuto`;
+    }
+  }
+  return null;
+}
+
 const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 
 /**
@@ -482,15 +564,21 @@ const norm = (v: string) => v.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
  */
 export function mergeRecount(
   events: MatchEvent[], extra: MatchEvent[], missing: number,
-): { events: MatchEvent[]; added: MatchEvent[] } {
+): { events: MatchEvent[]; added: MatchEvent[]; rejected: { event: MatchEvent; reason: string }[] } {
   const have = new Set(events.filter((e) => e.type === "goal").map((e) => `${e.minute}|${norm(e.player)}`));
   const added: MatchEvent[] = [];
+  const rejected: { event: MatchEvent; reason: string }[] = [];
   for (const e of extra) {
     if (added.length >= missing) break;
     if (have.has(`${e.minute}|${norm(e.player)}`)) continue;
+    // The second look is the one place a goal can be INVENTED, so it is the one
+    // place that gets checked against the rest of the timeline. A candidate the
+    // football contradicts is refused, and the user is told why.
+    const why = goalContradiction(events, e);
+    if (why) { rejected.push({ event: e, reason: why }); continue; }
     added.push(e);
   }
-  return { events: [...events, ...added], added };
+  return { events: [...events, ...added], added, rejected };
 }
 
 export interface EventsReading {
@@ -502,6 +590,7 @@ export interface EventsReading {
   events: MatchEvent[];
   goals: GoalWithAssist[];
   substitutions: Substitution[];
+  cards: CardEvent[];
   warnings: string[];
 }
 
@@ -539,6 +628,7 @@ export async function readEvents(
 
   let { events, repaired } = repairLoneArrows(cleaned);
   const found: string[] = [];
+  const refused: string[] = [];
 
   // The scoreboard as referee: one narrower look per side that came up short.
   for (const gap of missingGoals(pairGoals(events), homeScore, awayScore)) {
@@ -551,6 +641,7 @@ export async function readEvents(
       const merged = mergeRecount(events, parseRecount(second.text, gap.side), gap.missing);
       events = merged.events;
       for (const a of merged.added) found.push(`${a.player} (${a.minute}')`);
+      for (const r of merged.rejected) refused.push(`${r.event.player} (${r.event.minute}') ${r.reason}`);
       console.info("[scanEvents] segunda leitura:", gap.side, `faltavam ${gap.missing}`,
         `achou ${merged.added.length}`, JSON.stringify(merged.added.map((a) => `${a.minute}:${a.player}`)));
     } catch (err) {
@@ -558,6 +649,15 @@ export async function readEvents(
       console.warn("[scanEvents] segunda leitura falhou:", err instanceof Error ? err.message : err);
     }
   }
+
+  // A goal in the FIRST reading that the timeline itself contradicts is not
+  // dropped — which of the two rows is wrong is not knowable from here — but it
+  // is named, so the user checks it before the match is filed.
+  const doubtful = events
+    .filter((e) => e.type === "goal")
+    .map((g) => ({ g, why: goalContradiction(events, g) }))
+    .filter((x): x is { g: MatchEvent; why: string } => x.why != null)
+    .map(({ g, why }) => `${g.player} (${g.minute}') está como gol, mas ${why} — confira se foi gol mesmo.`);
 
   const goals = pairGoals(events);
   const substitutions = pairSubstitutions(events);
@@ -567,10 +667,12 @@ export async function readEvents(
   return {
     provider: first.provider,
     homeTeam, awayTeam, homeScore, awayScore,
-    events, goals, substitutions,
+    events, goals, substitutions, cards: pairCards(events),
     warnings: [
       ...repaired,
       ...found.map((f) => `Gol de ${f} achado numa segunda leitura — confira.`),
+      ...refused.map((r) => `Um possível gol foi descartado: ${r}.`),
+      ...doubtful,
       ...(scoreProblem ? [scoreProblem] : []),
       ...(unreadable.length
         ? [`${unreadable.length} evento(s) com ícone ilegível: ${unreadable.map((e) => e.player).join(", ")}`]
