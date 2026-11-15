@@ -410,6 +410,27 @@ Por isso as janelas do programa reafirmam a posição **a cada segundo** enquant
 estão na tela, sem ativar nada: o painel de avisos nunca pode tirar uma tecla do
 jogo.
 
+Esse é **um** jeito de sumir. Há outro, que da cadeira parece igual: o aviso
+continua por cima, mas **não cobre mais a tela do jogo**, porque a resolução
+mudou por baixo dele. Um jogo em tela cheia costuma trocar a resolução do
+monitor ao entrar e ao voltar do Alt+Tab, e o Windows redimensiona e reposiciona
+as outras janelas junto. Então, a cada segundo, o programa também confere se a
+janela de avisos **ainda está onde deveria** e **ainda está visível**, e
+corrige se o sistema a moveu, redimensionou ou escondeu. Uma mudança de
+resolução ou de monitores o faz seguir a tela na hora.
+
+O que acontece com ela fica no `capture.log`, linha a linha:
+
+```
+[hud] hide 1920x1080@0,0
+[tela] resolucao ou escala mudou
+[hud] resize 1280x720@0,0
+[hud] fora do lugar: 1280x720@0,0 → 1920x1080@0,0
+```
+
+Se ainda sumir depois do Alt+Tab, essa sequência diz qual dos dois foi — e não
+é preciso adivinhar.
+
 Tomar o foco **não** minimiza um jogo em janela sem bordas: ele continua
 renderizando e só para de receber comandos, o que é o certo enquanto você lê
 suas notícias.

@@ -52,6 +52,18 @@ export function panelTarget(baseUrl: string, path: string, careerId: string): st
   return url.toString();
 }
 
+export interface Rect { x: number; y: number; width: number; height: number }
+
+/** Within a pixel: rounding between scale factors must not read as "moved". */
+export function sameBounds(a: Rect, b: Rect): boolean {
+  return Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1
+    && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
+}
+
+export function describeBounds(r: Rect): string {
+  return `${r.width}x${r.height}@${r.x},${r.y}`;
+}
+
 /** The page shown when the overlay is toggled with no destination in mind. */
 export const DEFAULT_PANEL_PATH = "/";
 
