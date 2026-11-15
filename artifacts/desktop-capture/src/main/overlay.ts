@@ -1,6 +1,7 @@
 import { app, BrowserWindow, screen } from "electron";
 import { join } from "node:path";
-import { DEFAULT_PANEL_PATH } from "../shared/overlayPlan";
+import { DEFAULT_PANEL_PATH, sameBounds, describeBounds } from "../shared/overlayPlan";
+import { log } from "./log";
 
 /**
  * The two windows that float over the game.
@@ -44,6 +45,20 @@ let baseUrl = "";
  */
 let loadedTarget = "";
 let keepTimer: ReturnType<typeof setInterval> | null = null;
+/**
+ * Where the display is supposed to be, and whether it is supposed to be up.
+ *
+ * Remembered rather than read back from the window, because the thing being
+ * guarded against is the system moving or hiding it behind our back — a game
+ * that changes the screen's resolution when Alt+Tab returns to it resizes and
+ * repositions every other window, and "where it is now" is exactly what cannot
+ * be trusted afterwards.
+ */
+let hudBounds: Electron.Rectangle | null = null;
+let hudWanted = false;
+/** True while a capture has the display hidden on purpose. */
+let capturing = false;
+let screenWatched = false;
 /** Set while quitting, so closing the panel's window is allowed to end it. */
 let quitting = false;
 app.on("before-quit", () => { quitting = true; });
@@ -66,8 +81,9 @@ function displayBounds() {
 export function createHud(): BrowserWindow {
   if (hudWindow && !hudWindow.isDestroyed()) return hudWindow;
 
+  hudBounds = displayBounds();
   hudWindow = new BrowserWindow({
-    ...displayBounds(),
+    ...hudBounds,
     frame: false,
     transparent: true,
     resizable: false,
@@ -100,8 +116,29 @@ export function createHud(): BrowserWindow {
   hudWindow.setIgnoreMouseEvents(true, { forward: true });
 
   void hudWindow.loadFile(join(__dirname, "../renderer/hud.html"));
-  hudWindow.once("ready-to-show", () => hudWindow?.showInactive());
-  hudWindow.on("closed", () => { hudWindow = null; });
+  hudWindow.once("ready-to-show", () => { hudWanted = true; hudWindow?.showInactive(); });
+  hudWindow.on("closed", () => { hudWindow = null; hudWanted = false; });
+
+  // What happens to the display, written down as it happens. When it vanishes
+  // after Alt+Tab the sequence — hidden, resized, moved — is the explanation,
+  // and a log that only says "it disappeared" is not.
+  const note = (ev: string) => () => {
+    if (capturing || !hudWindow || hudWindow.isDestroyed()) return;
+    log("[hud]", ev, describeBounds(hudWindow.getBounds()));
+  };
+  hudWindow.on("hide", note("hide"));
+  hudWindow.on("show", note("show"));
+  hudWindow.on("resize", note("resize"));
+  hudWindow.on("move", note("move"));
+
+  // A change of resolution or of the set of screens is the other thing Alt+Tab
+  // on a fullscreen game does. Follow it, instead of staying at the old size.
+  if (!screenWatched) {
+    screenWatched = true;
+    screen.on("display-metrics-changed", () => { log("[tela] resolucao ou escala mudou"); followActiveDisplay(); });
+    screen.on("display-added", () => { log("[tela] monitor adicionado"); followActiveDisplay(); });
+    screen.on("display-removed", () => { log("[tela] monitor removido"); followActiveDisplay(); });
+  }
 
   return hudWindow;
 }
@@ -142,9 +179,35 @@ function raise(win: BrowserWindow | null): void {
   win.moveTop();
 }
 
+/**
+ * Puts the display back if the system moved, resized or hid it.
+ *
+ * Raising it (below) fixes one way of disappearing — a game climbing above it.
+ * It does nothing for another: the display still on top, but no longer covering
+ * the screen the game is on, because the resolution changed under it. That
+ * looks identical from the chair, and is repaired differently.
+ */
+function watchHud(): void {
+  const hud = hudWindow;
+  if (!hud || hud.isDestroyed() || capturing) return;
+
+  if (hudWanted && !hud.isVisible()) {
+    log("[hud] estava escondida; mostrando de novo");
+    hud.showInactive();
+  }
+  if (hud.isVisible() && hudBounds) {
+    const now = hud.getBounds();
+    if (!sameBounds(now, hudBounds)) {
+      log("[hud] fora do lugar:", describeBounds(now), "→", describeBounds(hudBounds));
+      hud.setBounds(hudBounds);
+    }
+  }
+  raise(hud);
+}
+
 function keepOnTop(): void {
   if (keepTimer) return;
-  keepTimer = setInterval(() => { raise(hudWindow); raise(panelWindow); }, 1000);
+  keepTimer = setInterval(() => { watchHud(); raise(panelWindow); }, 1000);
 }
 
 /**
@@ -360,6 +423,7 @@ export async function withOverlayHidden<T>(capture: () => Promise<T>): Promise<T
   const hudWasUp = Boolean(hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible());
   const panelWasUp = panelReachedScreen();
 
+  capturing = true;
   if (hudWasUp) hudWindow!.hide();
   if (panelWasUp) panelWindow!.hide();
   if (hudWasUp || panelWasUp) await new Promise((r) => setTimeout(r, 50));
@@ -367,6 +431,7 @@ export async function withOverlayHidden<T>(capture: () => Promise<T>): Promise<T
   try {
     return await capture();
   } finally {
+    capturing = false;
     if (hudWasUp) hudWindow!.showInactive();
     // The panel is restored without focus: the user pressed a capture key, so
     // they are looking at the game, and pulling focus back would interrupt it.
@@ -377,6 +442,7 @@ export async function withOverlayHidden<T>(capture: () => Promise<T>): Promise<T
 /** Keeps both windows on the display the player is using. */
 export function followActiveDisplay(): void {
   const b = displayBounds();
+  hudBounds = b;
   if (hudWindow && !hudWindow.isDestroyed()) hudWindow.setBounds(b);
   if (panelWindow && !panelWindow.isDestroyed()) {
     const width = Math.min(1100, Math.round(b.width * 0.62));
