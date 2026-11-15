@@ -376,6 +376,26 @@ oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
 desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
 apertando uma tecla que parece não fazer nada.
 
+### Quando o registro é recusado (cartão vermelho)
+
+Um 403 do servidor não é uma coisa só, e o programa antigo tratava todos como
+*"esta chave não pode fazer isso — gere outra"*. Agora ele separa:
+
+| Cartão | Quando | O que fazer |
+|---|---|---|
+| **Esta chave não pode fazer isso** | o servidor respondeu `DEVICE_SCOPE`: a *chave* não tem permissão | gerar outra no site |
+| **A temporada escolhida não existe mais** | a temporada das configurações não é desta carreira ou foi substituída — o caso comum é a carreira ter passado para uma temporada nova no app | escolher de novo em Configurações e apertar `Alt+0` |
+| **O servidor recusou esta operação** | qualquer outro 403 | conferir carreira e temporada |
+
+No caso da temporada o programa **pergunta ao servidor o que a carreira tem
+agora** e mostra: *"Esta carreira tem agora: 2025, 2026, 2027"*. E todos dizem
+que **o rascunho foi mantido** — o medo ao ver um cartão vermelho no fim da
+partida é ter perdido o jogo, e ele não se perde: só é apagado quando o registro
+dá certo.
+
+O programa **não troca a temporada sozinho**. Registrar uma partida numa
+temporada que ninguém escolheu seria gravar o jogo no lugar errado, em silêncio.
+
 ### Quando o overlay não aparece: o que mandar
 
 Duas informações resolvem a maior parte dos casos, e o programa agora as dá:

@@ -218,6 +218,15 @@ export interface ApiFailure {
   kind: "auth" | "scope" | "unreadable" | "network" | "server";
   status: number | null;
   message: string;
+  /**
+   * The server's own name for the refusal, when it gave one.
+   *
+   * Needed because "403" is not one thing: DEVICE_SCOPE means the KEY may not do
+   * this, SEASON_DENIED means the season is not this account's. Reading both as
+   * "the key is old" sent the user to generate a new key for a problem the key
+   * did not have.
+   */
+  code?: string;
 }
 
 /**
@@ -272,11 +281,13 @@ export async function postImage(args: {
     const kind: ApiFailure["kind"] =
       res.status === 401 ? "auth" : res.status === 403 ? "scope" : "server";
     let message = `HTTP ${res.status}`;
+    let code: string | undefined;
     try {
-      const parsed = await res.json() as { error?: unknown };
+      const parsed = await res.json() as { error?: unknown; code?: unknown };
       if (typeof parsed?.error === "string") message = parsed.error;
+      if (typeof parsed?.code === "string") code = parsed.code;
     } catch { /* a non-JSON error body is still an error */ }
-    return { ok: false, error: { kind, status: res.status, message } };
+    return { ok: false, error: { kind, status: res.status, message, ...(code ? { code } : {}) } };
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     return {
@@ -328,12 +339,14 @@ export async function postJson<T>(args: {
             : "server";
 
     let message = `HTTP ${res.status}`;
+    let code: string | undefined;
     try {
-      const parsed = await res.json() as { error?: unknown };
+      const parsed = await res.json() as { error?: unknown; code?: unknown };
       if (typeof parsed?.error === "string") message = parsed.error;
+      if (typeof parsed?.code === "string") code = parsed.code;
     } catch { /* a non-JSON error body is still an error */ }
 
-    return { ok: false, error: { kind, status: res.status, message } };
+    return { ok: false, error: { kind, status: res.status, message, ...(code ? { code } : {}) } };
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     return {

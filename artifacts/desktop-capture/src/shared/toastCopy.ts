@@ -56,9 +56,11 @@ export interface Toast {
  * a note and something worth opening the draft for.
  */
 function firstWarnings(warnings: string[], max = 3): string {
-  const shown = warnings.slice(0, max).join(" ");
+  // One per line, not run together: two sentences glued with a space read as one
+  // ("…evento cortado O placar diz…"), and the card is read in a glance.
+  const shown = warnings.slice(0, max).join("\n");
   const rest = warnings.length - max;
-  return rest > 0 ? `${shown} (e mais ${rest})` : shown;
+  return rest > 0 ? `${shown}\n(e mais ${rest})` : shown;
 }
 
 export const toasts = {
@@ -221,9 +223,32 @@ export const toasts = {
     hint: "Gere outra nas configurações da carreira, no site.", channel: "setup", ttl: 11000,
   }),
 
+  /** Only for a refusal the server NAMED as the key's: see `ApiFailure.code`. */
   tokenScope: (): Toast => ({
     kind: "error", icon: "×", title: "Esta chave não pode fazer isso",
     hint: "Gere outra no site — esta é antiga.", channel: "setup", ttl: 11000,
+  }),
+
+  /**
+   * The season chosen in the settings is not there any more.
+   *
+   * Says what the career has NOW, so the user can see at a glance that they
+   * moved on to a new season in the app — the usual reason — and says the draft
+   * was kept, because the worry on seeing a red card at the end of a match is
+   * that the match is gone.
+   */
+  seasonGone: (current: string[]): Toast => ({
+    kind: "error", icon: "×", title: "A temporada escolhida não existe mais",
+    detail: current.length > 0 ? `Esta carreira tem agora: ${current.slice(-3).join(", ")}` : undefined,
+    hint: "Escolha de novo em Configurações e aperte Alt+0. O rascunho foi mantido.",
+    channel: "cap:saved", ttl: 16000,
+  }),
+
+  /** A 403 that is neither the key's nor a season that has gone: say so plainly. */
+  accessDenied: (): Toast => ({
+    kind: "error", icon: "×", title: "O servidor recusou esta operação",
+    detail: "Confira a carreira e a temporada em Configurações.",
+    hint: "O rascunho foi mantido.", channel: "cap:saved", ttl: 14000,
   }),
 
   offline: (detail: string): Toast => ({
