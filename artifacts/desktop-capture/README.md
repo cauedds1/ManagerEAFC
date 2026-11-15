@@ -55,7 +55,8 @@ nada.
 2. **Endereço do site** — `https://fccareerhub.com`, ou seu ambiente.
 3. **Chave do dispositivo** — gere em *Configurações da carreira → Programa de
    captura* no site. Ela aparece **uma única vez**; se perder, revogue e gere
-   outra.
+   outra. Cole e clique em **Conectar** (ou aperte Enter): o botão só aparece
+   quando há uma chave.
 4. **Carreira e temporada** — a lista carrega sozinha depois da chave.
 
 A chave fica só neste computador, num arquivo JSON. Ela não consegue mudar sua
@@ -375,6 +376,38 @@ bordas** — que o `Alt+B` produz a partir do modo janela, já que o PES não
 oferece essa opção. Em **tela cheia exclusiva** o Windows não deixa nada ser
 desenhado por cima, e o app avisa quando detecta isso em vez de deixar você
 apertando uma tecla que parece não fazer nada.
+
+### Conectar à conta
+
+Conectar é **um botão**, ao lado do campo da chave, e o resultado aparece **logo
+abaixo dele**. Antes, a conexão só disparava quando o campo **perdia o foco** —
+algo que quem acabou de colar uma chave não tem motivo para saber — e uma
+falha aparecia na barra de baixo, que numa janela longa fica fora da tela. Dava
+para colar uma chave perfeita e não ver nada.
+
+Cada resultado tem uma frase que diz o que mudar:
+
+| Situação | O que aparece |
+|---|---|
+| tudo certo | *Conectado — 3 carreiras encontradas.* |
+| conta sem carreira | *Conectado, mas esta conta não tem nenhuma carreira ainda.* |
+| chave errada ou revogada (401) | *Chave não reconhecida… Gere outra no site.* |
+| endereço errado (404) | *Endereço não encontrado.* — sem culpar a chave |
+| sem internet / servidor fora | *Não consegui falar com o servidor…* |
+| servidor lento (mais de 10 s) | *O servidor demorou demais.* |
+| servidor com defeito (5xx) | *O servidor está com problema (erro 503).* |
+
+Antes de falar com o servidor a chave é **limpa e conferida** no próprio
+programa, porque os erros mais comuns não parecem erros da cadeira: um espaço ou
+quebra de linha que veio junto na cópia (o servidor compara a chave exatamente e
+responderia "inválida" para uma chave certa), aspas de um trecho copiado, ou ter
+colado **a sessão do navegador** em vez da chave — que é longa e vem do mesmo
+lugar. Cada um tem a sua mensagem. A chave limpa é a que vai para o campo, para
+que o *Salvar* não grave a quebra de linha.
+
+O `capture.log` ganha uma linha por tentativa — `[conta] conectar recusado: HTTP
+401 em https://…` — **sem a chave**, para distinguir chave errada de endereço
+errado quando alguém diz que "não acontece nada".
 
 ### Gols que faltam na linha do tempo
 

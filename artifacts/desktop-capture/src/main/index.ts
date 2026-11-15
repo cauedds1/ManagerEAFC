@@ -1038,9 +1038,42 @@ async function apiGet<T>(apiBaseUrl: string, token: string, path: string): Promi
   return (await res.json()) as T;
 }
 
-ipcMain.handle("api:careers", async (_e, apiBaseUrl: string, token: string) => {
-  const careers = await apiGet<{ id: string; clubName?: string }[]>(apiBaseUrl, token, "/api/careers");
-  return careers.map((c) => ({ id: c.id, clubName: c.clubName ?? "" }));
+/**
+ * Tries the account and ANSWERS, instead of throwing.
+ *
+ * A thrown error crosses the process boundary as a generic message, which is
+ * how every failure used to read the same. The status code is what tells a
+ * wrong key (401) from a wrong address (404) from a server that is down (5xx),
+ * so it is kept and handed back. A timeout is bounded for the same reason the
+ * rest of the client's calls are: without one, a server that never answers
+ * leaves "Conectando…" on screen for ever.
+ */
+ipcMain.handle("api:connect", async (_e, apiBaseUrl: string, token: string): Promise<
+  { ok: true; careers: { id: string; clubName: string }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
+> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(`${String(apiBaseUrl).replace(/\/+$/, "")}/api/careers`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      // The key is never written: this line is for telling a wrong key from a
+      // wrong address when a user reports "nothing happens".
+      log("[conta] conectar recusado: HTTP", String(res.status), "em", String(apiBaseUrl));
+      return { ok: false, status: res.status, kind: "http" };
+    }
+    const careers = (await res.json()) as { id: string; clubName?: string }[];
+    log("[conta] conectado:", String(careers.length), "carreira(s)");
+    return { ok: true, careers: careers.map((c) => ({ id: c.id, clubName: c.clubName ?? "" })) };
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === "AbortError";
+    log("[conta] conectar falhou:", aborted ? "tempo esgotado" : (err instanceof Error ? err.message : "erro"));
+    return { ok: false, status: null, kind: aborted ? "timeout" : "network" };
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 ipcMain.handle("api:seasons", async (_e, apiBaseUrl: string, token: string, careerId: string) => {
