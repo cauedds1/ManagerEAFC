@@ -263,7 +263,10 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
 
   try {
     if (!await ownsSeason(seasonId, req.user!.id)) {
-      res.status(403).json({ error: "Acesso negado" });
+      // Named, because the desktop client used to read every 403 as "this key
+      // is too old". Here it means the season is not this account's — or no
+      // longer exists, which `ownsSeason` cannot tell apart from it.
+      res.status(403).json({ error: "Acesso negado", code: "SEASON_DENIED" });
       return;
     }
 

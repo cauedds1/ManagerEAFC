@@ -352,9 +352,12 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
 
   // The reader's own doubts travel with the data, so the user sees them before
   // registering rather than finding a goal missing afterwards.
+  // The reader's own "scoreline does not match the goals" is dropped: the same
+  // fact is reported from the draft (see `goalCountWarnings`), with which side
+  // it concerns and how many, and the card showed both back to back.
   const readerWarnings = (Array.isArray(read.warnings) ? read.warnings : [])
     .map((w) => str(w))
-    .filter(Boolean);
+    .filter((w) => Boolean(w) && !/n[aã]o bate com os gols/i.test(w));
 
   let warnings = draft.warnings.filter((w) => !w.startsWith("Não deu para saber qual time"));
   for (const w of readerWarnings) warnings = addWarning(warnings, w);
@@ -408,7 +411,8 @@ export function goalCountWarnings(draft: MatchDraft | null): string[] {
     if (listed === score) return;
     out.push(
       listed < score
-        ? `O placar diz ${score} gol(s) ${whose}, mas só ${listed} apareceu(ram) na linha do tempo.`
+        ? `O placar diz ${score} gol(s) ${whose}, mas só ${listed} apareceu(ram) na linha do tempo. `
+          + "Pode ser gol contra, pênalti ou um evento cortado na tela."
         : `A linha do tempo tem ${listed} gol(s) ${whose} e o placar diz ${score}.`,
     );
   };

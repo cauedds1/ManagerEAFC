@@ -451,6 +451,13 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     // 422 here is the server listing what the draft still lacks — a different
     // thing from a reader failing to understand a picture.
     if (result.error.status === 422) { toast(toasts.draftIncomplete([result.error.message])); return; }
+    // Refused for a reason that is not the key's: the season in the settings is
+    // not this account's, or is gone — usually because the career moved on to a
+    // new season in the app. The draft is kept either way.
+    if (result.error.status === 403 && result.error.code !== "DEVICE_SCOPE") {
+      void explainSeasonDenied();
+      return;
+    }
     toast(failureToast(result.error, "a partida"));
     return;
   }
@@ -774,10 +781,40 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
   toast(toasts.players(detailFor, ratingsRead, draft.players.length));
 }
 
+/**
+ * Works out why registering was refused, instead of guessing.
+ *
+ * The server says only "denied", and a season that no longer exists is denied
+ * exactly like one that belongs to somebody else. The client can tell: it asks
+ * what the career has now. If the chosen season is not among them it has been
+ * replaced, and the card can name the current ones — which is nearly always the
+ * whole explanation, and the thing the user needs to see to pick the right one.
+ */
+async function explainSeasonDenied(): Promise<void> {
+  try {
+    const seasons = await apiGetJson<{ id: string; label?: string }[]>(
+      `/api/careers/${encodeURIComponent(config.careerId)}/seasons`,
+    );
+    if (!seasons.some((x) => x.id === config.seasonId)) {
+      log("[registro] a temporada", config.seasonId, "nao esta entre as da carreira:", seasons.map((x) => x.id).join(","));
+      toast(toasts.seasonGone(seasons.map((x) => x.label || x.id)));
+      return;
+    }
+  } catch {
+    // Could not even ask. The generic refusal below is still true.
+  }
+  toast(toasts.accessDenied());
+}
+
 /** Turns a failure into the one sentence that tells the user what to change. */
 function failureToast(error: ApiFailure, what: string) {
   if (error.kind === "auth") return toasts.badToken();
-  if (error.kind === "scope") return toasts.tokenScope();
+  // A 403 is not one thing. Only a refusal the server NAMED as the key's means
+  // "generate another key"; anything else used to say so too, and sent a user
+  // to replace a key that had nothing wrong with it.
+  if (error.kind === "scope") {
+    return error.code === "DEVICE_SCOPE" ? toasts.tokenScope() : toasts.accessDenied();
+  }
   if (error.kind === "network") return toasts.offline(error.message);
   if (error.kind === "unreadable") return toasts.wrongScreen(what);
   return toasts.failed(what);
@@ -971,6 +1008,11 @@ ipcMain.handle("windows:borderless", async (_e, title: string) => {
  * gets a list; it never holds a credential it could leak through a stray link
  * or an injected script.
  */
+/** The same read, for the main process, against the configured account. */
+async function apiGetJson<T>(path: string): Promise<T> {
+  return apiGet<T>(config.apiBaseUrl, config.deviceToken, path);
+}
+
 async function apiGet<T>(apiBaseUrl: string, token: string, path: string): Promise<T> {
   const res = await fetch(`${apiBaseUrl.replace(/\/+$/, "")}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
