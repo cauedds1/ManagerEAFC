@@ -20,7 +20,8 @@ import {
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings, goalsSummary, cardsSummary,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
-import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen } from "./watchLoop";
+import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyScreenNow } from "./watchLoop";
+import { stopOcr } from "./ocr";
 import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
 import { pillFor } from "../shared/autoPill";
 import type { Toast } from "../shared/toastCopy";
@@ -338,6 +339,11 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
+  if (action === "capture") {
+    void captureAnyScreen();
+    return;
+  }
+
   if (action === "kickoff" || action === "matchStats" || action === "playerStats" || action === "matchEvents") {
     void readScreen(action);
     return;
@@ -650,6 +656,46 @@ function stopPill(): void {
   if (pillTimer) clearInterval(pillTimer);
   pillTimer = null;
   setStatus(null);
+}
+
+/**
+ * The single key: looks at what is on screen, names it, and files it.
+ *
+ * It is the manual twin of automatic mode and shares its eyes — the same
+ * title probe and local reader — so the two cannot disagree about what a
+ * screen is. Pressing it twice on the same screen simply reads it again and
+ * replaces the earlier reading, which is what a person who pressed twice wants.
+ */
+async function captureAnyScreen(): Promise<void> {
+  toast(toasts.reading("a tela"));
+  const seen = await withOverlayHidden(() => identifyScreenNow(config.gameWindow, config.clubName));
+  // A reader that was started for this key alone is not left running forever.
+  scheduleOcrIdleStop();
+
+  if (!seen.grabbed) {
+    clearToast("cap:reading");
+    toast(toasts.grabFailed());
+    return;
+  }
+  log("[captura] tela reconhecida:", seen.screen ?? "nenhuma");
+  if (!seen.screen) {
+    toast(toasts.screenNotRecognised());
+    return;
+  }
+  if (!seen.action) {
+    toast(toasts.screenNotReadable());
+    return;
+  }
+  await readScreen(seen.action);
+}
+
+let ocrIdleTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleOcrIdleStop(): void {
+  if (ocrIdleTimer) clearTimeout(ocrIdleTimer);
+  ocrIdleTimer = setTimeout(() => {
+    ocrIdleTimer = null;
+    if (!isWatching()) void stopOcr();
+  }, 120_000);
 }
 
 /** What each reader's screen is called, for the messages. */
