@@ -415,17 +415,19 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     return;
   }
 
+  // No longer a reason to stop: what was read is sent, and the site keeps an
+  // incomplete match as a draft for the user to finish. It is said on the card,
+  // so nobody is surprised to find it there.
   const missing = missingFromDraft(draft);
-  if (missing.length > 0) {
-    if (!opts.auto) toast(toasts.draftIncomplete(missing));
-    return;
-  }
 
   const summary = draftSummary(draft);
   // Everything the reader was unsure about, plus a goal list that disagrees
   // with the scoreline. Carried from here to every card below: this is the
   // last point at which another capture could still fix it.
-  const warnings = draftWarnings(draft);
+  const warnings = [
+    ...(missing.length > 0 ? [`Faltou: ${missing.join(", ")}. Vai como rascunho; você completa no site.`] : []),
+    ...draftWarnings(draft),
+  ];
   // The confirmation is for the key. Automatic mode exists precisely so that
   // nothing has to be pressed, and a confirmation nobody is there to give
   // would simply stop the match being registered at all.
@@ -444,7 +446,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
 
   toast(toasts.registering());
 
-  const result = await postJson<{ matchId: string; matchedCount: number; unresolved: string[] }>({
+  const result = await postJson<{ matchId: string; matchedCount: number; unresolved: string[]; draft?: boolean; missing?: string[] }>({
     baseUrl: config.apiBaseUrl,
     token: config.deviceToken,
     path: `/api/matches/${encodeURIComponent(config.seasonId)}/from-capture`,
@@ -457,7 +459,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     if (result.error.status === 409) { toast(toasts.squadMissing()); return; }
     // 422 here is the server listing what the draft still lacks — a different
     // thing from a reader failing to understand a picture.
-    if (result.error.status === 422) { toast(toasts.draftIncomplete([result.error.message])); return; }
+    if (result.error.status === 422) { toast(toasts.nothingToRegister()); return; }
     // Refused for a reason that is not the key's: the season in the settings is
     // not this account's, or is gone — usually because the career moved on to a
     // new season in the app. The draft is kept either way.
@@ -476,7 +478,9 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   }
 
   const unresolved = result.value.unresolved ?? [];
-  if (unresolved.length > 0) {
+  if (result.value.draft) {
+    toast(toasts.registeredAsDraft(summary, result.value.missing ?? missing));
+  } else if (unresolved.length > 0) {
     toast(toasts.registeredWithGaps(summary, unresolved));
   } else {
     toast(toasts.registered(summary, warnings, Boolean(opts.auto)));

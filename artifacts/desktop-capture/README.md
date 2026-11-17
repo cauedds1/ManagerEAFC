@@ -599,3 +599,26 @@ salva nada. `Alt+0` continua registrando a partida. Os atalhos antigos
 **Não verificado no Windows:** a reconhecimento usa a mesma leitura do modo
 automático, que já funciona com a sua tela; o atalho em si não foi pressionado
 num jogo de verdade neste ambiente.
+
+## Partida incompleta vira rascunho no site
+
+`Alt+0` não recusa mais uma partida por faltar algo. O que foi lido é enviado e
+o site decide:
+
+- **Competição, adversário e placar presentes:** a partida entra normal. Se
+  faltar só o mando de campo ou a escalação, ela entra com o que há e você ajusta
+  no editor.
+- **Falta algo crucial (competição, adversário ou placar):** a partida fica
+  salva como **rascunho**, com tudo o que foi lido. Ela aparece em
+  *Partidas → Rascunhos de partida*, fora das contagens e das estatísticas. Abra,
+  complete e salve: ela vira partida e entra nas estatísticas.
+- **Nada lido:** nada é enviado.
+
+O cartão de confirmação diz o que falta antes de enviar e, depois, que foi salva
+como rascunho.
+
+**Sobre "não leu escalação nem competição":** a competição e os 11 vêm da tela
+da escalação *antes* da partida. Se o `Alt+Q` só foi apertado nas telas de depois
+do jogo, essas duas coisas nunca foram lidas — não é um erro de leitura. Aperte
+`Alt+Q` na tela de escalação antes do apito para que entrem. Não foi possível
+confirmar isto com o seu log.

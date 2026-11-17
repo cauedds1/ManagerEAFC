@@ -361,6 +361,14 @@ export const toasts = {
     channel: "cap:saved", ttl: warnings.length > 0 ? 15000 : 8000,
   }),
 
+  /** Filed, but incomplete: the site keeps it as a draft to be finished there. */
+  registeredAsDraft: (summary: string, missing: string[]): Toast => ({
+    kind: "warn", icon: "✎", title: "Salvei como rascunho no site",
+    detail: summary,
+    hint: `Faltou: ${missing.join(", ")}. Abra Partidas no site para completar — tudo o que foi lido já está lá.`,
+    channel: "cap:saved", ttl: 15000, sound: "warn",
+  }),
+
   registered: (summary: string, warnings: string[] = [], auto = false): Toast => ({
     kind: warnings.length > 0 ? "warn" : "ok",
     icon: warnings.length > 0 ? "!" : "🏁",

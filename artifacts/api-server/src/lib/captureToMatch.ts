@@ -332,6 +332,12 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       // Marks where this came from, so the app can tell a captured match from
       // one typed in by hand.
       source: "capture",
+      // Not counted into the season's totals yet: the web app does that once,
+      // when it first sees the match (or when a draft is finished).
+      statsApplied: false,
+      ...(crucialMissing(draft).length > 0
+        ? { isDraft: true, draftMissing: crucialMissing(draft) }
+        : {}),
     },
     unresolved,
     matchedCount: starterIds.length,
@@ -339,6 +345,24 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
 }
 
 /** Everything a match needs before it is worth storing. */
+export function crucialMissing(draft: CaptureDraft): string[] {
+  // The venue is worth asking for but not worth holding a match back: it has a
+  // sensible default. A match without a competition, an opponent or a score
+  // cannot be filed as if it were whole.
+  return missingForMatch(draft).filter((m) => m !== "mando de campo");
+}
+
+/** Whether the draft holds anything at all worth keeping. */
+export function hasAnything(draft: CaptureDraft): boolean {
+  return Boolean(
+    draft.competition?.trim() || draft.opponent?.trim() ||
+    num(draft.myScore) != null || num(draft.opponentScore) != null ||
+    (draft.lineup?.length ?? 0) > 0 || (draft.players?.length ?? 0) > 0 ||
+    (draft.goals?.length ?? 0) > 0 || (draft.opponentGoals?.length ?? 0) > 0 ||
+    Object.keys(draft.matchStats ?? {}).length > 0,
+  );
+}
+
 export function missingForMatch(draft: CaptureDraft): string[] {
   const missing: string[] = [];
   if (!draft.competition?.trim()) missing.push("competição");

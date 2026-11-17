@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, seasonDataTable, careersTable, seasonsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { buildMatch, missingForMatch, type CaptureDraft } from "../lib/captureToMatch";
+import { buildMatch, missingForMatch, crucialMissing, hasAnything, type CaptureDraft } from "../lib/captureToMatch";
 import type { SquadMember } from "../lib/squadMatch";
 
 /**
@@ -251,12 +251,14 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
     return;
   }
 
-  const missing = missingForMatch(draft);
-  if (missing.length > 0) {
+  // An incomplete draft is no longer refused: it is filed as a draft the user
+  // finishes in the web app, with everything that was read kept. Only a draft
+  // with nothing in it is turned away, since there would be nothing to finish.
+  if (!hasAnything(draft)) {
     res.status(422).json({
-      error: `Faltam dados da partida: ${missing.join(", ")}`,
-      code: "DRAFT_INCOMPLETE",
-      missing,
+      error: "Nada foi lido ainda para registrar",
+      code: "NOTHING_READ",
+      missing: missingForMatch(draft),
     });
     return;
   }
@@ -326,6 +328,8 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
 
     res.json({
       ok: true,
+      draft: crucialMissing(draft).length > 0,
+      missing: missingForMatch(draft),
       matchId: built.match.id,
       matchedCount: built.matchedCount,
       unresolved: built.unresolved,

@@ -93,12 +93,25 @@ export async function fetchMatchesFromDb(
   }
 }
 
-export function getMatches(seasonId: string): MatchRecord[] {
+/** Every record in the season, drafts included. The mutators work on this, so
+ *  that rewriting the list never drops a draft that only the editor can see. */
+export function getMatchesWithDrafts(seasonId: string): MatchRecord[] {
   return (
     sessionGet<MatchRecord[]>(matchesKey(seasonId)) ??
     lsGet<MatchRecord[]>(matchesKey(seasonId)) ??
     []
   );
+}
+
+/** The season's matches as every count and list sees them: drafts left out. */
+export function getMatches(seasonId: string): MatchRecord[] {
+  return getMatchesWithDrafts(seasonId).filter((m) => !m.isDraft);
+}
+
+/** Whether a match was never counted into the totals, so there is nothing to
+ *  take back when it is edited or deleted. */
+function neverCounted(m: MatchRecord | undefined): boolean {
+  return !!m && (m.isDraft === true || (m.source === "capture" && !m.statsApplied));
 }
 
 /** Union of both caches. getMatches() prefers the in-memory map, which is
@@ -132,15 +145,20 @@ export async function saveMatches(seasonId: string, list: MatchRecord[]): Promis
 }
 
 export function updateMatch(seasonId: string, updated: MatchRecord): void {
-  const existing = getMatches(seasonId);
+  const existing = getMatchesWithDrafts(seasonId);
   const old = existing.find((m) => m.id === updated.id);
   const list = existing.map((m) => m.id === updated.id ? updated : m);
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
   void pushMatch(seasonId, updated);
   void putSeasonData(seasonId, "matches", list); // legacy mirror
-  if (updated.careerId && old) {
+  if (updated.careerId && old && !neverCounted(old)) {
     adjustCareerAgg(updated.careerId, old.myScore, old.opponentScore, updated.myScore, updated.opponentScore);
+  }
+  // A draft the user just finished (or any captured match not yet counted) is
+  // counted now, rather than waiting for the next sync.
+  if (updated.source === "capture" && !updated.statsApplied && !updated.isDraft) {
+    reconcileCapturedMatches(seasonId);
   }
 }
 
@@ -199,7 +217,7 @@ export function hydrateNationalMatches(seasonId: string, list: unknown): void {
 }
 
 export function toggleMatchFavorite(seasonId: string, matchId: string): MatchRecord | null {
-  const list = getMatches(seasonId);
+  const list = getMatchesWithDrafts(seasonId);
   const match = list.find((m) => m.id === matchId);
   if (!match) return null;
   const updated: MatchRecord = { ...match, favorited: !match.favorited };
@@ -215,7 +233,7 @@ export function getAllFavoriteMatchesForCareer(careerId: string): Array<MatchRec
     const records = sessionGet<MatchRecord[]>(key);
     if (!Array.isArray(records)) continue;
     for (const r of records) {
-      if ((!r.careerId || r.careerId === careerId) && r.favorited) {
+      if (!r.isDraft && (!r.careerId || r.careerId === careerId) && r.favorited) {
         all.push({ ...r, _seasonId: sid });
       }
     }
@@ -230,7 +248,7 @@ export function getAllMatchesForCareer(careerId: string): MatchRecord[] {
     const records = sessionGet<MatchRecord[]>(key);
     if (!Array.isArray(records)) continue;
     for (const r of records) {
-      if (!r.careerId || r.careerId === careerId) all.push(r);
+      if (!r.isDraft && (!r.careerId || r.careerId === careerId)) all.push(r);
     }
   }
   return all;
@@ -358,7 +376,7 @@ export function revertMatchFromPlayerStats(
 /** Deletes a registered match: removes it from the season list, reverts the
  *  career W/D/L aggregate and undoes every player's stats from that match. */
 export function deleteMatch(seasonId: string, matchId: string): void {
-  const existing = getMatches(seasonId);
+  const existing = getMatchesWithDrafts(seasonId);
   const match = existing.find((m) => m.id === matchId);
   if (!match) return;
 
@@ -367,6 +385,10 @@ export function deleteMatch(seasonId: string, matchId: string): void {
   lsSetFresh(matchesKey(seasonId), list);
   void deleteMatchRemote(seasonId, matchId);
   void putSeasonData(seasonId, "matches", list); // legacy mirror
+
+  // A draft, or a captured match nobody has counted yet, was never added to the
+  // totals — taking it back would subtract other matches' numbers.
+  if (neverCounted(match)) return;
 
   if (match.careerId) removeMatchFromAgg(match.careerId, match.myScore, match.opponentScore);
 
@@ -490,7 +512,7 @@ export function applyMatchToPlayerStats(
  * @returns how many matches were counted.
  */
 export function reconcileCapturedMatches(seasonId: string): number {
-  const pending = getMatches(seasonId).filter((m) => m.source === "capture" && !m.statsApplied);
+  const pending = getMatchesWithDrafts(seasonId).filter((m) => m.source === "capture" && !m.statsApplied && !m.isDraft);
   for (const m of pending) {
     // A match saved without its eleven (the editor used to lose them) still
     // has them in the players' own records.
