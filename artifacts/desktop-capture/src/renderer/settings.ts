@@ -38,6 +38,7 @@ declare global {
 }
 
 const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
+  capture:     { title: "Salvar a tela",      hint: "Um só atalho para todas: reconhece a tela (escalação, desempenho, fim de jogo, eventos) e salva no lugar certo" },
   kickoff:     { title: "Abrir partida",      hint: "Na tela de escalação — lê competição, adversário, mando e os 11" },
   playerStats: { title: "Ler jogador",        hint: "Na tela de desempenho de um jogador — repita para cada um" },
   matchStats:  { title: "Ler fim de jogo",    hint: "Na tela de estatísticas finais — placar e números da partida" },

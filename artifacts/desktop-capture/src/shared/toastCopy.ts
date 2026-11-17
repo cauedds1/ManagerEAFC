@@ -212,6 +212,19 @@ export const toasts = {
     hint: "Mude o jogo para 'Janela sem bordas' nas opções de vídeo.", channel: "cap:failed",
   }),
 
+  /** The single key could not tell which screen is up. */
+  screenNotRecognised: (): Toast => ({
+    kind: "warn", icon: "?", title: "Não reconheci esta tela",
+    hint: "Abra a escalação, o desempenho, o fim de jogo ou os eventos e aperte de novo.",
+    channel: "cap:reading",
+  }),
+
+  /** Recognised, but nothing in this client reads it yet. */
+  screenNotReadable: (): Toast => ({
+    kind: "info", icon: "·", title: "Reconheci a tela, mas ainda não leio esta",
+    channel: "cap:reading",
+  }),
+
   /** The reader understood the picture and said it is not that screen. */
   wrongScreen: (what: string): Toast => ({
     kind: "warn", icon: "?", title: `Esta não parece ser ${what}`,

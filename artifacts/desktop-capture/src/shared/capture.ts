@@ -10,6 +10,11 @@
  */
 
 export type CaptureAction =
+  /**
+   * The one key for every screen: the client looks at what is up, names it,
+   * and files it with the right reader.
+   */
+  | "capture"
   /** Pre-match team sheet: competition, stage, venue, opponent, starting eleven. */
   | "kickoff"
   /** One player's performance screen — fired once per player, any number of times. */
@@ -46,6 +51,7 @@ export type CaptureAction =
   | "borderless";
 
 export const CAPTURE_ACTIONS: CaptureAction[] = [
+  "capture",
   "kickoff",
   "playerStats",
   "matchStats",
@@ -71,6 +77,9 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
  * Every one of these is user-assignable anyway.
  */
 export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
+  // Not Alt+S or Alt+1…4: those may already be saved in an existing config, and
+  // a new default that collides with a saved one would be refused by the system.
+  capture:     "Alt+Q",
   kickoff:     "Alt+1",
   playerStats: "Alt+2",
   matchStats:  "Alt+3",

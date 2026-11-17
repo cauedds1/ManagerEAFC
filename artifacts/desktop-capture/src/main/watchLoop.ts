@@ -237,6 +237,30 @@ export function retryScreen(screen: string): void {
   }
 }
 
+/**
+ * Names the screen that is up right now, once, for the single manual key.
+ *
+ * The same probe and the same reader as the loop, without its reducer: a
+ * person pressed a key, so there is nothing to confirm over two looks — what
+ * is on screen at this moment is what they mean. Works whether or not
+ * automatic mode is running.
+ *
+ * @returns the screen recognised (even one this client cannot read yet) and
+ *          the capture action for it, or nulls when nothing was recognised.
+ *          `grabbed` is false when no image could be taken at all.
+ */
+export async function identifyScreenNow(
+  window: string,
+  club: string,
+): Promise<{ grabbed: boolean; screen: WatchedScreen | null; action: CaptureAction | null }> {
+  const probe = await probeTitle(window);
+  if (!probe) return { grabbed: false, screen: null, action: null };
+  const text = await readText(probe.png);
+  const screen = classifyScreen(text, { clubName: club });
+  const action = actionForScreen(screen) as CaptureAction | null;
+  return { grabbed: true, screen, action };
+}
+
 /** Called once a match is registered, so the next one starts fresh. */
 export function matchFinished(): void {
   state = resetForNewMatch(state);

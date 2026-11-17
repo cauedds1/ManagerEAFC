@@ -98,7 +98,8 @@ pior que nenhum atalho.
 
 | Tecla | O que faz |
 |---|---|
-| `Alt+1` | Lê a escalação: competição, adversário, mando, os 11 |
+| **`Alt+Q`** | **Salva a tela, qualquer uma**: reconhece se é a escalação, o desempenho, o fim de jogo ou os eventos e usa o leitor certo. Os sons são os mesmos |
+| `Alt+1` | (opcional, força) Lê a escalação: competição, adversário, mando, os 11 |
 | `Alt+2` | Lê o desempenho — repita para cada jogador |
 | `Alt+3` | Lê o fim de jogo: placar e estatísticas |
 | `Alt+4` | Lê os eventos: gols, assistências, substituições e cartões (só do seu time; do outro, só o autor do gol) |
@@ -584,3 +585,17 @@ src/renderer/   as duas telas: configurações e o heads-up display
 O que é decisão fica em `shared/`. Cada uma delas pode estar errada de um jeito
 que só aparece como uma partida errada semanas depois, e nenhuma precisa de
 tela, jogo ou rede para ser conferida.
+
+## Um só atalho para todas as telas (`Alt+Q`)
+
+Aperte `Alt+Q` em qualquer tela de captura. O cliente tira a faixa do título,
+lê localmente (o mesmo olho do modo automático), diz qual tela é e manda para o
+leitor certo — escalação, desempenho do jogador, fim de jogo ou eventos. Os
+sons são os de sempre: um toque curto ao começar, o de pronto ao terminar, o de
+aviso/erro se algo falhar. Se a tela não for reconhecida, o app avisa e não
+salva nada. `Alt+0` continua registrando a partida. Os atalhos antigos
+(`Alt+1` a `Alt+4`) seguem valendo, para forçar um leitor específico.
+
+**Não verificado no Windows:** a reconhecimento usa a mesma leitura do modo
+automático, que já funciona com a sua tela; o atalho em si não foi pressionado
+num jogo de verdade neste ambiente.
