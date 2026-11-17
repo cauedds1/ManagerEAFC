@@ -2567,6 +2567,16 @@ export function RegistrarPartidaModal({
         legType: draft.legType !== 'single' ? draft.legType : undefined,
         tieId: draft.tieId ?? undefined,
         playerSnapshot: Object.keys(playerSnapshot).length > 0 ? playerSnapshot : editMatch.playerSnapshot,
+        // A draft filed by the capture client stays a draft until the two things
+        // a match cannot do without are there; saving it then finishes it.
+        ...(editMatch.isDraft
+          ? (draft.tournament.trim() && draft.opponent.trim()
+              ? { isDraft: undefined, draftMissing: undefined }
+              : { isDraft: true, draftMissing: [
+                  ...(draft.tournament.trim() ? [] : ["competição"]),
+                  ...(draft.opponent.trim() ? [] : ["adversário"]),
+                ] })
+          : {}),
       };
       // Scoped (national) matches live in their own store — the caller persists
       // them via onMatchUpdated; writing here would leak them into the club

@@ -23,6 +23,8 @@ interface PartidasViewProps {
   clubName: string;
   clubLogoUrl?: string | null;
   matches: MatchRecord[];
+  /** Matches filed by the desktop client with something crucial missing. */
+  draftMatches?: MatchRecord[];
   allPlayers: SquadPlayer[];
   squadPlayers?: SquadPlayer[];
   globalPlayers?: SquadPlayer[];
@@ -799,7 +801,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
 const VIEW_MODE_KEY = "fc-partidas-view-mode";
 
-export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, allPlayers, squadPlayers, globalPlayers, onMatchAdded, onMatchUpdated, onMatchDeleted, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
+export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl, matches, draftMatches = [], allPlayers, squadPlayers, globalPlayers, onMatchAdded, onMatchUpdated, onMatchDeleted, competitions, isReadOnly, onNavigateToPost }: PartidasViewProps) {
   const [lang] = useLang();
   const t = PARTIDAS[lang];
   const [filter, setFilter] = useState<Filter>("todos");
@@ -1015,6 +1017,32 @@ export function PartidasView({ careerId, seasonId, season, clubName, clubLogoUrl
               {t.draftContinue}
             </button>
           </div>
+        </div>
+      )}
+
+      {draftMatches.length > 0 && !isFavoritesFilter && (
+        <div className="rounded-2xl p-4 space-y-2" style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.3)" }}>
+          <p className="text-amber-300 text-xs font-bold tracking-widest uppercase">
+            Rascunhos de partida ({draftMatches.length})
+          </p>
+          <p className="text-white/50 text-xs">
+            Vieram do app de captura com algo faltando. Tudo o que foi lido está salvo: abra, complete e salve para a partida entrar nas estatísticas.
+          </p>
+          {draftMatches.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setSelectedMatch(m)}
+              className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-white/5 transition-colors"
+              style={{ border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              <span className="text-white text-sm font-semibold truncate">
+                {m.opponent?.trim() ? `vs ${m.opponent}` : "Adversário não lido"} · {m.myScore}–{m.opponentScore}
+              </span>
+              <span className="text-amber-300/90 text-xs flex-shrink-0">
+                Falta: {(m.draftMissing ?? []).join(", ") || "completar"}
+              </span>
+            </button>
+          ))}
         </div>
       )}
 

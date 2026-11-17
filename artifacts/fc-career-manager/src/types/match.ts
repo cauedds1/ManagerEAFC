@@ -271,6 +271,14 @@ export interface MatchRecord {
    * first device that sees it.
    */
   statsApplied?: boolean;
+  /**
+   * Filed by the desktop client with something crucial missing (competition,
+   * opponent…). Kept in the season, but out of every count and list until the
+   * user finishes it in the editor.
+   */
+  isDraft?: boolean;
+  /** What the draft was still missing when it was filed, in words. */
+  draftMissing?: string[];
 }
 
 export function getMatchResult(myScore: number, opponentScore: number): MatchResult {

@@ -39,7 +39,7 @@ import type { SeasonObjective } from "@/lib/seasonObjectivesStorage";
 import { reconcileCupObjectives, tieForMatch } from "@/lib/cupObjectiveEngine";
 import { calcSquadAvgOvr } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
-import { getMatches, updateMatch, preloadMatchesIntoSession } from "@/lib/matchStorage";
+import { getMatches, getMatchesWithDrafts, updateMatch, preloadMatchesIntoSession } from "@/lib/matchStorage";
 import type { MatchRecord } from "@/types/match";
 import { runPerformanceEngine } from "@/lib/playerPerformanceEngine";
 import { copyPlayerMoodsToNewSeason, getAllPlayerStats } from "@/lib/playerStatsStorage";
@@ -524,6 +524,15 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
 
   const [matches, setMatches] = useState<MatchRecord[]>(
     () => getMatches(activeSeasonId)
+  );
+  // Matches the capture client filed with something crucial missing. Kept apart
+  // from `matches` so no count or list sees them; re-read whenever the season's
+  // matches change, and after an edit that may have finished one.
+  const [draftTick, setDraftTick] = useState(0);
+  const draftMatches = useMemo<MatchRecord[]>(
+    () => getMatchesWithDrafts(activeSeasonId).filter((m) => m.isDraft),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSeasonId, matches, draftTick],
   );
 
   const [leaguePositionState, setLeaguePositionState] = useState<LeaguePosition | null>(
@@ -2054,8 +2063,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
   }, [matches, activeSeasonId, computeLeagueWDL]);
 
   const handleMatchUpdated = useCallback((match: MatchRecord) => {
+    setDraftTick((n) => n + 1);
     setMatches((prev) => {
-      const updated = prev.map((m) => m.id === match.id ? match : m);
+      // A draft that was just finished enters the list here for the first time.
+      const known = prev.some((m) => m.id === match.id);
+      const updated = known
+        ? prev.map((m) => m.id === match.id ? match : m)
+        : (match.isDraft ? prev : [...prev, match]);
       if (match.tablePositionBefore != null) {
         const { wins, draws, losses } = computeLeagueWDL(updated);
         const existing = getLeaguePosition(activeSeasonId);
@@ -3132,12 +3146,13 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
                 clubName={career.clubName}
                 clubLogoUrl={logoUrl}
                 matches={matches}
+                draftMatches={draftMatches}
                 allPlayers={allTimeCareerPlayers}
                 squadPlayers={activeSquadPlayers ?? elencoPlayers}
                 globalPlayers={allTimeCareerPlayers}
                 onMatchAdded={handleMatchAdded}
                 onMatchUpdated={handleMatchUpdated}
-                onMatchDeleted={(id) => setMatches((prev) => prev.filter((m) => m.id !== id))}
+                onMatchDeleted={(id) => { setDraftTick((n) => n + 1); setMatches((prev) => prev.filter((m) => m.id !== id)); }}
                 competitions={activeSeason?.competitions ?? career.competitions}
                 isReadOnly={effectiveReadOnly}
                 onNavigateToPost={(postId) => {
