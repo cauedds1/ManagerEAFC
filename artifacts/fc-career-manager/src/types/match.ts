@@ -262,6 +262,15 @@ export interface MatchRecord {
   legType?: 'single' | 'first_leg' | 'second_leg';
   tieId?: string;
   favorited?: boolean;
+  /** Where the record came from. "capture" = filed by the desktop client. */
+  source?: string;
+  /**
+   * Whether this match has been counted into the season's player totals and
+   * the career record. A match saved by the editor is counted at save time; one
+   * filed by the desktop client lands on the server and is counted here, by the
+   * first device that sees it.
+   */
+  statsApplied?: boolean;
 }
 
 export function getMatchResult(myScore: number, opponentScore: number): MatchResult {

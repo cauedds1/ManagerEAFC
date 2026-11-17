@@ -1,4 +1,5 @@
 import type { MatchRecord, PlayerMatchStats } from "@/types/match";
+import { recoverStarterIds } from "@/lib/matchStarters";
 import { getPlayerStats, setPlayerStats, syncAllPlayerStats } from "@/lib/playerStatsStorage";
 import type { PlayerSeasonStats } from "@/types/playerStats";
 import { putSeasonData } from "@/lib/apiStorage";
@@ -474,4 +475,30 @@ export function applyMatchToPlayerStats(
   }
 
   void syncAllPlayerStats(seasonId);
+}
+
+/**
+ * Counts matches the desktop client filed that nobody has counted yet.
+ *
+ * The season's player totals and the career W/D/L live on the client and are
+ * updated when a match is saved in the editor. A match registered from the
+ * capture client goes straight to the server and never passes through that
+ * step, so the club's statistics tab stayed empty after a registered match.
+ * This runs after a season syncs and counts each such match exactly once,
+ * marking it so no other device (or the next sync) counts it again.
+ *
+ * @returns how many matches were counted.
+ */
+export function reconcileCapturedMatches(seasonId: string): number {
+  const pending = getMatches(seasonId).filter((m) => m.source === "capture" && !m.statsApplied);
+  for (const m of pending) {
+    // A match saved without its eleven (the editor used to lose them) still
+    // has them in the players' own records.
+    const starters = recoverStarterIds(m);
+    applyMatchToPlayerStats(seasonId, starters, m.subIds ?? [], m.playerStats ?? {}, m.motmPlayerId);
+    if (m.careerId) recordMatchInAgg(m.careerId, m.myScore, m.opponentScore);
+    // Same scores in and out, so updateMatch's career adjustment is a no-op.
+    updateMatch(seasonId, { ...m, statsApplied: true });
+  }
+  return pending.length;
 }

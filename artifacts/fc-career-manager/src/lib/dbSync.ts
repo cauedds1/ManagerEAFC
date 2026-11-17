@@ -1,6 +1,6 @@
 import { loadSeasonData, loadCareerData, putSeasonData, putCareerData } from "@/lib/apiStorage";
 import { getNewsTombstones, mergeNewsTombstones, saveNewsTombstones, fetchNewsFromDb, notifyNewsChanged } from "@/lib/noticiaStorage";
-import { fetchMatchesFromDb } from "@/lib/matchStorage";
+import { fetchMatchesFromDb, reconcileCapturedMatches } from "@/lib/matchStorage";
 import { hydrateRivalsCache } from "@/lib/rivalsStorage";
 import { hydrateFanMoodCache } from "@/lib/fanMoodStorage";
 import { hydrateBoardMoodCache, hydrateBoardCrisisCache } from "@/lib/boardMoodStorage";
@@ -177,6 +177,11 @@ export async function syncSeasonFromDb(
   if (data.player_stats !== undefined) {
     sessionSet(statsKey(seasonId), data.player_stats);
     safeSetJson(statsKey(seasonId), data.player_stats);
+  }
+  // After both the match log and the player totals are in place: matches the
+  // capture client filed are counted here, since nothing else counts them.
+  if (!readOnly) {
+    try { reconcileCapturedMatches(seasonId); } catch (err) { console.error("[sync] contagem de partidas capturadas falhou:", err); }
   }
   if (data.transfers !== undefined) sessionSet(transfersKey(seasonId), data.transfers);
   if (data.league_position !== undefined) sessionSet(leagueKey(seasonId), data.league_position);
