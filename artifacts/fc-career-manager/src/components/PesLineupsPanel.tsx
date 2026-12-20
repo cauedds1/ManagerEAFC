@@ -3,6 +3,7 @@ import type { PesLineups, PesLineupSide, PesLineupPlayer } from "@/lib/pesOveral
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { FootballPitch } from "@/components/FootballPitch";
 import { useLang } from "@/hooks/useLang";
+import { tieToStarters } from "@/lib/pesNames";
 
 /**
  * Both PES line-ups as the game plan showed them, on the site's own pitch:
@@ -62,10 +63,26 @@ function spots(all: PesLineupPlayer[]): [number, number][] {
   const rows = row + 1;
   const TOP = 85, BOTTOM = 400;
   const step = rows > 1 ? (BOTTOM - TOP) / (rows - 1) : 0;
+  const px = xs.map((x) => 30 + Math.min(1, Math.max(0, x)) * 260);
+  // Inside a row, circles never closer than a circle and its name: the game
+  // packs a full back right against a centre back, which on this pitch put
+  // one picture over the other.
+  const GAP = 56, LEFT = 30, RIGHT = 290;
+  for (let r = 0; r < rows; r++) {
+    const idx = all.map((_, i) => i).filter((i) => rowOf[i] === r).sort((a, b) => px[a] - px[b]);
+    if (idx.length < 2) continue;
+    const gap = Math.min(GAP, (RIGHT - LEFT) / (idx.length - 1));
+    for (let k = 1; k < idx.length; k++) px[idx[k]] = Math.max(px[idx[k]], px[idx[k - 1]] + gap);
+    const over = px[idx[idx.length - 1]] - RIGHT;
+    if (over > 0) for (const i of idx) px[i] -= over;
+    for (let k = idx.length - 2; k >= 0; k--) px[idx[k]] = Math.min(px[idx[k]], px[idx[k + 1]] - gap);
+    const under = LEFT - px[idx[0]];
+    if (under > 0) for (const i of idx) px[i] += under;
+  }
   return all.map((_, i) => {
     const base = rows > 1 ? TOP + rowOf[i] * step : 240;
     const nudge = (ys[i] - rowTop[rowOf[i]]) * 380 * 0.5;
-    return [Math.round(30 + Math.min(1, Math.max(0, xs[i])) * 260), Math.round(Math.min(405, base + nudge))];
+    return [Math.round(px[i]), Math.round(Math.min(405, base + nudge))];
   });
 }
 
@@ -103,12 +120,19 @@ function BenchAvatar({ photo }: { photo?: string }) {
   return <img src={photo} alt="" className="h-6 w-6 shrink-0 rounded-full bg-white object-cover" loading="lazy" onError={() => setFailed(true)} />;
 }
 
-function SideBlock({ side, mine, ownPlayers, onPlayerClick, t, idBase }: {
+function SideBlock({ side, mine, ownPlayers, onPlayerClick, t, idBase, matchStarterIds = [] }: {
   side: PesLineupSide; mine: boolean; ownPlayers: SquadPlayer[]; onPlayerClick?: (p: SquadPlayer) => void;
-  t: typeof COPY.pt; idBase: number;
+  t: typeof COPY.pt; idBase: number; matchStarterIds?: number[];
 }) {
   const data = useMemo(() => {
     const byId = new Map(ownPlayers.map((p) => [p.id, p]));
+    // The user's eleven tied to who really started, so a misread name shows
+    // the right player and his picture (see tieToStarters).
+    const tied = mine && matchStarterIds.length > 0
+      ? tieToStarters(
+          side.starters.map((p) => ({ ...p, line: lineOf(p.position) })),
+          matchStarterIds, (id) => byId.get(id)?.name, (id) => byId.get(id)?.positionPtBr)
+      : side.starters.map((p) => p.playerId);
     const players: SquadPlayer[] = [];
     const starterIds: number[] = [];
     const positions: [number, number][] = [];
@@ -118,10 +142,13 @@ function SideBlock({ side, mine, ownPlayers, onPlayerClick, t, idBase }: {
     side.starters.forEach((p, i) => {
       // The user's own players keep their real id (click opens their card);
       // everyone else gets a stand-in id of their own.
-      const id = mine && p.playerId != null && byId.has(p.playerId) ? p.playerId : idBase - i;
+      const ownId = tied[i];
+      const id = mine && ownId != null && byId.has(ownId) ? ownId : idBase - i;
       const own = mine ? byId.get(id) : undefined;
+      // A name the reader cut or misread gives way to the squad's own.
+      const name = own && p.playerId == null ? own.name : p.name;
       players.push({
-        id, name: p.name, age: 0,
+        id, name, age: 0,
         position: own?.position ?? "Midfielder",
         positionPtBr: lineOf(p.position),
         photo: own?.photo || p.photo || "",
@@ -130,10 +157,10 @@ function SideBlock({ side, mine, ownPlayers, onPlayerClick, t, idBase }: {
       starterIds.push(id);
       positions.push(where[i]);
       if (p.rating != null) ratings[id] = p.rating;
-      extras[id] = { badge: { text: `${p.position} ${p.overall ?? "–"}`, color: badgeColor(p.position) }, captain: p.captain, label: pitchLabel(p.name) };
+      extras[id] = { badge: { text: `${p.position} ${p.overall ?? "–"}`, color: badgeColor(p.position) }, captain: p.captain, label: pitchLabel(name) };
     });
     return { players, starterIds, positions, ratings, extras, byId };
-  }, [side, mine, ownPlayers, idBase]);
+  }, [side, mine, ownPlayers, idBase, matchStarterIds]);
 
   return (
     <div className="min-w-0">
@@ -180,10 +207,12 @@ function SideBlock({ side, mine, ownPlayers, onPlayerClick, t, idBase }: {
   );
 }
 
-export function PesLineupsPanel({ lineups, ownPlayers = [], onPlayerClick }: {
+export function PesLineupsPanel({ lineups, ownPlayers = [], onPlayerClick, starterIds }: {
   lineups: PesLineups;
   ownPlayers?: SquadPlayer[];
   onPlayerClick?: (p: SquadPlayer) => void;
+  /** The match's own starters, to tie a misread eleven to the right players. */
+  starterIds?: number[];
 }) {
   const [lang] = useLang();
   const t = COPY[lang as keyof typeof COPY] ?? COPY.pt;
@@ -191,8 +220,8 @@ export function PesLineupsPanel({ lineups, ownPlayers = [], onPlayerClick }: {
     <div className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
       <p className="mb-3 text-[10px] font-bold uppercase tracking-widest text-white/30">{t.title}</p>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <SideBlock side={lineups.home} mine={lineups.mySide === "home"} ownPlayers={ownPlayers} onPlayerClick={onPlayerClick} t={t} idBase={-1000} />
-        <SideBlock side={lineups.away} mine={lineups.mySide === "away"} ownPlayers={ownPlayers} onPlayerClick={onPlayerClick} t={t} idBase={-2000} />
+        <SideBlock side={lineups.home} mine={lineups.mySide === "home"} ownPlayers={ownPlayers} onPlayerClick={onPlayerClick} t={t} idBase={-1000} matchStarterIds={starterIds} />
+        <SideBlock side={lineups.away} mine={lineups.mySide === "away"} ownPlayers={ownPlayers} onPlayerClick={onPlayerClick} t={t} idBase={-2000} matchStarterIds={starterIds} />
       </div>
     </div>
   );

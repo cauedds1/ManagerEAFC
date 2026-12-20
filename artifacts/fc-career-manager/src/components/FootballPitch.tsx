@@ -1,4 +1,4 @@
-import { useState, useEffect, memo, useCallback, useMemo } from "react";
+import { useState, useEffect, memo, useCallback, useMemo, useId } from "react";
 import { SquadPlayer, PositionPtBr, FormationGroup, FORMATION_GROUP } from "@/lib/squadCache";
 import { FormationKey, getFormationPositions, DEFAULT_FORMATION, getFormationGroups } from "@/lib/formations";
 import { useLang } from "@/hooks/useLang";
@@ -127,7 +127,11 @@ const PlayerCircle = memo(function PlayerCircle({
   }, [player.photo]);
   const colors = POS_COLOR[player.positionPtBr] ?? POS_COLOR.MID;
   const radius = 20;
-  const clipId = `clip-p-${player.id}`;
+  // Unique per drawing, not per player: the same player on two pitches of one
+  // page (the match's own and the PES line-ups) shared an id, and the second
+  // picture was clipped by the first one's circle — drawn as a white disc.
+  const clipUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const clipId = `clip-p-${player.id}-${clipUid}`;
   const label = player.number != null ? String(player.number) : getInitials(player.name);
   const showPhoto = Boolean(player.photo) && !photoErr;
 

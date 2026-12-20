@@ -2508,7 +2508,7 @@ export function MatchDetailPage({
       </div>
 
       {/* ── PES: both line-ups from the game plan ── */}
-      {match.pesLineups && <PesLineupsPanel lineups={match.pesLineups} ownPlayers={allPlayers} onPlayerClick={setSelectedPlayer} />}
+      {match.pesLineups && <PesLineupsPanel lineups={match.pesLineups} ownPlayers={allPlayers} onPlayerClick={setSelectedPlayer} starterIds={match.starterIds} />}
 
       {/* ── Pictures kept during the match, from the capture client ── */}
       {seasonId && <MatchGallery seasonId={seasonId} matchId={match.id} />}
