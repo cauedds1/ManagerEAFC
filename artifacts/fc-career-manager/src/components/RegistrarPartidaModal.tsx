@@ -2179,6 +2179,30 @@ export function RegistrarPartidaModal({
     setPickerMode(null);
   }, [allPlayers, insertSortedByPosition]);
 
+  // A substitute who really started (a captured match that misread the
+  // line-up): moved into the eleven with everything already recorded for him —
+  // rating, numbers, heat map. Removing and adding him back would lose it all.
+  const promoteToStarter = useCallback((playerId: number) => {
+    setDraft((prev) => {
+      if (!prev.subIds.includes(playerId)) return prev;
+      const stats = prev.playerStats[playerId];
+      return {
+        ...prev,
+        subIds: prev.subIds.filter((id) => id !== playerId),
+        starterIds: insertSortedByPosition(prev.starterIds, playerId, allPlayers),
+        playerStats: stats ? { ...prev.playerStats, [playerId]: { ...stats, startedOnBench: false } } : prev.playerStats,
+      };
+    });
+    setPitchSlots((slots) => {
+      if (slots.includes(playerId)) return slots;
+      const free = slots.indexOf(null);
+      if (free === -1) return slots;
+      const next = [...slots];
+      next[free] = playerId;
+      return next;
+    });
+  }, [allPlayers, insertSortedByPosition]);
+
   const removePlayer = useCallback((playerId: number) => {
     setDraft((prev) => {
       const starterIds = prev.starterIds.filter((id) => id !== playerId);
@@ -3693,17 +3717,27 @@ export function RegistrarPartidaModal({
                 const assistCount = Object.values(draft.playerStats).reduce((n, ps) =>
                   n + (ps.goals ?? []).filter((g) => g.assistPlayerId === id).length, 0);
                 return (
-                  <PlayerLineupRow
-                    key={id}
-                    player={player}
-                    stats={stats}
-                    isSub={true}
-                    allParticipants={allParticipants}
-                    allUnused={allUnusedForSub(id)}
-                    assistCount={assistCount}
-                    onUpdate={(patch) => updatePlayerStats(id, patch)}
-                    onRemove={() => removePlayer(id)}
-                  />
+                  <div key={id} className="space-y-1">
+                    <PlayerLineupRow
+                      player={player}
+                      stats={stats}
+                      isSub={true}
+                      allParticipants={allParticipants}
+                      allUnused={allUnusedForSub(id)}
+                      assistCount={assistCount}
+                      onUpdate={(patch) => updatePlayerStats(id, patch)}
+                      onRemove={() => removePlayer(id)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => promoteToStarter(id)}
+                      className="ml-2 px-2 py-0.5 rounded-lg text-[11px] font-semibold transition-colors"
+                      style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}
+                      title={lang === "en" ? "Move to the starting eleven, keeping his numbers" : "Passar para os titulares, mantendo os números dele"}
+                    >
+                      {lang === "en" ? "↑ Starter" : lang === "de" ? "↑ Startelf" : "↑ Titular"}
+                    </button>
+                  </div>
                 );
               })}
             </div>
