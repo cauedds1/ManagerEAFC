@@ -147,7 +147,10 @@ function missingFrom(a: string[], b: string[]): string[] {
  * says that already.
  */
 export function siderWarnings(draft: MatchDraft, sm: SiderMatch | null, side: MySide | null): string[] {
-  if (!sm || !side || sm.state !== "fim") return [];
+  // Not only the "fim" state: on the full-time screens the game still reports
+  // the live score, so the file can stay "em_jogo" to the end, with the clock
+  // past the second half (period 3, as on 2026-12-20). Silent in the halves.
+  if (!sm || !side || (sm.state !== "fim" && sm.period < 3)) return [];
   const read = draft.goals.length + draft.opponentGoals.length;
   if (read === 0) return [];
   const mineSide = side;
@@ -163,4 +166,136 @@ export function siderWarnings(draft: MatchDraft, sm: SiderMatch | null, side: My
   check("Seus gols", game(mineSide), draft.goals.map((g) => fold(g.minute)));
   check("Gols do adversário", game(other), draft.opponentGoals.map((g) => fold(g.minute)));
   return out;
+}
+
+// ── Putting events on the right side ─────────────────────────────────────────
+
+/** "45+5" → [45, 5]; "80" → [80, 0]. */
+function minuteParts(m: string): [number, number] {
+  const [a, b] = m.replace(/[’'\s]/g, "").split("+");
+  return [Number(a) || 0, Number(b) || 0];
+}
+
+/** Within a minute of each other: the screen and the clock can round apart. */
+function near(a: string, b: string): boolean {
+  const [x1, y1] = minuteParts(a);
+  const [x2, y2] = minuteParts(b);
+  return Math.abs(x1 - x2) + Math.abs(y1 - y2) <= 1;
+}
+
+function take(pool: string[], minute: string): boolean {
+  const i = pool.findIndex((m) => near(m, minute));
+  if (i < 0) return false;
+  pool.splice(i, 1);
+  return true;
+}
+
+/** Letters only, no accents, lower case. */
+function letters(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+}
+
+/** A name read off one screen and one read off another, allowing for a cut or a missing first name. */
+function sameName(a: string, b: string): boolean {
+  const x = letters(a), y = letters(b);
+  if (!x || !y) return false;
+  const xs = x.replace(/ /g, ""), ys = y.replace(/ /g, "");
+  if (xs === ys) return true;
+  if (Math.min(xs.length, ys.length) >= 5 && (xs.startsWith(ys) || ys.startsWith(xs))) return true;
+  const lx = x.split(" ").pop()!, ly = y.split(" ").pop()!;
+  return lx.length >= 4 && lx === ly && x.includes(" ") && y.includes(" ");
+}
+
+/** Every name the line-up screens showed for one side. */
+function rosterOf(draft: MatchDraft, s: MySide): string[] {
+  const plan = draft.pesGamePlan?.[s];
+  const ratings = draft.pesRatings?.[s] ?? [];
+  return [
+    ...(plan?.starters ?? []).map((p) => p.name),
+    ...(plan?.bench ?? []).map((p) => p.name),
+    ...ratings.map((r) => r.name),
+  ].filter(Boolean);
+}
+
+/**
+ * Fixes events the reader put in the wrong column of the timeline.
+ *
+ * Goals follow the game: the Sider file says, for every goal, which side
+ * scored and when, counted as it happened. A goal read at a minute the game
+ * gave to the other side moves to that side (assist included).
+ *
+ * Changes and cards follow the line-ups: one read on the opponent's side whose
+ * player appears only in the user's line-up (game plan or ratings) is the
+ * user's, and the other way round. A name found on both sides, or on neither,
+ * stays where it was read.
+ */
+export function reconcileSides(draft: MatchDraft, sm: SiderMatch | null, side: MySide | null): MatchDraft {
+  if (!side) return draft;
+  const other: MySide = side === "home" ? "away" : "home";
+  let goals = draft.goals.map((g) => ({ ...g }));
+  let opponentGoals = draft.opponentGoals.map((g) => ({ ...g }));
+  let movedGoals = 0;
+
+  if (sm && sm.goals.length > 0) {
+    const myPool = sm.goals.filter((g) => g.side === side).map(timelineMinute);
+    const theirPool = sm.goals.filter((g) => g.side === other).map(timelineMinute);
+    // First the goals already on the right side use up their minutes…
+    const myLeft = goals.filter((g) => !take(myPool, g.minute));
+    const theirLeft = opponentGoals.filter((g) => !take(theirPool, g.minute));
+    // …then a leftover that fits only the other side's minutes moves there.
+    for (const g of myLeft) {
+      if (take(theirPool, g.minute)) {
+        goals = goals.filter((x) => x !== g);
+        opponentGoals.push({ minute: g.minute, scorer: g.scorer, assist: g.assist });
+        movedGoals++;
+      }
+    }
+    for (const g of theirLeft) {
+      if (take(myPool, g.minute)) {
+        opponentGoals = opponentGoals.filter((x) => x !== g);
+        goals.push({ minute: g.minute, scorer: g.scorer, assist: g.assist ?? null });
+        movedGoals++;
+      }
+    }
+  }
+
+  const mine = rosterOf(draft, side);
+  const theirs = rosterOf(draft, other);
+  const whose = (names: (string | null)[]): "mine" | "theirs" | null => {
+    const ns = names.filter((n): n is string => Boolean(n));
+    const inMine = ns.some((n) => mine.some((r) => sameName(n, r)));
+    const inTheirs = ns.some((n) => theirs.some((r) => sameName(n, r)));
+    if (inMine && !inTheirs) return "mine";
+    if (inTheirs && !inMine) return "theirs";
+    return null;
+  };
+
+  let movedOther = 0;
+  let substitutions = draft.substitutions;
+  let opponentSubs = draft.opponentSubs ?? [];
+  let cards = draft.cards;
+  let opponentCards = draft.opponentCards ?? [];
+  if (mine.length > 0 && theirs.length > 0) {
+    const subsToMine = opponentSubs.filter((s) => whose([s.on, s.off]) === "mine");
+    const subsToThem = substitutions.filter((s) => whose([s.on, s.off]) === "theirs");
+    const cardsToMine = opponentCards.filter((c) => whose([c.player]) === "mine");
+    const cardsToThem = cards.filter((c) => whose([c.player]) === "theirs");
+    movedOther = subsToMine.length + subsToThem.length + cardsToMine.length + cardsToThem.length;
+    if (movedOther > 0) {
+      substitutions = [...substitutions.filter((s) => !subsToThem.includes(s)), ...subsToMine];
+      opponentSubs = [...opponentSubs.filter((s) => !subsToMine.includes(s)), ...subsToThem];
+      cards = [...cards.filter((c) => !cardsToThem.includes(c)), ...cardsToMine];
+      opponentCards = [...opponentCards.filter((c) => !cardsToMine.includes(c)), ...cardsToThem];
+    }
+  }
+
+  if (movedGoals === 0 && movedOther === 0) return draft;
+  const notes: string[] = [];
+  if (movedGoals > 0) notes.push("Gol lido do lado errado da linha do tempo foi acertado pelo registro do jogo.");
+  if (movedOther > 0) notes.push("Substituição ou cartão lido do lado errado foi acertado pela escalação.");
+  return {
+    ...draft,
+    goals, opponentGoals, substitutions, opponentSubs, cards, opponentCards,
+    warnings: [...draft.warnings, ...notes.filter((n) => !draft.warnings.includes(n))],
+  };
 }

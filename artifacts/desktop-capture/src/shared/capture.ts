@@ -297,8 +297,12 @@ export interface MatchDraft {
   matchStats: Record<string, number>;
   /** Goals by the user's side, with the assist when the screen showed one. */
   goals: { minute: string; scorer: string; assist: string | null }[];
-  /** Goals conceded, kept so the match holds who scored them. */
-  opponentGoals: { minute: string; scorer: string }[];
+  /**
+   * Goals conceded, kept so the match holds who scored them. The assist is
+   * kept only so a goal the reader put on the wrong side can be moved back to
+   * the user's list whole (see reconcileSides); the record does not use it.
+   */
+  opponentGoals: { minute: string; scorer: string; assist?: string | null }[];
   /** Changes made by the user's side. */
   substitutions: { minute: string; on: string | null; off: string | null }[];
   /**
@@ -310,6 +314,13 @@ export interface MatchDraft {
   screenshots: { url: string; takenAt: number }[];
   /** Anything the reader could not settle, surfaced before registering. */
   warnings: string[];
+  /**
+   * The other side's changes and cards, as read. Not registered: held so that
+   * one the reader put in the wrong column can be moved to the user's side
+   * once a line-up shows whose player it is (see reconcileSides).
+   */
+  opponentSubs?: { minute: string; on: string | null; off: string | null }[];
+  opponentCards?: { minute: string; player: string; kind: "yellow" | "secondYellow" | "red" }[];
   /** PES "Plano de jogo", as the reader returned it (both sides). */
   pesGamePlan?: PesGamePlanRead;
   /** PES "Pontuação dos jogadores", merged over every scroll position. */

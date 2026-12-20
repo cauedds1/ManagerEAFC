@@ -375,34 +375,36 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
       // already says it happened. Dropping it for an unreadable name left the
       // record showing 2–0 with one goal listed — a disagreement with itself
       // that nothing pointed out.
-      theirs.push({ minute, scorer });
+      theirs.push({ minute, scorer, assist: str(g?.assist) || null });
     }
   }
 
   const subs: MatchDraft["substitutions"] = [];
+  const otherSubs: MatchDraft["substitutions"] = [];
   for (const raw of Array.isArray(read.substitutions) ? read.substitutions : []) {
     const sub = raw as { minute?: unknown; side?: unknown; on?: unknown; off?: unknown };
-    // Only the user's own changes. The opponent's are on the same screen and
-    // belong to a squad this career does not hold, so there is nowhere to put
-    // them and nothing that would read them.
-    if (sub?.side !== side) continue;
+    // The user's own changes are registered. The opponent's are only held
+    // aside: the reader sometimes puts a change in the wrong column, and the
+    // line-up can later show it was the user's (see reconcileSides).
+    if (sub?.side !== "home" && sub?.side !== "away") continue;
     const on = str(sub?.on) || null;
     const off = str(sub?.off) || null;
     if (!on && !off) continue;
-    subs.push({ minute: str(sub?.minute), on, off });
+    (sub.side === side ? subs : otherSubs).push({ minute: str(sub?.minute), on, off });
   }
 
   // Cards, for the user's own side only — the other club's are on the same
   // screen and are not kept.
   const cards: MatchDraft["cards"] = [];
+  const otherCards: MatchDraft["cards"] = [];
   const cardsRead = (read as { cards?: unknown }).cards;
   for (const raw of Array.isArray(cardsRead) ? cardsRead : []) {
     const c = raw as { minute?: unknown; side?: unknown; player?: unknown; kind?: unknown };
-    if (c?.side !== side) continue;
+    if (c?.side !== "home" && c?.side !== "away") continue;
     const player = str(c?.player);
     const kind = c?.kind;
     if (!player || (kind !== "yellow" && kind !== "secondYellow" && kind !== "red")) continue;
-    cards.push({ minute: str(c?.minute), player, kind });
+    (c.side === side ? cards : otherCards).push({ minute: str(c?.minute), player, kind });
   }
 
   const mineFirst = side === "home";
@@ -441,6 +443,8 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     opponentGoals: mergeEvents(draft.opponentGoals ?? [], theirs, (g) => `${minuteKey(g.minute)}|${nameKey(g.scorer)}`),
     substitutions: mergeSubs(draft.substitutions ?? [], subs),
     cards: mergeEvents(draft.cards ?? [], cards, (c) => `${minuteKey(c.minute)}|${nameKey(c.player)}|${c.kind}`),
+    opponentSubs: mergeSubs(draft.opponentSubs ?? [], otherSubs),
+    opponentCards: mergeEvents(draft.opponentCards ?? [], otherCards, (c) => `${minuteKey(c.minute)}|${nameKey(c.player)}|${c.kind}`),
     warnings,
   };
 }

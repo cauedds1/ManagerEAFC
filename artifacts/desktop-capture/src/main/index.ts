@@ -22,7 +22,7 @@ import {
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
 import { readHeatmap } from "../shared/heatmap";
 import { findPesFolder, startSiderWatch, stopSiderWatch } from "./siderWatch";
-import { applySider, mySideOf, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
+import { applySider, mySideOf, reconcileSides, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyScreenNow } from "./watchLoop";
 import { stopOcr } from "./ocr";
@@ -75,7 +75,7 @@ function siderSide(d: MatchDraft) {
 function syncSider(): void {
   if (!draft || !siderMatch || draft.siderMatchId !== siderMatch.id) return;
   const side = siderSide(draft);
-  draft = applySider(draft, siderMatch, side);
+  draft = reconcileSides(applySider(draft, siderMatch, side), siderMatch, side);
   if (side && config.careerId && config.pesTeamIds[config.careerId] == null) {
     const id = teamIdToLink(siderMatch, side);
     if (id != null) {
