@@ -8,6 +8,8 @@ import { useLang } from "@/hooks/useLang";
 import { CLUBE, BASE as BASE_I18N, POSITION_DISPLAY } from "@/lib/i18n";
 import { getCriaIds, buildCriaTooltipMap } from "@/lib/criaStorage";
 import { GoalBreakdownModal } from "./GoalBreakdownModal";
+import { PesStatsTable } from "./PesStatsTable";
+import { useIsPes } from "@/hooks/useCareerGame";
 
 const POS_STYLE: Record<string, { bg: string; color: string }> = {
   GOL: { bg: "rgba(245,158,11,0.18)",  color: "#f59e0b" },
@@ -203,7 +205,19 @@ interface Props {
   trophyCounts?: Record<number, number>;
 }
 
-export function PlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, loanedPlayerIds, onPlayerProfile, trophyCounts }: Props) {
+/**
+ * The squad's season stats. PES careers get their own table — PES records a
+ * different, much shorter stat line — and EA FC careers keep this one as is.
+ */
+export function PlayerStatsTable(props: Props) {
+  const isPes = useIsPes();
+  return isPes
+    ? <PesStatsTable careerId={props.careerId} seasonId={props.seasonId} allPlayers={props.allPlayers}
+        matchesOverride={props.matchesOverride} onPlayerProfile={props.onPlayerProfile} />
+    : <FifaPlayerStatsTable {...props} />;
+}
+
+function FifaPlayerStatsTable({ careerId, seasonId, allPlayers, statsOverride, matchesOverride, formerPlayerIds, loanedPlayerIds, onPlayerProfile, trophyCounts }: Props) {
   const [lang] = useLang();
   const t = CLUBE[lang];
 

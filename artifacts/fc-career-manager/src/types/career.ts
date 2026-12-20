@@ -153,8 +153,21 @@ export interface Career {
   nationalTeamName?: string;
   nationalTeamLogo?: string;
   nationalTeamId?: number;
+  /**
+   * The game the career is played in, chosen once at creation. Decides which
+   * stats exist and which screen readers apply. Absent on careers created
+   * before the choice existed — those are EA FC; read it with careerGame().
+   */
+  game?: CareerGame;
   createdAt: number;
   updatedAt: number;
+}
+
+export type CareerGame = "eafc" | "pes";
+
+/** The career's game, with the EA FC default for careers that predate the choice. */
+export function careerGame(career: Pick<Career, "game"> | null | undefined): CareerGame {
+  return career?.game === "pes" ? "pes" : "eafc";
 }
 
 export interface Season {

@@ -6,6 +6,8 @@ import { useLang } from "@/hooks/useLang";
 import type { Lang } from "@/hooks/useLang";
 import type { ScanTab } from "@/lib/statScannerConfig";
 import { getUserPlan, getPlanLimits } from "@/lib/userPlan";
+import { useIsPes } from "@/hooks/useCareerGame";
+import { PES_FIELDS, PES_GROUPS, PES_GROUP_LABEL, pesLabel, type PesGroup } from "@/lib/pesStats";
 
 interface Props {
   playerName: string;
@@ -720,11 +722,18 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
   const t = DRAWER_UI[lang];
   const tabDefs = getTabDefs(lang, isGK);
   const [activeTab, setActiveTab] = useState<DrawerTab>(tabDefs[0].id);
-  const [showScanner, setShowScanner] = useState(autoOpenScanner ?? false);
+  // PES mode: PES's own stat line, one tab per group. The screenshot scanner
+  // here reads EA FC screens, so it is not offered — PES screens are read by
+  // the desktop capture app, whose readers are built for them.
+  const isPes = useIsPes();
+  const pesGroups = PES_GROUPS.filter((g) => g !== "keeper" || isGK);
+  const [pesTab, setPesTab] = useState<PesGroup>(pesGroups[0]);
+
+  const [showScanner, setShowScanner] = useState(!isPes && (autoOpenScanner ?? false));
 
   useEffect(() => {
-    if (autoOpenScanner) setShowScanner(true);
-  }, [autoOpenScanner]);
+    if (autoOpenScanner && !isPes) setShowScanner(true);
+  }, [autoOpenScanner, isPes]);
 
   const scanEnabled = getPlanLimits(getUserPlan()).scanEnabled;
 
@@ -752,7 +761,7 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
               <p className="text-white/40 text-xs truncate max-w-[180px]">{playerName}</p>
             </div>
             <div className="flex items-center gap-2">
-              {scanEnabled ? (
+              {isPes ? null : scanEnabled ? (
                 <button
                   onClick={(e) => { e.stopPropagation(); setShowScanner(true); }}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
@@ -795,6 +804,27 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
         </div>
 
         {/* Tab strip */}
+        {isPes ? (
+          <div className="flex-shrink-0 flex gap-1 px-4 pb-2 overflow-x-auto">
+            {pesGroups.map((g) => {
+              const active = pesTab === g;
+              return (
+                <button
+                  key={g}
+                  onClick={() => setPesTab(g)}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-semibold flex-shrink-0 transition-all"
+                  style={{
+                    background: active ? "rgba(var(--club-primary-rgb),0.15)" : "rgba(255,255,255,0.05)",
+                    color: active ? "var(--club-primary)" : "rgba(255,255,255,0.4)",
+                    border: active ? "1px solid rgba(var(--club-primary-rgb),0.25)" : "1px solid rgba(255,255,255,0.07)",
+                  }}
+                >
+                  {PES_GROUP_LABEL[g][lang] ?? PES_GROUP_LABEL[g].pt}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div className="flex-shrink-0 flex gap-1 px-4 pb-2 overflow-x-auto">
           {tabDefs.map((tab) => {
             const active = activeTab === tab.id;
@@ -815,17 +845,28 @@ export function RegistroCompletoDrawer({ playerName, isGK, stats, onUpdate, onCl
             );
           })}
         </div>
+        )}
 
         <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }} />
 
         {/* Tab content */}
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          {activeTab === "resumo"       && <ResumoTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
-          {activeTab === "posse"        && <PosseTab        stats={stats} onUpdate={onUpdate} lang={lang} />}
-          {activeTab === "finalizacoes" && <FinalizacoesTab stats={stats} onUpdate={onUpdate} lang={lang} />}
-          {activeTab === "passes"       && <PassesTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
-          {activeTab === "defesa"       && <DefesaTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
-          {activeTab === "gl"           && <GLTab           stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {isPes && PES_FIELDS.filter((f) => f.group === pesTab).map((f) => (
+            <NumericField
+              key={String(f.key)}
+              label={pesLabel(f, lang)}
+              value={stats[f.key] as number | undefined}
+              onChange={(v) => onUpdate({ [f.key]: v } as Partial<PlayerMatchStats>)}
+              isPct={f.suffix === "%"}
+              isDecimal={(f.decimals ?? 0) > 0}
+            />
+          ))}
+          {!isPes && activeTab === "resumo"       && <ResumoTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {!isPes && activeTab === "posse"        && <PosseTab        stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {!isPes && activeTab === "finalizacoes" && <FinalizacoesTab stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {!isPes && activeTab === "passes"       && <PassesTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {!isPes && activeTab === "defesa"       && <DefesaTab       stats={stats} onUpdate={onUpdate} lang={lang} />}
+          {!isPes && activeTab === "gl"           && <GLTab           stats={stats} onUpdate={onUpdate} lang={lang} />}
         </div>
 
         {/* Footer */}

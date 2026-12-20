@@ -107,6 +107,19 @@ export interface PlayerMatchStats {
   dividasTotal?: number;
   dividasTotalWonPct?: number;
 
+  /**
+   * PES heat map read by the capture client: 14 rows × 10 columns of levels
+   * 0–4, row by row from the end the team attacks. Absent when not captured.
+   */
+  heatmap?: number[];
+
+  // ── PES only (the "Registro individual de jogo" line) ─────────────────────
+  touches?: number;
+  averageSpeed?: number;
+  freeKicksTaken?: number;
+  cornersTaken?: number;
+  tackles?: number;
+  tacklesWon?: number;
   // ── Posse de Bola ─────────────────────────────────────────────────────────
   possession?: number;
   dribbles?: number;
@@ -274,6 +287,14 @@ export interface MatchRecord {
   /**
    * Filed by the desktop client with something crucial missing (competition,
    * opponent…). Kept in the season, but out of every count and list until the
+  /**
+   * Whether the match's after-match effects have run: fan and board mood, cup
+   * objectives, competition standings, automatic news, rumours and the board's
+   * reactions. A match saved by the editor gets them at save time; one filed
+   * by the desktop client gets them once, from the first dashboard that sees
+   * it finished. Kept on the record so a second device never runs them again.
+   */
+  effectsApplied?: boolean;
    * user finishes it in the editor.
    */
   isDraft?: boolean;

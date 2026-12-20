@@ -58,6 +58,9 @@ export const careersTable = pgTable("careers", {
   nationalTeamName: text("national_team_name").notNull().default(""),
   nationalTeamLogo: text("national_team_logo").notNull().default(""),
   nationalTeamId:   integer("national_team_id").notNull().default(0),
+  // Which game the career is played in. Decides which stats exist and which
+  // screen readers apply. Careers created before the choice existed are EA FC.
+  game: text("game").notNull().default("eafc"),
   userId: integer("user_id"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),

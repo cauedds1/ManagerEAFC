@@ -14,7 +14,7 @@ import { applyTheme, resetTheme, extractColorsFromImage, getCurrentColors } from
 import { getClubColors } from "@/lib/clubColors";
 import { APIFOOTBALL_TO_FC26_NAME, LeagueInfo, ALL_LEAGUES } from "@/lib/footballApiMap";
 import { searchClubs } from "@/lib/clubListCache";
-import type { ClubTitle } from "@/types/career";
+import type { ClubTitle, CareerGame } from "@/types/career";
 import { useLang } from "@/hooks/useLang";
 import { WIZARD } from "@/lib/i18n";
 import { LangToggle } from "@/components/LangToggle";
@@ -275,6 +275,9 @@ export function CreateCareerWizard({
 
   const [step, setStep] = useState<0 | 1 | 2 | 3>(initialStep as 0 | 1 | 2 | 3);
   const [coach, setCoach] = useState<CoachProfile | null>(initialCoach ?? null);
+  // Asked before anything else: it decides which stats and screen readers the
+  // career gets, and it cannot be changed afterwards.
+  const [game, setGame] = useState<CareerGame | null>(null);
   const [selectedClub, setSelectedClub] = useState<ClubEntry | null>(null);
   const [selectedLeague, setSelectedLeague] = useState<LeagueInfo | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -395,6 +398,7 @@ export function CreateCareerWizard({
     const career = {
       ...createCareer(coach, selectedClub, {
         projeto: projeto || undefined,
+        game: game ?? "eafc",
         competitions: competitions.length > 0 ? competitions : undefined,
         clubDescription: clubInfoRef.current.description || undefined,
         clubTitles: clubInfoRef.current.titles?.length ? clubInfoRef.current.titles : undefined,
@@ -491,6 +495,44 @@ export function CreateCareerWizard({
           <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 900, height: 360, background: "radial-gradient(ellipse 75% 55% at 50% -10%, rgba(0,230,118,0.11), transparent)", pointerEvents: "none" }} />
 
           <div className="relative mx-auto px-5 sm:px-8 py-8 flex flex-col" style={{ maxWidth: 780 }}>
+
+      {/* First question: which game. Covers the whole wizard until answered. */}
+      {game === null && (
+        <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto" style={{ background: "#0b0d0b" }}>
+          <div className="flex items-center px-4 sm:px-6 py-3 flex-shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+            <button onClick={onCancel} className="flex items-center gap-2 text-white/40 hover:text-white transition-colors duration-200 text-sm font-medium">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              {t.cancel}
+            </button>
+          </div>
+          <div className="relative mx-auto px-5 sm:px-8 py-10 flex flex-col w-full" style={{ maxWidth: 720 }}>
+            <div style={{ textAlign: "center", marginBottom: 32 }}>
+              <p style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.22em", textTransform: "uppercase", color: "#00e676", marginBottom: 12 }}>FC CAREER HUB</p>
+              <h2 style={{ fontSize: "clamp(1.7rem, 4vw, 2.4rem)", fontWeight: 900, color: "white", lineHeight: 1.1, marginBottom: 8 }}>{t.gameTitle}</h2>
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", lineHeight: 1.5 }}>{t.gameSubtitle}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {([
+                { id: "eafc" as const, name: "EA SPORTS FC", tag: "FIFA", desc: t.gameFifaDesc, color: "#00e676" },
+                { id: "pes" as const, name: "PES / eFootball", tag: "PES", desc: t.gamePesDesc, color: "#4da3ff" },
+              ]).map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => setGame(g.id)}
+                  className="text-left rounded-2xl p-6 transition-all duration-200 hover:scale-[1.02]"
+                  style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${g.color}40` }}
+                >
+                  <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.18em", color: g.color }}>{g.tag}</span>
+                  <p style={{ fontSize: 20, fontWeight: 900, color: "white", margin: "6px 0 8px" }}>{g.name}</p>
+                  <p style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", lineHeight: 1.5 }}>{g.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
             {/* Header */}
             <div style={{ textAlign: "center", marginBottom: 36 }}>

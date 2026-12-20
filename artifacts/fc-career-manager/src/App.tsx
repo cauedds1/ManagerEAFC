@@ -6,7 +6,8 @@ import { PWAUpdatePrompt } from "@/components/PWAUpdatePrompt";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 import { WhatsNewModal } from "@/components/WhatsNewModal";
 import { ClubEntry } from "@/types/club";
-import { Career } from "@/types/career";
+import { Career, careerGame } from "@/types/career";
+import { CareerGameProvider } from "@/hooks/useCareerGame";
 import type { PlayerCareer } from "@/types/player";
 import { playerApiFetch } from "@/lib/playerApi";
 import { AnimatedBackground } from "@/components/AnimatedBackground";
@@ -1283,6 +1284,7 @@ export default function App() {
     if (sharedView && view === "dashboard" && activeCareer) {
       return (
         <SharedCareerFrame clubName={activeCareer.clubName}>
+          <CareerGameProvider game={careerGame(activeCareer)}>
           <Dashboard
             career={activeCareer}
             onSeasonChange={handleSeasonChange}
@@ -1294,12 +1296,14 @@ export default function App() {
             initialTab={bootManagerTab as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
             isDemo
           />
+          </CareerGameProvider>
         </SharedCareerFrame>
       );
     }
 
     if (view === "dashboard" && activeCareer) {
       return (
+        <CareerGameProvider game={careerGame(activeCareer)}>
         <Dashboard
           career={activeCareer}
           onSeasonChange={handleSeasonChange}
@@ -1312,6 +1316,7 @@ export default function App() {
           initialTab={((pendingInitialTab ?? demoInitialTab) ?? bootManagerTab) as Parameters<typeof Dashboard>[0]["initialTab"] ?? undefined}
           isDemo={isDemo}
         />
+        </CareerGameProvider>
       );
     }
 

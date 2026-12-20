@@ -11,6 +11,8 @@ import { recoverStarterIds, realStarterIds } from "@/lib/matchStarters";
 import { RegistroCompletoDrawer } from "./RegistroCompletoDrawer";
 import { TeamStatsScanner } from "./TeamStatsScanner";
 import { BatchStatScanner } from "./BatchStatScanner";
+import { useIsPes } from "@/hooks/useCareerGame";
+import { PES_FIELDS, pesLabel } from "@/lib/pesStats";
 import type {
   MatchRecord,
   MatchStats,
@@ -1289,6 +1291,12 @@ function PlayerLineupRow({
   const [showRegistroCompleto, setShowRegistroCompleto] = useState(false);
   const [autoScanOnOpen, setAutoScanOnOpen] = useState(false);
   const [showTeamScanner, setShowTeamScanner] = useState(false);
+  // PES career: the quick stats are PES's own fields.
+  const rowIsPes = useIsPes();
+  const pesL = (k: keyof PlayerMatchStats) => {
+    const f = PES_FIELDS.find((x) => x.key === k);
+    return f ? pesLabel(f, lang) : String(k);
+  };
 
   useEffect(() => {
     if (externalScannerOpen) {
@@ -1444,7 +1452,44 @@ function PlayerLineupRow({
             )}
             <div className="space-y-0">
               {[
-                ...(!isGK ? [
+                ...(!isGK && rowIsPes ? [
+                  {
+                    label: pesL("shots"), icon: "⚽",
+                    node: (
+                      <div className="flex items-center gap-1">
+                        <NumericInput emptyAsZero value={stats.shots} onChange={(v) => onUpdate({ shots: v })} placeholder={t.totalPH} className="w-14 text-right" />
+                        <span className="text-white/20 text-xs">|</span>
+                        <NumericInput emptyAsZero value={stats.shotsOnTarget} onChange={(v) => onUpdate({ shotsOnTarget: v })} placeholder={pesL("shotsOnTarget")} className="w-16 text-right" />
+                      </div>
+                    ),
+                  },
+                  {
+                    label: pesL("passes"), icon: "🎯",
+                    node: (
+                      <div className="flex items-center gap-1">
+                        <NumericInput emptyAsZero value={stats.passes} onChange={(v) => onUpdate({ passes: v })} placeholder={t.totalPH} className="w-14 text-right" />
+                        <NumericInput emptyAsZero value={stats.passAccuracy} onChange={(v) => onUpdate({ passAccuracy: v != null ? Math.min(100, v) : undefined })} max={100} placeholder="%" className="w-12 text-right" />
+                        <span className="text-white/30 text-xs">%</span>
+                      </div>
+                    ),
+                  },
+                  { label: pesL("touches"), icon: "👟", node: <NumericInput emptyAsZero value={stats.touches} onChange={(v) => onUpdate({ touches: v })} placeholder="—" className="w-16 text-right" /> },
+                  {
+                    label: pesL("tackles"), icon: "🛡️",
+                    node: (
+                      <div className="flex items-center gap-1">
+                        <NumericInput emptyAsZero value={stats.tackles} onChange={(v) => onUpdate({ tackles: v })} placeholder={t.totalPH} className="w-14 text-right" />
+                        <span className="text-white/20 text-xs">|</span>
+                        <NumericInput emptyAsZero value={stats.tacklesWon} onChange={(v) => onUpdate({ tacklesWon: v })} placeholder={pesL("tacklesWon")} className="w-16 text-right" />
+                      </div>
+                    ),
+                  },
+                ] : []),
+                ...(isGK && rowIsPes ? [
+                  { label: pesL("saves"), icon: "🧤", node: <NumericInput emptyAsZero value={stats.saves} onChange={(v) => onUpdate({ saves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
+                  { label: pesL("shotsFaced"), icon: "🥅", node: <NumericInput emptyAsZero value={stats.shotsFaced} onChange={(v) => onUpdate({ shotsFaced: v })} placeholder="—" className="w-16 text-right" /> },
+                ] : []),
+                ...(!isGK && !rowIsPes ? [
                   {
                     label: t.statShots, icon: "⚽",
                     node: (
@@ -1487,7 +1532,7 @@ function PlayerLineupRow({
                     ),
                   },
                 ] : []),
-                ...(isGK ? [
+                ...(isGK && !rowIsPes ? [
                   { label: t.statSaves, icon: "🧤", node: <NumericInput emptyAsZero value={stats.accurateSaves} onChange={(v) => onUpdate({ accurateSaves: v })} placeholder={t.totalPH} className="w-16 text-right" /> },
                   { label: t.statPenSaved, icon: "🥅", node: <NumericInput emptyAsZero value={stats.penaltiesSaved} onChange={(v) => onUpdate({ penaltiesSaved: v })} placeholder="—" className="w-16 text-right" /> },
                 ] : []),
@@ -1784,6 +1829,9 @@ export function RegistrarPartidaModal({
   const [teamStatsMode, setTeamStatsMode] = useState<"simples" | "completo">("simples");
   const [scannerTriggerPlayerId, setScannerTriggerPlayerId] = useState<number | null>(null);
   const [showBatchScanner, setShowBatchScanner] = useState(false);
+  // The site's screenshot scanners read EA FC screens. In a PES career they
+  // are not offered: PES screens are read by the desktop capture app.
+  const isPes = useIsPes();
   // Refs so the unmount cleanup always sees the latest draft/formation values
   // even if a state update is still in-flight when the modal closes.
   const latestDraftRef = useRef<MatchDraft | null>(null);
@@ -3164,7 +3212,7 @@ export function RegistrarPartidaModal({
             )}
 
             {/* Bulk upload: whole-squad performance screenshots read by AI */}
-            {orderedForScan.length > 0 && (
+            {orderedForScan.length > 0 && !isPes && (
               <button
                 type="button"
                 onClick={() => setShowBatchScanner(true)}
@@ -3719,14 +3767,14 @@ export function RegistrarPartidaModal({
                     </button>
                   ))}
                 </div>
-                <button
+                {!isPes && <button
                   type="button"
                   onClick={() => setShowTeamScanner(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
                   style={{ background: "rgba(var(--club-primary-rgb),0.12)", border: "1px solid rgba(var(--club-primary-rgb),0.25)", color: "var(--club-primary)" }}
                 >
                   📸 Escanear
-                </button>
+                </button>}
               </div>
             </div>
             <div

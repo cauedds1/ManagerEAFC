@@ -284,6 +284,7 @@ router.get("/careers", requireAuth, async (req: AuthRequest, res) => {
         nationalTeamName: r.nationalTeamName || undefined,
         nationalTeamLogo: r.nationalTeamLogo || undefined,
         nationalTeamId: r.nationalTeamId || undefined,
+        game: r.game === "pes" ? "pes" : "eafc",
         createdAt: Number(r.createdAt),
         updatedAt: Number(r.updatedAt),
       })),
@@ -317,6 +318,7 @@ router.post("/careers", requireAuth, async (req: AuthRequest, res) => {
       currentSeasonId?: string;
       backstory?: string;
       initialContext?: object;
+      game?: string;
       createdAt?: number;
       updatedAt?: number;
     };
@@ -366,6 +368,8 @@ router.post("/careers", requireAuth, async (req: AuthRequest, res) => {
         currentSeasonId: body.currentSeasonId ?? null,
         backstory: body.backstory ?? null,
         initialContextJson: body.initialContext ? JSON.stringify(body.initialContext) : null,
+        // Chosen once, at creation; the update route deliberately does not take it.
+        game: body.game === "pes" ? "pes" : "eafc",
         userId,
         createdAt: body.createdAt ?? now,
         updatedAt: body.updatedAt ?? now,

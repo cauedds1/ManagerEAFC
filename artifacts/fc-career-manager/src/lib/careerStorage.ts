@@ -94,6 +94,7 @@ export interface CareerExtras {
   initialBoardMood?: number;
   initialFanMood?: number;
   initialContext?: InitialContext;
+  game?: import("@/types/career").CareerGame;
 }
 
 export function createCareer(coach: CoachProfile, club: ClubEntry, extras?: CareerExtras): Career {
@@ -116,6 +117,7 @@ export function createCareer(coach: CoachProfile, club: ClubEntry, extras?: Care
     ...(extras?.initialBoardMood != null ? { initialBoardMood: extras.initialBoardMood } : {}),
     ...(extras?.initialFanMood != null ? { initialFanMood: extras.initialFanMood } : {}),
     ...(extras?.initialContext ? { initialContext: extras.initialContext } : {}),
+    game: extras?.game === "pes" ? "pes" : "eafc",
     createdAt: Date.now(),
     updatedAt: Date.now(),
   };
@@ -257,6 +259,7 @@ async function syncCareerToDb(career: Career): Promise<void> {
     currentSeasonId: career.currentSeasonId,
     backstory: career.backstory,
     initialContext: career.initialContext,
+    game: career.game,
     createdAt: career.createdAt,
     updatedAt: career.updatedAt,
   };

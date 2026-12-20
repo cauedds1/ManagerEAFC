@@ -9,6 +9,9 @@ import { syncSeasonFromDb } from "@/lib/dbSync";
 import { getSeasons } from "@/lib/seasonStorage";
 import { computePlayerTrophies, type PlayerTrophyEntry } from "@/lib/playerTrophies";
 import { useLang } from "@/hooks/useLang";
+import { PlayerHeatmap, averageHeatmap } from "./PlayerHeatmap";
+import { useIsPes } from "@/hooks/useCareerGame";
+import { PES_FIELDS, PES_GROUPS, PES_GROUP_LABEL, aggregatePes, formatPes, pesLabel } from "@/lib/pesStats";
 import { useCurrency } from "@/hooks/useCurrency";
 import { currencySymbol } from "@/lib/currency";
 import { isCria, getCriaRecord } from "@/lib/criaStorage";
@@ -615,6 +618,20 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
       .filter(m => (m.starterIds ?? []).filter(id => id !== 0).includes(player.id) || (m.subIds ?? []).includes(player.id))
       .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   }, [selectedSeasonId, seasonMatches, player.id, allSeasonsPlayerMatches]);
+
+  // PES mode shows only what PES records; these are its season totals.
+  const isPes = useIsPes();
+  const pesTotals = useMemo(
+    () => (isPes ? aggregatePes(playerMatches.map((m) => m.playerStats?.[player.id])) : {}),
+    [isPes, playerMatches, player.id],
+  );
+
+  // The season's heat map: the average of every match in the selected season
+  // that carries one for this player.
+  const seasonHeatmap = useMemo(
+    () => averageHeatmap(playerMatches.map((m) => m.playerStats?.[player.id]?.heatmap)),
+    [playerMatches, player.id],
+  );
 
   const monthlyData = useMemo(() => {
     // Fixed 12 slots indexed 0–11 (Jan–Dec)
@@ -1346,16 +1363,36 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                             { label: t.assistsPerGame, value: matchAggregates.assistsPerGame },
                             { label: t.minPerAssist,   value: matchAggregates.minPerAssist ?? "—" },
                           ])}
-                          {statBlock(t.passesBlock, [
-                            { label: t.passes,         value: matchAggregates.passes > 0 ? matchAggregates.passes : "—" },
-                            { label: t.passAccuracy,   value: matchAggregates.avgPass != null ? `${Math.round(matchAggregates.avgPass)}%` : "—" },
-                            { label: t.keyPasses,      value: matchAggregates.keyPasses > 0 ? matchAggregates.keyPasses : "—" },
-                            { label: t.dribbles,       value: matchAggregates.dribs > 0 ? matchAggregates.dribs : "—" },
-                          ])}
-                          {statBlock(t.defenseBlock, [
-                            { label: t.ballRecoveries, value: matchAggregates.ballRec > 0 ? matchAggregates.ballRec : "—" },
-                            { label: t.ballLosses,     value: matchAggregates.ballLoss > 0 ? matchAggregates.ballLoss : "—" },
-                          ])}
+                          {isPes ? (
+                            // PES: the game's own stat line, grouped. Goals and
+                            // assists are already above, counted from the events.
+                            PES_GROUPS
+                              .filter((g) => g !== "keeper" || displayPos === "GOL")
+                              .map((g) => {
+                                const fields = PES_FIELDS.filter((f) => f.group === g
+                                  && f.key !== "goalsTotal" && f.key !== "assists" && f.key !== "penaltyGoalsScored");
+                                if (fields.length === 0) return null;
+                                return (
+                                  <React.Fragment key={g}>
+                                    {statBlock(PES_GROUP_LABEL[g][lang] ?? PES_GROUP_LABEL[g].pt,
+                                      fields.map((f) => ({ label: pesLabel(f, lang), value: formatPes(f, pesTotals[f.key]) })))}
+                                  </React.Fragment>
+                                );
+                              })
+                          ) : (
+                            <>
+                              {statBlock(t.passesBlock, [
+                                { label: t.passes,         value: matchAggregates.passes > 0 ? matchAggregates.passes : "—" },
+                                { label: t.passAccuracy,   value: matchAggregates.avgPass != null ? `${Math.round(matchAggregates.avgPass)}%` : "—" },
+                                { label: t.keyPasses,      value: matchAggregates.keyPasses > 0 ? matchAggregates.keyPasses : "—" },
+                                { label: t.dribbles,       value: matchAggregates.dribs > 0 ? matchAggregates.dribs : "—" },
+                              ])}
+                              {statBlock(t.defenseBlock, [
+                                { label: t.ballRecoveries, value: matchAggregates.ballRec > 0 ? matchAggregates.ballRec : "—" },
+                                { label: t.ballLosses,     value: matchAggregates.ballLoss > 0 ? matchAggregates.ballLoss : "—" },
+                              ])}
+                            </>
+                          )}
                           {statBlock(t.otherBlock, [
                             { label: t.yellowCards,      value: matchAggregates.yellows > 0 ? matchAggregates.yellows : "—",  color: matchAggregates.yellows > 0 ? "#fbbf24" : undefined },
                             { label: t.redCards,         value: matchAggregates.reds > 0 ? matchAggregates.reds : "—",        color: matchAggregates.reds > 0 ? "#f87171" : undefined },
@@ -1373,6 +1410,22 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                       <p className="text-white/30 text-[10px] font-semibold uppercase tracking-wider mb-4">{t.monthlyRating}</p>
                       <MonthlyBarChart data={monthlyData} />
                     </div>
+
+                    {/* PES only: EA FC has no heat map screen to read it from. */}
+                    {isPes && <div
+                      className="p-4 rounded-xl"
+                      style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                    >
+                      <p className="text-white/30 text-[10px] font-semibold uppercase tracking-wider mb-1">{t.heatmapTitle}</p>
+                      {seasonHeatmap ? (
+                        <>
+                          <p className="text-white/25 text-[10px] mb-3">{t.heatmapMatches.replace("{n}", String(seasonHeatmap.count))}</p>
+                          <PlayerHeatmap cells={seasonHeatmap.cells} attackLabel={t.heatmapAttack} ownGoalLabel={t.heatmapOwnGoal} />
+                        </>
+                      ) : (
+                        <p className="text-white/30 text-xs py-3">{t.heatmapEmpty}</p>
+                      )}
+                    </div>}
                   </>
                 )}
               </>

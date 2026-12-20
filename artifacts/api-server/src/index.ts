@@ -400,6 +400,8 @@ async function ensurePlayerModeTables() {
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_name" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_logo" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "national_team_id" integer NOT NULL DEFAULT 0`);
+    // Career game mode: every career created before the choice existed is EA FC.
+    await db.execute(sql`ALTER TABLE "careers" ADD COLUMN IF NOT EXISTS "game" text NOT NULL DEFAULT 'eafc'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "location" text NOT NULL DEFAULT 'casa'`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "stage" text NOT NULL DEFAULT ''`);
     await db.execute(sql`ALTER TABLE "player_matches" ADD COLUMN IF NOT EXISTS "leg_type" text NOT NULL DEFAULT 'single'`);
