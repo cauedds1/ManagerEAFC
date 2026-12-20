@@ -55,6 +55,8 @@ export interface CaptureDraft {
   goals?: CaptureGoal[];
   opponentGoals?: { minute?: string; scorer?: string }[];
   substitutions?: CaptureSub[];
+  /** The other side's changes: used only to tell its starters from who came on. */
+  opponentSubs?: CaptureSub[];
   /** Cards shown to the USER'S side. The other side's are never kept. */
   cards?: CaptureCard[];
   startedAt?: number;
@@ -75,7 +77,12 @@ export function pesLineupsFor(draft: CaptureDraft, squad: SquadMember[], opponen
   const ratingsRaw = draft.pesRatings;
   const ratings = ratingsRaw && typeof ratingsRaw === "object" ? cleanRatingsList(ratingsRaw as Record<string, unknown>) : null;
   const mySide = draft.location === "casa" ? "home" : draft.location === "fora" ? "away" : null;
-  const done = completeGamePlan(plan, ratings, squad.map((s) => s.name), mySide, opponentSquad.map((s) => s.name));
+  const onNames = (subs: CaptureSub[] | undefined) => (subs ?? []).map((s) => s.on ?? "").filter(Boolean);
+  const done = completeGamePlan(plan, ratings, squad.map((s) => s.name), mySide, opponentSquad.map((s) => s.name), {
+    myCameOn: onNames(draft.substitutions),
+    theirCameOn: draft.opponentSubs ? onNames(draft.opponentSubs) : undefined,
+    myPlayers: (draft.players ?? []).map((p) => p.name),
+  });
   // Each player tied to the database by name within his own club: the id for
   // the user's side, the picture for both. No match, no picture — never a
   // picture of somebody else.
@@ -453,6 +460,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       matchStats,
       ...(opponentGoals.length > 0 ? { opponentGoals } : {}),
       ...(pesLineups ? { pesLineups } : {}),
+      ...(pesFormation(pesLineups) ? { formation: pesFormation(pesLineups)! } : {}),
       createdAt: now,
       // Marks where this came from, so the app can tell a captured match from
       // one typed in by hand.
@@ -495,4 +503,23 @@ export function missingForMatch(draft: CaptureDraft): string[] {
   if (draft.location !== "casa" && draft.location !== "fora") missing.push("mando de campo");
   if (num(draft.myScore) == null || num(draft.opponentScore) == null) missing.push("placar");
   return missing;
+}
+
+/**
+ * The user's formation as the site names it, from the PES game plan. Only
+ * shapes the site draws; anything else is left out and the site keeps its own
+ * default. PES "4-2-1-3" (two holding, one attacking midfielder) is drawn as
+ * the site's 4-3-3.
+ */
+const SITE_FORMATIONS = new Set([
+  "4-3-3", "4-4-2", "4-2-3-1", "4-1-2-1-2", "4-4-1-1", "4-5-1", "4-2-2-2", "4-2-4",
+  "4-1-4-1", "4-1-3-2", "3-4-1-2", "3-4-2-1", "3-4-3", "3-1-4-2", "3-5-2", "3-5-1-1",
+  "5-2-1-2", "5-2-2-1", "5-3-2", "5-4-1",
+]);
+const PES_ALIASES: Record<string, string> = { "4-2-1-3": "4-3-3", "4-1-2-3": "4-3-3", "4-3-2-1": "4-5-1" };
+export function pesFormation(l: { home: { formation: string }; away: { formation: string }; mySide: "home" | "away" | null } | null): string | null {
+  if (!l?.mySide) return null;
+  const raw = (l[l.mySide].formation ?? "").replace(/[^\d-]/g, "");
+  const f = PES_ALIASES[raw] ?? raw;
+  return SITE_FORMATIONS.has(f) ? f : null;
 }

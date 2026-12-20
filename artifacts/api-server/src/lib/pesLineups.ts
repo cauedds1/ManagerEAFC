@@ -154,19 +154,84 @@ export function completeName(cut: string, candidates: string[]): string | null {
  * The full names, the shirt numbers and the ratings onto one side's line-up.
  * Each candidate is used once: two cut names can never become the same player.
  */
-export function completeSide(side: PesLineupSide, rows: RatingsRow[], squad: string[] = []): PesLineupSide {
+export function completeSide(
+  side: PesLineupSide, rows: RatingsRow[], squad: string[] = [],
+  opts: { cameOn?: string[] } = {},
+): PesLineupSide {
   const left = [...rows];
-  const fill = (p: PesLineupPlayer): PesLineupPlayer => {
-    const full = completeName(p.name, left.map((r) => r.name));
-    if (full) {
-      const i = left.findIndex((r) => r.name === full);
-      const row = left.splice(i, 1)[0];
-      return { ...p, name: row.name, number: row.number ?? undefined, rating: row.rating };
-    }
-    const fromSquad = squad.length ? completeName(p.name, squad) : null;
-    return fromSquad ? { ...p, name: fromSquad } : p;
+  const take = (row: RatingsRow) => { left.splice(left.indexOf(row), 1); return row; };
+  const withRow = (p: PesLineupPlayer, row: RatingsRow): PesLineupPlayer =>
+    ({ ...p, name: row.name, number: row.number ?? undefined, rating: row.rating });
+  const starters = side.starters.map((p) => ({ p, out: null as PesLineupPlayer | null }));
+  const bench = side.bench.map((p) => ({ p, out: null as PesLineupPlayer | null }));
+
+  // 1. The visible start of the name settles it.
+  for (const e of [...starters, ...bench]) {
+    const full = completeName(e.p.name, left.map((r) => r.name));
+    if (full) e.out = withRow(e.p, take(left.find((r) => r.name === full)!));
+  }
+
+  // 2. By elimination. The pitch both cuts names and misreads them ("Rene"
+  // for Ronaldo, "Alejandro" for Alerrandro), so prefixes leave some starters
+  // over. The ratings list has everyone who played, in full: take away the
+  // ones the timeline says came on, and what is left are the starters. With as
+  // many names left as starters left, each starter gets the closest name;
+  // otherwise only a close one.
+  if (left.length > 0) {
+    const entered = (r: RatingsRow) => (opts.cameOn ?? []).some((n) => nameLikeness(n, r.name) >= 0.8);
+    const pair = (pending: typeof starters, pool: RatingsRow[], all: boolean) => {
+      const pairs: { e: (typeof starters)[number]; r: RatingsRow; s: number }[] = [];
+      for (const e of pending) for (const r of pool) pairs.push({ e, r, s: nameLikeness(e.p.name, r.name) });
+      pairs.sort((a, b) => b.s - a.s);
+      for (const { e, r, s } of pairs) {
+        if (e.out || !left.includes(r)) continue;
+        if (!all && s < 0.6) continue;
+        e.out = withRow(e.p, take(r));
+      }
+    };
+    const pendingStarters = starters.filter((e) => !e.out);
+    const startRows = left.filter((r) => !entered(r));
+    pair(pendingStarters, startRows, pendingStarters.length === startRows.length);
+    pair(bench.filter((e) => !e.out), left.filter(entered), false);
+  }
+
+  // 3. Whoever is still short, from the club's squad.
+  const finish = (e: (typeof starters)[number]): PesLineupPlayer => {
+    if (e.out) return e.out;
+    const fromSquad = squad.length ? completeName(e.p.name, squad) : null;
+    return fromSquad ? { ...e.p, name: fromSquad } : e.p;
   };
-  return { ...side, starters: side.starters.map(fill), bench: side.bench.map(fill) };
+  return { ...side, starters: starters.map(finish), bench: bench.map(finish) };
+}
+
+function bigrams(s: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < s.length - 1; i++) out.push(s.slice(i, i + 2));
+  return out;
+}
+
+/**
+ * How alike two names look, 0 to 1: letter pairs in common, or the share of
+ * the start they have in common — against the whole name and each of its
+ * words, since a player may be shown by his surname alone.
+ */
+export function nameLikeness(a: string, b: string): number {
+  const fa = foldName(a);
+  if (!fa) return 0;
+  const words = [b, ...b.trim().split(/\s+/)].map(foldName).filter((w) => w.length >= 3);
+  let best = 0;
+  for (const w of words) {
+    if (w === fa) return 1;
+    const x = bigrams(fa), y = bigrams(w);
+    let common = 0;
+    const pool = [...y];
+    for (const g of x) { const i = pool.indexOf(g); if (i >= 0) { pool.splice(i, 1); common++; } }
+    const dice = x.length + y.length ? (2 * common) / (x.length + y.length) : 0;
+    let p = 0;
+    while (p < fa.length && p < w.length && fa[p] === w[p]) p++;
+    best = Math.max(best, dice, p / Math.max(fa.length, w.length));
+  }
+  return best;
 }
 
 function sameTeam(a: string, b: string): boolean {
@@ -179,7 +244,11 @@ function sameTeam(a: string, b: string): boolean {
  * its club names agree with the plan's: a ratings screen from another match
  * would hand out the wrong names.
  */
-export function completeGamePlan(plan: PesGamePlan, ratings: PesRatingsList | null, mySquad: string[], mySide: "home" | "away" | null, theirSquad: string[] = []): PesGamePlan {
+export function completeGamePlan(
+  plan: PesGamePlan, ratings: PesRatingsList | null, mySquad: string[], mySide: "home" | "away" | null,
+  theirSquad: string[] = [],
+  extra: { myCameOn?: string[]; theirCameOn?: string[]; myPlayers?: string[] } = {},
+): PesGamePlan {
   let home: RatingsRow[] = [], away: RatingsRow[] = [];
   if (ratings) {
     if (sameTeam(plan.home.team, ratings.homeTeam) && sameTeam(plan.away.team, ratings.awayTeam)) {
@@ -188,9 +257,23 @@ export function completeGamePlan(plan: PesGamePlan, ratings: PesRatingsList | nu
       home = ratings.away; away = ratings.home;
     }
   }
+  // No ratings list for the user's side: the players read one by one
+  // (Registro individual) are named in full too, and are everyone who played.
+  if (mySide && extra.myPlayers?.length) {
+    const mine = mySide === "home" ? home : away;
+    if (mine.length === 0) {
+      const rows = extra.myPlayers.filter(Boolean).map((name) => ({ number: null, name, rating: NaN }));
+      if (mySide === "home") home = rows; else away = rows;
+    }
+  }
+  const cameOn = (s: "home" | "away") => (mySide === s ? extra.myCameOn : mySide ? extra.theirCameOn : undefined);
+  const strip = (side: PesLineupSide): PesLineupSide => {
+    const clean = (p: PesLineupPlayer) => (p.rating != null && !isFinite(p.rating) ? { ...p, rating: undefined } : p);
+    return { ...side, starters: side.starters.map(clean), bench: side.bench.map(clean) };
+  };
   return {
-    home: completeSide(plan.home, home, mySide === "home" ? mySquad : mySide === "away" ? theirSquad : []),
-    away: completeSide(plan.away, away, mySide === "away" ? mySquad : mySide === "home" ? theirSquad : []),
+    home: strip(completeSide(plan.home, home, mySide === "home" ? mySquad : mySide === "away" ? theirSquad : [], { cameOn: cameOn("home") })),
+    away: strip(completeSide(plan.away, away, mySide === "away" ? mySquad : mySide === "home" ? theirSquad : [], { cameOn: cameOn("away") })),
   };
 }
 
