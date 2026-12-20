@@ -44,7 +44,7 @@ For every starter return:
 For every bench player return "name", "position", "overall".
 
 Ignore the buttons at the bottom, the team strength badge on the pitch corner (e.g. "64") and the
-background. Return ONLY a JSON object, no markdown:
+background. Return ONLY a JSON object, no markdown, compact (one player per line, no extra spaces):
 {
   "home": {"team": "...", "coach": "...", "formation": "4-2-1-3",
            "starters": [{"name": "...", "position": "CA", "overall": 77, "x": 0.5, "y": 0.15, "captain": false}],
@@ -79,7 +79,7 @@ router.post("/scan-pes-game-plan", async (req, res) => {
   const { image, mimeType = "image/jpeg", squadNames = [] } = req.body as { image?: string; mimeType?: string; squadNames?: string[] };
   if (!image) { res.status(400).json({ error: "image is required" }); return; }
   try {
-    const { text, provider } = await callVision(image, mimeType, gamePlanPrompt(Array.isArray(squadNames) ? squadNames.slice(0, 40) : []));
+    const { text, provider } = await callVision(image, mimeType, gamePlanPrompt(Array.isArray(squadNames) ? squadNames.slice(0, 40) : []), 6000);
     const parsed = parseJson(text);
     const plan = parsed ? cleanGamePlan(parsed) : null;
     if (!plan) { res.status(422).json({ error: "Could not read this screen", raw: text }); return; }
@@ -94,7 +94,7 @@ router.post("/scan-pes-ratings", async (req, res) => {
   const { image, mimeType = "image/jpeg" } = req.body as { image?: string; mimeType?: string };
   if (!image) { res.status(400).json({ error: "image is required" }); return; }
   try {
-    const { text, provider } = await callVision(image, mimeType, ratingsPrompt());
+    const { text, provider } = await callVision(image, mimeType, ratingsPrompt(), 4000);
     const parsed = parseJson(text);
     const list = parsed ? cleanRatingsList(parsed) : null;
     if (!list) { res.status(422).json({ error: "Could not read this screen", raw: text }); return; }

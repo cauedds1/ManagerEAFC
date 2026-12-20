@@ -29,13 +29,13 @@ function isSoftGeminiError(err: unknown): boolean {
   );
 }
 
-async function tryGPT41(base64Image: string, mimeType: string, prompt: string): Promise<string> {
+async function tryGPT41(base64Image: string, mimeType: string, prompt: string, maxTokens = 1536): Promise<string> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey?.trim().startsWith("sk-")) throw new Error("No valid OPENAI_API_KEY");
   const client = new OpenAI({ apiKey: apiKey.trim() });
   const completion = await client.chat.completions.create({
     model: "gpt-4.1",
-    max_tokens: 1536,
+    max_tokens: maxTokens,
     messages: [{
       role: "user",
       content: [
@@ -47,41 +47,42 @@ async function tryGPT41(base64Image: string, mimeType: string, prompt: string): 
   return completion.choices[0]?.message?.content ?? "";
 }
 
-async function tryGeminiOwnKey(base64Image: string, mimeType: string, prompt: string): Promise<string> {
+async function tryGeminiOwnKey(base64Image: string, mimeType: string, prompt: string, maxTokens = 1536): Promise<string> {
   const { GoogleGenAI } = await import("@google/genai");
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
   const response = await ai.models.generateContent({
     model: "gemini-2.5-pro",
     contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: base64Image } }, { text: prompt }] }],
-    config: { maxOutputTokens: 1536 },
+    config: { maxOutputTokens: maxTokens },
   });
   return response.text ?? "";
 }
 
-async function tryGeminiReplit(base64Image: string, mimeType: string, prompt: string): Promise<string> {
+async function tryGeminiReplit(base64Image: string, mimeType: string, prompt: string, maxTokens = 1536): Promise<string> {
   const { ai } = await import("@workspace/integrations-gemini-ai");
   const response = await ai.models.generateContent({
     model: "gemini-2.5-flash",
     contents: [{ role: "user", parts: [{ inlineData: { mimeType, data: base64Image } }, { text: prompt }] }],
-    config: { maxOutputTokens: 1536 },
+    config: { maxOutputTokens: maxTokens },
   });
   return response.text ?? "";
 }
 
-export async function callVision(base64Image: string, mimeType: string, prompt: string): Promise<{ text: string; provider: string }> {
+/** @param maxTokens room for the answer: two full line-ups need far more than one player's record. */
+export async function callVision(base64Image: string, mimeType: string, prompt: string, maxTokens = 1536): Promise<{ text: string; provider: string }> {
   if (process.env.OPENAI_API_KEY) {
-    try { return { text: await tryGPT41(base64Image, mimeType, prompt), provider: "gpt-4.1" }; }
+    try { return { text: await tryGPT41(base64Image, mimeType, prompt, maxTokens), provider: "gpt-4.1" }; }
     catch (err) { console.warn("[scanPes] GPT-4.1 failed:", err instanceof Error ? err.message : err); }
   }
   if (process.env.GEMINI_API_KEY) {
-    try { return { text: await tryGeminiOwnKey(base64Image, mimeType, prompt), provider: "gemini-2.5-pro" }; }
+    try { return { text: await tryGeminiOwnKey(base64Image, mimeType, prompt, maxTokens), provider: "gemini-2.5-pro" }; }
     catch (err) {
       if (isSoftGeminiError(err)) console.warn("[scanPes] Own Gemini failed (soft):", err instanceof Error ? err.message : err);
       else throw err;
     }
   }
   if (process.env.AI_INTEGRATIONS_GEMINI_BASE_URL && process.env.AI_INTEGRATIONS_GEMINI_API_KEY) {
-    try { return { text: await tryGeminiReplit(base64Image, mimeType, prompt), provider: "gemini-replit" }; }
+    try { return { text: await tryGeminiReplit(base64Image, mimeType, prompt, maxTokens), provider: "gemini-replit" }; }
     catch (err) { console.warn("[scanPes] Replit Gemini failed:", err instanceof Error ? err.message : err); }
   }
   throw new Error("Nenhum provedor de visão disponível. Configure OPENAI_API_KEY ou GEMINI_API_KEY.");
