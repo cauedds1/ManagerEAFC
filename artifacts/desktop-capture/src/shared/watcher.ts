@@ -66,14 +66,19 @@ export interface ProbeRegion {
  * is the two club names printed just under 0.33 and the goalkeepers' "(GO)"
  * tags starting at the top of the lineups. Measured on a photo of the real
  * screen, where this depth reads both names and both tags.
+ *
+ * Wider again, from 0.05 to 0.95: the PES game plan prints its title ("Plano
+ * de jogo") at the far left, outside the old band. Checked on all eleven PES
+ * screens: none of the others is mistaken for something else at this width.
  */
-export const TITLE_PROBE: ProbeRegion = { x: 0.15, y: 0.0, width: 0.7, height: 0.46 };
+export const TITLE_PROBE: ProbeRegion = { x: 0.05, y: 0.0, width: 0.9, height: 0.46 };
 
 export type WatchedScreen =
   | "kickoff"      // team sheet before kick-off
   | "gamePlan"     // both squads, formation, pitch
   | "playerStats"  // one player's record — changes as the user cycles through
   | "matchEvents"  // the post-match timeline
+  | "playerRatings" // PES full-time "Pontuação dos jogadores": both sides' ratings, no detail
   | "matchStats"   // full-time team comparison
   | "leagueTable"; // standings
 
@@ -87,6 +92,9 @@ export type WatchedScreen =
 const TITLES: { screen: WatchedScreen; patterns: string[] }[] = [
   { screen: "matchEvents",  patterns: ["eventos da partida", "match events", "eventos del partido"] },
   { screen: "playerStats",  patterns: ["registro individual de jogo", "individual match record", "desempenho individual"] },
+  // Checked after the player record: that screen's tab strip can show this
+  // name too, and the record is the one worth reading.
+  { screen: "playerRatings", patterns: ["pontuacao dos jogadores", "pontuação dos jogadores", "player ratings"] },
   { screen: "leagueTable",  patterns: ["classificacao", "classificação", "standings", "clasificacion", "tabelle"] },
   { screen: "gamePlan",     patterns: ["plano de jogo", "game plan", "plan de juego"] },
   { screen: "matchStats",   patterns: ["estatisticas da partida", "estatísticas da partida", "match stats", "match statistics"] },
@@ -111,6 +119,25 @@ const COMBOS: { screen: WatchedScreen; all: string[] }[] = [
   { screen: "matchStats", all: ["fim de jogo", "posse de bola"] },
   { screen: "matchStats", all: ["full time", "possession"] },
 ];
+
+/**
+ * A second look at a title strip the reader could not make out.
+ *
+ * Some screens print their title in white over a bright striped bar (the PES
+ * full-time summary), which the reader turns into noise. Turning every bright
+ * pixel black and everything else white leaves only the lettering, and the
+ * same reader then gets it. Works on BGRA or RGBA alike: it only uses the
+ * average of the three colour channels.
+ */
+export function thresholdForOcr(bitmap: Uint8Array, cut = 170): Uint8Array {
+  const out = new Uint8Array(bitmap.length);
+  for (let i = 0; i + 3 < bitmap.length; i += 4) {
+    const lum = (bitmap[i] + bitmap[i + 1] + bitmap[i + 2]) / 3;
+    const v = lum > cut ? 0 : 255;
+    out[i] = v; out[i + 1] = v; out[i + 2] = v; out[i + 3] = 255;
+  }
+  return out;
+}
 
 function fold(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
@@ -204,6 +231,8 @@ const HANDLED: Partial<Record<WatchedScreen, string>> = {
   playerStats: "playerStats",
   matchStats: "matchStats",
   matchEvents: "matchEvents",
+  gamePlan: "gamePlan",
+  playerRatings: "playerRatings",
 };
 
 /**

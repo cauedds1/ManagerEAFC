@@ -13,13 +13,17 @@ import { panelTarget, isSiteOrigin, DEFAULT_PANEL_PATH } from "../shared/overlay
 import { keyTail } from "../shared/connectPlan";
 import {
   emptyDraft, MAX_SCREENSHOTS_PER_MATCH,
-  type AppConfig, type CaptureAction, type MatchDraft,
+  type AppConfig, type CaptureAction, type MatchDraft, type PesGamePlanRead, type PesRatingsRead,
 } from "../shared/capture";
 import {
-  endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents,
+  endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents, applyGamePlan, applyRatings,
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings, goalsSummary, cardsSummary,
 } from "../shared/capturePlan";
 import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
+import { readHeatmap } from "../shared/heatmap";
+import { findPesFolder, startSiderWatch, stopSiderWatch } from "./siderWatch";
+import { applySider, mySideOf, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyScreenNow } from "./watchLoop";
 import { stopOcr } from "./ocr";
 import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
@@ -52,6 +56,93 @@ let bindings: BindingResult[] = [];
  * worse than losing one that was still on screen.
  */
 let draft: MatchDraft | null = null;
+
+// ---------------------------------------------------------------------------
+// The match as the game reported it (FC Career Hub Sider module).
+// ---------------------------------------------------------------------------
+let siderMatch: SiderMatch | null = null;
+/** Matches already registered or thrown away: a late file update must not bring them back. */
+const siderDone = new Set<string>();
+/** A finished match older than this, found when the app starts, is yesterday's. */
+const SIDER_STALE_SECONDS = 3 * 3600;
+
+function siderSide(d: MatchDraft) {
+  if (!siderMatch || d.siderMatchId !== siderMatch.id) return null;
+  return mySideOf(siderMatch, config.pesTeamIds[config.careerId] ?? null, d);
+}
+
+/** The game's score and the user's side, re-applied whenever either may have changed. */
+function syncSider(): void {
+  if (!draft || !siderMatch || draft.siderMatchId !== siderMatch.id) return;
+  const side = siderSide(draft);
+  draft = applySider(draft, siderMatch, side);
+  if (side && config.careerId && config.pesTeamIds[config.careerId] == null) {
+    const id = teamIdToLink(siderMatch, side);
+    if (id != null) {
+      config.pesTeamIds = { ...config.pesTeamIds, [config.careerId]: id };
+      saveConfig(config);
+      log("[sider] time do PES", String(id), "ligado a carreira", config.careerId);
+    }
+  }
+}
+
+/** Everything the draft warns about, plus where the game's record disagrees with the screens. */
+function allWarnings(d: MatchDraft | null): string[] {
+  if (!d) return draftWarnings(d);
+  return [...draftWarnings(d), ...siderWarnings(d, siderMatch && d.siderMatchId === siderMatch.id ? siderMatch : null, siderSide(d))];
+}
+
+/** A draft left unregistered when a new match began: kept on disk, never just dropped. */
+function archiveDraft(d: MatchDraft): void {
+  try {
+    const dir = join(app.getPath("userData"), "rascunhos");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, `partida-${d.startedAt}.json`), JSON.stringify(d, null, 2), "utf8");
+  } catch (e) {
+    log("[sider] nao consegui guardar o rascunho:", String(e));
+  }
+}
+
+function hasContent(d: MatchDraft): boolean {
+  return !!d.pesGamePlan || !!d.pesRatings || d.players.length > 0 || d.goals.length > 0 || d.opponentGoals.length > 0 || Object.keys(d.matchStats).length > 0 || d.lineup.length > 0;
+}
+
+function onSiderMatch(sm: SiderMatch): void {
+  if (config.game !== "pes" || siderDone.has(sm.id)) return;
+  const isNew = !siderMatch || siderMatch.id !== sm.id;
+  const wasOver = !isNew && siderMatch?.state === "fim";
+  if (isNew && sm.state === "fim" && Date.now() / 1000 - sm.updatedAt > SIDER_STALE_SECONDS) return;
+  siderMatch = sm;
+  if (isNew) {
+    log("[sider] partida nova:", sm.id, "torneio", String(sm.tournamentId), sm.stadium);
+    if (draft && draft.siderMatchId && draft.siderMatchId !== sm.id && hasContent(draft)) {
+      archiveDraft(draft);
+      toast(toasts.siderArchived());
+      draft = null;
+    }
+    if (!draft || (draft.siderMatchId && draft.siderMatchId !== sm.id)) {
+      cancelAutoRegister();
+      resetAutoStats();
+      matchFinished();
+      draft = emptyDraft();
+    }
+    draft = { ...draft, siderMatchId: sm.id };
+    toast(toasts.siderNewMatch(sm.homeTeamId, sm.awayTeamId));
+  } else if (!draft) {
+    draft = { ...emptyDraft(), siderMatchId: sm.id };
+  }
+  syncSider();
+  if (sm.state === "fim" && !wasOver) {
+    toast(toasts.siderFullTime(`${sm.homeScore} x ${sm.awayScore}`));
+  }
+}
+
+function startSider(): void {
+  if (config.game !== "pes") { stopSiderWatch(); return; }
+  const folder = findPesFolder(config.pesFolder);
+  if (!folder) { log("[sider] pasta do PES com o modulo do FC Career Hub nao encontrada"); return; }
+  startSiderWatch(folder, onSiderMatch);
+}
 
 // A second copy of the app would register the same shortcuts and race the
 // first for every keypress, so the attempt just surfaces the existing one.
@@ -318,6 +409,7 @@ function onAction(action: CaptureAction): void {
 
   if (action === "discard") {
     cancelAutoRegister();
+    if (draft?.siderMatchId) siderDone.add(draft.siderMatchId);
     draft = null;
     resetAutoStats();
     toast(toasts.discarded());
@@ -325,7 +417,8 @@ function onAction(action: CaptureAction): void {
   }
 
   if (action === "showDraft") {
-    toast(toasts.draft(withGoals(draftSummary(draft), draft), draftIsComplete(draft), draftWarnings(draft)));
+    syncSider();
+    toast(toasts.draft(withGoals(draftSummary(draft), draft), draftIsComplete(draft), allWarnings(draft)));
     return;
   }
 
@@ -344,7 +437,8 @@ function onAction(action: CaptureAction): void {
     return;
   }
 
-  if (action === "kickoff" || action === "matchStats" || action === "playerStats" || action === "matchEvents") {
+  if (action === "kickoff" || action === "matchStats" || action === "playerStats" || action === "matchEvents"
+    || action === "gamePlan" || action === "playerRatings") {
     void readScreen(action);
     return;
   }
@@ -418,6 +512,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   // No longer a reason to stop: what was read is sent, and the site keeps an
   // incomplete match as a draft for the user to finish. It is said on the card,
   // so nobody is surprised to find it there.
+  syncSider();
   const missing = missingFromDraft(draft);
 
   const summary = draftSummary(draft);
@@ -426,7 +521,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   // last point at which another capture could still fix it.
   const warnings = [
     ...(missing.length > 0 ? [`Faltou: ${missing.join(", ")}. Vai como rascunho; você completa no site.`] : []),
-    ...draftWarnings(draft),
+    ...allWarnings(draft),
   ];
   // The confirmation is for the key. Automatic mode exists precisely so that
   // nothing has to be pressed, and a confirmation nobody is there to give
@@ -450,12 +545,14 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     baseUrl: config.apiBaseUrl,
     token: config.deviceToken,
     path: `/api/matches/${encodeURIComponent(config.seasonId)}/from-capture`,
-    body: { draft },
+    // The game the app read it as; the server refuses it for a career of the other.
+    body: { draft, game: config.game },
   });
 
   clearToast("cap:saving");
 
   if (!result.ok) {
+    if (result.error.status === 409 && result.error.code === "GAME_MISMATCH") { toast(toasts.gameMismatch()); return; }
     if (result.error.status === 409) { toast(toasts.squadMissing()); return; }
     // 422 here is the server listing what the draft still lacks — a different
     // thing from a reader failing to understand a picture.
@@ -488,6 +585,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
 
   // Cleared only on success: a draft thrown away after a failed send is a
   // match the user has to play again to recover.
+  if (draft?.siderMatchId) siderDone.add(draft.siderMatchId);
   draft = null;
   // The next match starts with a full budget and no memory of these screens.
   matchFinished();
@@ -708,6 +806,8 @@ const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
   matchStats: "o fim de jogo",
   playerStats: "o desempenho",
   matchEvents: "os eventos da partida",
+  gamePlan: "o plano de jogo",
+  playerRatings: "a pontuação dos jogadores",
 };
 
 /**
@@ -778,6 +878,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
   const base = draft ?? emptyDraft();
   if (action === "kickoff") {
     draft = applyKickoff(base, result.value);
+    syncSider();
     toast(toasts.kickoff(
       draft.homeTeam || "?", draft.awayTeam || "?",
       draft.location ?? "casa", draft.lineup.length,
@@ -789,6 +890,26 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
     return;
   }
 
+  if (action === "gamePlan") {
+    const read = result.value as unknown as PesGamePlanRead;
+    if (!read?.home?.starters || !read?.away?.starters) { toast(toasts.screenNotReadable()); return; }
+    draft = applyGamePlan(base, read, config.clubName);
+    syncSider();
+    toast(toasts.pesGamePlan(read.home.team, read.away.team, read.home.formation, read.away.formation));
+    if (draft.location == null) toast(toasts.sideUnknown());
+    scheduleAutoRegister();
+    return;
+  }
+
+  if (action === "playerRatings") {
+    const read = result.value as unknown as PesRatingsRead;
+    if (!Array.isArray(read?.home) || !Array.isArray(read?.away)) { toast(toasts.screenNotReadable()); return; }
+    draft = applyRatings(base, read);
+    toast(toasts.pesRatings(draft.pesRatings!.home.length + draft.pesRatings!.away.length));
+    scheduleAutoRegister();
+    return;
+  }
+
   if (action === "matchEvents") {
     // What the reader said, written down before anything here shapes it. When a
     // goal is missing from a match, this line is what says whether the reader
@@ -796,6 +917,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
     // evidence is the user's memory of the screen.
     logEventsReading(result.value);
     draft = applyMatchEvents(base, result.value, config.clubName);
+    syncSider();
     scheduleAutoRegister();
     toast(toasts.matchEvents(
       draft.goals.length, draft.substitutions.length,
@@ -808,6 +930,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
 
   if (action === "matchStats") {
     draft = applyMatchStats(base, result.value, config.clubName);
+    syncSider();
     scheduleAutoRegister();
     const score = draft.myScore != null && draft.opponentScore != null
       ? `${draft.myScore}–${draft.opponentScore}`
@@ -816,7 +939,15 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}):
     return;
   }
 
-  draft = applyPlayers(base, result.value);
+  // PES draws the highlighted player's heat map beside his numbers. It is read
+  // from the pixels of this same frame, not by the vision model, and filed to
+  // the same player the reader named.
+  const heatmap = config.game === "pes"
+    ? readHeatmap({ data: grab.bitmap, width: grab.width, height: grab.height, channels: 4, order: "bgr" })
+    : null;
+  if (config.game === "pes") log("[mapa de calor]", heatmap ? "lido" : "nao encontrado na tela");
+  draft = applyPlayers(base, { ...result.value, heatmap });
+  syncSider();
   scheduleAutoRegister();
 
   // Reported from what the reply actually carried, not from the list growing.
@@ -1033,11 +1164,15 @@ const ACCOUNT_FIELDS = ["apiBaseUrl", "deviceToken", "careerId", "seasonId", "cl
 type AccountPatch = Partial<Pick<AppConfig, typeof ACCOUNT_FIELDS[number]>>;
 
 ipcMain.handle("account:apply", (_e, raw: AccountPatch) => {
-  const patch: AccountPatch = {};
+  const patch: AccountPatch & { game?: "pes" | "eafc" } = {};
   for (const k of ACCOUNT_FIELDS) {
     const v = (raw as Record<string, unknown> | null)?.[k];
     if (typeof v === "string") patch[k] = k === "apiBaseUrl" ? v.trim().replace(/\/+$/, "") : v.trim();
   }
+  // The game follows the chosen career: a PES career is read with the PES
+  // readers, whatever the select said before.
+  const g = (raw as Record<string, unknown> | null)?.game;
+  if (g === "pes" || g === "eafc") patch.game = g;
   const identityChanged =
     (patch.apiBaseUrl !== undefined && patch.apiBaseUrl !== config.apiBaseUrl) ||
     (patch.deviceToken !== undefined && patch.deviceToken !== config.deviceToken) ||
@@ -1049,6 +1184,7 @@ ipcMain.handle("account:apply", (_e, raw: AccountPatch) => {
   log("[conta] aplicada:", Object.keys(patch).join(","), ok ? "(salva)" : "(NAO salvou)",
     "| chave em uso:", keyTail(config.deviceToken) || "(nenhuma)");
   refreshTray();
+  startSider();
   return { ok };
 });
 
@@ -1062,10 +1198,13 @@ ipcMain.handle("config:save", (_e, next: AppConfig) => {
     next.deviceToken !== config.deviceToken ||
     next.careerId !== config.careerId;
   if (identityChanged) { forgetOverlaySession(); invalidatePanel(); }
-  config = next;
+  // The settings page does not show what the app learnt on its own (the PES
+  // folder, each career's team number): kept unless the page sends them.
+  config = { ...next, pesFolder: next.pesFolder ?? config.pesFolder, pesTeamIds: next.pesTeamIds ?? config.pesTeamIds };
   setWatchedClub(config.clubName ?? "");
   const ok = saveConfig(config);
   rebind();
+  startSider();
   app.setLoginItemSettings({ openAtLogin: config.launchAtLogin });
   return { ok, bindings };
 });
@@ -1141,7 +1280,7 @@ async function apiGet<T>(apiBaseUrl: string, token: string, path: string): Promi
  * leaves "Conectando…" on screen for ever.
  */
 ipcMain.handle("api:connect", async (_e, apiBaseUrl: string, token: string): Promise<
-  { ok: true; careers: { id: string; clubName: string }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
+  { ok: true; careers: { id: string; clubName: string; game: "pes" | "eafc" }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
 > => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
@@ -1156,9 +1295,9 @@ ipcMain.handle("api:connect", async (_e, apiBaseUrl: string, token: string): Pro
       log("[conta] conectar recusado: HTTP", String(res.status), "em", String(apiBaseUrl));
       return { ok: false, status: res.status, kind: "http" };
     }
-    const careers = (await res.json()) as { id: string; clubName?: string }[];
+    const careers = (await res.json()) as { id: string; clubName?: string; game?: string }[];
     log("[conta] conectado:", String(careers.length), "carreira(s)");
-    return { ok: true, careers: careers.map((c) => ({ id: c.id, clubName: c.clubName ?? "" })) };
+    return { ok: true, careers: careers.map((c) => ({ id: c.id, clubName: c.clubName ?? "", game: c.game === "pes" ? "pes" as const : "eafc" as const })) };
   } catch (err) {
     const aborted = err instanceof Error && err.name === "AbortError";
     log("[conta] conectar falhou:", aborted ? "tempo esgotado" : (err instanceof Error ? err.message : "erro"));
@@ -1193,6 +1332,7 @@ app.whenReady().then(() => {
   // Restored rather than assumed: a saved "on" only takes effect if the local
   // reader actually starts, and setAutomatic reports either way.
   if (config.automatic) void setAutomatic(true);
+  startSider();
 });
 
 // Closing the settings window leaves the client running in the tray — quitting

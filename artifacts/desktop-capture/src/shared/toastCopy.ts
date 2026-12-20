@@ -156,6 +156,21 @@ export const toasts = {
     channel: "cap:table", sound: "done",
   }),
 
+  siderNewMatch: (home: number | null, away: number | null): Toast => ({
+    kind: "info", icon: "·", title: "Partida nova acompanhada pelo jogo",
+    detail: `Times ${home ?? "?"} x ${away ?? "?"} (números do PES).`,
+    channel: "cap:sider",
+  }),
+  siderFullTime: (score: string): Toast => ({
+    kind: "ok", icon: "✓", title: `Fim de jogo: ${score}`,
+    hint: "Agora aperte Alt+Q nas telas: eventos, registro individual e estatísticas.",
+    channel: "cap:sider", ttl: 9000,
+  }),
+  siderArchived: (): Toast => ({
+    kind: "warn", icon: "!", title: "A partida anterior não foi registrada",
+    detail: "O rascunho dela foi guardado no computador e uma partida nova começou.",
+    channel: "cap:sider", ttl: 9000,
+  }),
   fullTime: (score: string): Toast => ({
     kind: "ok", icon: "⏱", title: "Fim de jogo registrado", detail: score, channel: "cap:fullTime", sound: "done",
   }),
@@ -220,6 +235,17 @@ export const toasts = {
   }),
 
   /** Recognised, but nothing in this client reads it yet. */
+  pesGamePlan: (home: string, away: string, fHome: string, fAway: string): Toast => ({
+    kind: "ok", icon: "📋", title: "Escalações registradas",
+    detail: `${home || "?"} (${fHome || "?"}) x ${away || "?"} (${fAway || "?"})`,
+    hint: "No fim do jogo, salve a Pontuação dos jogadores para completar os nomes cortados.",
+    channel: "cap:gamePlan", sound: "done",
+  }),
+  pesRatings: (players: number): Toast => ({
+    kind: "ok", icon: "★", title: "Pontuação dos jogadores registrada",
+    hint: `${players} jogadores com nome completo. Se a lista tiver mais gente, role e salve de novo.`,
+    channel: "cap:ratings", sound: "done",
+  }),
   screenNotReadable: (): Toast => ({
     kind: "info", icon: "·", title: "Reconheci a tela, mas ainda não leio esta",
     channel: "cap:reading",
@@ -421,6 +447,11 @@ export const toasts = {
     hint: "A partida foi registrada normalmente.", channel: "shot", ttl: 9000,
   }),
 
+  gameMismatch: (): Toast => ({
+    kind: "error", icon: "×", title: "Jogo diferente do da carreira",
+    detail: "A carreira escolhida é de outro jogo, então a partida não foi registrada.",
+    hint: "Abra as configurações e escolha a carreira de novo.", channel: "cap:saved", ttl: 11000,
+  }),
   squadMissing: (): Toast => ({
     kind: "error", icon: "×", title: "O elenco não está no servidor",
     detail: "Sem ele não dá para saber quem é quem.",

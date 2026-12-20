@@ -1,8 +1,9 @@
 import { BrowserWindow } from "electron";
+import { nativeImage } from "electron";
 import { probeTitle } from "./capture";
 import { readText, startOcr, stopOcr } from "./ocr";
 import {
-  classifyScreen, initialState, step, resetForNewMatch, actionForScreen, releaseScreen,
+  classifyScreen, initialState, step, resetForNewMatch, actionForScreen, releaseScreen, thresholdForOcr,
   DEFAULT_WATCHER_CONFIG,
   type WatchedScreen, type WatcherState,
 } from "../shared/watcher";
@@ -232,7 +233,8 @@ export function setWatchedClub(club: string): void {
  * Only the screens the loop itself recognises have a name here.
  */
 export function retryScreen(screen: string): void {
-  if (screen === "kickoff" || screen === "playerStats" || screen === "matchStats" || screen === "matchEvents") {
+  if (screen === "kickoff" || screen === "playerStats" || screen === "matchStats" || screen === "matchEvents"
+    || screen === "gamePlan" || screen === "playerRatings") {
     state = releaseScreen(state, screen);
   }
 }
@@ -256,7 +258,15 @@ export async function identifyScreenNow(
   const probe = await probeTitle(window);
   if (!probe) return { grabbed: false, screen: null, action: null };
   const text = await readText(probe.png);
-  const screen = classifyScreen(text, { clubName: club });
+  let screen = classifyScreen(text, { clubName: club });
+  if (!screen) {
+    // A key was pressed, so a second look is worth its cost: the same strip
+    // with only its bright lettering kept (white titles over a striped bar).
+    const boosted = nativeImage.createFromBitmap(Buffer.from(thresholdForOcr(probe.bitmap)), { width: probe.width, height: probe.height });
+    const text2 = await readText(boosted.toPNG());
+    screen = classifyScreen(text2, { clubName: club });
+    log("[captura] segunda leitura (contraste):", screen ?? "nada");
+  }
   const action = actionForScreen(screen) as CaptureAction | null;
   return { grabbed: true, screen, action };
 }

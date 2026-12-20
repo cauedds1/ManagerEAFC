@@ -85,7 +85,18 @@ export function loadConfig(): AppConfig {
     soundVolume: normalizeVolume(src.soundVolume),
     launchAtLogin: bool(src.launchAtLogin, DEFAULT_CONFIG.launchAtLogin),
     automatic: bool(src.automatic, DEFAULT_CONFIG.automatic),
+    pesFolder: str(src.pesFolder, ""),
+    pesTeamIds: teamIds(src.pesTeamIds),
   };
+}
+
+function teamIds(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== "object") return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof n === "number" && Number.isInteger(n) && n > 0) out[k] = n;
+  }
+  return out;
 }
 
 export function saveConfig(config: AppConfig): boolean {

@@ -23,6 +23,10 @@ export type CaptureAction =
   | "matchStats"
   /** The post-match timeline: goals, who assisted them, substitutions. */
   | "matchEvents"
+  /** PES "Plano de jogo": both elevens, formations, overalls and benches. */
+  | "gamePlan"
+  /** PES full-time "Pontuação dos jogadores": everyone who played, names in full. */
+  | "playerRatings"
   /** Close the draft and register the match. */
   | "register"
   /** Throw the draft away without registering. */
@@ -56,6 +60,8 @@ export const CAPTURE_ACTIONS: CaptureAction[] = [
   "playerStats",
   "matchStats",
   "matchEvents",
+  "gamePlan",
+  "playerRatings",
   "register",
   "discard",
   "showDraft",
@@ -84,6 +90,8 @@ export const DEFAULT_HOTKEYS: Record<CaptureAction, string> = {
   playerStats: "Alt+2",
   matchStats:  "Alt+3",
   matchEvents: "Alt+4",
+  gamePlan:    "Alt+5",
+  playerRatings: "Alt+6",
   register:    "Alt+0",
   discard:     "Alt+Shift+0",
   showDraft:   "Alt+9",
@@ -159,6 +167,17 @@ export interface AppConfig {
    * rather than discover.
    */
   automatic: boolean;
+  /**
+   * The PES folder (where sider.ini is), for the match file the FC Career Hub
+   * Sider module writes. Empty: found by itself at the root of a drive.
+   */
+  pesFolder: string;
+  /**
+   * The game's own team number for each career's club, learnt from the first
+   * match the screens placed home or away. Lets later matches know the user's
+   * side from the game alone.
+   */
+  pesTeamIds: Record<string, number>;
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -175,6 +194,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   soundVolume: 60,
   launchAtLogin: false,
   automatic: false,
+  pesFolder: "",
+  pesTeamIds: {},
 };
 
 // ── Accelerator validation ───────────────────────────────────────────────────
@@ -256,6 +277,8 @@ export interface CapturedPlayer {
   rating?: number;
   detectedTab?: string;
   fields: { key: string; value: number }[];
+  /** PES heat map, 14 rows × 10 columns of levels 0–4, attacking end first. */
+  heatmap?: number[];
 }
 
 export interface MatchDraft {
@@ -287,6 +310,30 @@ export interface MatchDraft {
   screenshots: { url: string; takenAt: number }[];
   /** Anything the reader could not settle, surfaced before registering. */
   warnings: string[];
+  /** PES "Plano de jogo", as the reader returned it (both sides). */
+  pesGamePlan?: PesGamePlanRead;
+  /** PES "Pontuação dos jogadores", merged over every scroll position. */
+  pesRatings?: PesRatingsRead;
+  /** The Sider match this draft belongs to, once the game reported one. */
+  siderMatchId?: string;
+}
+
+export interface PesLineupRead {
+  name: string;
+  position: string;
+  overall: number | null;
+  x?: number;
+  y?: number;
+  captain?: boolean;
+}
+export interface PesSideRead { team: string; coach: string; formation: string; starters: PesLineupRead[]; bench: PesLineupRead[] }
+export interface PesGamePlanRead { home: PesSideRead; away: PesSideRead }
+export interface PesRatingRow { number: number | null; name: string; rating: number }
+export interface PesRatingsRead {
+  homeTeam: string; awayTeam: string;
+  homeScore: number | null; awayScore: number | null;
+  mvp: string;
+  home: PesRatingRow[]; away: PesRatingRow[];
 }
 
 export function emptyDraft(): MatchDraft {

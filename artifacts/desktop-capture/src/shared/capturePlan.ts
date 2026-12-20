@@ -1,4 +1,5 @@
-import type { CaptureAction, MatchDraft, CapturedPlayer } from "./capture";
+import type { CaptureAction, MatchDraft, CapturedPlayer, PesGamePlanRead, PesRatingsRead, PesRatingRow } from "./capture";
+import { isHeatmap } from "./heatmap";
 
 /**
  * What to do with a captured frame.
@@ -29,6 +30,8 @@ export function endpointFor(action: CaptureAction, game: Game): string | null {
     case "kickoff": return "/api/scan-kickoff";
     case "matchStats": return "/api/scan-match-stats";
     case "matchEvents": return "/api/scan-match-events";
+    case "gamePlan": return game === "pes" ? "/api/scan-pes-game-plan" : null;
+    case "playerRatings": return game === "pes" ? "/api/scan-pes-ratings" : null;
     case "playerStats":
       return game === "pes" ? "/api/scan-pes-performance" : "/api/player/match-stats/scan";
     default: return null;
@@ -45,7 +48,45 @@ export function endpointFor(action: CaptureAction, game: Game): string | null {
  * simply re-settle on top of themselves.
  */
 export function isRepeatable(action: CaptureAction, _game: Game): boolean {
-  return action === "playerStats";
+  // The events timeline scrolls: each capture is one window onto it, merged
+  // into the draft without repeating what overlapping windows share.
+  return action === "playerStats" || action === "matchEvents" || action === "playerRatings";
+}
+
+/** The ratings list scrolls: each capture adds the rows it shows, without repeating a name. */
+export function applyRatings(draft: MatchDraft, read: PesRatingsRead): MatchDraft {
+  const prev = draft.pesRatings;
+  if (!prev) return { ...draft, pesRatings: read };
+  const merge = (a: PesRatingRow[], b: PesRatingRow[]) => {
+    const out = [...a];
+    for (const r of b) if (!out.some((o) => sameName(o.name, r.name))) out.push(r);
+    return out;
+  };
+  return {
+    ...draft,
+    pesRatings: {
+      homeTeam: prev.homeTeam || read.homeTeam, awayTeam: prev.awayTeam || read.awayTeam,
+      homeScore: read.homeScore ?? prev.homeScore, awayScore: read.awayScore ?? prev.awayScore,
+      mvp: prev.mvp || read.mvp,
+      home: merge(prev.home, read.home), away: merge(prev.away, read.away),
+    },
+  };
+}
+
+/**
+ * The game plan, and what it settles in the draft: which side the user is on,
+ * when nothing else said so yet (the club's name is on one half).
+ */
+export function applyGamePlan(draft: MatchDraft, read: PesGamePlanRead, clubName: string): MatchDraft {
+  const next: MatchDraft = { ...draft, pesGamePlan: read };
+  if (next.location == null && clubName) {
+    if (sameName(read.home.team, clubName)) next.location = "casa";
+    else if (sameName(read.away.team, clubName)) next.location = "fora";
+  }
+  if (!next.opponent && next.location) next.opponent = next.location === "casa" ? read.away.team : read.home.team;
+  if (!next.homeTeam) next.homeTeam = read.home.team;
+  if (!next.awayTeam) next.awayTeam = read.away.team;
+  return next;
 }
 
 // ── How big a grab should be ─────────────────────────────────────────────────
@@ -277,8 +318,13 @@ export interface EventsRead {
  * taken. Recording the opponent's goals as the user's own would be a match
  * that looks perfectly normal and is entirely wrong.
  *
- * Replaces rather than merges: a second read of the same timeline is a
- * correction of the first, not more events. Appending would double every goal.
+ * Merges rather than replaces. In PES the timeline scrolls, so one match is
+ * usually read from several captures, and neighbouring captures overlap: the
+ * rows still on screen after a scroll are read again. Replacing kept only the
+ * last window and lost every event above it; appending would double the
+ * overlap. So each event is matched against what is already in the draft and
+ * only what is new is added (see `mergeEvents`). Reading the same window twice
+ * therefore changes nothing.
  */
 export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName = ""): MatchDraft {
   const side = resolveSide(draft.location, clubName, str(read.homeTeam), str(read.awayTeam));
@@ -391,12 +437,95 @@ export function applyMatchEvents(draft: MatchDraft, read: EventsRead, clubName =
     ...draft,
     myScore: myScore ?? draft.myScore,
     opponentScore: theirScore ?? draft.opponentScore,
-    goals: mine,
-    opponentGoals: theirs,
-    substitutions: subs,
-    cards,
+    goals: mergeGoals(draft.goals ?? [], mine),
+    opponentGoals: mergeEvents(draft.opponentGoals ?? [], theirs, (g) => `${minuteKey(g.minute)}|${nameKey(g.scorer)}`),
+    substitutions: mergeSubs(draft.substitutions ?? [], subs),
+    cards: mergeEvents(draft.cards ?? [], cards, (c) => `${minuteKey(c.minute)}|${nameKey(c.player)}|${c.kind}`),
     warnings,
   };
+}
+
+// ── Merging the windows of a scrolled timeline ───────────────────────────────
+
+/** A name as the reader might print it twice: case, accents and spacing aside. */
+function nameKey(name: string | null | undefined): string {
+  return (name ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** "45+5'", "45 + 5" and "45+5" are the same minute. */
+function minuteKey(minute: string | null | undefined): string {
+  return (minute ?? "").replace(/[’'\s]/g, "");
+}
+
+/**
+ * Adds the events of a new capture that the draft does not have yet.
+ *
+ * Counted, not just compared: the same key can genuinely occur twice — one
+ * player scoring twice in the 82nd minute — and a capture that shows both must
+ * keep both. So for each key the draft keeps as many as the most any single
+ * capture showed, never the sum. Overlapping windows add nothing; a window
+ * holding one more occurrence adds exactly one.
+ */
+export function mergeEvents<T>(existing: T[], incoming: T[], key: (e: T) => string): T[] {
+  const have = new Map<string, number>();
+  for (const e of existing) have.set(key(e), (have.get(key(e)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const out = [...existing];
+  for (const e of incoming) {
+    const k = key(e);
+    const n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    if (n > (have.get(k) ?? 0)) {
+      out.push(e);
+      have.set(k, n);
+    }
+  }
+  return out;
+}
+
+/**
+ * Goals: matched on minute and scorer. A goal read again may carry an assist
+ * the earlier window did not show — the assist row sits under the goal and a
+ * scroll can cut it off — so the assist is filled in, never cleared.
+ */
+function mergeGoals(existing: MatchDraft["goals"], incoming: MatchDraft["goals"]): MatchDraft["goals"] {
+  const key = (g: MatchDraft["goals"][number]) => `${minuteKey(g.minute)}|${nameKey(g.scorer)}`;
+  const filled = existing.map((g) => ({ ...g }));
+  for (const g of incoming) {
+    if (!g.assist) continue;
+    const gap = filled.find((x) => key(x) === key(g) && !x.assist);
+    if (gap) gap.assist = g.assist;
+  }
+  return mergeEvents(filled, incoming, key);
+}
+
+/**
+ * Substitutions: matched on minute and the two names. A scroll can cut a pair
+ * in half, so a change read with only one name is completed by a later window
+ * that shows both, instead of becoming a second change.
+ */
+function mergeSubs(
+  existing: MatchDraft["substitutions"], incoming: MatchDraft["substitutions"],
+): MatchDraft["substitutions"] {
+  const out = existing.map((s) => ({ ...s }));
+  const fresh: MatchDraft["substitutions"] = [];
+  for (const s of incoming) {
+    const m = minuteKey(s.minute);
+    const on = nameKey(s.on), off = nameKey(s.off);
+    const half = out.find((x) => minuteKey(x.minute) === m && (
+      (on && nameKey(x.on) === on && (!x.off || !off || nameKey(x.off) === off)) ||
+      (off && nameKey(x.off) === off && (!x.on || !on || nameKey(x.on) === on))
+    ));
+    if (half) {
+      if (!half.on && s.on) half.on = s.on;
+      if (!half.off && s.off) half.off = s.off;
+      continue;
+    }
+    fresh.push(s);
+  }
+  return mergeEvents(out, fresh, (s) => `${minuteKey(s.minute)}|${nameKey(s.on)}|${nameKey(s.off)}`);
 }
 
 /**
@@ -447,10 +576,62 @@ export function goalCountWarnings(draft: MatchDraft | null): string[] {
 export function draftWarnings(draft: MatchDraft | null): string[] {
   if (!draft) return [];
   const out = [...draft.warnings];
-  for (const w of goalCountWarnings(draft)) {
+  for (const w of [...goalCountWarnings(draft), ...sideWarnings(draft)]) {
     if (!out.includes(w)) out.push(w);
   }
   return out;
+}
+
+/** Same player, allowing for how the screens shorten names ("G. Mercado"). */
+function sameName(a: string, b: string): boolean {
+  const x = nameKey(a), y = nameKey(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xs = x.replace(/\./g, "").split(" "), ys = y.replace(/\./g, "").split(" ");
+  if (xs.length === 1 || ys.length === 1) return xs.includes(ys[ys.length - 1]) || ys.includes(xs[xs.length - 1]);
+  return xs[xs.length - 1] === ys[ys.length - 1] && xs[0][0] === ys[0][0];
+}
+
+/**
+ * Names on the user's side of the timeline that are not in the user's team.
+ *
+ * The side of an event comes from which column it sits in, and that is the
+ * rule. This is the check behind it: both clubs can field a player with the
+ * same name (a "Vitinho" on each side), and two circles can share a minute, so
+ * an event drawn on the other club's side and read onto the user's would look
+ * perfectly plausible. The user's own player list is the independent evidence:
+ * a scorer, assister, card or substitution filed to the user's team whose name
+ * is not in it was very likely read from the wrong column.
+ *
+ * Only a warning, shown before registering: the list may be incomplete, and
+ * the user is the one who can look at the screen again.
+ *
+ * Checked only once the ratings list has been read, because that list holds
+ * everyone who played, substitutes included; the team sheet alone would flag
+ * every player who came off the bench.
+ */
+export function sideWarnings(draft: MatchDraft | null): string[] {
+  if (!draft || (draft.players ?? []).length < 11) return [];
+  const roster = [...draft.players.map((p) => p.name), ...(draft.lineup ?? []).map((p) => p.name)];
+  const known = (name: string | null | undefined) => !name || roster.some((r) => sameName(r, name));
+  const strangers: string[] = [];
+  const flag = (name: string | null | undefined, what: string, minute: string) => {
+    if (!known(name)) strangers.push(`${name} (${what}, ${minuteKey(minute)}')`);
+  };
+  for (const g of draft.goals ?? []) {
+    flag(g.scorer, "gol", g.minute);
+    flag(g.assist, "assistência", g.minute);
+  }
+  for (const s of draft.substitutions ?? []) {
+    flag(s.on, "entrou", s.minute);
+    flag(s.off, "saiu", s.minute);
+  }
+  for (const c of draft.cards ?? []) flag(c.player, "cartão", c.minute);
+  if (!strangers.length) return [];
+  return [
+    `Não está(ão) na lista de jogadores do seu time: ${strangers.join(", ")}. `
+      + "Pode ter sido lido do lado do adversário — confira a linha do tempo antes de registrar.",
+  ];
 }
 
 export interface PlayersRead {
@@ -461,6 +642,8 @@ export interface PlayersRead {
   selectedPlayer?: unknown;
   /** The highlighted player's full stat line. */
   stats?: unknown;
+  /** The highlighted player's heat map, read from the pixels by the client. */
+  heatmap?: number[] | null;
   // ── EA FC: one player per screen ──
   playerName?: unknown;
   rating?: unknown;
@@ -500,14 +683,16 @@ function fieldsFrom(raw: unknown): { key: string; value: number }[] {
 export function applyPlayers(draft: MatchDraft, read: PlayersRead): MatchDraft {
   const byName = new Map(draft.players.map((p) => [p.name.toLowerCase(), p]));
 
-  const upsert = (name: string, patch: { rating?: number | null; fields?: { key: string; value: number }[] }) => {
+  const upsert = (name: string, patch: { rating?: number | null; fields?: { key: string; value: number }[]; heatmap?: number[] }) => {
     const key = name.toLowerCase();
     const existing = byName.get(key);
+    const heatmap = patch.heatmap ?? existing?.heatmap;
     byName.set(key, {
       name,
       rating: patch.rating ?? existing?.rating,
       detectedTab: existing?.detectedTab,
       fields: mergeFields(existing?.fields ?? [], patch.fields ?? []),
+      ...(heatmap ? { heatmap } : {}),
     });
   };
 
@@ -525,7 +710,9 @@ export function applyPlayers(draft: MatchDraft, read: PlayersRead): MatchDraft {
   const selected = str(read.selectedPlayer);
   const detail = fieldsFrom(read.stats);
   if (selected) {
-    upsert(selected, { fields: detail });
+    // The heat map belongs to the highlighted row, exactly like the stat line;
+    // with no named row it is dropped along with it.
+    upsert(selected, { fields: detail, heatmap: isHeatmap(read.heatmap) ? read.heatmap : undefined });
   }
 
   // EA FC: one named player per screen.

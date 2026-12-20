@@ -27,7 +27,7 @@ declare global {
       listWindows(): Promise<{ windows: { name: string; id: string }[]; suggested: string }>;
       applyAccount(patch: Record<string, string>): Promise<{ ok: boolean }>;
       connect(apiBaseUrl: string, token: string): Promise<
-        { ok: true; careers: { id: string; clubName: string }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
+        { ok: true; careers: { id: string; clubName: string; game: "pes" | "eafc" }[] } | { ok: false; status: number | null; kind: "network" | "timeout" | "http" }
       >;
       listSeasons(apiBaseUrl: string, token: string, careerId: string): Promise<{ id: string; label: string }[]>;
       isAvailable(accelerator: string): Promise<boolean>;
@@ -43,6 +43,8 @@ const LABELS: Record<CaptureAction, { title: string; hint: string }> = {
   playerStats: { title: "Ler jogador",        hint: "Na tela de desempenho de um jogador — repita para cada um" },
   matchStats:  { title: "Ler fim de jogo",    hint: "Na tela de estatísticas finais — placar e números da partida" },
   matchEvents: { title: "Ler eventos",        hint: "Na linha do tempo do fim de jogo — gols, assistências e substituições" },
+  gamePlan:    { title: "Ler plano de jogo",  hint: "PES: no Plano de jogo antes da partida — as duas escalações com overall" },
+  playerRatings: { title: "Ler pontuação",    hint: "PES: na Pontuação dos jogadores do fim de jogo — nomes completos e notas" },
   register:    { title: "Registrar partida",  hint: "Fecha o rascunho e envia" },
   discard:     { title: "Descartar rascunho", hint: "Joga fora o que foi capturado" },
   showDraft:   { title: "Ver rascunho",       hint: "Mostra o que já foi lido até agora" },
@@ -256,6 +258,12 @@ function readForm(): void {
     // name the user retyped by hand would not match the career's.
     const chosen = careerEl.selectedOptions[0];
     if (chosen?.dataset.clubName) config.clubName = chosen.dataset.clubName;
+    // The career decides the game: PES careers are read with the PES readers.
+    const careerGame = chosen?.dataset.game;
+    if (careerGame === "pes" || careerGame === "eafc") {
+      config.game = careerGame;
+      gameEl.value = careerGame;
+    }
   }
   if (seasonEl.value) { config.seasonId = seasonEl.value; desiredSeasonId = seasonEl.value; }
   config.confirmBeforeRegister = $<HTMLInputElement>("confirmBeforeRegister").checked;
@@ -288,7 +296,7 @@ function setStatus(text: string, tone: "ok" | "bad" | "" = ""): void {
 
 function fillSelect(
   id: string,
-  items: { value: string; label: string; clubName?: string }[],
+  items: { value: string; label: string; clubName?: string; game?: string }[],
   selected: string,
   placeholder: string,
 ): void {
@@ -305,6 +313,7 @@ function fillSelect(
     // Kept on the option so readForm can take the club's name straight from
     // whatever the user picked, without a second lookup that could disagree.
     if (item.clubName) opt.dataset.clubName = item.clubName;
+    if (item.game) opt.dataset.game = item.game;
     if (item.value === selected) opt.selected = true;
     el.append(opt);
   }
@@ -389,7 +398,7 @@ async function connect(opts: { silent?: boolean } = {}): Promise<void> {
       await window.capture.applyAccount({ apiBaseUrl: config.apiBaseUrl, deviceToken: config.deviceToken });
       fillSelect(
         "careerId",
-        result.careers.map((c) => ({ value: c.id, label: c.clubName || c.id, clubName: c.clubName })),
+        result.careers.map((c) => ({ value: c.id, label: `${c.clubName || c.id} · ${c.game === "pes" ? "PES" : "EA FC"}`, clubName: c.clubName, game: c.game })),
         desiredCareerId,
         "Escolha uma carreira",
       );
@@ -419,7 +428,7 @@ async function applySelection(): Promise<void> {
   // see is not chosen — and fail at the end of the next match.
   const careerId = $<HTMLSelectElement>("careerId").value;
   const seasonId = $<HTMLSelectElement>("seasonId").value;
-  await window.capture.applyAccount({ careerId, seasonId, clubName: careerId ? (config.clubName ?? "") : "" });
+  await window.capture.applyAccount({ careerId, seasonId, clubName: careerId ? (config.clubName ?? "") : "", game: config.game });
 }
 
 async function refreshSeasons(): Promise<void> {

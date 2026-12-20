@@ -21,6 +21,11 @@ export interface Grab {
   mimeType: string;
   width: number;
   height: number;
+  /**
+   * The same frame uncompressed (BGRA), for readers that measure pixels
+   * rather than read text — the heat map. JPEG would smear its flat colours.
+   */
+  bitmap: Buffer;
 }
 
 /**
@@ -139,7 +144,10 @@ async function grabSource(preferWindow: string): Promise<Grab | null> {
   if (jpeg.length === 0) return null;
 
   const { width, height } = source.thumbnail.getSize();
-  return { data: jpeg.toString("base64"), bytes: jpeg, mimeType: "image/jpeg", width, height };
+  return {
+    data: jpeg.toString("base64"), bytes: jpeg, mimeType: "image/jpeg", width, height,
+    bitmap: source.thumbnail.toBitmap(),
+  };
 }
 
 export async function grabScreen(gameWindow = ""): Promise<Grab | null> {
@@ -152,6 +160,10 @@ export interface Probe {
   png: Buffer;
   /** A hash of the same strip, so a screen already dealt with is recognisable. */
   hash: string;
+  /** The strip as pixels (BGRA) and its size, for a second, contrast-boosted read. */
+  bitmap: Buffer;
+  width: number;
+  height: number;
 }
 
 /**
@@ -209,7 +221,8 @@ export async function probeTitle(gameWindow = ""): Promise<Probe | null> {
   const small = strip.resize({ width: 64, height: 8, quality: "good" });
   const hash = createHash("sha1").update(small.toBitmap()).digest("hex");
 
-  return { png: strip.toPNG(), hash };
+  const { width, height } = strip.getSize();
+  return { png: strip.toPNG(), hash, bitmap: strip.toBitmap(), width, height };
 }
 
 // ── Talking to the API ───────────────────────────────────────────────────────
