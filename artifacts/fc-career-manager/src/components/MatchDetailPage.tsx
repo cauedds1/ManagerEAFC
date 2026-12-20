@@ -22,6 +22,7 @@ import type { NewsPost } from "@/types/noticias";
 import { MatchGallery } from "./MatchGallery";
 import { useIsPes } from "@/hooks/useCareerGame";
 import { PesLineupsPanel } from "@/components/PesLineupsPanel";
+import { pesFormationFor } from "@/lib/pesFormation";
 import { PES_FIELDS, PES_GROUPS, PES_GROUP_LABEL, formatPes, pesLabel, type PesGroup } from "@/lib/pesStats";
 
 /**
@@ -1406,12 +1407,22 @@ export function MatchDetailPage({
     .map((id) => resolvedPlayers.find((p) => p.id === id))
     .filter((p): p is SquadPlayer => !!p);
 
-  const matchFormation = match.formation && isFormationKey(match.formation)
-    ? match.formation
-    : undefined;
-  const sortedStarterIds = matchFormation
-    ? match.starterIds
-    : pickBestEleven(starters);
+  // A captured PES match with no formation of its own: drawn as the game plan
+  // screen showed it (see pesFormationFor).
+  const pesShape = useMemo(
+    () => (!match.formation && careerId ? pesFormationFor(careerId, match.pesLineups) : null),
+    [match.formation, match.pesLineups, careerId],
+  );
+  const matchFormation = pesShape
+    ? pesShape.formation
+    : match.formation && isFormationKey(match.formation)
+      ? match.formation
+      : undefined;
+  const sortedStarterIds = pesShape
+    ? pesShape.starterIds
+    : matchFormation
+      ? match.starterIds
+      : pickBestEleven(starters);
 
   const playerRatings: Record<number, number> = {};
   for (const [pidStr, stats] of Object.entries(match.playerStats)) {

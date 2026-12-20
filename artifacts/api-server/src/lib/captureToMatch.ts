@@ -460,7 +460,10 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       matchStats,
       ...(opponentGoals.length > 0 ? { opponentGoals } : {}),
       ...(pesLineups ? { pesLineups } : {}),
-      ...(pesFormation(pesLineups) ? { formation: pesFormation(pesLineups)! } : {}),
+      // Only when the site cannot draw the eleven from the positions read: with
+      // all of them, it builds the exact shape itself and a fixed formation
+      // here would stand in its way.
+      ...(pesFormation(pesLineups) && !hasPositions(pesLineups) ? { formation: pesFormation(pesLineups)! } : {}),
       createdAt: now,
       // Marks where this came from, so the app can tell a captured match from
       // one typed in by hand.
@@ -522,4 +525,11 @@ export function pesFormation(l: { home: { formation: string }; away: { formation
   const raw = (l[l.mySide].formation ?? "").replace(/[^\d-]/g, "");
   const f = PES_ALIASES[raw] ?? raw;
   return SITE_FORMATIONS.has(f) ? f : null;
+}
+
+/** The user's eleven all have a place on the pitch and a squad id. */
+function hasPositions(l: { home: PesGamePlan["home"]; away: PesGamePlan["away"]; mySide: "home" | "away" | null } | null): boolean {
+  if (!l?.mySide) return false;
+  const s = l[l.mySide].starters;
+  return s.length === 11 && s.every((p) => typeof p.x === "number" && typeof p.y === "number" && p.playerId != null);
 }

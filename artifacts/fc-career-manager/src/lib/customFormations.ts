@@ -60,7 +60,7 @@ function persist(careerId: string, list: CustomFormation[]): void {
 
 export function saveCustomFormation(
   careerId: string,
-  input: { id?: string; name: string; positions: [number, number][]; base: FormationKey },
+  input: { id?: string; name: string; positions: [number, number][]; base: FormationKey; groups?: FormationGroups },
 ): CustomFormation {
   const list = getCustomFormations(careerId);
   const id = input.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -68,7 +68,7 @@ export function saveCustomFormation(
     id,
     name: input.name.trim() || "Personalizada",
     positions: input.positions,
-    groups: getFormationGroups(input.base),
+    groups: input.groups ?? getFormationGroups(input.base),
     base: input.base,
     createdAt: Date.now(),
   };

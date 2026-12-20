@@ -46,6 +46,7 @@ import { FootballPitch, pickBestEleven } from "@/components/FootballPitch";
 import { searchStaticClubs } from "@/lib/staticClubList";
 import { type FormationKey, DEFAULT_FORMATION, getFormationGroupsByLang, isFormationKey, getFormationGroups } from "@/lib/formations";
 import { syncCustomFormations, customFormationKey, type CustomFormation } from "@/lib/customFormations";
+import { pesFormationFor } from "@/lib/pesFormation";
 import { CustomFormationEditor } from "@/components/CustomFormationEditor";
 
 function sectorForSlotIndex(slotIndex: number, formationKey: FormationKey): "GOL" | "DEF" | "MID" | "ATA" {
@@ -1748,6 +1749,13 @@ export function RegistrarPartidaModal({
   // Default to "campinho" (tactic board) so users land directly on the visual
   // lineup screen with the saved XI auto-filled (issue #2).
   const [lineupMode, setLineupMode] = useState<"lista" | "campinho">("campinho");
+  // A PES match registered from the capture, with no formation of its own:
+  // the eleven exactly as the game plan screen drew it, saved once as a
+  // custom formation. Computed before the custom list so it shows in it.
+  const [pesShape] = useState(() => {
+    syncCustomFormations(careerId);
+    return isEditMode && editMatch && !editMatch.formation ? pesFormationFor(careerId, editMatch.pesLineups) : null;
+  });
   const [customFormations, setCustomFormations] = useState<CustomFormation[]>(
     () => syncCustomFormations(careerId)
   );
@@ -1755,6 +1763,7 @@ export function RegistrarPartidaModal({
   const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
     syncCustomFormations(careerId);
     if (editFormation) return editFormation;
+    if (pesShape) return pesShape.formation;
     // Editing a match that has no formation of its own — one registered from the
     // capture — uses the club's, and NEVER an unrelated saved draft of a new
     // match, which is what this fell through to before.
@@ -1773,6 +1782,7 @@ export function RegistrarPartidaModal({
     // captured match has none, the pitch used to open EMPTY, and saving wrote
     // that emptiness back over the starters.
     if (isEditMode && editMatch) {
+      if (pesShape) return [...pesShape.starterIds];
       const ids = editStarters;
       if (realStarterIds(ids).length === 0) return Array(11).fill(null);
       if (ids.some((id) => id === 0) || ids.length === 11) {
