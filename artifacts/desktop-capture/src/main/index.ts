@@ -455,6 +455,11 @@ function onAction(action: CaptureAction): void {
  * does not count as agreement.
  */
 let armedAt = 0;
+/**
+ * A registration on its way to the server. Presses that arrive meanwhile are
+ * ignored: on 2026-12-20 four quick presses sent the same match twice.
+ */
+let registerInFlight = false;
 const ARM_WINDOW_MS = 8000;
 
 /**
@@ -503,6 +508,7 @@ function scheduleAutoRegister(): void {
  */
 async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   cancelAutoRegister();
+  if (registerInFlight) return;
 
   if (!draft) {
     if (!opts.auto) toast(toasts.nothingToRegister());
@@ -541,13 +547,14 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
 
   toast(toasts.registering());
 
+  registerInFlight = true;
   const result = await postJson<{ matchId: string; matchedCount: number; unresolved: string[]; draft?: boolean; missing?: string[] }>({
     baseUrl: config.apiBaseUrl,
     token: config.deviceToken,
     path: `/api/matches/${encodeURIComponent(config.seasonId)}/from-capture`,
     // The game the app read it as; the server refuses it for a career of the other.
     body: { draft, game: config.game },
-  });
+  }).finally(() => { registerInFlight = false; });
 
   clearToast("cap:saving");
 
