@@ -452,6 +452,13 @@ function CoachAvatar({ career }: { career: Career }) {
 
 const DASHBOARD_LEAGUE_NAMES = new Set(DOMESTIC_LEAGUES.map((l) => leagueKey(l.name)));
 
+/**
+ * Captured matches filed before this moment never get after-match effects:
+ * they were registered before the dashboard learned to react to them, and a
+ * news story about a match from weeks ago reads as a bug, not a feature.
+ */
+const CAPTURE_EFFECTS_SINCE = Date.UTC(2026, 11, 20);
+
 export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub, onReloadClubs, onDeleteCareer, onSyncData, onCareerUpdated, initialTab, isDemo }: DashboardProps) {
   const [lang] = useLang();
   const isNarrow = useIsNarrow();
@@ -2096,19 +2103,17 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     });
   }, [activeSeasonId, computeLeagueWDL]);
 
-  const handleMatchAdded = useCallback((match: MatchRecord) => {
-    // Mission: free_log_match
-    if (!isMissionComplete(career.id, "free_log_match")) {
-      completeMission(career.id, "free_log_match");
-    }
-    // Teaser: show diretoria reaction for Free users
-    const planLimitsCheck = getPlanLimits(userPlan);
-    if (!planLimitsCheck.diretoriaEnabled) {
-      setActiveTeaserTrigger("after_match_diretoria");
-    }
-
+  /**
+   * Everything a finished match sets off: fan and board mood, cup objectives,
+   * league position, competition standings, automatic news, rumours and the
+   * board's reactions. `matches` is the season's list WITHOUT this match.
+   *
+   * The editor runs it as it saves a match. A match filed by the desktop client
+   * never passes through the editor, so the dashboard runs it for that one once
+   * it sees it finished — see the effect after this callback.
+   */
+  const runPostMatchEffects = useCallback((match: MatchRecord, matches: MatchRecord[]) => {
     const updatedMatches = [...matches, match];
-    setMatches(updatedMatches);
     setTimeout(() => runPerformanceEngine(activeSeasonId), 50);
 
     if (match.tablePositionBefore != null) {
@@ -2314,7 +2319,60 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         });
       }, 3000);
     }
-  }, [activeSeasonId, matches, allPlayers, seasons, activeSeasonLabel, career.id, career.clubName, career.clubLeague, career.clubTitles, career.clubDescription, career.projeto, career.competitions, runDiretoriaTriggers, handleNewPost, computeAndSaveLeaguePosition]);
+  }, [activeSeasonId, allPlayers, seasons, activeSeasonLabel, career.id, career.clubName, career.clubLeague, career.clubTitles, career.clubDescription, career.projeto, career.competitions, runDiretoriaTriggers, handleNewPost, computeAndSaveLeaguePosition]);
+
+  const handleMatchAdded = useCallback((match: MatchRecord) => {
+    // Mission: free_log_match
+    if (!isMissionComplete(career.id, "free_log_match")) {
+      completeMission(career.id, "free_log_match");
+    }
+    // Teaser: show diretoria reaction for Free users
+    const planLimitsCheck = getPlanLimits(userPlan);
+    if (!planLimitsCheck.diretoriaEnabled) {
+      setActiveTeaserTrigger("after_match_diretoria");
+    }
+
+    setMatches([...matches, match]);
+    runPostMatchEffects(match, matches);
+  }, [career.id, userPlan, matches, runPostMatchEffects]);
+
+  // Matches filed by the desktop client reach the season straight from the
+  // server, so the editor never ran their after-match effects: no news, no fan
+  // or board reaction. Run them here, once per match, oldest first, as soon as
+  // the match is finished (a draft waits until the user completes it).
+  //
+  // The mark goes on the record and is synced, so the first dashboard to see
+  // the match is the only one that reacts to it. Matches captured before this
+  // existed are marked without reacting: announcing a month-old win as news
+  // would be worse than not announcing it.
+  const postEffectsRunningRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    // Waits for the squad too: news and the board read it, and right after a
+    // sync it can still be loading.
+    if (!dbSynced || isDemo || !activeSeasonId || allPlayers.length === 0) return;
+    const pending = matches
+      .filter((m) => m.source === "capture" && !m.isDraft && !m.effectsApplied
+        && !postEffectsRunningRef.current.has(m.id))
+      .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
+    if (pending.length === 0) return;
+
+    let list = matches;
+    for (const m of pending) {
+      postEffectsRunningRef.current.add(m.id);
+      const marked: MatchRecord = { ...m, effectsApplied: true };
+      // Marked before reacting: a re-render while the news is being written
+      // must not start a second round for the same match.
+      updateMatch(activeSeasonId, marked);
+      // updateMatch may count the match's stats on the way (statsApplied); keep
+      // the stored record, or a later save from state would undo that mark.
+      const stored = getMatchesWithDrafts(activeSeasonId).find((x) => x.id === m.id) ?? marked;
+      list = list.map((x) => (x.id === m.id ? stored : x));
+      if ((m.createdAt ?? 0) >= CAPTURE_EFFECTS_SINCE) {
+        runPostMatchEffects(stored, list.filter((x) => x.id !== m.id));
+      }
+    }
+    setMatches(list);
+  }, [matches, dbSynced, isDemo, activeSeasonId, allPlayers.length, runPostMatchEffects]);
 
   const handleNewSeasonConfirm = useCallback(async (label: string, competitions: string[], objectives: SeasonObjective[]) => {
     setCreatingNewSeason(true);
