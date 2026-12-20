@@ -1,5 +1,6 @@
 import type { MatchRecord, PlayerMatchStats } from "@/types/match";
 import { recoverStarterIds } from "@/lib/matchStarters";
+import { applyPesOverall } from "@/lib/pesOverall";
 import { getPlayerStats, setPlayerStats, syncAllPlayerStats } from "@/lib/playerStatsStorage";
 import type { PlayerSeasonStats } from "@/types/playerStats";
 import { putSeasonData } from "@/lib/apiStorage";
@@ -519,6 +520,9 @@ export function reconcileCapturedMatches(seasonId: string): number {
     const starters = recoverStarterIds(m);
     applyMatchToPlayerStats(seasonId, starters, m.subIds ?? [], m.playerStats ?? {}, m.motmPlayerId);
     if (m.careerId) recordMatchInAgg(m.careerId, m.myScore, m.opponentScore);
+    // PES: the overalls the game plan showed, once per match, guarded against
+    // players fielded out of position.
+    if (m.careerId && m.pesLineups) applyPesOverall(m.careerId, m);
     // Same scores in and out, so updateMatch's career adjustment is a no-op.
     updateMatch(seasonId, { ...m, statsApplied: true });
   }

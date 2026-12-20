@@ -1,4 +1,5 @@
 import type { FormationKey } from "@/lib/formations";
+import type { PesLineups } from "@/lib/pesOverall";
 export type { FormationKey };
 export type MatchLocation = "casa" | "fora" | "neutro";
 export type MatchResult = "vitoria" | "empate" | "derrota";
@@ -106,7 +107,6 @@ export interface PlayerMatchStats {
   minutesPlayed?: number;
   dividasTotal?: number;
   dividasTotalWonPct?: number;
-
   /**
    * PES heat map read by the capture client: 14 rows × 10 columns of levels
    * 0–4, row by row from the end the team attacks. Absent when not captured.
@@ -120,6 +120,7 @@ export interface PlayerMatchStats {
   cornersTaken?: number;
   tackles?: number;
   tacklesWon?: number;
+
   // ── Posse de Bola ─────────────────────────────────────────────────────────
   possession?: number;
   dribbles?: number;
@@ -270,6 +271,8 @@ export interface MatchRecord {
   hasExtraTime?: boolean;
   penaltyShootout?: PenaltyShootout;
   formation?: FormationKey;
+  /** PES: both line-ups from the game plan, with overalls (captured matches only). */
+  pesLineups?: PesLineups;
   createdAt: number;
   playerSnapshot?: Record<number, PlayerSnapshotEntry>;
   legType?: 'single' | 'first_leg' | 'second_leg';
@@ -285,9 +288,6 @@ export interface MatchRecord {
    */
   statsApplied?: boolean;
   /**
-   * Filed by the desktop client with something crucial missing (competition,
-   * opponent…). Kept in the season, but out of every count and list until the
-  /**
    * Whether the match's after-match effects have run: fan and board mood, cup
    * objectives, competition standings, automatic news, rumours and the board's
    * reactions. A match saved by the editor gets them at save time; one filed
@@ -295,6 +295,9 @@ export interface MatchRecord {
    * it finished. Kept on the record so a second device never runs them again.
    */
   effectsApplied?: boolean;
+  /**
+   * Filed by the desktop client with something crucial missing (competition,
+   * opponent…). Kept in the season, but out of every count and list until the
    * user finishes it in the editor.
    */
   isDraft?: boolean;

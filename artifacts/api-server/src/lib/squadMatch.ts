@@ -29,6 +29,8 @@ export interface SquadMember {
   name: string;
   position?: string;
   positionPtBr?: string;
+  /** Picture, when the squad has one: shown on the PES line-up pitch. */
+  photo?: string;
 }
 
 export function normalizeName(s: string): string {

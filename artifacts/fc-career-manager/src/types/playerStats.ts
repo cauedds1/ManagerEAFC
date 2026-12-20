@@ -101,6 +101,8 @@ export interface PlayerOverride {
   salary?: number;
   positionOverride?: string;
   ovrHistory?: OvrHistoryEntry[];
+  /** PES: the position where the player's overall was last seen at its best (see lib/pesOverall). */
+  pesPosition?: string;
   nationality?: string;
   height?: string;
   weight?: string;

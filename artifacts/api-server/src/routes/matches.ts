@@ -4,6 +4,8 @@ import { eq, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
 import { buildMatch, missingForMatch, crucialMissing, hasAnything, type CaptureDraft } from "../lib/captureToMatch";
 import type { SquadMember } from "../lib/squadMatch";
+import { opponentSquad, fillMissingPhotos } from "../lib/pesOpponent";
+import type { PesLineupSide } from "../lib/pesLineups";
 
 /**
  * Manager-mode match storage, one row per match.
@@ -244,7 +246,7 @@ router.delete("/matches/:seasonId/:matchId", requireAuth, async (req: AuthReques
  */
 router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequest, res) => {
   const seasonId = String(req.params.seasonId);
-  const { draft, clubId } = req.body as { draft?: CaptureDraft; clubId?: number };
+  const { draft, clubId, game: clientGame } = req.body as { draft?: CaptureDraft; clubId?: number; game?: string };
 
   if (!draft || typeof draft !== "object") {
     res.status(400).json({ error: "draft é obrigatório" });
@@ -284,24 +286,39 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
     // The club comes from the career rather than the request when the caller
     // did not send one: a client that guessed the wrong team would resolve the
     // eleven against somebody else's squad.
-    let teamId = typeof clubId === "number" && clubId > 0 ? clubId : 0;
-    if (!teamId) {
-      const [career] = await db
-        .select({ clubId: careersTable.clubId })
-        .from(careersTable)
-        .where(eq(careersTable.id, season.careerId));
-      teamId = Number(career?.clubId ?? 0);
+    const [career] = await db
+      .select({ clubId: careersTable.clubId, game: careersTable.game })
+      .from(careersTable)
+      .where(eq(careersTable.id, season.careerId));
+    const careerGame: "pes" | "eafc" = career?.game === "pes" ? "pes" : "eafc";
+
+    // A match read with one game's readers does not belong in a career of the
+    // other: the fields would not line up. Clients that say nothing (older
+    // versions) are not refused.
+    if ((clientGame === "pes" || clientGame === "eafc") && clientGame !== careerGame) {
+      res.status(409).json({
+        error: careerGame === "pes"
+          ? "Esta carreira é do PES, mas o app está configurado para EA FC"
+          : "Esta carreira é do EA FC, mas o app está configurado para PES",
+        code: "GAME_MISMATCH",
+        careerGame,
+      });
+      return;
     }
 
-    const squadRows = await db.execute<{ player_id: number; name: string; position: string }>(sql`
-      SELECT "player_id", "name", "position"
+    let teamId = typeof clubId === "number" && clubId > 0 ? clubId : 0;
+    if (!teamId) teamId = Number(career?.clubId ?? 0);
+
+    const squadRows = await db.execute<{ player_id: number; name: string; position: string; photo: string }>(sql`
+      SELECT "player_id", "name", "position", "photo"
         FROM "squad_players"
        WHERE "team_id" = ${teamId}
     `);
-    const squad: SquadMember[] = squadRows.rows.map((r) => ({
+    const squad: SquadMember[] = squadRows.rows.map((r: { player_id: number; name: string; position: string; photo: string }) => ({
       id: Number(r.player_id),
       name: r.name,
       position: r.position,
+      photo: r.photo || undefined,
     }));
 
     if (squad.length === 0) {
@@ -314,12 +331,29 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
       return;
     }
 
+    // PES: the opponent's squad, for the pictures on its line-up. Looked up
+    // only when there is a line-up to put them on.
+    let opponentSquadRows: SquadMember[] = [];
+    if (careerGame === "pes" && draft.pesGamePlan && typeof draft.pesGamePlan === "object") {
+      const plan = draft.pesGamePlan as { home?: { team?: string }; away?: { team?: string } };
+      const theirs = draft.location === "casa" ? plan.away?.team : draft.location === "fora" ? plan.home?.team : draft.opponent;
+      opponentSquadRows = await opponentSquad(String(theirs ?? draft.opponent ?? ""), teamId);
+    }
+
     const built = buildMatch({
       draft,
       squad,
+      opponentSquad: opponentSquadRows,
       careerId: season.careerId,
       season: season.label,
+      game: careerGame,
     });
+
+    // PES: players still without a picture (moved clubs in the Master League,
+    // or not in the club the game shows) are looked up by full name in the
+    // whole database. Strict: one clear match, or none.
+    const lineups = built.match.pesLineups as { home: PesLineupSide; away: PesLineupSide } | undefined;
+    if (lineups) await fillMissingPhotos(lineups);
 
     // Same guard the other writers use: the legacy blob has to be imported
     // before anything is added, or this match would be lost when it is.

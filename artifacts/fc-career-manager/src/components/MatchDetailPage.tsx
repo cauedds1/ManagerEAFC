@@ -20,6 +20,9 @@ import { isRival } from "@/lib/rivalsStorage";
 import { getPosts } from "@/lib/noticiaStorage";
 import type { NewsPost } from "@/types/noticias";
 import { MatchGallery } from "./MatchGallery";
+import { useIsPes } from "@/hooks/useCareerGame";
+import { PesLineupsPanel } from "@/components/PesLineupsPanel";
+import { PES_FIELDS, PES_GROUPS, PES_GROUP_LABEL, formatPes, pesLabel, type PesGroup } from "@/lib/pesStats";
 
 /**
  * Photos are keyed by api-sports player id, so any positive id has a derivable
@@ -240,6 +243,9 @@ function PlayerDetailPanel({
     ...(stats?.injured ? [{ label: t.injuryEvent, minute: stats.injuryMinute, color: "#fb923c" }] : []),
   ];
 
+  // PES mode: the sections come from PES's own stat line instead.
+  const isPes = useIsPes();
+
   const STAT_LABELS: Record<"pt" | "en" | "de", Record<string, string>> = {
     pt: {
       goalsNoPenalty: "Gols (sem pênalti)", xGNoPenalty: "xG (sem pênalti)", shots: "Finalizações",
@@ -418,7 +424,24 @@ function PlayerDetailPanel({
     return { label: sl[key] ?? key, value };
   }
 
-  const advancedSections: SectionDef[] = [
+  const PES_STYLE: Record<PesGroup, { icon: string; color: string; bg: string }> = {
+    attack:     { icon: "⚽", color: "#f87171", bg: "rgba(248,113,113,0.07)" },
+    passing:    { icon: "🎯", color: "#60a5fa", bg: "rgba(96,165,250,0.07)" },
+    defense:    { icon: "🛡️", color: "#4ade80", bg: "rgba(74,222,128,0.07)" },
+    physical:   { icon: "🏃", color: "#fbbf24", bg: "rgba(251,191,36,0.07)" },
+    discipline: { icon: "🟨", color: "#fb923c", bg: "rgba(251,146,60,0.07)" },
+    keeper:     { icon: "🧤", color: "#a78bfa", bg: "rgba(167,139,250,0.07)" },
+  };
+  const pesSections = (onlyPresent: boolean): SectionDef[] => PES_GROUPS.map((g) => ({
+    title: PES_GROUP_LABEL[g][lang] ?? PES_GROUP_LABEL[g].pt,
+    ...PES_STYLE[g],
+    items: PES_FIELDS
+      .filter((f) => f.group === g)
+      .filter((f) => !onlyPresent || typeof stats?.[f.key] === "number")
+      .map((f) => ({ label: pesLabel(f, lang), value: formatPes(f, stats?.[f.key] as number | undefined) })),
+  })).filter((s) => s.items.length > 0);
+
+  const advancedSections: SectionDef[] = isPes ? pesSections(true) : [
     {
       title: lang === "de" ? "Angriff" : lang === "en" ? "Attack" : "Ataque",
       icon: "⚽", color: "#f87171", bg: "rgba(248,113,113,0.07)",
@@ -528,7 +551,7 @@ function PlayerDetailPanel({
 
   const hasAdvanced = advancedSections.length > 0;
 
-  const simpleSections: SectionDef[] = stats ? [
+  const simpleSections: SectionDef[] = stats && isPes ? pesSections(false).filter((s) => s.title !== (PES_GROUP_LABEL.keeper[lang] ?? PES_GROUP_LABEL.keeper.pt) || player.positionPtBr === "GOL") : stats ? [
     {
       title: lang === "de" ? "Angriff" : lang === "en" ? "Attack" : lang === "es" ? "Ataque" : "Ataque",
       icon: "⚽", color: "#f87171", bg: "rgba(248,113,113,0.07)",
@@ -2472,6 +2495,9 @@ export function MatchDetailPage({
 
         </div>
       </div>
+
+      {/* ── PES: both line-ups from the game plan ── */}
+      {match.pesLineups && <PesLineupsPanel lineups={match.pesLineups} ownPlayers={allPlayers} onPlayerClick={setSelectedPlayer} />}
 
       {/* ── Pictures kept during the match, from the capture client ── */}
       {seasonId && <MatchGallery seasonId={seasonId} matchId={match.id} />}

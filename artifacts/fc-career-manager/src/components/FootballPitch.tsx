@@ -11,6 +11,13 @@ interface PitchPlayerData {
   number?: number;
   photo?: string;
   rating?: number;
+  /** A small tag over the circle, e.g. the PES position and overall ("CA 77"). */
+  badge?: { text: string; color: string };
+  captain?: boolean;
+  /** The name under the circle, when the surname alone would not do. */
+  label?: string;
+  /** No picture: draw a person's outline (as a chat app does) instead of the number. */
+  silhouette?: boolean;
 }
 
 function ratingFill(r: number): string {
@@ -112,6 +119,7 @@ const PlayerCircle = memo(function PlayerCircle({
   criaTooltip?: string;
 }) {
   const [lang] = useLang();
+  const badgeW = player.badge ? player.badge.text.length * 4.6 + 6 : 0;
   const rating = player.rating ?? 0;
   const [photoErr, setPhotoErr] = useState(false);
   useEffect(() => {
@@ -123,7 +131,7 @@ const PlayerCircle = memo(function PlayerCircle({
   const label = player.number != null ? String(player.number) : getInitials(player.name);
   const showPhoto = Boolean(player.photo) && !photoErr;
 
-  const displayName = (() => {
+  const displayName = player.label ?? (() => {
     const parts = player.name.trim().split(" ");
     return parts.length > 1 ? parts[parts.length - 1] : player.name;
   })();
@@ -152,7 +160,7 @@ const PlayerCircle = memo(function PlayerCircle({
       )}
 
       <circle cx={x} cy={y} r={radius + 4} fill={highlighted && highlightColor ? highlightColor : colors.fill} opacity={highlighted ? 0.35 : 0.2} />
-      <circle cx={x} cy={y} r={radius} fill={showPhoto ? "white" : colors.fill} stroke={highlighted ? (highlightColor ?? "white") : colors.stroke} strokeWidth={highlighted ? 2.5 : 1.5} />
+      <circle cx={x} cy={y} r={radius} fill={showPhoto ? "white" : player.silhouette ? "#cfd8dc" : colors.fill} stroke={highlighted ? (highlightColor ?? "white") : colors.stroke} strokeWidth={highlighted ? 2.5 : 1.5} />
 
       {showPhoto ? (
         <>
@@ -185,9 +193,16 @@ const PlayerCircle = memo(function PlayerCircle({
         </>
       ) : (
         <>
-          <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle" fill={colors.text} fontSize={label.length > 2 ? 9 : 11} fontWeight="800" fontFamily="Inter, sans-serif">
-            {label}
-          </text>
+          {player.silhouette ? (
+            <g clipPath={`url(#${clipId})`} style={{ pointerEvents: "none" }}>
+              <circle cx={x} cy={y - radius * 0.2} r={radius * 0.36} fill="white" />
+              <ellipse cx={x} cy={y + radius * 0.82} rx={radius * 0.66} ry={radius * 0.56} fill="white" />
+            </g>
+          ) : (
+            <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle" fill={colors.text} fontSize={label.length > 2 ? 9 : 11} fontWeight="800" fontFamily="Inter, sans-serif">
+              {label}
+            </text>
+          )}
           {rating > 0 && (
             <>
               <rect x={x - 11} y={y + radius - 9} width={22} height={11} rx={4} fill={ratingFill(rating)} opacity={0.95} />
@@ -202,6 +217,20 @@ const PlayerCircle = memo(function PlayerCircle({
       <text x={x} y={y + radius + 11} textAnchor="middle" dominantBaseline="middle" fill="white" opacity={0.85} fontSize={8} fontWeight="500" fontFamily="Inter, sans-serif">
         {displayName.length > 11 ? displayName.slice(0, 10) + "." : displayName}
       </text>
+      {player.badge && (
+        <g style={{ pointerEvents: "none" }}>
+          <rect x={x - badgeW / 2} y={y - radius - 12} width={badgeW} height={10} rx={2.5} fill="rgba(0,0,0,0.72)" />
+          <text x={x} y={y - radius - 6.6} textAnchor="middle" dominantBaseline="middle" fill={player.badge.color} fontSize={7.5} fontWeight="900" fontFamily="Inter, sans-serif">
+            {player.badge.text}
+          </text>
+        </g>
+      )}
+      {player.captain && (
+        <g style={{ pointerEvents: "none" }}>
+          <rect x={x + radius - 9} y={y + radius - 9} width={10} height={10} rx={2} fill="white" />
+          <text x={x + radius - 4} y={y + radius - 3.6} textAnchor="middle" dominantBaseline="middle" fill="black" fontSize={7.5} fontWeight="900" fontFamily="Inter, sans-serif">C</text>
+        </g>
+      )}
       {injured && (
         <g style={{ pointerEvents: "none" }}>
           <circle cx={x + radius - 3} cy={y - radius + 3} r={6.5} fill="#ef4444" stroke="white" strokeWidth={1.2} />
@@ -283,6 +312,15 @@ interface FootballPitchProps {
   pendingSlotIndex?: number | null;
   criaIds?: Set<number>;
   criaTooltips?: Map<number, string>;
+  /**
+   * Where each starter stands, in the pitch's own units (320 × 440), instead
+   * of the formation's slots — for a line-up read off the game as it was.
+   */
+  slotPositions?: [number, number][];
+  /** Per player: a tag over the circle and the captain's armband. */
+  extras?: Record<number, { badge?: { text: string; color: string }; captain?: boolean; label?: string }>;
+  /** Players without a picture get a person's outline instead of their number. */
+  silhouettes?: boolean;
 }
 
 export const FootballPitch = memo(function FootballPitch({
@@ -304,8 +342,11 @@ export const FootballPitch = memo(function FootballPitch({
   pendingSlotIndex,
   criaIds,
   criaTooltips,
+  slotPositions,
+  extras,
+  silhouettes,
 }: FootballPitchProps) {
-  const positions = useMemo(() => getFormationPositions(formation), [formation]);
+  const positions = useMemo(() => slotPositions ?? getFormationPositions(formation), [formation, slotPositions]);
 
   const pitchData = useMemo<(PitchPlayerData | null)[]>(() => {
     const orderedIds = externalStarters ?? (players.length > 0 ? pickBestEleven(players) : []);
@@ -322,9 +363,13 @@ export const FootballPitch = memo(function FootballPitch({
         number: p.number ?? undefined,
         photo: p.photo || undefined,
         rating: ratings?.[p.id] ?? undefined,
+        badge: extras?.[p.id]?.badge,
+        captain: extras?.[p.id]?.captain,
+        label: extras?.[p.id]?.label,
+        silhouette: silhouettes || undefined,
       };
     });
-  }, [positions, externalStarters, players, ratings]);
+  }, [positions, externalStarters, players, ratings, extras, silhouettes]);
 
   const W = 320;
   const H = 440;

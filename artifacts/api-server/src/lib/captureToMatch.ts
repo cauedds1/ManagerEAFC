@@ -1,4 +1,5 @@
 import { resolveNames, type SquadMember, type ResolvedNames } from "./squadMatch";
+import { cleanGamePlan, cleanRatingsList, completeGamePlan, type PesGamePlan } from "./pesLineups";
 
 /**
  * Turning a capture into a match the app can read.
@@ -23,6 +24,18 @@ export interface CapturedPlayer {
   name: string;
   rating?: number | null;
   fields?: { key: string; value: number }[];
+  /** PES heat map read by the client: 14 rows × 10 columns, levels 0–4. */
+  heatmap?: unknown;
+}
+
+/** The heat map shape the client produces; anything else is not stored. */
+const HEATMAP_CELLS = 140;
+function heatmapOf(v: unknown): number[] | null {
+  return Array.isArray(v)
+    && v.length === HEATMAP_CELLS
+    && v.every((x) => Number.isInteger(x) && x >= 0 && x <= 4)
+    ? (v as number[])
+    : null;
 }
 
 export interface CaptureGoal { minute?: string; scorer?: string; assist?: string | null }
@@ -45,6 +58,43 @@ export interface CaptureDraft {
   /** Cards shown to the USER'S side. The other side's are never kept. */
   cards?: CaptureCard[];
   startedAt?: number;
+  /** PES "Plano de jogo": both line-ups, as the reader returned them. */
+  pesGamePlan?: unknown;
+  /** PES "Pontuação dos jogadores": everyone who played, names in full. */
+  pesRatings?: unknown;
+}
+
+/**
+ * Both PES line-ups, cut names completed, and the user's own players tied to
+ * the squad. Null when no game plan was read.
+ */
+export function pesLineupsFor(draft: CaptureDraft, squad: SquadMember[], opponentSquad: SquadMember[] = []): (PesGamePlan & { mySide: "home" | "away" | null }) | null {
+  const raw = draft.pesGamePlan;
+  const plan = raw && typeof raw === "object" ? cleanGamePlan(raw as Record<string, unknown>) : null;
+  if (!plan) return null;
+  const ratingsRaw = draft.pesRatings;
+  const ratings = ratingsRaw && typeof ratingsRaw === "object" ? cleanRatingsList(ratingsRaw as Record<string, unknown>) : null;
+  const mySide = draft.location === "casa" ? "home" : draft.location === "fora" ? "away" : null;
+  const done = completeGamePlan(plan, ratings, squad.map((s) => s.name), mySide, opponentSquad.map((s) => s.name));
+  // Each player tied to the database by name within his own club: the id for
+  // the user's side, the picture for both. No match, no picture — never a
+  // picture of somebody else.
+  const tie = (side: PesGamePlan["home"], members: SquadMember[], withId: boolean) => {
+    if (members.length === 0) return;
+    const all = [...side.starters, ...side.bench];
+    const resolved = resolveNames(all.map((p) => p.name), members);
+    resolved.slots.forEach((slot, i) => {
+      if (slot.outcome !== "matched" || !slot.player) return;
+      if (withId) all[i].playerId = slot.player.id;
+      const photo = members.find((m) => m.id === slot.player!.id)?.photo;
+      if (photo) all[i].photo = photo;
+    });
+  };
+  if (mySide) {
+    tie(done[mySide], squad, true);
+    tie(done[mySide === "home" ? "away" : "home"], opponentSquad, false);
+  }
+  return { ...done, mySide };
 }
 
 /**
@@ -80,6 +130,8 @@ export interface BuiltMatch {
 }
 
 export interface BuildArgs {
+  /** The opponent's squad from the database (PES line-ups: pictures and full names). */
+  opponentSquad?: SquadMember[];
   draft: CaptureDraft;
   squad: SquadMember[];
   careerId: string;
@@ -88,6 +140,56 @@ export interface BuildArgs {
   /** Supplied by the caller so the id and timestamps are testable. */
   now?: number;
   id?: string;
+  /** The career's game. PES stat lines are stored under PES keys. */
+  game?: "pes" | "eafc";
+}
+
+/**
+ * PES's stat line, as the PES reader names it, mapped to the keys the site
+ * stores. The reader returns "TOTAL (SUB)" rows as `key` + `keyAccurate`;
+ * each bracketed half means something specific per row.
+ */
+const PES_KEY_MAP: Record<string, string> = {
+  goalsTotal: "goalsTotal",
+  penaltyGoals: "penaltyGoalsScored",
+  freeKickGoals: "freeKickGoals",
+  assists: "assists",
+  shots: "shots",
+  shotsAccurate: "shotsOnTarget",          // "Chutes (a gol)"
+  passes: "passes",
+  crosses: "crossAttempts",
+  foulsCommitted: "foulsCommitted",
+  foulsCommittedAccurate: "offsides",      // "Faltas (impedimento)"
+  freeKicksTaken: "freeKicksTaken",
+  cornersTaken: "cornersTaken",
+  interceptions: "interceptions",
+  minutesPlayed: "minutesPlayed",
+  touches: "touches",
+  distanceDribbled: "distanceDribbled",
+  averageSpeed: "averageSpeed",
+  tackles: "tackles",
+  tacklesAccurate: "tacklesWon",           // "Desarmes (certos)"
+  clearances: "clearances",
+  shotsFaced: "shotsFaced",
+  shotsFacedAccurate: "shotsOnTargetFaced", // "Chutes sofridos (a gol)"
+  saves: "saves",
+};
+
+/** A PES stat line in site keys, with pass accuracy worked out from "Passes (Certos)". */
+export function pesStatsFromFields(fields: { key: string; value: unknown }[]): Record<string, number> {
+  const raw: Record<string, number> = {};
+  for (const f of fields) {
+    const v = num(f.value);
+    if (v != null) raw[f.key] = v;
+  }
+  const out: Record<string, number> = {};
+  for (const [from, to] of Object.entries(PES_KEY_MAP)) {
+    if (raw[from] != null) out[to] = raw[from];
+  }
+  if (raw.passes != null && raw.passes > 0 && raw.passesAccurate != null) {
+    out.passAccuracy = Math.round((raw.passesAccurate / raw.passes) * 100);
+  }
+  return out;
 }
 
 function cleanLocation(v: unknown): "casa" | "fora" | "neutro" {
@@ -125,6 +227,21 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     }
   }
 
+  // PES: the game plan holds both elevens. When no team sheet was read, the
+  // user's eleven comes from it; the opponent's name too.
+  const pesLineups = args.game === "pes" ? pesLineupsFor(draft, squad, args.opponentSquad ?? []) : null;
+  let opponent = draft.opponent ?? "";
+  if (pesLineups?.mySide) {
+    const mine = pesLineups[pesLineups.mySide];
+    if (starterIds.length === 0) {
+      for (const p of mine.starters) {
+        if (p.playerId != null && !starterIds.includes(p.playerId)) starterIds.push(p.playerId);
+        else if (p.playerId == null) unresolved.push(p.name);
+      }
+    }
+    if (!opponent) opponent = pesLineups[pesLineups.mySide === "home" ? "away" : "home"].team;
+  }
+
   // Resolved against the WHOLE squad, not what the lineup left over: a starter
   // is exactly who the performance screen is most likely to be talking about,
   // and excluding him means his numbers land nowhere. Whether he started is a
@@ -159,11 +276,18 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       substituted: false,
     };
 
-    for (const field of source?.fields ?? []) {
-      if (!PLAYER_STAT_KEYS.has(field.key)) continue;
-      const value = num(field.value);
-      if (value != null) stats[field.key] = value;
+    if (args.game === "pes") {
+      Object.assign(stats, pesStatsFromFields(source?.fields ?? []));
+    } else {
+      for (const field of source?.fields ?? []) {
+        if (!PLAYER_STAT_KEYS.has(field.key)) continue;
+        const value = num(field.value);
+        if (value != null) stats[field.key] = value;
+      }
     }
+
+    const heatmap = heatmapOf(source?.heatmap);
+    if (heatmap) stats.heatmap = heatmap;
 
     playerStats[id] = stats;
   });
@@ -320,7 +444,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       tournament: draft.competition ?? "",
       stage: draft.stage ?? "",
       location: cleanLocation(draft.location),
-      opponent: draft.opponent ?? "",
+      opponent,
       myScore: num(draft.myScore) ?? 0,
       opponentScore: num(draft.opponentScore) ?? 0,
       starterIds,
@@ -328,6 +452,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       playerStats,
       matchStats,
       ...(opponentGoals.length > 0 ? { opponentGoals } : {}),
+      ...(pesLineups ? { pesLineups } : {}),
       createdAt: now,
       // Marks where this came from, so the app can tell a captured match from
       // one typed in by hand.

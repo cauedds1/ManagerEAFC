@@ -68,7 +68,7 @@ async function tryGeminiReplit(base64Image: string, mimeType: string, prompt: st
   return response.text ?? "";
 }
 
-async function callVision(base64Image: string, mimeType: string, prompt: string): Promise<{ text: string; provider: string }> {
+export async function callVision(base64Image: string, mimeType: string, prompt: string): Promise<{ text: string; provider: string }> {
   if (process.env.OPENAI_API_KEY) {
     try { return { text: await tryGPT41(base64Image, mimeType, prompt), provider: "gpt-4.1" }; }
     catch (err) { console.warn("[scanPes] GPT-4.1 failed:", err instanceof Error ? err.message : err); }
