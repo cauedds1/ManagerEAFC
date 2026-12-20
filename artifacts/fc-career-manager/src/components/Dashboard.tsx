@@ -617,12 +617,12 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       // Seed initial board/fan moods from AI-parsed ongoing career context (once per career, persisted in localStorage)
       const moodSeedKey = `fc-mood-seeded-${career.id}`;
       if (!localStorage.getItem(moodSeedKey)) {
-        if (career.initialBoardMood !== undefined && career.initialBoardMood !== null) {
-          void setBoardMood(initialSeasonId, career.initialBoardMood);
-        }
-        if (career.initialFanMood !== undefined && career.initialFanMood !== null) {
-          void setFanMood(initialSeasonId, career.initialFanMood);
-        }
+        // Awaited: the sync from the database below must not read the season
+        // before the starting moods are saved.
+        await Promise.all([
+          career.initialBoardMood != null ? setBoardMood(initialSeasonId, career.initialBoardMood).catch(() => {}) : null,
+          career.initialFanMood != null ? setFanMood(initialSeasonId, career.initialFanMood).catch(() => {}) : null,
+        ]);
         localStorage.setItem(moodSeedKey, "1");
       }
 

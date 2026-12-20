@@ -4,6 +4,7 @@ import { getAiHeaders } from "@/lib/apiStorage";
 import { proxyImageUrl } from "@/lib/proxyImage";
 import { useLang } from "@/hooks/useLang";
 import { WIZARD } from "@/lib/i18n";
+import { ClubMomentCard, type ClubMomentResult } from "./ClubMomentCard";
 
 interface ClubTitle {
   name: string;
@@ -14,7 +15,7 @@ interface CareerSetupStepProps {
   club: ClubEntry;
   season: string;
   clubInfo?: { description?: string; titles?: ClubTitle[] };
-  onConfirm: (projeto: string, competitions: string[]) => void;
+  onConfirm: (projeto: string, competitions: string[], moment: ClubMomentResult | null) => void;
   onBack: () => void;
   confirming?: boolean;
   initialProject?: string;
@@ -113,6 +114,7 @@ export function CareerSetupStep({
   const [newComp, setNewComp] = useState("");
   const [generatingProjeto, setGeneratingProjeto] = useState(false);
   const [projetoError, setProjetoError] = useState("");
+  const [moment, setMoment] = useState<ClubMomentResult | null>(null);
 
   const suggestions = getLeagueSuggestions(club.league, club.leagueId);
 
@@ -184,6 +186,8 @@ export function CareerSetupStep({
           <p className="text-white/35 text-xs">{club.league} · {season}</p>
         </div>
       </div>
+
+      <ClubMomentCard clubName={club.name} league={club.league} season={season} value={moment} onChange={setMoment} />
 
       <div className="rounded-2xl p-4 glass">
         <div className="flex items-start gap-2 mb-3">
@@ -344,7 +348,7 @@ export function CareerSetupStep({
           {t.back}
         </button>
         <button
-          onClick={() => onConfirm(projeto.trim(), competitions)}
+          onClick={() => onConfirm(projeto.trim(), competitions, moment)}
           disabled={confirming}
           className="flex-1 py-3 rounded-xl font-bold text-white text-sm transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2"
           style={{ background: "var(--club-gradient)", boxShadow: "0 4px 20px rgba(var(--club-primary-rgb),0.25)" }}

@@ -210,7 +210,7 @@ function buildClubContext(ctx: ClubContext): string {
     : "";
 
   const backstoryLine = ctx.backstory?.trim()
-    ? `\nHISTÓRICO DA CARREIRA (contexto narrativo — use para enriquecer o tom e a personalidade das respostas, referências a conquistas passadas, momentos difíceis ou promessas feitas): "${ctx.backstory.trim().slice(0, 400)}"`
+    ? `\nHISTÓRICO DA CARREIRA (contexto narrativo — use para enriquecer o tom e a personalidade das respostas, referências a conquistas passadas, momentos difíceis ou promessas feitas): "${ctx.backstory.trim().slice(0, 900)}"`
     : "";
 
   // Board members were told every competition was live, so they could demand a

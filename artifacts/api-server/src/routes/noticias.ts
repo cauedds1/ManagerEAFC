@@ -169,7 +169,7 @@ function buildClubPrestigeSection(
     section += `\nProjeto desta temporada: "${projeto.trim()}"`;
   }
   if (backstory?.trim()) {
-    section += `\nHistórico da carreira (contexto narrativo — use para enriquecer o tom das notícias): "${backstory.trim().slice(0, 400)}"`;
+    section += `\nHistórico da carreira (contexto narrativo — use para enriquecer o tom das notícias): "${backstory.trim().slice(0, 900)}"`;
   }
   section += `\nExpectativa: ${expectation}`;
   section += `\nREGRA: Ao escrever legenda e comentários, ajuste o tom conforme o porte do clube. Watford no top 5 = conquista histórica. Barcelona no top 5 = vergonha. Calibre celebrações, cobranças e reações da torcida de acordo.`;
@@ -715,7 +715,7 @@ router.post("/noticias/generate-welcome", async (req, res) => {
   const leagueInfo = clubLeague ? `\nLiga do clube: ${clubLeague}` : "";
   const clubInfo = clubDescription?.trim() ? `\nSobre o clube: ${clubDescription.trim().slice(0, 200)}` : "";
   const projectInfo = projeto?.trim() ? `\nProjeto da temporada: "${projeto.trim()}"` : "";
-  const backstoryInfo = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 400)}"` : "";
+  const backstoryInfo = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 900)}"` : "";
 
   const espnName   = isEnglish(lang) ? "ESPN"        : isSpanish(lang) ? "ESPN Deportes" : "ESPN Brasil";
   const espnHandle = isEnglish(lang) ? "@espn"       : isSpanish(lang) ? "@espndeportes" : "@espnbrasil";
@@ -885,7 +885,7 @@ router.post("/noticias/generate-rumor", requireAuth, async (req: AuthRequest, re
   const competitionsSection = buildCompetitionsLine(currentCompetitions, competitionsStatus);
   const descSection = clubDescription?.trim() ? `\nSobre o clube: ${clubDescription.trim().slice(0, 200)}` : "";
   const projectSection = projeto?.trim() ? `\nProjeto da temporada: "${projeto.trim()}"` : "";
-  const backstorySection = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 400)}"` : "";
+  const backstorySection = backstory?.trim() ? `\nHistórico da carreira: "${backstory.trim().slice(0, 900)}"` : "";
   const squadRosterSection = buildSquadRosterSection(clubName, squadRoster);
   const playersSection = playersContext?.trim()
     ? `\n\nELENCO ATUAL (contexto de desempenho dos jogadores — use para escolher quem vazar no rumor):\n${playersContext.trim()}`

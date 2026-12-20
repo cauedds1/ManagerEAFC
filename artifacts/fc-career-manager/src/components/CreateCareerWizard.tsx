@@ -6,6 +6,7 @@ import { CoachSetup } from "./CoachSetup";
 import { ClubPicker } from "./ClubPicker";
 import { TeamPreview } from "./TeamPreview";
 import { CareerSetupStep } from "./CareerSetupStep";
+import type { ClubMomentResult } from "./ClubMomentCard";
 import { createCareer } from "@/lib/careerStorage";
 import { createEmptyInitialContext } from "@/types/career";
 import { CareerRevealReel } from "./CareerRevealReel";
@@ -274,10 +275,10 @@ export function CreateCareerWizard({
   const isOngoing = useRef(false);
 
   const [step, setStep] = useState<0 | 1 | 2 | 3>(initialStep as 0 | 1 | 2 | 3);
-  const [coach, setCoach] = useState<CoachProfile | null>(initialCoach ?? null);
   // Asked before anything else: it decides which stats and screen readers the
   // career gets, and it cannot be changed afterwards.
   const [game, setGame] = useState<CareerGame | null>(null);
+  const [coach, setCoach] = useState<CoachProfile | null>(initialCoach ?? null);
   const [selectedClub, setSelectedClub] = useState<ClubEntry | null>(null);
   const [selectedLeague, setSelectedLeague] = useState<LeagueInfo | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -391,14 +392,14 @@ export function CreateCareerWizard({
     setStep(0); // always start at club picker
   };
 
-  const handleSetupConfirm = async (projeto: string, competitions: string[]) => {
+  const handleSetupConfirm = async (projeto: string, competitions: string[], moment: ClubMomentResult | null = null) => {
     if (!coach || !selectedClub) return;
     setConfirming(true);
     const colors = resolvedColors || getCurrentColors();
     const career = {
       ...createCareer(coach, selectedClub, {
-        projeto: projeto || undefined,
         game: game ?? "eafc",
+        projeto: projeto || undefined,
         competitions: competitions.length > 0 ? competitions : undefined,
         clubDescription: clubInfoRef.current.description || undefined,
         clubTitles: clubInfoRef.current.titles?.length ? clubInfoRef.current.titles : undefined,
@@ -407,6 +408,13 @@ export function CreateCareerWizard({
           initialBoardMood: parsedContext.moods?.board?.value,
           initialFanMood: parsedContext.moods?.fans?.value,
           initialContext: parsedContext,
+        } : {}),
+        // The club's moment, when described: it sets where the board and the
+        // fans start, and every writer gets it as background.
+        ...(moment ? {
+          backstory: [moment.backstory, isOngoing.current ? parsedContext?.narrativeSummary : ""].filter(Boolean).join(" ") || undefined,
+          initialBoardMood: moment.boardMood,
+          initialFanMood: moment.fanMood,
         } : {}),
       }),
       clubPrimary: colors.primary,
@@ -488,14 +496,6 @@ export function CreateCareerWizard({
         </div>
       </div>
 
-      {/* Pre-step: Path Selection */}
-      {prePhase === "path-select" && (
-        <div className="flex-1 overflow-y-auto relative" style={{ background: "#0b0d0b" }}>
-          {/* Radial green glow at top */}
-          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 900, height: 360, background: "radial-gradient(ellipse 75% 55% at 50% -10%, rgba(0,230,118,0.11), transparent)", pointerEvents: "none" }} />
-
-          <div className="relative mx-auto px-5 sm:px-8 py-8 flex flex-col" style={{ maxWidth: 780 }}>
-
       {/* First question: which game. Covers the whole wizard until answered. */}
       {game === null && (
         <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto" style={{ background: "#0b0d0b" }}>
@@ -533,6 +533,14 @@ export function CreateCareerWizard({
           </div>
         </div>
       )}
+
+      {/* Pre-step: Path Selection */}
+      {prePhase === "path-select" && (
+        <div className="flex-1 overflow-y-auto relative" style={{ background: "#0b0d0b" }}>
+          {/* Radial green glow at top */}
+          <div style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 900, height: 360, background: "radial-gradient(ellipse 75% 55% at 50% -10%, rgba(0,230,118,0.11), transparent)", pointerEvents: "none" }} />
+
+          <div className="relative mx-auto px-5 sm:px-8 py-8 flex flex-col" style={{ maxWidth: 780 }}>
 
             {/* Header */}
             <div style={{ textAlign: "center", marginBottom: 36 }}>
