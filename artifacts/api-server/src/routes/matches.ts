@@ -80,10 +80,37 @@ function playedAt(m: IncomingMatch): string {
 
 // ── Writes ───────────────────────────────────────────────────────────────────
 
+/**
+ * The "already counted" marks of the stored copy, kept when a write would drop them.
+ *
+ * Each device counts a captured match into the season totals once and marks it
+ * (statsApplied, effectsApplied). A device writing from a copy taken before
+ * that mark would otherwise clear it here, and the next device to sync would
+ * count the match again. A mark only ever goes from false to true.
+ */
+async function keepCountedFlags(seasonId: string, id: string, match: IncomingMatch): Promise<IncomingMatch> {
+  const m = match as IncomingMatch & { statsApplied?: boolean; effectsApplied?: boolean };
+  if (m.statsApplied === true && m.effectsApplied === true) return match;
+  const prev = await db.execute<{ match_json: string }>(sql`
+    SELECT "match_json" FROM "season_matches"
+     WHERE "season_id" = ${seasonId} AND "id" = ${id} AND "deleted_at" IS NULL
+  `);
+  const raw = prev.rows[0]?.match_json;
+  if (!raw) return match;
+  let old: { statsApplied?: boolean; effectsApplied?: boolean };
+  try { old = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return match; }
+  return {
+    ...m,
+    ...(old.statsApplied === true && m.statsApplied !== true ? { statsApplied: true } : {}),
+    ...(old.effectsApplied === true && m.effectsApplied !== true ? { effectsApplied: true } : {}),
+  };
+}
+
 /** Upserts one match. Never touches any other row. */
-async function upsertMatch(seasonId: string, match: IncomingMatch): Promise<boolean> {
-  const id = matchId(match);
+async function upsertMatch(seasonId: string, incoming: IncomingMatch): Promise<boolean> {
+  const id = matchId(incoming);
   if (!id) return false;
+  const match = await keepCountedFlags(seasonId, id, incoming);
   const now = Date.now();
   await db.execute(sql`
     INSERT INTO "season_matches"

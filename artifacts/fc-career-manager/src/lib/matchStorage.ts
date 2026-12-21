@@ -145,9 +145,32 @@ export async function saveMatches(seasonId: string, list: MatchRecord[]): Promis
   await putSeasonData(seasonId, "matches", list); // legacy mirror
 }
 
-export function updateMatch(seasonId: string, updated: MatchRecord): void {
+/**
+ * "Counted" marks only ever go from false to true.
+ *
+ * A captured match is added to the season totals once, and statsApplied is
+ * what says it was. Screens hold their own copy of the match list, and saving
+ * from a copy taken BEFORE the count (marking the news as done, for one) wrote
+ * statsApplied: false back over the stored true, so the next pass counted the
+ * match again. The first three rounds of a PES career were counted twice that
+ * way. No save may undo a count: only deleting the match reverses it.
+ */
+function keepCountedFlags(old: MatchRecord | undefined, incoming: MatchRecord): MatchRecord {
+  if (!old) return incoming;
+  const keepStats = old.statsApplied === true && incoming.statsApplied !== true;
+  const keepEffects = old.effectsApplied === true && incoming.effectsApplied !== true;
+  if (!keepStats && !keepEffects) return incoming;
+  return {
+    ...incoming,
+    ...(keepStats ? { statsApplied: true } : {}),
+    ...(keepEffects ? { effectsApplied: true } : {}),
+  };
+}
+
+export function updateMatch(seasonId: string, incoming: MatchRecord): void {
   const existing = getMatchesWithDrafts(seasonId);
-  const old = existing.find((m) => m.id === updated.id);
+  const old = existing.find((m) => m.id === incoming.id);
+  const updated = keepCountedFlags(old, incoming);
   const list = existing.map((m) => m.id === updated.id ? updated : m);
   sessionSet(matchesKey(seasonId), list);
   lsSetFresh(matchesKey(seasonId), list);
