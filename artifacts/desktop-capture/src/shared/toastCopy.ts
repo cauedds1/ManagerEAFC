@@ -230,9 +230,10 @@ export const toasts = {
   }),
 
   /** The queue ran dry: every screen taken has been read. */
-  queueDone: (count: number): Toast => ({
-    kind: "ok", icon: "✔", title: "Fila concluída",
-    detail: count === 1 ? "1 tela lida" : `${count} telas lidas`,
+  queueDone: (count: number, missed = 0): Toast => ({
+    kind: missed > 0 ? "warn" : "ok", icon: missed > 0 ? "!" : "✔", title: "Fila concluída",
+    detail: (count === 1 ? "1 tela lida" : `${count} telas lidas`)
+      + (missed === 0 ? "" : missed === 1 ? " · 1 não reconhecida" : ` · ${missed} não reconhecidas`),
     channel: "cap:queue", sound: "queueDone",
   }),
 

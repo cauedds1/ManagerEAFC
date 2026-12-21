@@ -19,7 +19,7 @@ import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents, applyGamePlan, applyRatings,
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings, goalsSummary, cardsSummary,
 } from "../shared/capturePlan";
-import { grabScreen, postJson, postImage, listWindows, guessGameWindow, probeFromGrab, type ApiFailure, type Grab } from "./capture";
+import { grabScreen, postJson, postImage, listWindows, guessGameWindow, probeFromGrab, probeTitle, type ApiFailure, type Grab, type Probe } from "./capture";
 import { readHeatmap } from "../shared/heatmap";
 import { findPesFolder, startSiderWatch, stopSiderWatch } from "./siderWatch";
 import { applySider, mySideOf, reconcileSides, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
@@ -790,18 +790,29 @@ function stopPill(): void {
  * moment is kept and queued, read one after another in the background, and
  * a sound of its own says when the last one is done.
  */
-const captureQueue: Grab[] = [];
+/** One Alt+Q press: the full frame, and the title strip taken the way automatic mode takes it. */
+interface QueuedCapture { grab: Grab; probe: Probe | null }
+const captureQueue: QueuedCapture[] = [];
 let queueRunning = false;
-let queueDoneCount = 0;
+let queueReadCount = 0;
+let queueMissedCount = 0;
 const queueWaiters: (() => void)[] = [];
 
 async function captureAnyScreen(): Promise<void> {
-  const grab = await withOverlayHidden(() => grabScreen(config.gameWindow));
-  if (!grab) {
+  // The title strip is taken on its own, the way automatic mode and the
+  // single key always took it, rather than cut from the full frame: cut from
+  // the frame (0.6.16) it stopped being recognised at all. Both are taken now,
+  // before the screen can change.
+  const taken = await withOverlayHidden(async () => {
+    const probe = await probeTitle(config.gameWindow);
+    const grab = await grabScreen(config.gameWindow);
+    return { grab, probe };
+  });
+  if (!taken.grab) {
     toast(toasts.grabFailed());
     return;
   }
-  captureQueue.push(grab);
+  captureQueue.push({ grab: taken.grab, probe: taken.probe });
   log("[fila] tela salva —", captureQueue.length + (queueRunning ? 1 : 0), "na fila");
   toast(toasts.queued(captureQueue.length + (queueRunning ? 1 : 0)));
   void runCaptureQueue();
@@ -812,16 +823,20 @@ async function runCaptureQueue(): Promise<void> {
   queueRunning = true;
   try {
     while (captureQueue.length > 0) {
-      const grab = captureQueue.shift()!;
-      try { await readQueuedGrab(grab); } catch (e) { log("[fila] erro:", String(e)); }
-      queueDoneCount++;
+      const item = captureQueue.shift()!;
+      let read = false;
+      try { read = await readQueuedGrab(item); } catch (e) { log("[fila] erro:", String(e)); }
+      if (read) queueReadCount++; else queueMissedCount++;
     }
   } finally {
     queueRunning = false;
     // A reader that was started for this key alone is not left running forever.
     scheduleOcrIdleStop();
-    if (queueDoneCount > 0) toast(toasts.queueDone(queueDoneCount));
-    queueDoneCount = 0;
+    // Only screens actually read count as read. When none was, the "not
+    // recognised" message already said so and stays the last word.
+    if (queueReadCount > 0) toast(toasts.queueDone(queueReadCount, queueMissedCount));
+    queueReadCount = 0;
+    queueMissedCount = 0;
     for (const done of queueWaiters.splice(0)) done();
   }
 }
@@ -832,14 +847,17 @@ function captureQueueIdle(): Promise<void> {
   return new Promise((resolve) => queueWaiters.push(resolve));
 }
 
-async function readQueuedGrab(grab: Grab): Promise<void> {
-  const probe = probeFromGrab(grab);
-  if (!probe) { toast(toasts.screenNotRecognised()); return; }
+/** @returns whether the screen was recognised and handed to its reader. */
+async function readQueuedGrab(item: QueuedCapture): Promise<boolean> {
+  const { grab } = item;
+  const probe = item.probe ?? probeFromGrab(grab);
+  if (!probe) { toast(toasts.screenNotRecognised()); return false; }
   const seen = await identifyProbe(probe, config.clubName);
-  log("[captura] tela reconhecida:", seen.screen ?? "nenhuma");
-  if (!seen.screen) { toast(toasts.screenNotRecognised()); return; }
-  if (!seen.action) { toast(toasts.screenNotReadable()); return; }
+  log("[captura] tela reconhecida:", seen.screen ?? "nenhuma", item.probe ? "" : "(faixa recortada)");
+  if (!seen.screen) { toast(toasts.screenNotRecognised()); return false; }
+  if (!seen.action) { toast(toasts.screenNotReadable()); return false; }
   await readScreen(seen.action, { grab });
+  return true;
 }
 
 let ocrIdleTimer: ReturnType<typeof setTimeout> | null = null;
