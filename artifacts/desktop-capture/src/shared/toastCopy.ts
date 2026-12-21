@@ -221,6 +221,28 @@ export const toasts = {
    * like, and it is a different problem from a reader that could not understand
    * the picture — so it gets its own message with its own fix.
    */
+  /** Alt+Q took the picture; it waits its turn to be read. */
+  queued: (waiting: number): Toast => ({
+    kind: "info", icon: "📸", title: "Tela salva",
+    detail: waiting > 1 ? `${waiting} na fila` : "Lendo em segundo plano",
+    hint: "Já pode ir para a próxima tela.",
+    channel: "cap:queue", sound: "started",
+  }),
+
+  /** The queue ran dry: every screen taken has been read. */
+  queueDone: (count: number): Toast => ({
+    kind: "ok", icon: "✔", title: "Fila concluída",
+    detail: count === 1 ? "1 tela lida" : `${count} telas lidas`,
+    channel: "cap:queue", sound: "queueDone",
+  }),
+
+  /** Registering waits for screens still in the queue. */
+  waitingQueue: (left: number): Toast => ({
+    kind: "busy", icon: "◴", title: "Terminando a fila antes de registrar…",
+    detail: `${left} na fila`,
+    channel: "cap:queue", ttl: 0, sound: null,
+  }),
+
   grabFailed: (): Toast => ({
     kind: "error", icon: "×", title: "Não consegui capturar a tela",
     detail: "O Windows bloqueou a captura.",

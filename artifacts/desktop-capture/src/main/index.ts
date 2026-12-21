@@ -19,12 +19,12 @@ import {
   endpointFor, applyKickoff, applyMatchStats, applyPlayers, applyMatchEvents, applyGamePlan, applyRatings,
   draftSummary, draftIsComplete, missingFromDraft, draftWarnings, goalsSummary, cardsSummary,
 } from "../shared/capturePlan";
-import { grabScreen, postJson, postImage, listWindows, guessGameWindow, type ApiFailure } from "./capture";
+import { grabScreen, postJson, postImage, listWindows, guessGameWindow, probeFromGrab, type ApiFailure, type Grab } from "./capture";
 import { readHeatmap } from "../shared/heatmap";
 import { findPesFolder, startSiderWatch, stopSiderWatch } from "./siderWatch";
 import { applySider, mySideOf, reconcileSides, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyScreenNow } from "./watchLoop";
+import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyProbe } from "./watchLoop";
 import { stopOcr } from "./ocr";
 import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
 import { pillFor } from "../shared/autoPill";
@@ -510,6 +510,14 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   cancelAutoRegister();
   if (registerInFlight) return;
 
+  // Screens still waiting in the Alt+Q queue belong to this match.
+  if (queueRunning || captureQueue.length > 0) {
+    registerInFlight = true;
+    toast(toasts.waitingQueue(captureQueue.length + (queueRunning ? 1 : 0)));
+    try { await captureQueueIdle(); } finally { registerInFlight = false; }
+    clearToast("cap:queue");
+  }
+
   if (!draft) {
     if (!opts.auto) toast(toasts.nothingToRegister());
     return;
@@ -775,27 +783,63 @@ function stopPill(): void {
  * screen is. Pressing it twice on the same screen simply reads it again and
  * replaces the earlier reading, which is what a person who pressed twice wants.
  */
-async function captureAnyScreen(): Promise<void> {
-  toast(toasts.reading("a tela"));
-  const seen = await withOverlayHidden(() => identifyScreenNow(config.gameWindow, config.clubName));
-  // A reader that was started for this key alone is not left running forever.
-  scheduleOcrIdleStop();
+/**
+ * Alt+Q only takes the picture. Recognising the screen and reading it take
+ * seconds; done on the spot, the user had to wait on every screen, and
+ * moving on early made the key read the NEXT screen. Now the frame of the
+ * moment is kept and queued, read one after another in the background, and
+ * a sound of its own says when the last one is done.
+ */
+const captureQueue: Grab[] = [];
+let queueRunning = false;
+let queueDoneCount = 0;
+const queueWaiters: (() => void)[] = [];
 
-  if (!seen.grabbed) {
-    clearToast("cap:reading");
+async function captureAnyScreen(): Promise<void> {
+  const grab = await withOverlayHidden(() => grabScreen(config.gameWindow));
+  if (!grab) {
     toast(toasts.grabFailed());
     return;
   }
+  captureQueue.push(grab);
+  log("[fila] tela salva —", captureQueue.length + (queueRunning ? 1 : 0), "na fila");
+  toast(toasts.queued(captureQueue.length + (queueRunning ? 1 : 0)));
+  void runCaptureQueue();
+}
+
+async function runCaptureQueue(): Promise<void> {
+  if (queueRunning) return;
+  queueRunning = true;
+  try {
+    while (captureQueue.length > 0) {
+      const grab = captureQueue.shift()!;
+      try { await readQueuedGrab(grab); } catch (e) { log("[fila] erro:", String(e)); }
+      queueDoneCount++;
+    }
+  } finally {
+    queueRunning = false;
+    // A reader that was started for this key alone is not left running forever.
+    scheduleOcrIdleStop();
+    if (queueDoneCount > 0) toast(toasts.queueDone(queueDoneCount));
+    queueDoneCount = 0;
+    for (const done of queueWaiters.splice(0)) done();
+  }
+}
+
+/** Resolves once nothing is queued or being read. */
+function captureQueueIdle(): Promise<void> {
+  if (!queueRunning && captureQueue.length === 0) return Promise.resolve();
+  return new Promise((resolve) => queueWaiters.push(resolve));
+}
+
+async function readQueuedGrab(grab: Grab): Promise<void> {
+  const probe = probeFromGrab(grab);
+  if (!probe) { toast(toasts.screenNotRecognised()); return; }
+  const seen = await identifyProbe(probe, config.clubName);
   log("[captura] tela reconhecida:", seen.screen ?? "nenhuma");
-  if (!seen.screen) {
-    toast(toasts.screenNotRecognised());
-    return;
-  }
-  if (!seen.action) {
-    toast(toasts.screenNotReadable());
-    return;
-  }
-  await readScreen(seen.action);
+  if (!seen.screen) { toast(toasts.screenNotRecognised()); return; }
+  if (!seen.action) { toast(toasts.screenNotReadable()); return; }
+  await readScreen(seen.action, { grab });
 }
 
 let ocrIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -825,17 +869,18 @@ const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
  * screen was recorded when it was not, and that is only discovered when the
  * match is registered wrong.
  */
-async function readScreen(action: CaptureAction, opts: { auto?: boolean } = {}): Promise<void> {
+async function readScreen(action: CaptureAction, opts: { auto?: boolean; grab?: Grab } = {}): Promise<void> {
   const what = SCREEN_NAME[action] ?? "a tela";
   const path = endpointFor(action, config.game);
   if (!path) return;
 
-  toast(toasts.reading(what, Boolean(opts.auto)));
+  // A queued screen already chimed when it was taken.
+  toast(opts.grab ? { ...toasts.reading(what), sound: null } : toasts.reading(what, Boolean(opts.auto)));
 
   // The overlay is hidden for the grab: its own status card sits over the part
   // of the screen the reader needs, and the previous confirmation would be read
   // as part of this screen.
-  const grab = await withOverlayHidden(() => grabScreen(config.gameWindow));
+  const grab = opts.grab ?? await withOverlayHidden(() => grabScreen(config.gameWindow));
   if (!grab) {
     clearToast("cap:reading");
     log("[captura] a tela nao pode ser capturada");

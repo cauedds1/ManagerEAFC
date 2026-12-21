@@ -1,6 +1,6 @@
 import { BrowserWindow } from "electron";
 import { nativeImage } from "electron";
-import { probeTitle } from "./capture";
+import { probeTitle, type Probe } from "./capture";
 import { readText, startOcr, stopOcr } from "./ocr";
 import {
   classifyScreen, initialState, step, resetForNewMatch, actionForScreen, releaseScreen, thresholdForOcr,
@@ -257,6 +257,14 @@ export async function identifyScreenNow(
 ): Promise<{ grabbed: boolean; screen: WatchedScreen | null; action: CaptureAction | null }> {
   const probe = await probeTitle(window);
   if (!probe) return { grabbed: false, screen: null, action: null };
+  return identifyProbe(probe, club);
+}
+
+/** Names the screen in a title strip already cut (see identifyScreenNow). */
+export async function identifyProbe(
+  probe: Probe,
+  club: string,
+): Promise<{ grabbed: boolean; screen: WatchedScreen | null; action: CaptureAction | null }> {
   const text = await readText(probe.png);
   let screen = classifyScreen(text, { clubName: club });
   if (!screen) {

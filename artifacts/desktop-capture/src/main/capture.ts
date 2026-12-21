@@ -1,4 +1,4 @@
-import { desktopCapturer, screen } from "electron";
+import { desktopCapturer, screen, nativeImage } from "electron";
 import { captureSize } from "../shared/capturePlan";
 import { TITLE_PROBE } from "../shared/watcher";
 import { createHash } from "node:crypto";
@@ -221,6 +221,32 @@ export async function probeTitle(gameWindow = ""): Promise<Probe | null> {
   const small = strip.resize({ width: 64, height: 8, quality: "good" });
   const hash = createHash("sha1").update(small.toBitmap()).digest("hex");
 
+  const { width, height } = strip.getSize();
+  return { png: strip.toPNG(), hash, bitmap: strip.toBitmap(), width, height };
+}
+
+/**
+ * The title strip cut from a full grab already taken, so a queued Alt+Q
+ * press is recognised from the frame of the moment the key went down — not
+ * from whatever is on screen when the queue gets to it.
+ */
+export function probeFromGrab(grab: Grab): Probe | null {
+  const img = nativeImage.createFromBitmap(grab.bitmap, { width: grab.width, height: grab.height });
+  if (img.isEmpty()) return null;
+  const ratio = grab.height / Math.max(1, grab.width);
+  const scaled = grab.width > PROBE_WIDTH
+    ? img.resize({ width: PROBE_WIDTH, height: Math.max(1, Math.round(PROBE_WIDTH * ratio)), quality: "good" })
+    : img;
+  const full = scaled.getSize();
+  const strip = scaled.crop({
+    x: Math.round(full.width * TITLE_PROBE.x),
+    y: Math.round(full.height * TITLE_PROBE.y),
+    width: Math.max(1, Math.round(full.width * TITLE_PROBE.width)),
+    height: Math.max(1, Math.round(full.height * TITLE_PROBE.height)),
+  });
+  if (strip.isEmpty()) return null;
+  const small = strip.resize({ width: 64, height: 8, quality: "good" });
+  const hash = createHash("sha1").update(small.toBitmap()).digest("hex");
   const { width, height } = strip.getSize();
   return { png: strip.toPNG(), hash, bitmap: strip.toBitmap(), width, height };
 }

@@ -22,6 +22,8 @@ export type SoundCue =
   | "registered"
   /** Something went wrong and the user has to act. */
   | "failed"
+  /** The Alt+Q queue is empty again: the last screen taken has been read. */
+  | "queueDone"
   /** Worked, but with something to check. Neither good nor bad news. */
   | "warn"
   | "autoOn"
@@ -52,6 +54,11 @@ export const CUES: Record<SoundCue, Note[]> = {
     { freq: 659, at: 110, ms: 110, wave: "triangle", gain: 0.75 },
     { freq: 784, at: 220, ms: 110, wave: "triangle", gain: 0.75 },
     { freq: 1047, at: 330, ms: 280, wave: "triangle", gain: 0.8 },
+  ],
+  queueDone: [
+    { freq: 1568, at: 0, ms: 80, wave: "sine", gain: 0.6 },
+    { freq: 1568, at: 140, ms: 80, wave: "sine", gain: 0.6 },
+    { freq: 2093, at: 280, ms: 320, wave: "sine", gain: 0.65 },
   ],
   failed: [
     { freq: 330, at: 0, ms: 170, wave: "square", gain: 0.45 },
