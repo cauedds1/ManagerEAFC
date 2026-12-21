@@ -223,6 +223,15 @@ export function resolveNames(
       slots.push({ readName, outcome: "unmatched", candidates });
       continue;
     }
+    // A name that is exactly one squad member's whole name is that member,
+    // however close the others come ("Kauan" is not "Alves Kauan", and
+    // "Bruno Gomes" is not "Bruno Henrique").
+    const exact = scored.filter((s) => normalizeName(s.player.name) === normalizeName(readName));
+    if (exact.length === 1 && exact[0] === best) {
+      taken.add(best.player.id);
+      slots.push({ readName, outcome: "matched", player: best.player, score: best.score, candidates });
+      continue;
+    }
     if (second >= minScore && best.score - second < minMargin) {
       slots.push({ readName, outcome: "ambiguous", candidates });
       continue;

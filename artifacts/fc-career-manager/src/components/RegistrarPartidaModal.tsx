@@ -1754,7 +1754,9 @@ export function RegistrarPartidaModal({
   // custom formation. Computed before the custom list so it shows in it.
   const [pesShape] = useState(() => {
     syncCustomFormations(careerId);
-    return isEditMode && editMatch && !editMatch.formation ? pesFormationFor(careerId, editMatch.pesLineups) : null;
+    // A draft's formation is only the server's stand-in for the game plan.
+    return isEditMode && editMatch && (!editMatch.formation || editMatch.isDraft)
+      ? pesFormationFor(careerId, editMatch.pesLineups, allPlayers) : null;
   });
   const [customFormations, setCustomFormations] = useState<CustomFormation[]>(
     () => syncCustomFormations(careerId)
@@ -1762,8 +1764,8 @@ export function RegistrarPartidaModal({
   const [showFormationEditor, setShowFormationEditor] = useState(false);
   const [pitchFormation, setPitchFormation] = useState<FormationKey>(() => {
     syncCustomFormations(careerId);
-    if (editFormation) return editFormation;
     if (pesShape) return pesShape.formation;
+    if (editFormation) return editFormation;
     // Editing a match that has no formation of its own — one registered from the
     // capture — uses the club's, and NEVER an unrelated saved draft of a new
     // match, which is what this fell through to before.
@@ -1875,8 +1877,9 @@ export function RegistrarPartidaModal({
         myScore: editMatch.myScore,
         opponentScore: editMatch.opponentScore,
         tablePosition: editMatch.tablePositionBefore != null ? String(editMatch.tablePositionBefore) : "",
-        starterIds: editStarters,
-        subIds: editMatch.subIds,
+        // The game plan's eleven when the draft's own list came up short.
+        starterIds: pesShape ? [...pesShape.starterIds] : editStarters,
+        subIds: pesShape ? editMatch.subIds.filter((id) => !pesShape.starterIds.includes(id)) : editMatch.subIds,
         playerStats: editMatch.playerStats,
         motmPlayerId: editMatch.motmPlayerId ?? null,
         motmPlayerName: editMatch.motmPlayerName ?? (editMatch.motmPlayerId != null ? allPlayers.find((p) => p.id === editMatch.motmPlayerId)?.name ?? "" : ""),

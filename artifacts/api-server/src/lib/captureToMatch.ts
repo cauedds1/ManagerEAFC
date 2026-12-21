@@ -531,5 +531,6 @@ export function pesFormation(l: { home: { formation: string }; away: { formation
 function hasPositions(l: { home: PesGamePlan["home"]; away: PesGamePlan["away"]; mySide: "home" | "away" | null } | null): boolean {
   if (!l?.mySide) return false;
   const s = l[l.mySide].starters;
-  return s.length === 11 && s.every((p) => typeof p.x === "number" && typeof p.y === "number" && p.playerId != null);
+  // Ids are not required: the site ties a starter the server left open.
+  return s.length === 11 && s.every((p) => typeof p.x === "number" && typeof p.y === "number");
 }

@@ -43,11 +43,26 @@ function groupsOf(formation: string, ordered: PesLineupPlayer[]): FormationGroup
 }
 
 /** Whether a match carries a full eleven with positions, tied to the squad. */
-export function pesElevenOf(lineups: PesLineups | undefined | null): PesLineupPlayer[] | null {
+export function pesElevenOf(
+  lineups: PesLineups | undefined | null,
+  squad: { id: number; name: string }[] = [],
+): PesLineupPlayer[] | null {
   if (!lineups?.mySide) return null;
-  const starters = lineups[lineups.mySide].starters;
-  if (starters.length !== 11) return null;
-  if (!starters.every((p) => typeof p.x === "number" && typeof p.y === "number" && p.playerId != null)) return null;
+  const read = lineups[lineups.mySide].starters;
+  if (read.length !== 11) return null;
+  if (!read.every((p) => typeof p.x === "number" && typeof p.y === "number")) return null;
+  // A starter the server could not tie to the squad (two look-alike names)
+  // is tied here when exactly one squad member has that very name.
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+  const used = new Set(read.map((p) => p.playerId).filter((id): id is number => id != null));
+  const starters = read.map((p) => {
+    if (p.playerId != null) return p;
+    const same = squad.filter((s) => !used.has(s.id) && fold(s.name) === fold(p.name));
+    if (same.length !== 1) return p;
+    used.add(same[0].id);
+    return { ...p, playerId: same[0].id };
+  });
+  if (!starters.every((p) => p.playerId != null)) return null;
   return starters;
 }
 
@@ -64,8 +79,9 @@ function sameShape(a: [number, number][], b: [number, number][]): boolean {
  */
 export function pesFormationFor(
   careerId: string, lineups: PesLineups | undefined | null,
+  squad: { id: number; name: string }[] = [],
 ): { formation: FormationKey; starterIds: number[] } | null {
-  const eleven = pesElevenOf(lineups);
+  const eleven = pesElevenOf(lineups, squad);
   if (!eleven || !careerId) return null;
   const ordered = slotOrder(eleven);
   const positions = ordered.map(toPitch);

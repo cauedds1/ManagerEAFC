@@ -1410,8 +1410,9 @@ export function MatchDetailPage({
   // A captured PES match with no formation of its own: drawn as the game plan
   // screen showed it (see pesFormationFor).
   const pesShape = useMemo(
-    () => (!match.formation && careerId ? pesFormationFor(careerId, match.pesLineups) : null),
-    [match.formation, match.pesLineups, careerId],
+    // A draft keeps the server's plain formation only as a stand-in.
+    () => ((!match.formation || match.isDraft) && careerId ? pesFormationFor(careerId, match.pesLineups, allPlayers) : null),
+    [match.formation, match.isDraft, match.pesLineups, careerId, allPlayers],
   );
   const matchFormation = pesShape
     ? pesShape.formation
