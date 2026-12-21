@@ -85,14 +85,31 @@ export async function stopOcr(): Promise<void> {
 export async function readText(png: Buffer): Promise<string> {
   const w = await startOcr();
   if (!w) return "";
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    const result = await w.recognize(png);
+    // A reader shut down or wedged mid-read never answers, and everything
+    // waiting on it (the Alt+Q queue, then Alt+0) would wait forever. A strip
+    // reads in one or two seconds; after this long the reader is restarted and
+    // the screen counts as unrecognised, which the user is told about.
+    const timeout = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), READ_TIMEOUT_MS); });
+    const result = await Promise.race([w.recognize(png), timeout]);
+    if (!result) {
+      console.error("[ocr] leitura demorou demais; reiniciando o leitor");
+      if (worker === w) worker = null;
+      void w.terminate().catch(() => { /* already gone */ });
+      return "";
+    }
     return result.data.text ?? "";
   } catch (err) {
     console.error("[ocr] leitura falhou:", err);
     return "";
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
+
+/** Longest a single strip may take to read before the reader is restarted. */
+const READ_TIMEOUT_MS = 20_000;
 
 export function isOcrRunning(): boolean {
   return worker != null;

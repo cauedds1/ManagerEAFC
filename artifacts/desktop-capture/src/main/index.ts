@@ -821,6 +821,11 @@ async function captureAnyScreen(): Promise<void> {
 async function runCaptureQueue(): Promise<void> {
   if (queueRunning) return;
   queueRunning = true;
+  // The reader's idle shutdown was armed when the PREVIOUS queue ended. Left
+  // armed, it fired two minutes later in the middle of this queue's reading and
+  // the read never came back: the queue sat at "2 na fila" for good, and Alt+0,
+  // which waits for the queue, with it.
+  cancelOcrIdleStop();
   try {
     while (captureQueue.length > 0) {
       const item = captureQueue.shift()!;
@@ -861,11 +866,15 @@ async function readQueuedGrab(item: QueuedCapture): Promise<boolean> {
 }
 
 let ocrIdleTimer: ReturnType<typeof setTimeout> | null = null;
-function scheduleOcrIdleStop(): void {
+function cancelOcrIdleStop(): void {
   if (ocrIdleTimer) clearTimeout(ocrIdleTimer);
+  ocrIdleTimer = null;
+}
+function scheduleOcrIdleStop(): void {
+  cancelOcrIdleStop();
   ocrIdleTimer = setTimeout(() => {
     ocrIdleTimer = null;
-    if (!isWatching()) void stopOcr();
+    if (!isWatching() && !queueRunning) void stopOcr();
   }, 120_000);
 }
 
