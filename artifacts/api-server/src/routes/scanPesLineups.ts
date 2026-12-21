@@ -43,6 +43,11 @@ For every starter return:
   "captain"  — true only for the player with the "C" box
 For every bench player return "name", "position", "overall".
 
+NAMES COME ONLY FROM THE SCREEN. This is a game with edited squads: who plays for a club here is not who
+plays for it in real life. Never write a footballer's name because you know he plays for that club, and
+never "correct" a printed name into a better-known player with a similar first name. A name you cannot
+read: return the letters you can see, or "" — never a guess.
+
 Ignore the buttons at the bottom, the team strength badge on the pitch corner (e.g. "64") and the
 background. Return ONLY a JSON object, no markdown, compact (one player per line, no extra spaces):
 {

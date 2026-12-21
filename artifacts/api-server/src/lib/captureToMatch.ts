@@ -394,6 +394,38 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     }
   }
 
+  // ── A player taken off started the match ──────────────────────────────────
+  //
+  // The game plan's names are read by a model that knows real squads, and a
+  // name drawn small or cut on the pitch came back as a real teammate who was
+  // not even playing: Pedro Raul, taken off at 75', was filed as Bruno Henrique
+  // up front and Pedro Raul as a substitute. The timeline is the better
+  // evidence. Someone taken off who is not among the starters takes the place
+  // of the one starter nothing else in the match mentions — no rating, no
+  // stats, no event. With more than one such starter there is no telling which,
+  // and nothing is changed.
+  for (const sub of draft.substitutions ?? []) {
+    const off = sub.off ? findOne(sub.off) : null;
+    if (!off || starterIds.includes(off.id)) continue;
+    const silent = starterIds.filter((id) => !playerStats[id]);
+    if (silent.length !== 1) continue;
+    const wrong = silent[0];
+    starterIds[starterIds.indexOf(wrong)] = off.id;
+    const i = subIds.indexOf(off.id);
+    if (i >= 0) subIds.splice(i, 1);
+    const stats = ensure(off.id);
+    stats.startedOnBench = false;
+    delete stats.substitutedForPlayerId;
+    if (pesLineups?.mySide) {
+      const slot = pesLineups[pesLineups.mySide].starters.find((p) => p.playerId === wrong);
+      if (slot) {
+        slot.playerId = off.id;
+        slot.name = off.name;
+        if (off.photo) slot.photo = off.photo; else delete slot.photo;
+      }
+    }
+  }
+
   // Cards, in the convention the rest of the app uses: a second yellow is
   // `yellowCard` + `yellowCard2` + the `redCard` it brings, with the red taking
   // the second yellow's minute; a straight red is `redCard` with its own.
