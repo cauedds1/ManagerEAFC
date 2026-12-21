@@ -144,7 +144,13 @@ function aliasAwareScore(query: string, candidate: string): number {
   );
 
   const variants = expandAliases(query);
-  for (const v of variants) {
+  // An alias group counts only when the name read IS one of its spellings, or
+  // a clipped piece of one. A name that merely contains an alias ("Bruno
+  // Praxedes" contains "bruno") is someone else: taking the group threw the
+  // surname away and registered Bruno Praxedes as Bruno Henrique.
+  const q = normalizeName(query);
+  const ownGroup = variants.some((v) => normalizeName(v).includes(q));
+  for (const v of ownGroup ? variants : []) {
     if (v === query) continue;
     const s = Math.max(score(v, candidate), truncationScore(v, candidate));
     if (s > best) best = s;

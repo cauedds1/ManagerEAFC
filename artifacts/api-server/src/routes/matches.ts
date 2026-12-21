@@ -348,6 +348,40 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
       photo: r.photo || undefined,
     }));
 
+    // The club's stored squad is the real-world one. Players signed in the
+    // career live in the season's transfers, so without them a signing read
+    // off the screen matched nobody — or, worse, a namesake already in the
+    // squad (Bruno Praxedes registered as Bruno Henrique). Signings join the
+    // pool; players sold or loaned out leave it.
+    try {
+      const tr = await db.execute<{ value_json: unknown }>(sql`
+        SELECT "value_json" FROM "season_data" WHERE "season_id" = ${seasonId} AND "key" = 'transfers'
+      `);
+      const raw = tr.rows[0]?.value_json;
+      const list: Array<Record<string, unknown>> = Array.isArray(raw) ? raw : (typeof raw === "string" ? JSON.parse(raw) : []);
+      for (const t of list) {
+        const id = Number(t.playerId);
+        const name = typeof t.playerName === "string" ? t.playerName : "";
+        if (!id || !name) continue;
+        const leaving = t.type === "venda" || t.loanDirection === "saida";
+        const idx = squad.findIndex((p) => p.id === id);
+        if (leaving || t.loanEnded === true) {
+          if (idx >= 0 && leaving) squad.splice(idx, 1);
+          continue;
+        }
+        if (idx < 0) {
+          squad.push({
+            id,
+            name,
+            positionPtBr: typeof t.playerPositionPtBr === "string" ? t.playerPositionPtBr : undefined,
+            photo: typeof t.playerPhoto === "string" ? t.playerPhoto : undefined,
+          });
+        }
+      }
+    } catch (err) {
+      console.error("[from-capture] transferências não lidas:", err);
+    }
+
     if (squad.length === 0) {
       // Without a squad every name is unresolved, and the match would be
       // stored as an empty eleven. Better to say why.
