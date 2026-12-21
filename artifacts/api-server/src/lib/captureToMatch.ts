@@ -334,6 +334,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
   };
 
   let goalId = 0;
+  const timelineAssists = new Map<number, number>();
   for (const goal of draft.goals ?? []) {
     const scorer = findOne(goal.scorer ?? "");
     if (!scorer) {
@@ -356,9 +357,17 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     stats.goalsTotal = (stats.goals as unknown[]).length;
 
     if (assister) {
-      const a = ensure(assister.id);
-      a.assists = (typeof a.assists === "number" ? a.assists : 0) + 1;
+      ensure(assister.id);
+      timelineAssists.set(assister.id, (timelineAssists.get(assister.id) ?? 0) + 1);
     }
+  }
+  // The player's own stat screen may already count these assists ("Assistências"),
+  // so the timeline's are not added on top: the larger of the two wins. Adding
+  // them counted every assist twice for a player whose screen was read.
+  for (const [id, count] of timelineAssists) {
+    const a = playerStats[id];
+    const shown = typeof a.assists === "number" ? a.assists : 0;
+    a.assists = Math.max(shown, count);
   }
 
   for (const sub of draft.substitutions ?? []) {
