@@ -50,6 +50,8 @@ interface GenerateNoticiaBody {
   projeto?: string;
   isClassico?: boolean;
   rivalName?: string;
+  /** The club's rivals this season, as the user set them. */
+  rivals?: string[];
   fanMoodScore?: number;
   fanMoodLabel?: string;
   matchPlayerContext?: string;
@@ -358,8 +360,32 @@ function buildClassicoSection(clubName: string, rivalName: string, isLoss: boole
   section += `\n- Eleve MUITO o peso narrativo — clássicos são diferentes de partidas normais. Honor, orgulho, rivalidade histórica.`;
   section += `\n- ${isLoss ? `DERROTA no clássico: a dor é AMPLIFICADA. Inclua obrigatoriamente comentários de torcedores do ${rivalName} zoando, provocando, chamando de fraco, freguês. Podem usar termos como "frango", "vexame", "passa o pé", "freguês". Tom de humilhação legítima dos rivais.` : isWin ? `VITÓRIA no clássico: a celebração é ÉPICA. Tom de conquista histórica. Comentários de euforia máxima dos torcedores.` : `EMPATE no clássico: sabor amargo. Cada torcida acha que o rival "saiu vencedor moralmente". Polarização nos comentários.`}`;
   section += `\n- Comentários devem ter personas DISTINTAS: torcedores do ${clubName} (eufóricos ou arrasados), torcedores do ${rivalName} (provocadores ou lamentando), jornalistas neutros. Misture bem.`;
+  section += `\n- ${isWin ? `Torcedores do ${rivalName} também aparecem, cornetando do jeito deles: culpando o juiz, chamando de sorte, diminuindo a vitória ou cobrando o próprio time. Torcedores do ${clubName} respondem zoando.` : isLoss ? `Torcedores do ${clubName} tentam responder às provocações (juiz, desculpas, "no returno a gente se vê"), outros nem respondem de tão chateados.` : `Os dois lados discutem quem jogou melhor.`}`;
+  section += `\n- DISCUSSÃO NOS COMENTÁRIOS: em 1 ou 2 comentários (não mais), monte uma discussão de verdade nos replies — um torcedor provoca, alguém da outra torcida responde, o primeiro rebate, às vezes um terceiro entra para apaziguar ou zoar os dois (2 a 4 replies por discussão). Os outros comentários seguem normais, sem replies ou com 1 reply.`;
+  section += `\n- Torcedores do ${rivalName} usam personality "rival" e deixam claro de que lado estão pelo jeito de falar (sem precisar dizer "sou torcedor do...").`;
+  section += `\n- Rivalidade de arquibancada, com humor e provocação, mas sem exagero: no máximo cerca de 1/3 dos comentários são da torcida rival; nada de ofensas pesadas, preconceito, ameaças ou violência.`;
   section += `\n- Use linguagem de rivalidade: "clássico", "derby", "batalha histórica", "honra da cidade", etc.`;
   return section;
+}
+
+/**
+ * Fans of the club's rivals in posts that are not a derby: a pinch of
+ * "corneta" where it makes sense — more on big outlets followed by every
+ * club, rare on the club's own page — and never the whole comment section.
+ */
+function buildRivalFansSection(clubName: string, rivals: string[], globalPortal: boolean): string {
+  const list = rivals.slice(0, 3).join(", ");
+  let s = `\n\nTORCEDORES RIVAIS NOS COMENTÁRIOS (com moderação):`;
+  s += `\nRivais do ${clubName} nesta temporada: ${list}.`;
+  if (globalPortal) {
+    s += `\n- Este é um portal que todo mundo segue, então torcedores desses rivais aparecem: 1 a 3 comentários (no máximo cerca de 1/4 do total) cornetando o ${clubName} quando houver motivo — derrota, tropeço, contratação duvidosa, jogador mal, vitória "suada" contra time pequeno. Em notícia positiva podem diminuir o feito ("ganhou de quem?").`;
+    s += `\n- Às vezes (não em todo post), 1 dessas cornetas vira uma discussão curta nos replies: torcedor do ${clubName} responde, o rival rebate (2 a 3 replies).`;
+    s += `\n- Em notícias neutras ou delicadas (lesão, renovação, treino, homenagem) use 0 ou 1 rival, e mais leve.`;
+  } else {
+    s += `\n- Esta é uma página do nicho do ${clubName}: a torcida rival quase não aparece. Só quando fizer muito sentido (derrota, vexame, polêmica) entra no máximo 1 torcedor rival "invadindo" para zoar, e alguém da casa responde nos replies. Na maioria dos posts, nenhum.`;
+  }
+  s += `\n- Rivais usam personality "rival", falam como torcedor do próprio clube (o leitor percebe pelo jeito) e mantêm a zoeira de arquibancada: humor e provocação, sem ofensas pesadas, preconceito ou ameaças.`;
+  return s;
 }
 
 router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => {
@@ -398,7 +424,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
   const {
     description, clubName, season, source, category,
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
-    clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, fanMoodScore, fanMoodLabel,
+    clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, rivals, fanMoodScore, fanMoodLabel,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, playerHistoryContext,
     matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, squadRoster, backstory, lang,
   } = req.body as GenerateNoticiaBody;
@@ -529,9 +555,12 @@ REGRAS OBRIGATÓRIAS PARA PÊNALTIS:
 - Em caso de ELIMINAÇÃO: a dor dos pênaltis é diferente — é uma crueldade do futebol, não uma derrota simples. Transmita esse sentimento único de impotência e tristeza.`
     : "";
 
+  const rivalList = (Array.isArray(rivals) ? rivals : []).filter((r): r is string => typeof r === "string" && r.trim() !== "");
   const classicoSection = isClassico && rivalName
     ? buildClassicoSection(clubName, rivalName, isDescLoss, isDescWin)
-    : "";
+    : rivalList.length > 0
+      ? buildRivalFansSection(clubName, rivalList, isGlobalPortal)
+      : "";
   const fanMoodTrendSection = fanMoodTrend?.trim() ? buildFanMoodTrendSection(fanMoodTrend.trim()) : "";
   const recentCommentsSection = recentCommentsContext && recentCommentsContext.length > 0 ? buildRecentCommentsSection(recentCommentsContext) : "";
   const fanPersonasSection = fanPersonas && fanPersonas.length > 0 ? buildFanPersonasSection(fanPersonas) : "";
@@ -591,7 +620,7 @@ Responda APENAS com JSON puro (sem markdown, sem code block):
       "displayName": "<Nome Sobrenome de pessoa real>",
       "content": "<comentário único e com personalidade${isEnglish(lang) ? ", ALWAYS in English" : isSpanish(lang) ? ", SIEMPRE en español" : ", SEMPRE em português"}>",
       "likes": <1 a 3000>,
-      "personality": "${isGlobalPortal ? "do_clube|rival|neutro|internacional|zoeiro|saudosista" : "otimista|chato|corneteiro|zoeiro|saudosista|neutro|internacional"}",
+      "personality": "${isGlobalPortal ? "do_clube|rival|neutro|internacional|zoeiro|saudosista" : `otimista|chato|corneteiro|zoeiro|saudosista|neutro|internacional${isClassico || rivalList.length > 0 ? "|rival" : ""}`}",
       "replies": [
         {
           "username": "@<nome_da_pessoa_em_formato_handle>",

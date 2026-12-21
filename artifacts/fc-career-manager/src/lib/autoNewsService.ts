@@ -261,6 +261,7 @@ export async function runAutoNews(
           recentPostsContext: recentPosts.length > 0 ? recentPosts : undefined,
           isClassico: event.isClassico || undefined,
           rivalName: event.rivalName || undefined,
+          rivals: rivals?.length ? rivals : undefined,
           fanMoodScore: fanMoodScore ?? undefined,
           fanMoodLabel: fanMoodLabel ?? undefined,
           customPortal: isCustom
