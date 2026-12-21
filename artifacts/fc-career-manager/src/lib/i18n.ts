@@ -1,3 +1,4 @@
+import { ratingTier } from "@/lib/ratingScale";
 export const SUPPORTED_LANGS = ["pt", "en", "de", "es"] as const;
 export type Lang = typeof SUPPORTED_LANGS[number];
 export const isLang = (v: unknown): v is Lang =>
@@ -6251,6 +6252,7 @@ export function getResultPill(lang: Lang, result: "vitoria" | "empate" | "derrot
 
 export function getRatingLabel(lang: Lang, rating: number): string {
   const t = PARTIDAS[lang];
+  rating = ratingTier(rating);
   if (rating < 5.0) return t.ratingPoor;
   if (rating < 6.0) return t.ratingBelow;
   if (rating < 7.0) return t.ratingAverage;

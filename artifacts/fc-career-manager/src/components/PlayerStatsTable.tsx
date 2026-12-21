@@ -10,6 +10,7 @@ import { getCriaIds, buildCriaTooltipMap } from "@/lib/criaStorage";
 import { GoalBreakdownModal } from "./GoalBreakdownModal";
 import { PesStatsTable } from "./PesStatsTable";
 import { useIsPes } from "@/hooks/useCareerGame";
+import { ratingTier } from "@/lib/ratingScale";
 
 const POS_STYLE: Record<string, { bg: string; color: string }> = {
   GOL: { bg: "rgba(245,158,11,0.18)",  color: "#f59e0b" },
@@ -181,9 +182,14 @@ function NumCell({ value, accent, min = 1 }: { value: number; accent?: string; m
   );
 }
 
+function avgRatingColor(value: number): string {
+  const v = ratingTier(value);
+  return v >= 8 ? "#34d399" : v >= 7 ? "#a3e635" : v >= 6 ? "#fbbf24" : "#f87171";
+}
+
 function RatingCell({ value }: { value: number | null }) {
   if (value === null) return <Dash />;
-  const color = value >= 8 ? "#34d399" : value >= 7 ? "#a3e635" : value >= 6 ? "#fbbf24" : "#f87171";
+  const color = avgRatingColor(value);
   return <span className="font-bold tabular-nums text-xs" style={{ color }}>{value.toFixed(1)}</span>;
 }
 

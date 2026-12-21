@@ -24,6 +24,7 @@ import { useIsPes } from "@/hooks/useCareerGame";
 import { PesLineupsPanel } from "@/components/PesLineupsPanel";
 import { pesFormationFor } from "@/lib/pesFormation";
 import { PES_FIELDS, PES_GROUPS, PES_GROUP_LABEL, formatPes, pesLabel, type PesGroup } from "@/lib/pesStats";
+import { ratingTier } from "@/lib/ratingScale";
 
 /**
  * Photos are keyed by api-sports player id, so any positive id has a derivable
@@ -39,6 +40,7 @@ function derivePhotoFromId(id: number): string {
 
 
 function ratingColor(r: number): string {
+  r = ratingTier(r);
   if (r > 8.5) return "#60a5fa";
   if (r >= 7.6) return "#34d399";
   if (r >= 6.5) return "#fbbf24";
@@ -46,6 +48,7 @@ function ratingColor(r: number): string {
 }
 
 function ratingBg(r: number): string {
+  r = ratingTier(r);
   if (r > 8.5) return "rgba(96,165,250,0.18)";
   if (r >= 7.6) return "rgba(52,211,153,0.18)";
   if (r >= 6.5) return "rgba(251,191,36,0.18)";
@@ -667,7 +670,7 @@ function PlayerDetailPanel({
         {/* ── 4-col stats row (2×2 on mobile) ── */}
         <div className="px-5 pt-4 pb-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { label: t.ratingStatLabel, value: rating > 0 ? rating.toFixed(1) : "—", accent: rating > 0 ? ratingC : undefined, sub: rating > 0 ? (rating > 8.5 ? t.ratingExcellent : rating >= 7.6 ? t.ratingGood : rating >= 6.5 ? t.ratingAverage : t.ratingBelow) : undefined, subColor: ratingB },
+            { label: t.ratingStatLabel, value: rating > 0 ? rating.toFixed(1) : "—", accent: rating > 0 ? ratingC : undefined, sub: rating > 0 ? (ratingTier(rating) > 8.5 ? t.ratingExcellent : ratingTier(rating) >= 7.6 ? t.ratingGood : ratingTier(rating) >= 6.5 ? t.ratingAverage : t.ratingBelow) : undefined, subColor: ratingB },
             { label: t.minutesLabel, value: minutes > 0 ? `${minutes}'` : "—" },
             { label: t.goalsLabel, value: goalsScored > 0 ? goalsScored : "—" },
             { label: t.assistsLabel, value: assists > 0 ? assists : "—" },

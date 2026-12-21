@@ -7,6 +7,7 @@ import { getFormationGroupsByLang, DEFAULT_FORMATION, type FormationKey } from "
 import type { SavedLineup } from "@/lib/playerLineup";
 import { TeammateGoalsEditor, type TeamGoal } from "@/components/PlayerTeammateGoals";
 import { fetchSquadDeltas } from "@/lib/playerSquadApi";
+import { ratingTier } from "@/lib/ratingScale";
 
 const G = "#00e676";
 const G_RGB = "0,230,118";
@@ -73,7 +74,7 @@ interface Props {
   teamContext?: "club" | "national";
 }
 
-function ratingColor(r: number) { return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
+function ratingColor(r: number) { r = ratingTier(r); return r >= 8 ? "#22c55e" : r >= 7 ? "#84cc16" : r >= 6 ? "#eab308" : r > 0 ? "#f87171" : "rgba(255,255,255,0.35)"; }
 
 export function MatchLineupEditor({ career, lang, onPoolChange, goalCountById, teamGoals, onTeamGoalsChange, teamRatings, onTeamRatingChange, onTeamMinutesChange, onOpenMyPerf, myRating, initialLineup, defaultLineup, onLineupChange, emitInitialLineup, teamContext = "club" }: Props) {
   const t = T[lang] ?? T.pt;

@@ -48,6 +48,7 @@ import { type FormationKey, DEFAULT_FORMATION, getFormationGroupsByLang, isForma
 import { syncCustomFormations, customFormationKey, type CustomFormation } from "@/lib/customFormations";
 import { pesFormationFor } from "@/lib/pesFormation";
 import { CustomFormationEditor } from "@/components/CustomFormationEditor";
+import { ratingTier } from "@/lib/ratingScale";
 
 function sectorForSlotIndex(slotIndex: number, formationKey: FormationKey): "GOL" | "DEF" | "MID" | "ATA" {
   if (slotIndex === 0) return "GOL";
@@ -179,6 +180,7 @@ function mkDefault(startedOnBench = false): PlayerMatchStats {
 }
 
 function getRatingColor(rating: number): { color: string; bg: string; label: string } {
+  rating = ratingTier(rating);
   if (rating < 5.0) return { color: "#ef4444", bg: "rgba(239,68,68,0.18)", label: "Ruim" };
   if (rating < 6.0) return { color: "#f97316", bg: "rgba(249,115,22,0.18)", label: "Abaixo" };
   if (rating < 7.0) return { color: "#eab308", bg: "rgba(234,179,8,0.18)", label: "Regular" };

@@ -1,5 +1,6 @@
 import type { Mood, FanMoral, PlayerSeasonStats } from "@/types/playerStats";
 import { getAllPlayerStats, setPlayerStats, defaultStats } from "@/lib/playerStatsStorage";
+import { ratingTier } from "@/lib/ratingScale";
 
 const MOOD_LEVELS: Mood[] = ["irritado", "insatisfeito", "neutro", "bom", "excelente"];
 const FAN_MORAL_LEVELS: FanMoral[] = ["vaiado", "contestado", "neutro", "querido", "idolo"];
@@ -24,7 +25,7 @@ function avg(ratings: number[]): number {
 function computeNewMood(stats: PlayerSeasonStats): Mood {
   const current = stats.mood ?? "neutro";
   const recent = (stats.recentRatings ?? []).slice(-5);
-  const recentAvg = avg(recent);
+  const recentAvg = ratingTier(avg(recent));
   const totalApps = (stats.matchesAsStarter ?? 0) + (stats.matchesAsSubstitute ?? 0);
   if (recent.length < 2) return current;
 
@@ -58,7 +59,7 @@ function computeNewFanMoral(stats: PlayerSeasonStats): FanMoral {
   const totalApps = (stats.matchesAsStarter ?? 0) + (stats.matchesAsSubstitute ?? 0);
   if (totalApps < 3) return current;
 
-  const recentAvg = avg(recent);
+  const recentAvg = ratingTier(avg(recent));
   let delta = 0;
 
   if (recentAvg >= 7.0) delta += 1;

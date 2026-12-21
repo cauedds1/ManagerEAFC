@@ -5,6 +5,7 @@ import type { MatchRecord } from "@/types/match";
 import type { PlayerHistoricalRecord } from "./playerHistoryStorage";
 import { buildPlayerLegacyLine } from "./playerHistoryStorage";
 import type { TransferRecord } from "@/types/transfer";
+import { ratingTier } from "@/lib/ratingScale";
 
 function avgRatings(ratings: number[]): number {
   if (ratings.length === 0) return 6.5;
@@ -13,6 +14,7 @@ function avgRatings(ratings: number[]): number {
 
 function formLabel(avg: number, count: number): string {
   if (count < 2) return "poucos jogos";
+  avg = ratingTier(avg);
   if (avg >= 7.8) return "ótima";
   if (avg >= 7.0) return "boa";
   if (avg >= 6.0) return "regular";
@@ -163,7 +165,7 @@ export function buildPlayerPerformanceContext(
     const allRatings = stats.recentRatings ?? [];
     let consecutivePoorRatings = 0;
     for (let i = allRatings.length - 1; i >= 0; i--) {
-      if (allRatings[i] < 6.5) consecutivePoorRatings++;
+      if (ratingTier(allRatings[i]) < 6.5) consecutivePoorRatings++;
       else break;
     }
 
@@ -231,7 +233,7 @@ export function buildPlayerContextString(
   const sections: string[] = [];
 
   const topPerformers = [...items]
-    .filter((p) => p.appearances >= MIN_APPS && p.avgRating >= 7.0)
+    .filter((p) => p.appearances >= MIN_APPS && ratingTier(p.avgRating) >= 7.0)
     .sort((a, b) => b.avgRating - a.avgRating)
     .slice(0, 5);
   if (topPerformers.length > 0) {
@@ -240,7 +242,7 @@ export function buildPlayerContextString(
   }
 
   const struggling = [...items]
-    .filter((p) => p.appearances >= MIN_APPS && p.avgRating < 6.0 && !usedNames.has(p.name))
+    .filter((p) => p.appearances >= MIN_APPS && ratingTier(p.avgRating) < 6.0 && !usedNames.has(p.name))
     .sort((a, b) => a.avgRating - b.avgRating)
     .slice(0, 4);
   if (struggling.length > 0) {
@@ -343,9 +345,9 @@ export function buildPlayerHistoryContextString(
             (qualifiedSeasons.reduce((acc, s) => acc + s.avgRating, 0) / qualifiedSeasons.length) * 10,
           ) / 10;
         const qualityTag =
-          historicalAvg >= 7.0
+          ratingTier(historicalAvg) >= 7.0
             ? "jogador reconhecido de qualidade"
-            : historicalAvg >= 6.0
+            : ratingTier(historicalAvg) >= 6.0
               ? "desempenho irregular"
               : "histórico fraco — torcida sem paciência";
         lines.push(`  Nota histórica média: ${historicalAvg} — ${qualityTag}`);

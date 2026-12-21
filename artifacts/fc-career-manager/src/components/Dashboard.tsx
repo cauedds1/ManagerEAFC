@@ -117,6 +117,7 @@ import {
   getPlanDeltaMissions,
   FC_MISSION_COMPLETE_EVENT,
 } from "@/lib/missionStorage";
+import { activeCareerGame } from "@/lib/ratingScale";
 
 interface DashboardProps {
   career: Career;
@@ -893,7 +894,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
       const res = await fetch("/api/noticias/generate", {
         method: "POST",
         headers,
-        body: JSON.stringify({
+        body: JSON.stringify({ game: activeCareerGame(),
           description: params.description,
           clubName: career.clubName,
           season: career.season,
@@ -1767,7 +1768,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
     void fetch("/api/noticias/generate", {
       method: "POST",
       headers,
-      body: JSON.stringify({
+      body: JSON.stringify({ game: activeCareerGame(),
         description: `${career.clubName} anuncia a contratação de ${playerName} (${position}, OVR ${ovr})${fromClubStr}${deltaStr}. Um reforço de alto nível que eleva o patamar do elenco.${windowCtx}`,
         clubName: career.clubName,
         season: seasonLabel,

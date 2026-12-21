@@ -19,6 +19,13 @@ import { PLAYER_PROFILE, POSITION_DISPLAY, BASE as BASE_I18N } from "@/lib/i18n"
 import { MatchDetailPage } from "./MatchDetailPage";
 import { GoalBreakdownModal } from "./GoalBreakdownModal";
 import type { GoalEntry } from "@/types/match";
+import { ratingTier } from "@/lib/ratingScale";
+
+/** Rating colour, on EA FC's scale (a PES rating is converted first). */
+function tierColor(value: number): string {
+  const v = ratingTier(value);
+  return v >= 8 ? "#34d399" : v >= 7 ? "#a3e635" : v >= 6 ? "#fbbf24" : "#f87171";
+}
 
 // ── Flag emoji ────────────────────────────────────────────────────────────────
 const NAT_CODE: Record<string, string> = {
@@ -311,10 +318,7 @@ function MonthlyBarChart({ data }: { data: Array<{ month: number; avg: number; c
         const hasData = d.count > 0;
         const barH = hasData ? Math.max(4, (d.avg / maxAvg) * H) : 3;
         const color = !hasData ? "rgba(255,255,255,0.07)"
-          : d.avg >= 8 ? "#34d399"
-          : d.avg >= 7 ? "#a3e635"
-          : d.avg >= 6 ? "#fbbf24"
-          : "#f87171";
+          : tierColor(d.avg);
         return (
           <div key={i} className="flex flex-col items-center flex-1 gap-0.5">
             <span className="text-[9px] font-semibold" style={{ color: hasData ? color : "transparent" }}>
@@ -1522,7 +1526,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                               <span
                                 className="text-xs font-black tabular-nums"
                                 style={{
-                                  color: rating >= 8 ? "#34d399" : rating >= 7 ? "#a3e635" : rating >= 6 ? "#fbbf24" : "#f87171",
+                                  color: tierColor(rating),
                                   minWidth: "2rem",
                                   textAlign: "center",
                                 }}
@@ -1596,7 +1600,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                               {row.avgRating > 0 ? (
                                 <span
                                   className="font-bold"
-                                  style={{ color: row.avgRating >= 8 ? "#34d399" : row.avgRating >= 7 ? "#a3e635" : row.avgRating >= 6 ? "#fbbf24" : "#f87171" }}
+                                  style={{ color: tierColor(row.avgRating) }}
                                 >
                                   {row.avgRating.toFixed(1)}
                                 </span>
@@ -1634,7 +1638,7 @@ export const PlayerProfileModal = memo(function PlayerProfileModal({
                               <td className="px-2 py-2.5 text-center tabular-nums font-bold" style={{ color: "#60a5fa" }}>{tot.assists || "—"}</td>
                               <td className="px-2 py-2.5 text-white/50 text-center tabular-nums font-bold">{tot.minutes || "—"}</td>
                               <td className="px-2 py-2.5 text-center tabular-nums font-bold"
-                                style={{ color: aggRating ? (Number(aggRating) >= 8 ? "#34d399" : Number(aggRating) >= 7 ? "#a3e635" : Number(aggRating) >= 6 ? "#fbbf24" : "#f87171") : undefined }}>
+                                style={{ color: aggRating ? tierColor(Number(aggRating)) : undefined }}>
                                 {aggRating ?? "—"}
                               </td>
                               <td className="px-2 py-2.5 text-center tabular-nums font-bold" style={{ color: "#fbbf24" }}>

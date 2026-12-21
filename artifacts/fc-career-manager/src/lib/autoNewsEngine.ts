@@ -3,6 +3,7 @@ import type { PlayerSeasonStats, PlayerOverride } from "@/types/playerStats";
 import type { NewsSource, NewsCategory } from "@/types/noticias";
 import type { LeaguePosition } from "@/lib/leagueStorage";
 import type { SquadPlayer } from "@/lib/squadCache";
+import { ratingTier } from "@/lib/ratingScale";
 
 export interface ImagePromptContext {
   eventType: string;
@@ -836,7 +837,7 @@ export function detectMatchEvents(input: EngineInput): DetectedEvent[] {
         const recentAvg = recentRatings.length > 0
           ? recentRatings.reduce((a, b) => a + b, 0) / recentRatings.length
           : null;
-        const poorForm = recentAvg != null && recentAvg < 6.5;
+        const poorForm = recentAvg != null && ratingTier(recentAvg) < 6.5;
 
         const isNotable = isStarQuality || hasGoodStats || isIdolo || isContested;
         if (!isNotable) continue;

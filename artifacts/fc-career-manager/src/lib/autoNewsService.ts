@@ -16,6 +16,7 @@ import { getFanPersonas, updatePersonaComment } from "@/lib/fanPersonaStorage";
 import { getFanMoodTrend } from "@/lib/fanMoodStorage";
 import { getPlayerHistory, buildClubRecordsContext, recordSeasonEnd } from "@/lib/playerHistoryStorage";
 import type { PlayerEndOfSeasonStats } from "@/lib/playerHistoryStorage";
+import { activeCareerGame } from "@/lib/ratingScale";
 
 /** Mirrors CompetitionStatusPayload on the server: tells the AI which
  *  competitions are still alive, so it stops writing that the club is
@@ -282,7 +283,7 @@ export async function runAutoNews(
         const res = await fetch("/api/noticias/generate", {
           method: "POST",
           headers,
-          body: JSON.stringify(body),
+          body: JSON.stringify({ ...body, game: activeCareerGame() }),
         });
 
         if (!res.ok) {

@@ -37,6 +37,7 @@ import { getAutoNewsEnabled, setAutoNewsEnabled } from "@/lib/autoNewsPreference
 import { isMissionComplete, completeMission } from "@/lib/missionStorage";
 
 import type { Season } from "@/types/career";
+import { activeCareerGame } from "@/lib/ratingScale";
 
 interface NoticiasViewProps {
   career: Career;
@@ -1834,7 +1835,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
       const res = await fetch("/api/noticias/generate", {
         method: "POST",
         headers,
-        body: JSON.stringify({
+        body: JSON.stringify({ game: activeCareerGame(),
           description: [
             "Atualize/refaça esta mesma notícia usando os dados atuais e corrigidos da partida vinculada.",
             "Se o placar, resultado, gols, pênaltis, expulsões ou destaques mudaram, corrija a narrativa inteira.",

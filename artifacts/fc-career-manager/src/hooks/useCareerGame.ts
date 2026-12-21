@@ -1,5 +1,6 @@
 import { createContext, createElement, useContext, type ReactNode } from "react";
 import type { CareerGame } from "@/types/career";
+import { setActiveCareerGame } from "@/lib/ratingScale";
 
 /**
  * The game of the career on screen, for any component that has to behave
@@ -11,6 +12,9 @@ import type { CareerGame } from "@/types/career";
 const CareerGameContext = createContext<CareerGame>("eafc");
 
 export function CareerGameProvider({ game, children }: { game: CareerGame; children: ReactNode }) {
+  // Set while rendering, before any child: the rating colours read it, and
+  // many of them are plain functions with no hook to ask.
+  setActiveCareerGame(game);
   return createElement(CareerGameContext.Provider, { value: game }, children);
 }
 

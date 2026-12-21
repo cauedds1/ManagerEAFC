@@ -1,3 +1,4 @@
+import { ratingTier } from "@/lib/ratingScale";
 export type NarrativeArc =
   | "ídolo em declínio"
   | "volta por cima"
@@ -77,6 +78,9 @@ function computeNarrativeArc(
   current: PlayerSeasonSnapshot,
   previous: PlayerSeasonSnapshot[],
 ): NarrativeArc {
+  // Judged on EA FC's scale: a PES season average is converted first.
+  current = { ...current, avgRating: ratingTier(current.avgRating) };
+  previous = previous.map((s) => ({ ...s, avgRating: ratingTier(s.avgRating) }));
   if (previous.length === 0) {
     if (current.goals >= 15 || current.avgRating >= 7.5) return "revelação";
     return "regular";

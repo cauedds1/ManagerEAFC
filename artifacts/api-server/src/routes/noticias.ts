@@ -52,6 +52,8 @@ interface GenerateNoticiaBody {
   rivalName?: string;
   /** The club's rivals this season, as the user set them. */
   rivals?: string[];
+  /** The career's game. PES rates matches on its own, tighter scale. */
+  game?: "pes" | "eafc";
   fanMoodScore?: number;
   fanMoodLabel?: string;
   matchPlayerContext?: string;
@@ -373,6 +375,26 @@ function buildClassicoSection(clubName: string, rivalName: string, isLoss: boole
  * "corneta" where it makes sense — more on big outlets followed by every
  * club, rare on the club's own page — and never the whole comment section.
  */
+/**
+ * PES rates a match on a tighter scale than EA FC: every player starts at 6.0
+ * and 8.0 is rare. Without this the model reads a PES 7.5 as an ordinary
+ * game, and fans and press criticise a player who played very well.
+ */
+function buildPesRatingSection(): string {
+  return `
+
+ESCALA DE NOTAS — ESTA CARREIRA É NO PES (não no EA FC). Interprete TODAS as notas dos dados por esta escala:
+- Todo jogador começa a partida com 6.0. A nota se move pouco ao longo do jogo.
+- 8.0 ou mais: atuação EXCEPCIONAL, raríssima (hat-trick, jogo decisivo). Trate como atuação histórica.
+- 7.5 a 7.9: atuação MUITO BOA, de destaque — geralmente o melhor em campo. Elogie.
+- 7.0 a 7.4: atuação BOA. A torcida aprova.
+- 6.0 a 6.9: atuação REGULAR, cumpriu o papel. Não é crítica nem elogio forte.
+- 5.5 a 5.9: abaixo do esperado, pode haver cobrança leve.
+- Abaixo de 5.5: atuação RUIM, cobrança justa.
+- Médias de temporada seguem a mesma escala: média 6.8–7.0 já é ótima; média acima de 7.2 é de craque.
+- NUNCA trate uma nota 7.0+ como atuação fraca ou mediana, e não cobre um jogador com 6.0–6.5 como se tivesse ido mal.`;
+}
+
 function buildRivalFansSection(clubName: string, rivals: string[], globalPortal: boolean): string {
   const list = rivals.slice(0, 3).join(", ");
   let s = `\n\nTORCEDORES RIVAIS NOS COMENTÁRIOS (com moderação):`;
@@ -426,7 +448,7 @@ router.post("/noticias/generate", requireAuth, async (req: AuthRequest, res) => 
     playersContext, squadOvrContext, teamFormContext, startingXIContext, historicalContext, recentPostsContext, customPortal,
     clubLeague, clubTitles, clubDescription, projeto, isClassico, rivalName, rivals, fanMoodScore, fanMoodLabel,
     fanMoodTrend, recentCommentsContext, fanPersonas, clubRecordsContext, loanContext, playerHistoryContext,
-    matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, squadRoster, backstory, lang,
+    matchPlayerContext, attachedMatchContext, currentCompetitions, competitionsStatus, squadRoster, backstory, lang, game,
   } = req.body as GenerateNoticiaBody;
 
   if (!description || !description.trim()) {
@@ -556,6 +578,8 @@ REGRAS OBRIGATÓRIAS PARA PÊNALTIS:
     : "";
 
   const rivalList = (Array.isArray(rivals) ? rivals : []).filter((r): r is string => typeof r === "string" && r.trim() !== "");
+  const pesRatingSection = game === "pes" ? buildPesRatingSection() : "";
+
   const classicoSection = isClassico && rivalName
     ? buildClassicoSection(clubName, rivalName, isDescLoss, isDescWin)
     : rivalList.length > 0
@@ -577,7 +601,7 @@ Use linguagem informal, autêntica, com gírias do futebol. Seja criativo e espe
 O time é ${clubName}${season ? ` (temporada ${season})` : ""}.
 O portal que publica é ${portalName} (${portalHandle}).
 Semente de unicidade: ${uniqueSeed} — use ela para garantir que este post seja diferente de qualquer outro.
-REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${squadRosterSection}${playersSection}${playerHistorySection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
+REGRA ABSOLUTA: NUNCA mencione números de OVR, overall, ratings ou diferenças numéricas de atributos em nenhuma parte do texto gerado (título, legenda, comentários, replies). Em vez disso, use apenas termos qualitativos naturais como "estrela do elenco", "acima da média", "jogador de alto nível", "craque do time", "peça importante", "abaixo da média do elenco", "reforço de qualidade", etc. Os dados numéricos existem apenas para a sua calibração interna — não os exponha no texto.${prestigeSection}${loanSection}${squadRosterSection}${playersSection}${playerHistorySection}${squadOvrSection}${teamFormSection}${startingXISection}${historicalSection}${attachedMatchSection}${matchPlayerSection}${recentPostsSection}${recentCommentsSection}${fanPersonasSection}${clubRecordsSection}${fanMoodTrendSection}${fanMoodSection}${positiveMomentumRecalibrationSection}${crisisReactionSection}${penaltySection}${pesRatingSection}${classicoSection}${customPortalSection}${globalPortalSection}${langInstruction(lang)}`;
 
   const commentPersonalitiesRule = isGlobalPortal
     ? `AUDIÊNCIA DOS COMENTÁRIOS — portal global com seguidores de TODO o mundo e de VÁRIOS clubes:

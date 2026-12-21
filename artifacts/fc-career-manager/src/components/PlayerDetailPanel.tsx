@@ -21,6 +21,7 @@ import { useLang } from "@/hooks/useLang";
 import { useCurrency } from "@/hooks/useCurrency";
 import { currencySymbol } from "@/lib/currency";
 import { PLAYER_DETAIL, PLAYER_PROFILE, POSITION_DISPLAY, MOOD_LABELS_I18N, FAN_MORAL_LABELS_I18N } from "@/lib/i18n";
+import { ratingTier } from "@/lib/ratingScale";
 
 const POS_STYLE: Record<PositionPtBr, { bg: string; color: string }> = {
   GOL: { bg: "rgba(245,158,11,0.18)",  color: "#f59e0b" },
@@ -156,7 +157,7 @@ export const PlayerDetailPanel = memo(function PlayerDetailPanel({
   })();
   const ratingColor = (() => {
     if (!avgRating) return "rgba(255,255,255,0.3)";
-    const v = parseFloat(avgRating);
+    const v = ratingTier(parseFloat(avgRating));
     if (v >= 7.8) return "#34d399";
     if (v >= 7.0) return "#a3e635";
     if (v >= 6.0) return "#fbbf24";

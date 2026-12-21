@@ -3,6 +3,7 @@ import { SquadPlayer, PositionPtBr, FormationGroup, FORMATION_GROUP } from "@/li
 import { FormationKey, getFormationPositions, DEFAULT_FORMATION, getFormationGroups } from "@/lib/formations";
 import { useLang } from "@/hooks/useLang";
 import { POSITION_DISPLAY } from "@/lib/i18n";
+import { ratingTier } from "@/lib/ratingScale";
 
 interface PitchPlayerData {
   id: number;
@@ -21,12 +22,14 @@ interface PitchPlayerData {
 }
 
 function ratingFill(r: number): string {
+  r = ratingTier(r);
   if (r > 8.5) return "#60a5fa";
   if (r >= 7.6) return "#34d399";
   if (r >= 6.5) return "#fbbf24";
   return "#f87171";
 }
 function ratingText(r: number): string {
+  r = ratingTier(r);
   if (r > 8.5) return "#001c40";
   if (r >= 7.6) return "#002216";
   if (r >= 6.5) return "#1c1000";
