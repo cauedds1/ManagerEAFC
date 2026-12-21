@@ -1,7 +1,7 @@
 {
   "name": "@workspace/desktop-capture",
   "private": true,
-  "version": "0.6.20",
+  "version": "0.6.21",
   "description": "Captura partidas direto do jogo e registra no FC Career Hub",
   "main": "dist/main/index.js",
   "scripts": {

@@ -896,7 +896,12 @@ const SCREEN_NAME: Partial<Record<CaptureAction, string>> = {
  * screen was recorded when it was not, and that is only discovered when the
  * match is registered wrong.
  */
-async function readScreen(action: CaptureAction, opts: { auto?: boolean; grab?: Grab } = {}): Promise<void> {
+async function readScreen(asked: CaptureAction, opts: { auto?: boolean; grab?: Grab } = {}): Promise<void> {
+  // PES has no team sheet: the one screen with both line-ups is the game plan.
+  // When its title is not made out it is recognised by its layout, as
+  // "kickoff", and went to the FC reader, which returns the names cut on the
+  // pitch ("Victor G") and leaves the eleven short.
+  const action: CaptureAction = config.game === "pes" && asked === "kickoff" ? "gamePlan" : asked;
   const what = SCREEN_NAME[action] ?? "a tela";
   const path = endpointFor(action, config.game);
   if (!path) return;
@@ -911,7 +916,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean; grab?: 
   if (!grab) {
     clearToast("cap:reading");
     log("[captura] a tela nao pode ser capturada");
-    if (opts.auto) { retryScreen(action); noteAutoRead(what, false); }
+    if (opts.auto) { retryScreen(asked); noteAutoRead(what, false); }
     toast(toasts.grabFailed());
     return;
   }
@@ -938,7 +943,7 @@ async function readScreen(action: CaptureAction, opts: { auto?: boolean; grab?: 
     if (opts.auto) {
       // Whatever happened, the screen gets one more try this match: a failed
       // read must not mark it as done.
-      retryScreen(action);
+      retryScreen(asked);
       // "That is not this screen" is the loop's own misjudgement, not a fault
       // the user can act on. Sounding the error cue for it would teach them to
       // ignore the cue that means something — so it is logged and nothing else.

@@ -104,6 +104,9 @@ Extract ALL visible statistics rows. Common rows (in Portuguese/English/German):
 - Finalizações no alvo / Shots on target / Schüsse aufs Tor → key: shotsOnTarget (integer)
 - Tentativas de passe / Pass attempts / Passversuche → key: passAttempts (integer)
 - Precisão no passe % / Pass accuracy % / Passgenauigkeit % → key: passAccuracy (integer 0-100)
+- "Passes (Certos)" printed as TOTAL (COMPLETED), e.g. "133 (115)" → the first number is passAttempts;
+  the number in brackets is a COUNT, not a percentage: return it as homePassesCompleted /
+  awayPassesCompleted and omit the passAccuracy keys
 - Divididas / Duels / Zweikämpfe → key: duels (integer)
 - Escanteios / Corners / Ecken → key: corners (integer)
 - Faltas / Fouls / Fouls → key: fouls (integer)
@@ -204,6 +207,13 @@ router.post("/scan-match-stats", async (req, res) => {
       if (val != null && !isNaN(Number(val))) {
         stats[key] = Math.round(Number(val));
       }
+    }
+
+    // Completed passes (PES) become the percentage the site shows.
+    for (const s of ["home", "away"] as const) {
+      const done = raw[`${s}PassesCompleted`] == null ? NaN : Number(raw[`${s}PassesCompleted`]);
+      const tried = stats[`${s}PassAttempts`];
+      if (isFinite(done) && tried && done <= tried) stats[`${s}PassAccuracy`] = Math.round((done / tried) * 100);
     }
 
     // Club names and score ride alongside the numbers so the caller can check

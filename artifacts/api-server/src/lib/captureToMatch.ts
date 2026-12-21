@@ -199,6 +199,31 @@ export function pesStatsFromFields(fields: { key: string; value: unknown }[]): R
   return out;
 }
 
+/**
+ * Drops a goal that two captures of the scrolled timeline read at different
+ * minutes (83' in one, 81' in the next). Only when the list holds more goals
+ * than the scoreline, only for the same scorer within a few minutes, and never
+ * below the score: a real brace that fits the score is left alone. The first
+ * reading is kept, with the assist if only the other one had it.
+ */
+export function dropRepeatedGoals<T extends { scorer?: string | null; assist?: string | null; minute?: unknown }>(goals: T[], score: number | null): T[] {
+  if (score == null || goals.length <= score) return goals;
+  const fold = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const at = (v: unknown) => parseInt(String(v ?? "").match(/\d+/)?.[0] ?? "", 10);
+  const out: T[] = [];
+  let extra = goals.length - score;
+  for (const g of goals) {
+    const twin = extra > 0 && fold(g.scorer)
+      ? out.find((o) => fold(o.scorer) === fold(g.scorer) && Math.abs(at(o.minute) - at(g.minute)) <= 5
+          && (!o.assist || !g.assist || fold(o.assist) === fold(g.assist)))
+      : undefined;
+    if (!twin) { out.push(g); continue; }
+    if (!twin.assist && g.assist) twin.assist = g.assist;
+    extra--;
+  }
+  return out;
+}
+
 function cleanLocation(v: unknown): "casa" | "fora" | "neutro" {
   // Defaults to neutral rather than home: "casa" is a claim, and the draft
   // only leaves this unset when the reader could not tell.
@@ -335,7 +360,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
 
   let goalId = 0;
   const timelineAssists = new Map<number, number>();
-  for (const goal of draft.goals ?? []) {
+  for (const goal of dropRepeatedGoals(draft.goals ?? [], num(draft.myScore))) {
     const scorer = findOne(goal.scorer ?? "");
     if (!scorer) {
       if (goal.scorer?.trim()) unresolved.push(goal.scorer.trim());
@@ -391,6 +416,60 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
         if (!subIds.includes(on.id)) subIds.push(on.id);
       }
       if (off) stats.substitutedForPlayerId = off.id;
+    }
+  }
+
+  // ── PES: an eleven that came out short ───────────────────────────────────
+  //
+  // Without a readable game plan only some starters are known, but the other
+  // screens still say who they were: everyone who played and did not come on
+  // started. Ratings list and individual records name everyone who played; the
+  // timeline names who came on. Nothing is filled past eleven, and a player on
+  // the pitch for part of the match with nothing saying he was taken off is
+  // left out, because he may have come on in a change that was not captured.
+  if (args.game === "pes") {
+    const side = draft.location === "casa" ? "home" : draft.location === "fora" ? "away" : null;
+    const list = side && draft.pesRatings && typeof draft.pesRatings === "object"
+      ? cleanRatingsList(draft.pesRatings as Record<string, unknown>) : null;
+    const played: number[] = [];
+    for (const row of (list && side ? list[side] : [])) {
+      const p = findOne(row.name);
+      if (!p) continue;
+      if (!playerStats[p.id]) ensure(p.id).rating = row.rating;
+      if (!played.includes(p.id)) played.push(p.id);
+    }
+    for (const id of Object.keys(playerStats).map(Number)) if (!played.includes(id)) played.push(id);
+
+    const cameOn = new Set<number>();
+    for (const sub of draft.substitutions ?? []) {
+      const on = sub.on ? findOne(sub.on) : null;
+      if (on) cameOn.add(on.id);
+    }
+    if (starterIds.length < 11 && cameOn.size > 0) {
+      for (const id of played) {
+        if (starterIds.length >= 11) break;
+        if (starterIds.includes(id) || cameOn.has(id)) continue;
+        const s = playerStats[id];
+        const minutes = typeof s.minutesPlayed === "number" ? s.minutesPlayed : null;
+        if (minutes != null && minutes < 90 && !s.substituted && !s.redCard) continue;
+        starterIds.push(id);
+        s.startedOnBench = false;
+        const i = subIds.indexOf(id);
+        if (i >= 0) subIds.splice(i, 1);
+      }
+      // Goalkeeper, defence, midfield, attack: the order the pitch is drawn in.
+      const line = (id: number): number => {
+        const p = squad.find((m) => m.id === id);
+        const pos = `${p?.positionPtBr ?? ""} ${p?.position ?? ""}`.toUpperCase();
+        if (/GOL|GOALKEEPER|\bGK\b/.test(pos)) return 0;
+        if (/DEF/.test(pos)) return 1;
+        if (/ATA|ATT|FORWARD/.test(pos)) return 3;
+        return 2;
+      };
+      starterIds.sort((a, b) => line(a) - line(b));
+    }
+    for (const id of played) {
+      if (!starterIds.includes(id) && !subIds.includes(id)) subIds.push(id);
     }
   }
 
@@ -474,6 +553,16 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     if (!MATCH_STAT_KEYS.has(key)) continue;
     const n = num(value);
     if (n != null) matchStats[key] = n;
+  }
+  // PES prints completed passes, not a percentage ("133 (115)"). A value over
+  // a hundred can only be that count, and then both columns are counts.
+  if (args.game === "pes" && ((matchStats.myPassAccuracy ?? 0) > 100 || (matchStats.opponentPassAccuracy ?? 0) > 100)) {
+    const pct = (done: number | undefined, tried: number | undefined): number | undefined =>
+      done != null && tried ? Math.min(100, Math.round((done / tried) * 100)) : undefined;
+    const mine = pct(matchStats.myPassAccuracy, matchStats.myPassAttempts);
+    const theirs = pct(matchStats.opponentPassAccuracy, matchStats.opponentPassAttempts);
+    if (mine != null) matchStats.myPassAccuracy = mine; else delete matchStats.myPassAccuracy;
+    if (theirs != null) matchStats.opponentPassAccuracy = theirs; else delete matchStats.opponentPassAccuracy;
   }
   // The shape requires these three; the rest are optional. An unread one stays
   // at zero only because the type leaves no room to say "not shown".
