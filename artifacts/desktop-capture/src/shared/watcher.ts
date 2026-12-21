@@ -201,6 +201,33 @@ function looksLikeTeamSheet(text: string, clubName: string | undefined): boolean
   return tags >= 1 && key !== "" && text.includes(key);
 }
 
+/**
+ * The tab shown on the PES full-time screen, when its name could not be read.
+ *
+ * That screen has three tabs under one heading, "Fim de jogo": the player
+ * ratings, the match events and the team statistics. The heading and the
+ * scoreline read cleanly, but the tab's own name is printed in white on a lime
+ * bar and the reader loses it — on the real screens of a Caxias x Inter match
+ * it read neither "Pontuação dos jogadores" nor "Eventos da partida", even with
+ * the contrast pass. What it does read is the top of the panel:
+ *
+ * - ratings: rows like "Omar 6.0  Kauan 5.5", so several decimal ratings;
+ * - statistics: "Posse de bola" (a combo above already takes it);
+ * - events: neither — names, minutes in circles, "Início" or "Intervalo",
+ *   and once scrolled down only names.
+ *
+ * So the heading plus several ratings is the ratings tab, and the heading with
+ * no ratings and no statistics is the events tab. A wrong call there costs one
+ * reading that finds nothing; it never writes a wrong number.
+ */
+function endOfMatchTab(text: string): WatchedScreen | null {
+  if (!text.includes("fim de jogo") && !text.includes("full time")) return null;
+  const ratings = (text.match(/(^|[^0-9:])\d[.,]\d(?![0-9%])/g) ?? []).length;
+  if (ratings >= 3) return "playerRatings";
+  if (text.includes("posse de bola") || text.includes("possession")) return "matchStats";
+  return "matchEvents";
+}
+
 /** Which known screen the locally read text belongs to, if any. */
 export function classifyScreen(ocrText: string, ctx: ClassifyContext = {}): WatchedScreen | null {
   const text = fold(ocrText);
@@ -214,6 +241,8 @@ export function classifyScreen(ocrText: string, ctx: ClassifyContext = {}): Watc
   for (const { screen, all } of COMBOS) {
     if (all.every((p) => text.includes(fold(p)))) return screen;
   }
+  const tab = endOfMatchTab(text);
+  if (tab) return tab;
   return looksLikeTeamSheet(text, ctx.clubName) ? "kickoff" : null;
 }
 
