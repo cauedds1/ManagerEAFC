@@ -79,8 +79,24 @@ export async function listWindows(): Promise<WindowChoice[]> {
 /** Titles that are almost certainly the game, used only to preselect one. */
 const LIKELY_GAME = /\b(pes|efootball|e-?football|winning eleven|fifa|ea\s*(sports\s*)?fc|bmpes)\b/i;
 
+/**
+ * Windows that are never the game, however their title reads: a browser
+ * (the site's own tab is titled "… EA Sports FC - Google Chrome", which the
+ * game pattern above matches) and this app's own windows. Capturing one of
+ * them instead of the game would read the wrong picture every time.
+ */
+const NOT_GAME = /(google chrome|mozilla firefox|microsoft\u200b? edge|\bedge\b|\bopera\b|\bbrave\b|\bvivaldi\b|fc career hub)/i;
+
+export function isNotGameWindow(name: string): boolean {
+  return NOT_GAME.test(name);
+}
+
 export function guessGameWindow(windows: WindowChoice[]): string {
-  return windows.find((w) => LIKELY_GAME.test(w.name))?.name ?? "";
+  const candidates = windows.filter((w) => !isNotGameWindow(w.name));
+  // PES first: "fifa"/"ea fc" also turn up in unrelated titles.
+  return candidates.find((w) => /\b(pes|efootball)\b/i.test(w.name))?.name
+    ?? candidates.find((w) => LIKELY_GAME.test(w.name))?.name
+    ?? "";
 }
 
 /**
@@ -94,6 +110,9 @@ export function guessGameWindow(windows: WindowChoice[]): string {
 async function findWindow(wanted: string): Promise<Electron.DesktopCapturerSource | null> {
   const needle = wanted.trim().toLowerCase();
   if (!needle) return null;
+  // A browser saved as the game by an older guess is ignored: the whole
+  // screen is the safer picture.
+  if (isNotGameWindow(needle)) return null;
 
   // The thumbnail is requested at the size the caller will use; asking twice
   // would mean capturing the window twice.
@@ -190,7 +209,7 @@ export async function probeTitle(gameWindow = ""): Promise<Probe | null> {
   // the game sits in a window would measure that fraction against the desktop
   // and read whatever happens to be a third of the way down it — wallpaper,
   // another window, anything. The title would never be found.
-  if (gameWindow) {
+  if (gameWindow && !isNotGameWindow(gameWindow)) {
     const windows = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: size });
     const needle = gameWindow.trim().toLowerCase();
     source = windows.find((w) => w.name.trim().toLowerCase() === needle)
