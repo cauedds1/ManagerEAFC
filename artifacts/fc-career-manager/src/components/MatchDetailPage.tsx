@@ -6,7 +6,7 @@ import type { MatchRecord, PlayerMatchStats, GoalEntry } from "@/types/match";
 import { getMatchResult, getMatchResultFull, RESULT_STYLE, LOCATION_ICONS, GOAL_TYPE_ICONS } from "@/types/match";
 import { PARTIDAS, getLocationLabel, getGoalTypeLabel, getResultPill, matchDateLocale } from "@/lib/i18n";
 import { useLang } from "@/hooks/useLang";
-import { getAllMatchesForCareer, updateMatch, deleteMatch } from "@/lib/matchStorage";
+import { getAllMatchesForCareer, getMatchesWithDrafts, updateMatch, deleteMatch } from "@/lib/matchStorage";
 import { getEffectiveToken } from "@/lib/authToken";
 import type { SquadPlayer, PositionPtBr } from "@/lib/squadCache";
 import { PT_BR_TO_POSITION, getAllCachedPlayers } from "@/lib/squadCache";
@@ -867,10 +867,24 @@ function OpponentCrestButton({
   useEffect(() => { setFailed(false); }, [src]);
   const missing = !src || failed;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-  // A team WITH a working crest renders as a plain image — upload is offered
-  // only when the placeholder is showing (missing or broken crest).
+  // A crest that is there can still be the wrong club's, so it stays clickable.
   if (!missing) {
-    return <img src={src} alt={name} onError={() => setFailed(true)} style={{ width: 60, height: 60, objectFit: "contain", flexShrink: 0 }} />;
+    return (
+      <button
+        onClick={onPick}
+        disabled={uploading}
+        title={title}
+        style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0, opacity: uploading ? 0.5 : 1 }}
+      >
+        <img src={src} alt={name} onError={() => setFailed(true)} style={{ width: 60, height: 60, objectFit: "contain" }} />
+        <span
+          className="flex items-center justify-center"
+          style={{ position: "absolute", right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, background: "var(--club-primary, #00e676)", color: "#fff", fontSize: 11, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
+        >
+          {uploading ? "…" : "✎"}
+        </span>
+      </button>
+    );
   }
   return (
     <button
@@ -1316,6 +1330,19 @@ export function MatchDetailPage({
       const data = await res.json() as { url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error ?? "upload failed");
       setCustomTeamLogo(match.opponent, data.url);
+      // A crest saved on a match wins over the map, so the season's other
+      // matches against this team would go on showing the wrong one.
+      // Done first: the parent opens the last match it is told about.
+      if (seasonId) {
+        const team = match.opponent.trim().toLowerCase();
+        for (const m of getMatchesWithDrafts(seasonId)) {
+          if (m.id === match.id || !m.opponentLogoUrl || m.opponent.trim().toLowerCase() !== team) continue;
+          const other = { ...m, opponentLogoUrl: data.url };
+          updateMatch(seasonId, other);
+          // With a table position on it, the parent would take it as the current one.
+          if (m.tablePositionBefore == null) onMatchUpdated?.(other);
+        }
+      }
       const updated = { ...match, opponentLogoUrl: data.url };
       if (seasonId) updateMatch(seasonId, updated);
       setMatch(updated);

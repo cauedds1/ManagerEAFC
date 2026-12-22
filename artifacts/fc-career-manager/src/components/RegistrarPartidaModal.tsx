@@ -592,14 +592,14 @@ function OpponentGoalEditor({
   );
 }
 
-/** Opponent badge that turns into an upload button when the team has no crest
- *  (small clubs outside the catalog). Uploaded image becomes the team's crest
+/** Opponent badge that is also an upload button: for a team with no crest
+ *  (small clubs outside the catalog) or with the wrong one. Uploaded image becomes the team's crest
  *  everywhere via the global custom-logo map + the draft's opponentLogoUrl. */
 function OpponentCrestUpload({ src, name, onUploaded }: { src: string | null; name: string; onUploaded: (url: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const effective = src || getCustomTeamLogo(name) || null;
-  const canUpload = !effective && !!name.trim() && name.trim() !== "?";
+  const canUpload = !!name.trim() && name.trim() !== "?";
 
   const pickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -631,12 +631,12 @@ function OpponentCrestUpload({ src, name, onUploaded }: { src: string | null; na
       disabled={busy}
       style={{ position: "relative", background: "none", border: "none", padding: 0, cursor: "pointer", flexShrink: 0 }}
     >
-      <ClubBadge src={null} name={name} size={36} />
+      <ClubBadge key={effective ?? ""} src={effective} name={name} size={36} />
       <span
         className="flex items-center justify-center"
         style={{ position: "absolute", right: -4, bottom: -4, width: 17, height: 17, borderRadius: 9, background: "var(--club-primary, #00e676)", color: "#000", fontSize: 12, fontWeight: 900, lineHeight: 1, boxShadow: "0 2px 6px rgba(0,0,0,0.5)" }}
       >
-        {busy ? "…" : "+"}
+        {busy ? "…" : effective ? "✎" : "+"}
       </span>
       <input ref={inputRef} type="file" accept="image/*" onChange={(e) => { void pickFile(e); }} style={{ display: "none" }} />
     </button>
@@ -2796,7 +2796,10 @@ export function RegistrarPartidaModal({
             <label className="text-white/40 text-xs font-medium uppercase tracking-wider">{t.opponentLabel}</label>
             <OpponentAutocomplete
               value={draft.opponent}
-              onChange={(v) => onChange({ opponent: v })}
+              // Another name is another team: the old crest must not stay with it.
+              onChange={(v) => onChange(v.trim().toLowerCase() === draft.opponent.trim().toLowerCase()
+                ? { opponent: v }
+                : { opponent: v, opponentLogoUrl: null })}
               onSelectClub={(logo) => onChange({ opponentLogoUrl: logo })}
               nationalMode={!!draftScope}
             />
