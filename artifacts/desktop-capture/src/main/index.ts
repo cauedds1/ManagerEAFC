@@ -23,7 +23,7 @@ import { grabScreen, postJson, postImage, listWindows, guessGameWindow, probeFro
 import { readHeatmap } from "../shared/heatmap";
 import { findPesFolder, startSiderWatch, stopSiderWatch } from "./siderWatch";
 import { applySider, mySideOf, reconcileSides, siderWarnings, teamIdToLink, type SiderMatch } from "../shared/siderMatch";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { startWatching, stopWatching, isWatching, matchFinished, watchStatus, setWatchedClub, retryScreen, identifyProbe } from "./watchLoop";
 import { stopOcr } from "./ocr";
 import { soundFor, normalizeVolume, cueDuration, type SoundCue } from "../shared/soundCues";
@@ -103,6 +103,30 @@ function archiveDraft(d: MatchDraft): void {
   }
 }
 
+/**
+ * Finished matches the user moved on from without registering, oldest first.
+ *
+ * Alt+0 files these before the match in progress: starting the next match used
+ * to push the last one aside, and the key then sent the new, empty one. Kept
+ * in a file so that closing the app does not lose them either.
+ */
+let unregistered: MatchDraft[] = [];
+const unregisteredFile = (): string => join(app.getPath("userData"), "pendentes.json");
+function saveUnregistered(): void {
+  try { writeFileSync(unregisteredFile(), JSON.stringify(unregistered), "utf8"); }
+  catch (e) { log("[pendentes] nao consegui guardar:", String(e)); }
+}
+function loadUnregistered(): void {
+  try {
+    const saved = JSON.parse(readFileSync(unregisteredFile(), "utf8")) as unknown;
+    if (Array.isArray(saved)) unregistered = saved as MatchDraft[];
+  } catch { /* none yet */ }
+  if (unregistered.length > 0) log("[pendentes]", unregistered.length, "partida(s) por registrar");
+}
+
+/** A new match seen while the last one's screens were still being read. */
+let pendingSider: SiderMatch | null = null;
+
 function hasContent(d: MatchDraft): boolean {
   return !!d.pesGamePlan || !!d.pesRatings || d.players.length > 0 || d.goals.length > 0 || d.opponentGoals.length > 0 || Object.keys(d.matchStats).length > 0 || d.lineup.length > 0;
 }
@@ -110,6 +134,24 @@ function hasContent(d: MatchDraft): boolean {
 function onSiderMatch(sm: SiderMatch): void {
   if (config.game !== "pes" || siderDone.has(sm.id)) return;
   const isNew = !siderMatch || siderMatch.id !== sm.id;
+  // Screens still in the queue belong to the match they were taken in. The
+  // switch waits for them; runCaptureQueue makes it when it gets there.
+  if (isNew && siderMatch && (queueRunning || captureQueue.length > 0)) {
+    if (pendingSider?.id !== sm.id) log("[sider] partida nova espera a fila:", sm.id);
+    pendingSider = sm;
+    return;
+  }
+  switchSider(sm, isNew);
+}
+
+function flushPendingSider(): void {
+  const sm = pendingSider;
+  pendingSider = null;
+  if (sm && !siderDone.has(sm.id)) switchSider(sm, !siderMatch || siderMatch.id !== sm.id);
+}
+
+function switchSider(sm: SiderMatch, isNew: boolean): void {
+  const before = siderMatch;
   const wasOver = !isNew && siderMatch?.state === "fim";
   if (isNew && sm.state === "fim" && Date.now() / 1000 - sm.updatedAt > SIDER_STALE_SECONDS) return;
   siderMatch = sm;
@@ -117,7 +159,9 @@ function onSiderMatch(sm: SiderMatch): void {
     log("[sider] partida nova:", sm.id, "torneio", String(sm.tournamentId), sm.stadium);
     if (draft && draft.siderMatchId && draft.siderMatchId !== sm.id && hasContent(draft)) {
       archiveDraft(draft);
-      toast(toasts.siderArchived());
+      const over = (before?.id === draft.siderMatchId && before.state === "fim") || !!draft.pesRatings;
+      if (over) { unregistered.push(draft); saveUnregistered(); }
+      toast(over ? toasts.siderHeld() : toasts.siderArchived());
       draft = null;
     }
     if (!draft || (draft.siderMatchId && draft.siderMatchId !== sm.id)) {
@@ -413,6 +457,13 @@ function onAction(action: CaptureAction): void {
 
   if (action === "discard") {
     cancelAutoRegister();
+    // Same order as Alt+0: what it would have registered is what goes.
+    if (unregistered.length > 0) {
+      unregistered.shift();
+      saveUnregistered();
+      toast(toasts.discarded());
+      return;
+    }
     if (draft?.siderMatchId) siderDone.add(draft.siderMatchId);
     draft = null;
     resetAutoStats();
@@ -522,7 +573,11 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     clearToast("cap:queue");
   }
 
-  if (!draft) {
+  // Automatic mode only ever files the match it has just watched end.
+  const held = opts.auto ? null : unregistered[0] ?? null;
+  if (!held) syncSider();
+  const target = held ?? draft;
+  if (!target) {
     if (!opts.auto) toast(toasts.nothingToRegister());
     return;
   }
@@ -530,23 +585,22 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
   // No longer a reason to stop: what was read is sent, and the site keeps an
   // incomplete match as a draft for the user to finish. It is said on the card,
   // so nobody is surprised to find it there.
-  syncSider();
-  const missing = missingFromDraft(draft);
+  const missing = missingFromDraft(target);
 
-  const summary = draftSummary(draft);
+  const summary = draftSummary(target);
   // Everything the reader was unsure about, plus a goal list that disagrees
   // with the scoreline. Carried from here to every card below: this is the
   // last point at which another capture could still fix it.
   const warnings = [
     ...(missing.length > 0 ? [`Faltou: ${missing.join(", ")}. Vai como rascunho; você completa no site.`] : []),
-    ...allWarnings(draft),
+    ...allWarnings(target),
   ];
   // The confirmation is for the key. Automatic mode exists precisely so that
   // nothing has to be pressed, and a confirmation nobody is there to give
   // would simply stop the match being registered at all.
   if (!opts.auto && config.confirmBeforeRegister && Date.now() - armedAt > ARM_WINDOW_MS) {
     armedAt = Date.now();
-    toast(toasts.confirmRegister(withGoals(summary, draft), warnings));
+    toast(toasts.confirmRegister(withGoals(summary, target), warnings));
     return;
   }
   armedAt = 0;
@@ -565,7 +619,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     token: config.deviceToken,
     path: `/api/matches/${encodeURIComponent(config.seasonId)}/from-capture`,
     // The game the app read it as; the server refuses it for a career of the other.
-    body: { draft, game: config.game },
+    body: { draft: target, game: config.game },
   }).finally(() => { registerInFlight = false; });
 
   clearToast("cap:saving");
@@ -587,7 +641,7 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
     return;
   }
 
-  const shots = draft.screenshots;
+  const shots = target.screenshots;
   if (shots.length > 0) {
     const failed = await attachScreenshots(result.value.matchId, shots);
     if (failed > 0) toast(toasts.screenshotsLost(failed));
@@ -604,7 +658,12 @@ async function registerMatch(opts: { auto?: boolean } = {}): Promise<void> {
 
   // Cleared only on success: a draft thrown away after a failed send is a
   // match the user has to play again to recover.
-  if (draft?.siderMatchId) siderDone.add(draft.siderMatchId);
+  if (target.siderMatchId) siderDone.add(target.siderMatchId);
+  if (held) {
+    unregistered = unregistered.filter((d) => d !== held);
+    saveUnregistered();
+    return;
+  }
   draft = null;
   // The next match starts with a full budget and no memory of these screens.
   matchFinished();
@@ -795,7 +854,12 @@ function stopPill(): void {
  * a sound of its own says when the last one is done.
  */
 /** One Alt+Q press: the full frame, and the title strip taken the way automatic mode takes it. */
-interface QueuedCapture { grab: Grab; probe: Probe | null }
+interface QueuedCapture {
+  grab: Grab;
+  probe: Probe | null;
+  /** The game's match when the key was pressed: the one this screen belongs to. */
+  siderId: string | null;
+}
 const captureQueue: QueuedCapture[] = [];
 let queueRunning = false;
 let queueReadCount = 0;
@@ -803,6 +867,7 @@ let queueMissedCount = 0;
 const queueWaiters: (() => void)[] = [];
 
 async function captureAnyScreen(): Promise<void> {
+  const siderId = pendingSider?.id ?? siderMatch?.id ?? null;
   // The title strip is taken on its own, the way automatic mode and the
   // single key always took it, rather than cut from the full frame: cut from
   // the frame (0.6.16) it stopped being recognised at all. Both are taken now,
@@ -816,7 +881,7 @@ async function captureAnyScreen(): Promise<void> {
     toast(toasts.grabFailed());
     return;
   }
-  captureQueue.push({ grab: taken.grab, probe: taken.probe });
+  captureQueue.push({ grab: taken.grab, probe: taken.probe, siderId });
   log("[fila] tela salva —", captureQueue.length + (queueRunning ? 1 : 0), "na fila");
   toast(toasts.queued(captureQueue.length + (queueRunning ? 1 : 0)));
   void runCaptureQueue();
@@ -833,6 +898,7 @@ async function runCaptureQueue(): Promise<void> {
   try {
     while (captureQueue.length > 0) {
       const item = captureQueue.shift()!;
+      if (pendingSider && item.siderId === pendingSider.id) flushPendingSider();
       let read = false;
       try { read = await readQueuedGrab(item); } catch (e) { log("[fila] erro:", String(e)); }
       if (read) queueReadCount++; else queueMissedCount++;
@@ -846,6 +912,7 @@ async function runCaptureQueue(): Promise<void> {
     if (queueReadCount > 0) toast(toasts.queueDone(queueReadCount, queueMissedCount));
     queueReadCount = 0;
     queueMissedCount = 0;
+    flushPendingSider();
     for (const done of queueWaiters.splice(0)) done();
   }
 }
@@ -1420,6 +1487,7 @@ app.whenReady().then(() => {
   // Restored rather than assumed: a saved "on" only takes effect if the local
   // reader actually starts, and setAutomatic reports either way.
   if (config.automatic) void setAutomatic(true);
+  loadUnregistered();
   startSider();
 });
 

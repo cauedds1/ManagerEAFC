@@ -166,6 +166,11 @@ export const toasts = {
     hint: "Agora aperte Alt+Q nas telas: eventos, registro individual e estatísticas.",
     channel: "cap:sider", ttl: 9000,
   }),
+  siderHeld: (): Toast => ({
+    kind: "warn", icon: "!", title: "Falta registrar a partida anterior",
+    detail: "Ela está guardada. Alt+0 registra a anterior antes da nova.",
+    channel: "cap:sider", ttl: 9000,
+  }),
   siderArchived: (): Toast => ({
     kind: "warn", icon: "!", title: "A partida anterior não foi registrada",
     detail: "O rascunho dela foi guardado no computador e uma partida nova começou.",
