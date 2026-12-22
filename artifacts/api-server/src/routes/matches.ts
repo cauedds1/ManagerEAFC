@@ -351,6 +351,7 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
       photo: r.photo || undefined,
     }));
 
+    const goneIds = new Set<number>();
     // The club's stored squad is the real-world one. Players signed in the
     // career live in the season's transfers, so without them a signing read
     // off the screen matched nobody — or, worse, a namesake already in the
@@ -369,6 +370,7 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
         const leaving = t.type === "venda" || t.loanDirection === "saida";
         const idx = squad.findIndex((p) => p.id === id);
         if (leaving || t.loanEnded === true) {
+          goneIds.add(id);
           if (idx >= 0 && leaving) squad.splice(idx, 1);
           continue;
         }
@@ -383,6 +385,31 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
       }
     } catch (err) {
       console.error("[from-capture] transferências não lidas:", err);
+    }
+
+    // Players the user created by hand are kept with the career, not in the
+    // transfers. The ones sold or loaned out since were noted above.
+    try {
+      const cp = await db.execute<{ value_json: unknown }>(sql`
+        SELECT "value_json" FROM "career_data" WHERE "career_id" = ${season.careerId} AND "key" = 'customPlayers'
+      `);
+      const raw = cp.rows[0]?.value_json;
+      const list: Array<Record<string, unknown>> = Array.isArray(raw) ? raw : (typeof raw === "string" ? JSON.parse(raw) : []);
+      for (const p of list) {
+        const id = Number(p.id);
+        const name = typeof p.name === "string" ? p.name.trim() : "";
+        if (!id || !name || goneIds.has(id) || squad.some((q) => q.id === id)) continue;
+        // The same person can be there twice, created by hand and signed.
+        if (squad.some((q) => q.name.trim().toLowerCase() === name.toLowerCase())) continue;
+        squad.push({
+          id,
+          name,
+          positionPtBr: typeof p.positionPtBr === "string" ? p.positionPtBr : undefined,
+          photo: typeof p.photo === "string" ? p.photo : undefined,
+        });
+      }
+    } catch (err) {
+      console.error("[from-capture] jogadores criados não lidos:", err);
     }
 
     if (squad.length === 0) {
