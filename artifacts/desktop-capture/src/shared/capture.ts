@@ -327,6 +327,8 @@ export interface MatchDraft {
   pesRatings?: PesRatingsRead;
   /** The Sider match this draft belongs to, once the game reported one. */
   siderMatchId?: string;
+  /** The game's own number for the competition, from Sider. The server knows its name. */
+  pesTournamentId?: number;
 }
 
 export interface PesLineupRead {

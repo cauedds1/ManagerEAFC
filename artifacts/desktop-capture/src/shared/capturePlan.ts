@@ -766,7 +766,9 @@ function addWarning(warnings: string[], message: string): string[] {
 export function missingFromDraft(draft: MatchDraft | null): string[] {
   if (!draft) return ["tudo"];
   const missing: string[] = [];
-  if (!draft.competition) missing.push("competição");
+  // With the game's competition number the server fills the name in, so it is
+  // not something the user still has to capture.
+  if (!draft.competition && draft.pesTournamentId == null) missing.push("competição");
   if (!draft.opponent) missing.push("adversário");
   if (draft.location == null) missing.push("mando de campo");
   if (draft.myScore == null || draft.opponentScore == null) missing.push("placar");

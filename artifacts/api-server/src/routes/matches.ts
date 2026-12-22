@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, seasonDataTable, careersTable, seasonsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../middleware/auth";
-import { buildMatch, missingForMatch, crucialMissing, hasAnything, type CaptureDraft } from "../lib/captureToMatch";
+import { buildMatch, competitionFor, missingForMatch, crucialMissing, hasAnything, type CaptureDraft } from "../lib/captureToMatch";
 import type { SquadMember } from "../lib/squadMatch";
 import { opponentSquad, fillMissingPhotos } from "../lib/pesOpponent";
 import type { PesLineupSide } from "../lib/pesLineups";
@@ -89,20 +89,23 @@ function playedAt(m: IncomingMatch): string {
  * count the match again. A mark only ever goes from false to true.
  */
 async function keepCountedFlags(seasonId: string, id: string, match: IncomingMatch): Promise<IncomingMatch> {
-  const m = match as IncomingMatch & { statsApplied?: boolean; effectsApplied?: boolean };
-  if (m.statsApplied === true && m.effectsApplied === true) return match;
+  const m = match as IncomingMatch & { statsApplied?: boolean; effectsApplied?: boolean; pesTournamentId?: number; source?: string };
+  const whole = m.source !== "capture" || m.pesTournamentId != null;
+  if (m.statsApplied === true && m.effectsApplied === true && whole) return match;
   const prev = await db.execute<{ match_json: string }>(sql`
     SELECT "match_json" FROM "season_matches"
      WHERE "season_id" = ${seasonId} AND "id" = ${id} AND "deleted_at" IS NULL
   `);
   const raw = prev.rows[0]?.match_json;
   if (!raw) return match;
-  let old: { statsApplied?: boolean; effectsApplied?: boolean };
+  let old: { statsApplied?: boolean; effectsApplied?: boolean; pesTournamentId?: number };
   try { old = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return match; }
   return {
     ...m,
     ...(old.statsApplied === true && m.statsApplied !== true ? { statsApplied: true } : {}),
     ...(old.effectsApplied === true && m.effectsApplied !== true ? { effectsApplied: true } : {}),
+    // The competition's number is not on any form, so an edit may not send it.
+    ...(old.pesTournamentId != null && m.pesTournamentId == null ? { pesTournamentId: old.pesTournamentId } : {}),
   };
 }
 
@@ -399,6 +402,23 @@ router.post("/matches/:seasonId/from-capture", requireAuth, async (req: AuthRequ
       const plan = draft.pesGamePlan as { home?: { team?: string }; away?: { team?: string } };
       const theirs = draft.location === "casa" ? plan.away?.team : draft.location === "fora" ? plan.home?.team : draft.opponent;
       opponentSquadRows = await opponentSquad(String(theirs ?? draft.opponent ?? ""), teamId);
+    }
+
+    // PES: no screen names the competition, but the game gives its number. The
+    // name is the one the user gave it in this career's latest match with that
+    // number, so naming it once on the site is enough, and correcting it there
+    // is what later matches follow. An unknown number leaves the match a draft.
+    const tournamentId = Number(draft.pesTournamentId);
+    if (careerGame === "pes" && !draft.competition?.trim() && Number.isInteger(tournamentId) && tournamentId > 0) {
+      const past = await db.execute<{ match_json: string }>(sql`
+        SELECT "match_json" FROM "season_matches"
+         WHERE "career_id" = ${season.careerId} AND "deleted_at" IS NULL
+           AND "match_json" LIKE ${`%"pesTournamentId":${tournamentId}%`}
+         ORDER BY "created_at" DESC LIMIT 200
+      `);
+      const parsed = past.rows.map((r: { match_json: string }) => { try { return JSON.parse(r.match_json) as unknown; } catch { return null; } });
+      const name = competitionFor(tournamentId, parsed);
+      if (name) draft.competition = name;
     }
 
     const built = buildMatch({

@@ -60,6 +60,8 @@ export interface CaptureDraft {
   /** Cards shown to the USER'S side. The other side's are never kept. */
   cards?: CaptureCard[];
   startedAt?: number;
+  /** PES: the game's own number for the competition, sent by the Sider module. */
+  pesTournamentId?: number;
   /** PES "Plano de jogo": both line-ups, as the reader returned them. */
   pesGamePlan?: unknown;
   /** PES "Pontuação dos jogadores": everyone who played, names in full. */
@@ -579,6 +581,9 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       season,
       date: playedAt,
       tournament: draft.competition ?? "",
+      // Kept with the match: it is how the next one of the same competition
+      // gets its name (see competitionFor in routes/matches).
+      ...(args.game === "pes" && num(draft.pesTournamentId) != null ? { pesTournamentId: draft.pesTournamentId } : {}),
       stage: draft.stage ?? "",
       location: cleanLocation(draft.location),
       opponent,
@@ -608,6 +613,20 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     unresolved,
     matchedCount: starterIds.length,
   };
+}
+
+/**
+ * The name the user gave the competition with this number, from the career's
+ * matches, newest first. Drafts say nothing: their name is still missing.
+ */
+export function competitionFor(tournamentId: number, matches: unknown[]): string {
+  for (const raw of matches) {
+    const m = raw as { pesTournamentId?: unknown; tournament?: unknown; isDraft?: unknown } | null;
+    if (!m || m.isDraft === true || m.pesTournamentId !== tournamentId) continue;
+    const name = typeof m.tournament === "string" ? m.tournament.trim() : "";
+    if (name) return name;
+  }
+  return "";
 }
 
 /** Everything a match needs before it is worth storing. */

@@ -131,6 +131,10 @@ function onSiderMatch(sm: SiderMatch): void {
   } else if (!draft) {
     draft = { ...emptyDraft(), siderMatchId: sm.id };
   }
+  // Set on every update: the module can learn the number a moment after the match.
+  if (draft && draft.siderMatchId === sm.id && sm.tournamentId != null) {
+    draft = { ...draft, pesTournamentId: sm.tournamentId };
+  }
   syncSider();
   if (sm.state === "fim" && !wasOver) {
     toast(toasts.siderFullTime(`${sm.homeScore} x ${sm.awayScore}`));
