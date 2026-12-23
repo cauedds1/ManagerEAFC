@@ -55,4 +55,11 @@ export interface NewsPost {
   customPortalId?: string;
   postTag?: PostTag;
   sourcePhotoUrl?: string;
+  /** The full-time art: what it was made from, or whose crest it still needs. */
+  art?: {
+    matchId?: string;
+    photoUrl?: string;
+    crop?: { x: number; y: number; width: number; height: number };
+    missingCrest?: string;
+  };
 }

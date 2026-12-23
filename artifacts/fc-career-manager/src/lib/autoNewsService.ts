@@ -8,6 +8,7 @@ import { detectMatchEvents } from "@/lib/autoNewsEngine";
 import { wasEventHandled, markEventHandled } from "@/lib/autoNewsStorage";
 import { getAllPlayerStats, getAllPlayerOverrides } from "@/lib/playerStatsStorage";
 import { fetchPortals } from "@/lib/customPortalStorage";
+import { attachAutoArt } from "@/lib/matchArt";
 import { getPosts, addPost, generatePostId, generateCommentId } from "@/lib/noticiaStorage";
 import { buildPlayerPerformanceContext, buildPlayerContextString, buildSquadOvrContext, buildStartingXIContext, buildLoanContextString, buildPlayerHistoryContextString } from "@/lib/playerContext";
 import type { TransferRecord } from "@/types/transfer";
@@ -95,6 +96,9 @@ export interface AutoNewsContext {
   seasonId: string;
   season: string;
   clubName: string;
+  /** For the full-time art. */
+  clubCrest?: string | null;
+  clubColor?: string;
   clubLeague?: string;
   currentCompetitions?: string[];
   competitionsStatus?: CompetitionStatusPayload[];
@@ -337,6 +341,12 @@ export async function runAutoNews(
         }
         markEventHandled(seasonId, event.key);
         if (onNewPost) onNewPost(post);
+        // Not awaited: the art follows the post, and may wait for screenshots.
+        void attachAutoArt({
+          seasonId, careerId, postId: post.id, match: newMatch, customPortals,
+          club: { name: clubName, crest: ctx.clubCrest ?? null, color: ctx.clubColor },
+          playerName: (id) => allPlayers.find((p) => p.id === id)?.name,
+        });
 
         await new Promise((r) => setTimeout(r, 500));
       } catch (err) {

@@ -11,6 +11,9 @@ import { getPosts, getPostsEn, savePosts, addPost, updatePost, removePost, gener
 import { getAiHeaders } from "@/lib/apiStorage";
 import { seedPosts } from "@/lib/noticiaSeed";
 import { NoticiaPost } from "./NoticiaPost";
+import { MatchArtModal } from "./MatchArtModal";
+import { attachAutoArt, opponentCrest } from "@/lib/matchArt";
+import { NEWS_UPDATED_EVENT } from "@/lib/noticiaStorage";
 import { fetchPortalPhotos, PORTAL_PHOTOS_EVENT, type PortalPhotos } from "@/lib/portalPhotosStorage";
 import {
   fetchPortals,
@@ -1792,6 +1795,46 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
     setPosts((prev) => prev.map((p) => p.id === postId ? { ...p, imageUrl: imageUrl ?? undefined, imageKey: imageKey ?? undefined } : p));
   };
 
+  const [artPostId, setArtPostId] = useState<string | null>(null);
+  const artPost = artPostId ? posts.find((p) => p.id === artPostId) : undefined;
+  const artPlayerName = (id: number) => allPlayers.find((p) => p.id === id)?.name;
+
+  // The art reaches a post after it is already on screen.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      if ((e as CustomEvent<{ seasonId: string }>).detail?.seasonId !== seasonId) return;
+      const stored = new Map(getPosts(seasonId).map((p) => [p.id, p]));
+      setPosts((prev) => {
+        let changed = false;
+        const next = prev.map((p) => {
+          const s = stored.get(p.id);
+          if (!s || (s.imageUrl === p.imageUrl && s.art === p.art)) return p;
+          if (s.imageUrl === p.imageUrl && JSON.stringify(s.art) === JSON.stringify(p.art)) return p;
+          changed = true;
+          return { ...p, imageUrl: s.imageUrl, imageKey: s.imageKey, art: s.art };
+        });
+        return changed ? next : prev;
+      });
+    };
+    window.addEventListener(NEWS_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(NEWS_UPDATED_EVENT, handler);
+  }, [seasonId]);
+
+  // Posts that were waiting for a crest get their art once it is known.
+  useEffect(() => {
+    if (isReadOnly || isDemo) return;
+    for (const post of posts) {
+      if (!post.art?.missingCrest || post.imageUrl) continue;
+      const match = _matches.find((m) => m.id === post.matchId);
+      if (!match || !opponentCrest(match)) continue;
+      void attachAutoArt({
+        seasonId, careerId: career.id, postId: post.id, match, customPortals,
+        club: { name: career.clubName, crest: clubLogoUrl ?? null, color: career.clubPrimary },
+        playerName: (id) => allPlayers.find((p) => p.id === id)?.name,
+      });
+    }
+  }, [posts, _matches, isReadOnly, isDemo, seasonId, career.id, career.clubName, career.clubPrimary, clubLogoUrl, customPortals, allPlayers]);
+
   const handleUpdateImageFit = (postId: string, fit: "cover" | "contain") => {
     updatePost(seasonId, postId, { imageFit: fit });
     setPosts((prev) => prev.map((p) => p.id === postId ? { ...p, imageFit: fit } : p));
@@ -2413,6 +2456,7 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
                     customPortals={customPortals}
                     onUpdateImage={isReadOnly ? undefined : handleUpdateImage}
                     onUpdateImageFit={isReadOnly ? undefined : handleUpdateImageFit}
+                    onEditArt={isReadOnly || isDemo || _matches.length === 0 ? undefined : setArtPostId}
                     onDelete={isReadOnly ? undefined : handleDeletePost}
                     onRefresh={isReadOnly ? undefined : handleRefreshPost}
                     isRefreshing={refreshingPostId === post.id}
@@ -2611,6 +2655,27 @@ export function NoticiasView({ career, seasonId, allPlayers = [], matches: _matc
       </div>
 
     </div>
+
+    {artPost && !isReadOnly && (
+      <MatchArtModal
+        key={artPost.id}
+        post={artPost}
+        seasonId={seasonId}
+        matches={_matches}
+        club={{ name: career.clubName, crest: clubLogoUrl ?? null, color: career.clubPrimary }}
+        portalPhotos={portalPhotos}
+        customPortals={customPortals}
+        playerName={artPlayerName}
+        lang={lang}
+        onSave={(image, art) => {
+          updatePost(seasonId, artPost.id, { art });
+          setPosts((prev) => prev.map((p) => (p.id === artPost.id ? { ...p, art } : p)));
+          handleUpdateImage(artPost.id, image.url, image.key);
+          setArtPostId(null);
+        }}
+        onClose={() => setArtPostId(null)}
+      />
+    )}
 
     {showAddModal && !isReadOnly && createPortal(
       <AddPostModal

@@ -229,6 +229,8 @@ interface NoticiaPostProps {
   customPortals?: CustomPortal[];
   onUpdateImage?: (postId: string, imageUrl: string | null, imageKey?: string | null) => void;
   onUpdateImageFit?: (postId: string, fit: "cover" | "contain") => void;
+  /** Opens the full-time art editor for this post. */
+  onEditArt?: (postId: string) => void;
   onDelete?: (postId: string) => void;
   onRefresh?: (postId: string) => void;
   isRefreshing?: boolean;
@@ -238,7 +240,7 @@ interface NoticiaPostProps {
   onToggleFavorite?: () => void;
 }
 
-export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, onUpdateImageFit, onDelete, onRefresh, isRefreshing, lang = "pt", clubLogoUrl, isFavorited, onToggleFavorite }: NoticiaPostProps) {
+export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, onUpdateImageFit, onEditArt, onDelete, onRefresh, isRefreshing, lang = "pt", clubLogoUrl, isFavorited, onToggleFavorite }: NoticiaPostProps) {
   const [liked, setLiked] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -471,6 +473,15 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
                   {displayImageUrl ? t.menuChangeImage : t.menuAddImage}
                 </button>
               )}
+              {onEditArt && (
+                <button
+                  onClick={() => { setMenuOpen(false); onEditArt(post.id); }}
+                  className="w-full text-left text-sm px-4 py-2.5 transition-colors duration-100 hover:bg-white/[0.06]"
+                  style={{ color: "rgba(255,255,255,0.8)", borderTop: "1px solid rgba(255,255,255,0.06)" }}
+                >
+                  {post.art?.matchId && displayImageUrl ? t.menuAdjustArt : t.menuCreateArt}
+                </button>
+              )}
               {displayImageUrl && onUpdateImageFit && (
                 <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
                   <p className="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.25)" }}>
@@ -610,6 +621,12 @@ export function NoticiaPost({ post, portalPhotos, customPortals, onUpdateImage, 
             loading="lazy"
           />
         </div>
+      )}
+
+      {onEditArt && !displayImageUrl && post.art?.missingCrest && (
+        <p className="mx-4 mb-2 text-xs rounded-lg px-3 py-2" style={{ background: "rgba(251,191,36,0.10)", color: "#fbbf24" }}>
+          {t.artMissingCrest.replace("{team}", post.art.missingCrest)}
+        </p>
       )}
 
       {/* Post video — click opens Reels viewer */}

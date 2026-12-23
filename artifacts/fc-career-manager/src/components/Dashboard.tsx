@@ -2273,6 +2273,8 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         seasonId: activeSeasonId,
         season: seasonLabel,
         clubName: career.clubName,
+        clubCrest: logoUrl,
+        clubColor: career.clubPrimary,
         clubLeague: effectiveLeague,
         currentCompetitions: currentCompetitions.length ? currentCompetitions : undefined,
         competitionsStatus: buildCompetitionsStatus(),
@@ -2321,7 +2323,7 @@ export function Dashboard({ career, onSeasonChange, onGoToCareers, onChangeClub,
         });
       }, 3000);
     }
-  }, [activeSeasonId, allPlayers, seasons, activeSeasonLabel, career.id, career.clubName, career.clubLeague, career.clubTitles, career.clubDescription, career.projeto, career.competitions, runDiretoriaTriggers, handleNewPost, computeAndSaveLeaguePosition]);
+  }, [activeSeasonId, allPlayers, seasons, activeSeasonLabel, career.id, career.clubName, career.clubLeague, career.clubTitles, career.clubDescription, career.projeto, career.competitions, runDiretoriaTriggers, handleNewPost, computeAndSaveLeaguePosition, logoUrl, career.clubPrimary]);
 
   const handleMatchAdded = useCallback((match: MatchRecord) => {
     // Mission: free_log_match
