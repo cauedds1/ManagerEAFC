@@ -30,6 +30,15 @@ export interface ArtPortal {
   accent: string;
 }
 
+/**
+ * The user's own players: one or two names stay whole ("Alan Patrick"), and a
+ * full civil name ("Raykkonen Pereira Soares") goes by the first.
+ */
+function playerLabel(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length > 2 ? parts[0] : parts.join(" ");
+}
+
 /** Opponents go by surname, as sports pages do; "Silva Júnior" keeps both. */
 function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -97,8 +106,14 @@ export function buildArtData(
   const mine: { name: string; minute: number; own?: boolean; pen?: boolean }[] = [];
   const theirs: { name: string; minute: number; own?: boolean; pen?: boolean }[] = [];
 
+  // The name on the shirt in the game ("Raykkonen") before the registered one
+  // ("Raykkonen Pereira Soares"), which would be cut to the wrong half.
+  const lineups = match.pesLineups;
+  const side = lineups?.mySide ? lineups[lineups.mySide] : null;
+  const shown = new Map([...(side?.starters ?? []), ...(side?.bench ?? [])].map((p) => [p.playerId, p.name]));
+
   for (const [id, st] of Object.entries(match.playerStats ?? {})) {
-    const name = match.playerSnapshot?.[Number(id)]?.name || playerName(Number(id)) || "";
+    const name = playerLabel(shown.get(Number(id)) || match.playerSnapshot?.[Number(id)]?.name || playerName(Number(id)) || "");
     for (const g of st.goals ?? []) mine.push({ name, minute: g.minute ?? 0, pen: g.goalType === "penalti" });
     if (st.ownGoal) theirs.push({ name, minute: st.ownGoalMinute ?? 0, own: true });
   }
@@ -232,6 +247,8 @@ function text(
 ): void {
   const { family, weight = 400, color = "#fff", align = "center", max = 0, bold = 0, spacing = 0 } = opts;
   c.letterSpacing = `${spacing}px`;
+  // The typeface pulls "IM" together until the letters touch once thickened.
+  c.fontKerning = spacing ? "none" : "auto";
   c.fillStyle = color;
   c.textAlign = align;
   c.textBaseline = "alphabetic";
@@ -269,22 +286,25 @@ function drawBackground(c: Ctx, data: ArtData, images: ArtImages, crop?: ArtCrop
   if (club) drawContained(c, club, 540, 365, 440);
 }
 
-/** Long scorer names fall back to the last word, the way portals do it. */
-function drawScorers(c: Ctx, lines: string[], x: number, align: CanvasTextAlign): void {
-  const MAX_LINES = 5, MAX_W = 198;
-  const shown = lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES - 1), `+${lines.length - MAX_LINES + 1}`] : lines;
-  const step = shown.length > 4 ? 22 : 25;
-  shown.forEach((raw, i) => {
-    let line = raw.toUpperCase();
-    c.letterSpacing = "0px";
-    c.font = `700 23px ${SANS}`;
-    if (c.measureText(line).width > MAX_W) {
-      const m = /^(.*?)(\s(?:\((?:GC|OG|ET|PP)\)|X?\d).*)?$/.exec(line);
-      const name = (m?.[1] ?? line).trim();
-      line = `${name.split(/\s+/).pop()}${m?.[2] ?? ""}`;
-    }
-    text(c, line, x, 969 + i * step, 23, { family: SANS, weight: 700, align, max: MAX_W });
+/** A name whose minutes do not fit beside it gets them on the next row. */
+function scorerRows(c: Ctx, lines: string[], maxWidth: number): string[] {
+  c.letterSpacing = "0px";
+  c.font = `700 23px ${SANS}`;
+  return lines.flatMap((raw) => {
+    const line = raw.toUpperCase();
+    const at = line.search(/\s\d/);
+    if (at < 0 || c.measureText(line).width <= maxWidth * 1.25) return [line];
+    return [line.slice(0, at), line.slice(at + 1)];
   });
+}
+
+const SCORER_WIDTH = 198;
+const SCORER_ROWS = 5;
+
+function drawScorers(c: Ctx, all: string[], x: number, align: CanvasTextAlign): void {
+  const rows = all.length > SCORER_ROWS ? [...all.slice(0, SCORER_ROWS - 1), "…"] : all;
+  const step = rows.length > 4 ? 22 : 25;
+  rows.forEach((row, i) => text(c, row, x, 969 + i * step, 23, { family: SANS, weight: 700, align, max: SCORER_WIDTH }));
 }
 
 function drawPortal(c: Ctx, portal: ArtPortal, photo: HTMLImageElement | null): void {
@@ -352,7 +372,7 @@ export function drawMatchArt(canvas: HTMLCanvasElement, data: ArtData, images: A
   c.fillRect(35, 851, 23, 22); c.fillRect(57, 829, 22, 66);
   c.fillRect(1001, 829, 22, 66); c.fillRect(1022, 851, 23, 22);
 
-  text(c, data.title, 540, 732, 59, { family: SERIF, max: 470, bold: 2, spacing: 1.6 });
+  text(c, data.title, 541, 732, 57, { family: SERIF, max: 470, bold: 1.6, spacing: 3 });
   text(c, data.competition.toUpperCase(), 540, 771, 31, { family: SANS, weight: 500, color: accent, max: 420 });
 
   text(c, String(data.home.score), 431, 926, 164, { family: SERIF, max: 138, bold: 6 });
@@ -366,13 +386,15 @@ export function drawMatchArt(canvas: HTMLCanvasElement, data: ArtData, images: A
   text(c, data.home.name.toUpperCase(), 208, 972, 23, { family: SANS, weight: 500, max: 188 });
   text(c, data.away.name.toUpperCase(), 872, 972, 23, { family: SANS, weight: 500, max: 188 });
 
-  const rows = Math.min(5, Math.max(data.home.goals.length, data.away.goals.length));
+  const homeRows = scorerRows(c, data.home.goals, SCORER_WIDTH);
+  const awayRows = scorerRows(c, data.away.goals, SCORER_WIDTH);
+  const rows = Math.min(SCORER_ROWS, Math.max(homeRows.length, awayRows.length));
   if (rows > 0) {
     c.fillStyle = accent;
     c.fillRect(538.5, 948, 3, Math.max(57, rows * 25 + 4));
   }
-  drawScorers(c, data.home.goals, 510, "right");
-  drawScorers(c, data.away.goals, 569, "left");
+  drawScorers(c, homeRows, 510, "right");
+  drawScorers(c, awayRows, 569, "left");
 
   drawPortal(c, data.portal, images.portal);
 }
