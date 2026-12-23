@@ -64,14 +64,16 @@ function ratingsPrompt(): string {
 eFootball full-time screen ("Fim de jogo"). At the top: the home club (left), the score, the away club
 (right). Below, two columns of players: HOME on the left, AWAY on the right. Each row is
     SHIRT NUMBER   PLAYER NAME   RATING
-for example "28  Vitinho  8.0". A medal next to one rating marks the man of the match (MVP).
+for example "28  Vitinho  8.0". A gold medal reading "MVP" next to one rating marks the man of the match:
+add "mvp": true to that row only, and put the name in the top-level "mvp". When no medal is visible
+(its row may be scrolled out of view), "mvp" is "" and no row is marked. Never infer it from the ratings.
 
 Return every visible row of each column, in order, as {"number": 28, "name": "Vitinho", "rating": 8.0}.
 Ratings use a dot or a comma: "6,6" is 6.6. Also return the two club names and the score.
 The list may be scrolled: return only what is visible. Ignore the buttons under the panel.
 Return ONLY a JSON object, no markdown:
-{"homeTeam": "...", "awayTeam": "...", "homeScore": 1, "awayScore": 6, "mvp": "Alerrandro",
- "home": [{"number": 1, "name": "...", "rating": 4.6}], "away": [{"number": 1, "name": "...", "rating": 5.0}]}`;
+{"homeTeam": "...", "awayTeam": "...", "homeScore": 1, "awayScore": 6, "mvp": "...",
+ "home": [{"number": 1, "name": "...", "rating": 4.6}], "away": [{"number": 1, "name": "...", "rating": 5.0, "mvp": true}]}`;
 }
 
 function parseJson(text: string): Record<string, unknown> | null {

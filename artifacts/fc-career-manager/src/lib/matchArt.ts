@@ -30,6 +30,13 @@ export interface ArtPortal {
   accent: string;
 }
 
+/** Opponents go by surname, as sports pages do; "Silva Júnior" keeps both. */
+function surname(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? "";
+  return /^(jr\.?|j[uú]nior|filho|neto|sobrinho|ii|iii)$/i.test(last) ? parts.slice(-2).join(" ") : last;
+}
+
 interface ArtTeam { name: string; crest: string; score: number; goals: string[] }
 
 export interface ArtData {
@@ -55,20 +62,20 @@ const TITLES: Record<string, { end: string; pens: string; own: string }> = {
 
 const TNT_MAGENTA = "#ea1fe6";
 const ESPN_RED = "#f0202d";
-const SERIF = "'DM Serif Display', Georgia, serif";
+const SERIF = "Gloock, Georgia, serif";
 const SANS = "'Barlow Semi Condensed', 'Arial Narrow', sans-serif";
 
 // ── Data ─────────────────────────────────────────────────────────────────────
 
 /** One line per scorer, first goal first: "Garcia 16', 71'". */
-function scorerLines(goals: { name: string; minute: number; own?: boolean }[], own: string): string[] {
-  const byName = new Map<string, number[]>();
+function scorerLines(goals: { name: string; minute: number; own?: boolean; pen?: boolean }[], own: string): string[] {
+  const byName = new Map<string, { m: number; pen?: boolean }[]>();
   for (const g of [...goals].sort((a, b) => a.minute - b.minute)) {
     const key = [g.name, g.own ? `(${own})` : ""].filter(Boolean).join(" ");
-    byName.set(key, [...(byName.get(key) ?? []), g.minute]);
+    byName.set(key, [...(byName.get(key) ?? []), { m: g.minute, pen: g.pen }]);
   }
   return [...byName].map(([name, mins]) => {
-    const times = mins.filter((m) => m > 0).map((m) => `${m}'`).join(", ");
+    const times = mins.filter((g) => g.m > 0).map((g) => `${g.m}'${g.pen ? " (P)" : ""}`).join(", ");
     // Without any minute the count still has to show.
     return [name, times || (mins.length > 1 ? `x${mins.length}` : "")].filter(Boolean).join(" ");
   }).filter(Boolean);
@@ -87,15 +94,15 @@ export function buildArtData(
   lang = "pt",
 ): ArtData {
   const words = TITLES[lang] ?? TITLES.pt;
-  const mine: { name: string; minute: number; own?: boolean }[] = [];
-  const theirs: { name: string; minute: number; own?: boolean }[] = [];
+  const mine: { name: string; minute: number; own?: boolean; pen?: boolean }[] = [];
+  const theirs: { name: string; minute: number; own?: boolean; pen?: boolean }[] = [];
 
   for (const [id, st] of Object.entries(match.playerStats ?? {})) {
     const name = match.playerSnapshot?.[Number(id)]?.name || playerName(Number(id)) || "";
-    for (const g of st.goals ?? []) mine.push({ name, minute: g.minute ?? 0 });
+    for (const g of st.goals ?? []) mine.push({ name, minute: g.minute ?? 0, pen: g.goalType === "penalti" });
     if (st.ownGoal) theirs.push({ name, minute: st.ownGoalMinute ?? 0, own: true });
   }
-  for (const g of match.opponentGoals ?? []) theirs.push({ name: g.playerName ?? "", minute: g.minute ?? 0 });
+  for (const g of match.opponentGoals ?? []) theirs.push({ name: surname(g.playerName ?? ""), minute: g.minute ?? 0 });
 
   const us: ArtTeam = { name: club.name, crest: club.crest ?? "", score: match.myScore, goals: scorerLines(mine, words.own) };
   const them: ArtTeam = {
@@ -181,7 +188,7 @@ function loadFonts(): Promise<void> {
   fontsReady ??= (async () => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Barlow+Semi+Condensed:wght@500;700;900&family=Montserrat:wght@700&display=swap";
+    link.href = "https://fonts.googleapis.com/css2?family=Gloock&family=Barlow+Semi+Condensed:wght@500;700;900&family=Montserrat:wght@700&display=swap";
     const css = new Promise<void>((r) => { link.onload = () => r(); link.onerror = () => r(); });
     document.head.appendChild(link);
     const wanted = css.then(() => Promise.all([
@@ -221,15 +228,18 @@ type Ctx = CanvasRenderingContext2D;
 
 function text(
   c: Ctx, value: string, x: number, y: number, size: number,
-  opts: { family: string; weight?: number; color?: string; align?: CanvasTextAlign; max?: number },
+  opts: { family: string; weight?: number; color?: string; align?: CanvasTextAlign; max?: number; bold?: number; spacing?: number },
 ): void {
-  const { family, weight = 400, color = "#fff", align = "center", max = 0 } = opts;
+  const { family, weight = 400, color = "#fff", align = "center", max = 0, bold = 0, spacing = 0 } = opts;
+  c.letterSpacing = `${spacing}px`;
   c.fillStyle = color;
   c.textAlign = align;
   c.textBaseline = "alphabetic";
   let px = size;
   do { c.font = `${weight} ${px}px ${family}`; px--; } while (max && px > 11 && c.measureText(value).width > max);
   c.fillText(value, x, y);
+  // The typeface has one weight; an outline in the same colour makes the heavier one.
+  if (bold) { c.strokeStyle = color; c.lineJoin = "miter"; c.miterLimit = 3; c.lineWidth = bold; c.strokeText(value, x, y); }
 }
 
 function drawContained(c: Ctx, img: HTMLImageElement, cx: number, cy: number, size: number): void {
@@ -266,6 +276,7 @@ function drawScorers(c: Ctx, lines: string[], x: number, align: CanvasTextAlign)
   const step = shown.length > 4 ? 22 : 25;
   shown.forEach((raw, i) => {
     let line = raw.toUpperCase();
+    c.letterSpacing = "0px";
     c.font = `700 23px ${SANS}`;
     if (c.measureText(line).width > MAX_W) {
       const m = /^(.*?)(\s(?:\((?:GC|OG|ET|PP)\)|X?\d).*)?$/.exec(line);
@@ -278,6 +289,7 @@ function drawScorers(c: Ctx, lines: string[], x: number, align: CanvasTextAlign)
 
 function drawPortal(c: Ctx, portal: ArtPortal, photo: HTMLImageElement | null): void {
   if (portal.source === "tnt") {
+    c.letterSpacing = "0px";
     c.fillStyle = "#ff1bff";
     c.beginPath(); c.arc(901, 50, 30, 0, Math.PI * 2); c.fill();
     text(c, "TNT", 901, 61, 32, { family: SANS, weight: 900, color: "#3a0f1c", max: 58 });
@@ -285,6 +297,7 @@ function drawPortal(c: Ctx, portal: ArtPortal, photo: HTMLImageElement | null): 
     return;
   }
   const name = portal.name.toUpperCase();
+  c.letterSpacing = "0px";
   c.font = `900 30px ${SANS}`;
   const width = Math.min(c.measureText(name).width, 420);
   c.shadowColor = "rgba(0,0,0,0.65)";
@@ -339,11 +352,11 @@ export function drawMatchArt(canvas: HTMLCanvasElement, data: ArtData, images: A
   c.fillRect(35, 851, 23, 22); c.fillRect(57, 829, 22, 66);
   c.fillRect(1001, 829, 22, 66); c.fillRect(1022, 851, 23, 22);
 
-  text(c, data.title, 540, 733, 66, { family: SERIF, max: 470 });
+  text(c, data.title, 540, 732, 59, { family: SERIF, max: 470, bold: 2, spacing: 1.6 });
   text(c, data.competition.toUpperCase(), 540, 771, 31, { family: SANS, weight: 500, color: accent, max: 420 });
 
-  text(c, String(data.home.score), 431, 929, 194, { family: SERIF, max: 138 });
-  text(c, String(data.away.score), 651, 929, 194, { family: SERIF, max: 138 });
+  text(c, String(data.home.score), 431, 926, 164, { family: SERIF, max: 138, bold: 6 });
+  text(c, String(data.away.score), 651, 926, 164, { family: SERIF, max: 138, bold: 6 });
   c.fillStyle = "#fff";
   c.fillRect(515, 871, 50, 12);
   if (data.penalties) text(c, data.penalties.toUpperCase(), 540, 916, 20, { family: SANS, weight: 700, color: accent, max: 110 });

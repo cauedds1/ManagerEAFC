@@ -31,7 +31,7 @@ export interface PesLineupSide {
 
 export interface PesGamePlan { home: PesLineupSide; away: PesLineupSide }
 
-export interface RatingsRow { number: number | null; name: string; rating: number }
+export interface RatingsRow { number: number | null; name: string; rating: number; /** The medal is on this row. */ mvp?: boolean }
 
 export interface PesRatingsList {
   homeTeam: string;
@@ -94,7 +94,7 @@ function cleanRows(raw: unknown): RatingsRow[] {
     const name = str(o.name);
     const rating = Number(typeof o.rating === "string" ? o.rating.replace(",", ".") : o.rating);
     if (!name || !isFinite(rating) || rating < 0 || rating > 10) continue;
-    out.push({ number: int(o.number, 1, 99), name, rating: Math.round(rating * 10) / 10 });
+    out.push({ number: int(o.number, 1, 99), name, rating: Math.round(rating * 10) / 10, ...(o.mvp === true ? { mvp: true } : {}) });
     if (out.length >= 20) break;
   }
   return out;
@@ -109,6 +109,24 @@ export function cleanRatingsList(raw: Record<string, unknown>): PesRatingsList |
     homeScore: int(raw.homeScore, 0, 99), awayScore: int(raw.awayScore, 0, 99),
     mvp: str(raw.mvp), home, away,
   };
+}
+
+/**
+ * Whose row has the MVP medal. The side matters as much as the name: both
+ * teams can have a Vitinho. A name found on both sides, with no row marked,
+ * goes to the better rating, and a tie is nobody.
+ */
+export function mvpOf(list: PesRatingsList): { side: "home" | "away"; name: string } | null {
+  const rows = (["home", "away"] as const).flatMap((side) => list[side].map((r) => ({ side, ...r })));
+  const wanted = foldName(list.mvp);
+  const named = wanted ? rows.filter((r) => foldName(r.name) === wanted) : [];
+  const marked = rows.filter((r) => r.mvp);
+  let found = marked.length === 1 ? marked : named;
+  if (found.length > 1) {
+    const best = Math.max(...found.map((r) => r.rating));
+    found = found.filter((r) => r.rating === best);
+  }
+  return found.length === 1 ? { side: found[0].side, name: found[0].name } : null;
 }
 
 // ── Completing names ─────────────────────────────────────────────────────────

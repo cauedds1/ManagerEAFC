@@ -1,5 +1,5 @@
 import { resolveNames, type SquadMember, type ResolvedNames } from "./squadMatch";
-import { cleanGamePlan, cleanRatingsList, completeGamePlan, type PesGamePlan } from "./pesLineups";
+import { cleanGamePlan, cleanRatingsList, mvpOf, completeGamePlan, type PesGamePlan } from "./pesLineups";
 
 /**
  * Turning a capture into a match the app can read.
@@ -429,6 +429,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
   // timeline names who came on. Nothing is filled past eleven, and a player on
   // the pitch for part of the match with nothing saying he was taken off is
   // left out, because he may have come on in a change that was not captured.
+  let motm: { motmPlayerId?: number; motmPlayerName: string } | null = null;
   if (args.game === "pes") {
     const side = draft.location === "casa" ? "home" : draft.location === "fora" ? "away" : null;
     const list = side && draft.pesRatings && typeof draft.pesRatings === "object"
@@ -472,6 +473,14 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
     }
     for (const id of played) {
       if (!starterIds.includes(id) && !subIds.includes(id)) subIds.push(id);
+    }
+
+    // The MVP medal. An opponent has no id here, and the name alone is what
+    // the match page shows; without a known side nobody is credited.
+    const mvp = list && side ? mvpOf(list) : null;
+    if (mvp) {
+      const mine = mvp.side === side ? findOne(mvp.name) : null;
+      motm = mine ? { motmPlayerId: mine.id, motmPlayerName: mine.name } : { motmPlayerName: mvp.name };
     }
   }
 
@@ -593,6 +602,7 @@ export function buildMatch(args: BuildArgs): BuiltMatch {
       subIds,
       playerStats,
       matchStats,
+      ...(motm ?? {}),
       ...(opponentGoals.length > 0 ? { opponentGoals } : {}),
       ...(pesLineups ? { pesLineups } : {}),
       // Only when the site cannot draw the eleven from the positions read: with
