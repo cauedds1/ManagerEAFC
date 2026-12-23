@@ -39,11 +39,17 @@ function playerLabel(name: string): string {
   return parts.length > 2 ? parts[0] : parts.join(" ");
 }
 
-/** Opponents go by surname, as sports pages do; "Silva Júnior" keeps both. */
-function surname(name: string): string {
+/**
+ * Opponents go by first name and surname: "Garcia" or "Silva" alone could be
+ * anybody. "Carlos Silva Júnior" is "Carlos Silva", and a particle never ends
+ * the name ("João de Deus").
+ */
+function opponentLabel(name: string): string {
   const parts = name.trim().split(/\s+/);
-  const last = parts[parts.length - 1] ?? "";
-  return /^(jr\.?|j[uú]nior|filho|neto|sobrinho|ii|iii)$/i.test(last) ? parts.slice(-2).join(" ") : last;
+  const end = /^(de|da|do|dos|das|di|del|della|la|van|von|der|den|el|al)$/i;
+  let n = 2;
+  while (n < parts.length && end.test(parts[n - 1])) n++;
+  return parts.slice(0, n).join(" ");
 }
 
 interface ArtTeam { name: string; crest: string; score: number; goals: string[] }
@@ -117,7 +123,7 @@ export function buildArtData(
     for (const g of st.goals ?? []) mine.push({ name, minute: g.minute ?? 0, pen: g.goalType === "penalti" });
     if (st.ownGoal) theirs.push({ name, minute: st.ownGoalMinute ?? 0, own: true });
   }
-  for (const g of match.opponentGoals ?? []) theirs.push({ name: surname(g.playerName ?? ""), minute: g.minute ?? 0 });
+  for (const g of match.opponentGoals ?? []) theirs.push({ name: opponentLabel(g.playerName ?? ""), minute: g.minute ?? 0 });
 
   const us: ArtTeam = { name: club.name, crest: club.crest ?? "", score: match.myScore, goals: scorerLines(mine, words.own) };
   const them: ArtTeam = {
